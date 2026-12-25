@@ -416,6 +416,14 @@ versiegelt in `links.json`, neben den Einstellungen. Die vollständige Kopie
 enthält ihn, das Zip nicht: Verbinden Sie nach der Wiederherstellung eines Zips
 erneut.
 
+Eine andere Bridge kann auch der **Spiegel** Ihrer Bridge sein, oder Ihre der
+Spiegel der anderen: Sie behält Kopien der Spiele, die die Konsolen am meisten
+anfragen, und gibt sie selbst aus. Auf der Karte der Quelle: *Seine Dateien als
+Spiegel ausgeben*; auf der Bridge, der die Spiele gehören: *Quellen › Spiegel*,
+dann *Annehmen*. Ein Rechner kann auch nur das tun. Nehmen Sie nur einen
+Rechner an, dem Sie vertrauen: Er behält ganze Spiele. [So arbeiten
+Spiegel](mirrors.md) (auf Englisch).
+
 ### Homebrew von Bivouac und anderen Quellen
 
 *Homebrew* liest einmal täglich

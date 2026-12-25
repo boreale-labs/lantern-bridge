@@ -386,6 +386,13 @@ ponte aberta a todos (`public`) não lê nenhuma outra. O acesso está selado em
 `links.json`, ao lado das definições. A cópia completa contém-no, o zip não:
 depois de restaurar um zip, ligue de novo.
 
+Outra ponte também pode ser o **espelho** da sua, ou a sua o da outra: guarda
+cópias dos jogos que as consolas mais pedem e entrega-os ela mesma. No cartão
+da fonte, *Servir os seus ficheiros como espelho*; na ponte a que pertencem os
+jogos, *Fontes › Espelhos* e depois *Aceitar*. Uma máquina também pode fazer só
+isso. Aceite apenas uma máquina de confiança: guarda jogos inteiros. [Como
+funcionam os espelhos](mirrors.md) (em inglês).
+
 ### Homebrew do Bivouac e de outras fontes
 
 *Homebrew* lê uma vez por dia o

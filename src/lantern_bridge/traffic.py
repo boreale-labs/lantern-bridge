@@ -33,7 +33,8 @@ App = Callable[[Scope, Receive, Send], Awaitable[None]]
 #: The requests of the administration pages, and of the accounts' own, are not the library's traffic.
 #: Held open for as long as its reader stays: no transfer to show as going on.
 _STREAM = "/api/bridge/v1/events"
-_OWN = ("/admin", "/account", "/feeds/", "/healthz", "/metrics")
+#: Nor is what a mirror gives: whoever shows a grant is somebody else's, and is not noted down (SPEC.md § 19.7).
+_OWN = ("/admin", "/account", "/feeds/", "/healthz", "/metrics", "/api/mirror/")
 #: What a browser, a scanner or a health check asks for: it moves no library data and says who asks nobody.
 _SIMPLE = ("/", "/favicon.ico", "/robots.txt", "/apple-touch-icon.png", "/apple-touch-icon-precomposed.png")
 _PART = re.compile(rb"bytes (\d+)-\d+/(\d+)")  # Content-Range

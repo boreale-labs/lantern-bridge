@@ -145,5 +145,7 @@
  "The source is added: choose what the consoles see of it.": "La fuente está agregada: elija lo que ven de ella las consolas.",
  "The settings of the source are saved.": "La configuración de la fuente está guardada.",
  "Music and video": "Música y video",
- "Controllers": "Controles"
+ "Controllers": "Controles",
+ "Add a mirror": "Agregar un espejo",
+ "Over there, add this bridge to the sources, then, on its card, ask to serve its files as a mirror. It appears here, and you accept it.": "Allí, agregue este puente a las fuentes y luego, en su ficha, pida servir sus archivos como espejo. Aparece aquí y usted lo acepta."
 }

@@ -246,7 +246,9 @@ class Keeper:
         self._lock = threading.RLock()
         self._now: Window | None = None  # as of the last look
         self._last: tuple[float, float] | None = None
-        self._given: tuple[Window, bool, bool] | None = None  # what the door was last given
+        #: Whether consoles are sent to a mirror: those go on, and the grants that open them; the application sets it.
+        self.mirrored: Callable[[], bool] = lambda: False
+        self._given: tuple[Window, bool, bool, bool] | None = None  # what the door was last given
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
@@ -400,7 +402,8 @@ class Keeper:
         # one: the door would open by itself at the hour it was given.
         soon = now >= window.start - MARGIN
         late = window.end is not None and not window.resume and now >= window.end - MARGIN
-        given = (replace(window, begun=False), soon, late)
+        mirrored = self.mirrored()
+        given = (replace(window, begun=False), soon, late, mirrored)
         if given == self._given:
             self.door.follow()  # it began: the streams are told
             return
@@ -411,6 +414,7 @@ class Keeper:
             grace=window.grace,
             spread=spread(self.consoles()),
             longest=window.over - window.start,
+            open=("events", "peers") if mirrored else ("events",),
         )
         self._given = given
 

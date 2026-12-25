@@ -20,14 +20,17 @@ from math import ceil
 from anyio import CapacityLimiter, to_thread
 from fastapi import FastAPI, Request
 from fastapi.responses import Response, StreamingResponse
+from lantern.digest import digest_sha256
 from lantern.server import LanternApp, ServerRequest, ServerResponse
 from lantern.server.fastapi import to_request, to_response
 from lantern.server.http import FileBody, ProblemError, problem_response
 from starlette.types import Receive, Scope, Send
 
-from lantern_bridge.game_cache import GameCache, Remote, Sending
+from lantern_bridge.game_cache import TAKES, GameCache, Remote, Sending
+from lantern_bridge.mirroring import BLOBS, Mirroring
 from lantern_bridge.network import Flow, Network, network_of
 from lantern_bridge.pacing import ASKING, Pacer, Turn
+from lantern_bridge.sources.lantern import COPY
 from lantern_bridge.sources.tinfoil import Later, UpstreamError
 
 log = logging.getLogger("lantern_bridge.sending")
@@ -81,10 +84,17 @@ class _Answer(StreamingResponse):
     """An answer that lets go of its file however it ends: whole, cut, or left by the console."""
 
     def __init__(
-        self, sending: Sending | _Disk, body: AsyncIterator[bytes], answer: ServerResponse, flow: Flow, turn: Turn
+        self,
+        sending: Sending | _Disk,
+        body: AsyncIterator[bytes],
+        answer: ServerResponse,
+        flow: Flow,
+        turn: Turn,
+        *,
+        over: Callable[[], None],
     ) -> None:
         super().__init__(body, status_code=answer.status, headers=dict(answer.headers.items()))
-        self._sending, self._flow, self._turn = sending, flow, turn
+        self._sending, self._flow, self._turn, self._over = sending, flow, turn, over
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         try:
@@ -93,6 +103,7 @@ class _Answer(StreamingResponse):
             self._sending.close()
             self._turn.end()
             self._flow.end()
+            self._over()
 
 
 async def _timed(sending: Sending | _Disk, flow: Flow, turn: Turn) -> AsyncIterator[bytes]:
@@ -135,79 +146,98 @@ async def _from(first: bytes, rest: AsyncIterator[bytes]) -> AsyncIterator[bytes
         yield data
 
 
-def include_files(
-    app: FastAPI,
-    lantern: LanternApp,
-    cache: GameCache,
-    *,
-    network: Network,
-    pacer: Pacer,
-    source_of: Callable[[str], str],
-    listed: Callable[[], bool],
-) -> None:
-    """Serve the files of `lantern` from `app`; to be called before the SDK's own `include`, which has the rest.
-    `source_of`: the source a file of this machine belongs to, by its path. `listed`: whether the library was filled
-    once: until then, a file it does not know is one to ask again for."""
+class Sender:
+    """Sends the files that something decided to give: timed, each at its pace, through the cache when they are far."""
 
-    owner = lru_cache(maxsize=4096)(source_of)  # asked for each piece of a file, of which a console takes thousands
+    def __init__(self, cache: GameCache, *, network: Network, pacer: Pacer, source_of: Callable[[str], str]) -> None:
+        """`source_of`: the source a file of this machine belongs to, by its path."""
+        self.cache, self.network, self.pacer = cache, network, pacer
+        self.owner = lru_cache(maxsize=4096)(source_of)  # asked for each piece of a file, of which a console takes many
+        self.threads = CapacityLimiter(READS)
 
-    threads = CapacityLimiter(READS)
-
-    async def files(request: Request) -> Response:
+    async def answer(
+        self,
+        request: Request,
+        decide: Callable[[ServerRequest], ServerResponse],
+        *,
+        machine: str,
+        account: str = "",
+        asks: bool = True,
+        body_limit: int = 0,
+        waits: Callable[[], bool] = lambda: False,
+        ended: Callable[[], object] | None = None,
+    ) -> Response:
+        """`machine`: who takes it, which has one turn for all it takes. `asks`: it counts as having asked for the game.
+        `waits`: whether a 503 is no failure of the bridge now. `ended`: called once a file it decided to send is sent,
+        or is not going to be."""
         client = request.client.host if request.client else ""
-        flow = network.flow(str(request.scope.get(MACHINE, "")), client)
+        flow = self.network.flow(machine, client)
         response: Response | None = None
+        sends = False
+
+        def over() -> None:
+            nonlocal sends
+            if sends and ended is not None:
+                sends = False
+                ended()
+
         try:
-            response = await _answer(request, flow)
+            converted = await to_request(request, body_limit)
+            if isinstance(converted, ServerResponse):
+                return to_response(converted)
+            asked = time.perf_counter()
+
+            def decided() -> tuple[ServerResponse, float]:
+                nonlocal sends
+                began = time.perf_counter()
+                ASKING.set(machine)  # in the context of this thread alone
+                answer = decide(converted)
+                sends = isinstance(answer.body, FileBody)
+                return answer, time.perf_counter() - began
+
+            answer, took = await to_thread.run_sync(decided, limiter=self.threads)
+            body = answer.body
+            if not isinstance(body, FileBody):
+                if answer.status in _REFUSED:
+                    flow.failed("refused")
+                elif answer.status >= 500 and not (answer.status == 503 and waits()):
+                    flow.failed("server")
+                return to_response(answer)
+            remote = body.source if isinstance(body.source, Remote) else None
+            flow.decided(
+                remote.source if remote is not None else self.owner(body.path),
+                body.length,
+                remote=remote is not None,
+                waited=time.perf_counter() - asked - took,
+                took=took,
+            )
+            place = self.network.names.of(network_of(client))
+            turn = self.pacer.turn(machine, account, place, body.length)
+            if remote is None:
+                if asks and body.length >= TAKES and (sha256 := digest_sha256(answer.headers.get("Repr-Digest"))):
+                    self.cache.asked(sha256, machine)
+                read = _Disk(body, self.threads)
+                response = _Answer(read, _timed(read, flow, turn), answer, flow, turn, over=over)
+                return response
+            sending = self.cache.send(remote, body.start, body.length, machine if asks else "")
+            response = await self._remote(converted, answer, sending, flow=flow, turn=turn, over=over)
             return response
         finally:
             if not isinstance(response, _Answer):  # which ends it itself, once sent
                 flow.end()
+                over()
 
-    async def _answer(request: Request, flow: Flow) -> Response:
-        converted = await to_request(request, lantern.body_limit)
-        if isinstance(converted, ServerResponse):
-            return to_response(converted)
-        asked, known = time.perf_counter(), listed()  # looked at first: it may be filled meanwhile
-
-        def decide() -> tuple[ServerResponse, float]:
-            began = time.perf_counter()
-            ASKING.set(flow.machine)  # in the context of this thread alone
-            return lantern.handle(converted), time.perf_counter() - began
-
-        answer, took = await to_thread.run_sync(decide, limiter=threads)
-        body = answer.body
-        if answer.status == 404 and not known:
-            why = ProblemError(
-                503, "unavailable", "The library is being read again; ask again.", headers={"Retry-After": str(FILLING)}
-            )
-            return to_response(problem_response(converted, why))
-        if not isinstance(body, FileBody):
-            if answer.status in _REFUSED:
-                flow.failed("refused")
-            elif answer.status >= 500 and not (answer.status == 503 and lantern.maintenance.active):
-                flow.failed("server")
-            return to_response(answer)
-        remote = body.source if isinstance(body.source, Remote) else None
-        flow.decided(
-            remote.source if remote is not None else owner(body.path),
-            body.length,
-            remote=remote is not None,
-            waited=time.perf_counter() - asked - took,
-            took=took,
-        )
-        place = network.names.of(network_of(request.client.host if request.client else ""))
-        turn = pacer.turn(flow.machine, str(request.scope.get(ACCOUNT, "")), place, body.length)
-        if remote is None:
-            read = _Disk(body, threads)
-            return _Answer(read, _timed(read, flow, turn), answer, flow, turn)
-        return await _remote(converted, answer, remote, body, flow=flow, turn=turn)
-
+    @staticmethod
     async def _remote(
-        request: ServerRequest, answer: ServerResponse, remote: Remote, body: FileBody, *, flow: Flow, turn: Turn
+        request: ServerRequest,
+        answer: ServerResponse,
+        sending: Sending,
+        *,
+        flow: Flow,
+        turn: Turn,
+        over: Callable[[], None],
     ) -> Response:
-        sending = cache.send(remote, body.start, body.length, flow.machine)
-        pieces = _timed(sending, flow, turn)
+        remote, pieces = sending.remote, _timed(sending, flow, turn)
         try:  # the first bytes before the headers: a shop that does not answer can still be said
             first = await anext(pieces)
         except (UpstreamError, StopAsyncIteration) as error:
@@ -227,6 +257,45 @@ def include_files(
             sending.close()
             turn.end()
             raise
-        return _Answer(sending, _from(first, pieces), answer, flow, turn)
+        return _Answer(sending, _from(first, pieces), answer, flow, turn, over=over)
+
+
+def include_files(app: FastAPI, lantern: LanternApp, sender: Sender, *, listed: Callable[[], bool]) -> None:
+    """Serve the files of `lantern` from `app`; to be called before the SDK's own `include`, which has the rest.
+    `listed`: whether the library was filled once: until then, a file it does not know is one to ask again for."""
+
+    async def files(request: Request) -> Response:
+        known = listed()  # looked at first: it may be filled meanwhile
+
+        def decide(asked: ServerRequest) -> ServerResponse:
+            answer = lantern.handle(asked)
+            if known or answer.status != 404:
+                return answer
+            later = {"Retry-After": str(FILLING)}
+            why = ProblemError(503, "unavailable", "The library is being read again; ask again.", headers=later)
+            return problem_response(asked, why)
+
+        return await sender.answer(
+            request,
+            decide,
+            machine=str(request.scope.get(MACHINE, "")),
+            account=str(request.scope.get(ACCOUNT, "")),
+            asks=COPY not in request.headers,
+            body_limit=lantern.body_limit,
+            waits=lambda: not known or lantern.maintenance.active,
+        )
 
     app.add_api_route(lantern.base + "/v1/files/{rest:path}", files, methods=["GET", "HEAD"], include_in_schema=False)
+
+
+def include_mirror(app: FastAPI, mirroring: Mirroring, sender: Sender) -> None:
+    """Serve the copies this machine keeps for another bridge. Who takes them is somebody of that bridge: only their
+    address is used, for as long as the answer lasts, to give each its part."""
+
+    async def blobs(request: Request) -> Response:
+        client = request.client.host if request.client else ""
+        return await sender.answer(
+            request, mirroring.answer, machine=f"addr:{client}", asks=False, ended=mirroring.done
+        )
+
+    app.add_api_route(BLOBS + "{sha256}", blobs, methods=["GET", "HEAD"], include_in_schema=False)

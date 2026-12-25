@@ -130,7 +130,7 @@
   "more_self_x": "On a schedule, accounts and pairings included, sealed with a key only you have.",
   "q_title": "Good to know",
   "q_server_q": "Do I have to change servers?",
-  "q_server_a": "No. Ownfoil, AeroFoil or RomM (5.3 or later) goes on as before: the bridge runs beside it and reads it. It also reads any shop with a Tinfoil index, and plain folders with no other server. It reads another Lantern Bridge too, such as a relative's.",
+  "q_server_a": "No. Ownfoil, AeroFoil or RomM (5.3 or later) goes on as before: the bridge runs beside it and reads it. It also reads any shop with a Tinfoil index, and plain folders with no other server. It reads another Lantern Bridge too, such as a relative's. Either can hold copies of what is asked for the most, and send them in the other's place.",
   "q_open_q": "Do I have to open it to the internet?",
   "q_open_a": "No. It works on your local network, where your consoles can find it with no address to type, and by default only that network reaches its administration pages. Opening it to the outside is up to you: the operating guide explains how.",
   "q_apps_q": "Which apps can read it?",

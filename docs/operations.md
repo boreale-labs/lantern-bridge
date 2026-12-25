@@ -371,6 +371,13 @@ everybody (`public`) reads no other. The access is sealed in `links.json`,
 beside the settings. The complete copy holds it, the zip does not: after
 restoring a zip, connect again.
 
+The other way round, that bridge can be a **mirror** of yours, or yours of it:
+it keeps copies of the games your consoles ask for the most, and gives them
+itself. On the card of the source, *Serve its files as a mirror*; on the bridge
+whose games they are, *Sources › Mirrors*, then *Accept*. A machine can also do
+only that. Accept only a machine you trust: it holds whole games. [How mirrors
+work](mirrors.md).
+
 ### Homebrew from Bivouac and other sources
 
 *Homebrew* reads [Bivouac](https://boreale-labs.github.io/Bivouac/), a public

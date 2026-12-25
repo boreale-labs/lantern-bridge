@@ -8,7 +8,8 @@ The games are made up (names and ids), the files are sparse and empty; nothing h
 DEMO_LANGUAGE=fr, what a person would have typed (the bridge's name, a console's, the message sent) is in that
 language (tools/demo_texts.json); with DEMO_PICTURES=<folder>, the games have their covers (<name>.png, the
 drawings of site/assets/covers/) and the message its picture (race-night.png). With DEMO_NETWORK=line (or shop, bridge,
-consoles, quiet…, as network.STATES), the page Network has a quarter of downloads, held back there now.
+consoles, quiet…, as network.STATES), the page Network has a quarter of downloads, held back there now. With
+DEMO_MIRRORS=1, two machines are mirrors and a third asks to be one.
 """
 
 from __future__ import annotations
@@ -115,7 +116,31 @@ def build(root: Path):  # type: ignore[no-untyped-def]
     activity(app)
     if "DEMO_NETWORK" in os.environ:
         network(app, os.environ["DEMO_NETWORK"])
+    if "DEMO_MIRRORS" in os.environ:
+        mirrors(app)
     return app
+
+
+def mirrors(app) -> None:  # type: ignore[no-untyped-def]
+    """Made-up mirrors: one at a club, one at a friend's, and one that waits to be accepted."""
+    found, accounts = app.state.mirrors, app.state.accounts
+    accounts.create_user("mirrors", ["library"])
+    files = [a.sha256 for a in app.state.runtime.projection.library.apps()]
+    for name, host, load, held, size, sending in (
+        ("Club", "club.example.org", "medium", files[:12], 214, 37),
+        ("Harbor", "harbor.example.org", "low", files[:7], 96, 4),
+        ("Lighthouse", "lighthouse.example.org", "low", [], 0, 0),
+    ):
+        accounts.issue("mirrors", name, ["library"])
+        device = next(d for d in accounts.devices("mirrors") if d.device == name)
+        said = {"schema": 1, "url": f"https://{host}/api/mirror", "version": "0.1.0", "load": load, "room": 900 << 30}
+        said |= {"size": size << 30, "sending": sending, "held": held}
+        for state in ("on", None):
+            found.note(device, "192.0.2.9", said, uid="0" * 32, key="", hidden=lambda _platform, _title: False)
+            if state and held:
+                found.set(device.id, state)
+        one = next(m for m in found.all() if m.device == device.id)
+        one.reached = True if held else None
 
 
 def covers(app) -> None:  # type: ignore[no-untyped-def]

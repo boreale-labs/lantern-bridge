@@ -397,6 +397,14 @@ iedereen openstaat (`public`), leest geen andere. De toegang staat verzegeld in
 `links.json`, naast de instellingen. De volledige kopie bevat die, de zip niet:
 maak na het herstellen van een zip opnieuw verbinding.
 
+Een andere bridge kan ook de **mirror** van de jouwe zijn, of de jouwe die van
+de andere: hij bewaart kopieën van de games waar de consoles het meest om
+vragen, en geeft ze zelf. Op de kaart van de bron: *Zijn bestanden als mirror
+geven*; op de bridge waarvan de games zijn: *Bronnen › Mirrors*, dan
+*Accepteren*. Een machine kan ook alleen dat doen. Accepteer alleen een machine
+die je vertrouwt: er staan hele games op. [Hoe mirrors werken](mirrors.md) (in
+het Engels).
+
 ### Homebrew van Bivouac en andere bronnen
 
 *Homebrew* leest één keer per dag

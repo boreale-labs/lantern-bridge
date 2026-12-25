@@ -19,6 +19,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 import tomli_w
+from lantern.grants import mirror_ok
 from lantern.http import plain_http_allowed
 from lantern.server import ServerAbout
 from lantern.uid import check_uid, new_uid
@@ -141,6 +142,9 @@ class RommSource(ShopSource):
 class LanternSource(ShopSource):
     """Another Lantern server, such as the bridge of a relative. The bridge is let in there as a console is: its token
     is in ``links.json``, sealed (`lantern_bridge.neighbours`), and nothing of it is here."""
+
+    #: Where the consoles of that server reach this bridge, when it serves as its mirror (`lantern_bridge.mirroring`).
+    mirror: str | None = None
 
 
 Source = FolderSource | TinfoilSource | OwnfoilSource | AerofoilSource | RommSource | LanternSource
@@ -1171,6 +1175,8 @@ def _source_table(source: Source) -> dict[str, Any]:
         table["pin_spki"] = source.pin_spki
     if source.refuse_spki is not None:
         table["refuse_spki"] = source.refuse_spki
+    if isinstance(source, LanternSource) and source.mirror is not None:
+        table["mirror"] = source.mirror
     if isinstance(source, AerofoilSource) and source.index_key_file is not None:
         table["index_key_file"] = source.index_key_file
     if isinstance(source, AerofoilSource) and source.logins:
@@ -1240,6 +1246,9 @@ def parse_motd(raw: object) -> str | None:
     return text or None
 
 
+NOT_A_MIRROR = "The address of a mirror is https, or http to an address of a private network."
+
+
 def parse_tls(certificate: object, spki: object) -> tuple[str | None, str | None]:
     """Where the server's TLS key is read (`tls_certificate`, `tls_spki`)."""
     if certificate is not None and spki is not None:
@@ -1257,6 +1266,19 @@ def parse_spki(raw: object, what: str) -> str:
     if not re.fullmatch(r"[0-9a-f]{64}", spki):
         raise ConfigError(f"{what} must be the SHA-256 of the key, 64 hexadecimal digits")
     return spki
+
+
+def mirror_address(raw: object) -> str:
+    """Where consoles reach this machine as a mirror: https, or http at an address of a private network."""
+    address = raw.strip() if isinstance(raw, str) else ""
+    try:
+        parts = urlsplit(address)
+        fine = len(address) <= 400 and mirror_ok(address) and not (parts.query or parts.fragment)
+    except ValueError:
+        fine = False
+    if not fine:
+        raise ConfigError(NOT_A_MIRROR)
+    return f"{parts.scheme.lower()}://{parts.netloc}{parts.path.rstrip('/')}/"
 
 
 def _certificate_keys(sid: str, raw: dict[str, Any]) -> tuple[str | None, str | None]:
@@ -1623,8 +1645,14 @@ def _parse(data: dict[str, Any]) -> Config:
             if not plain_http_allowed(url):
                 raise ConfigError(f"source {sid!r}: a Lantern server is reached over https")
             pin, refuse = _certificate_keys(sid, raw)
-            sources.append(LanternSource(id=sid, url=url, pin_spki=pin, refuse_spki=refuse))
-            own = {"id", "kind", "url", "pin_spki", "refuse_spki"}
+            mirror = raw.get("mirror")
+            if mirror is not None:
+                try:
+                    mirror = mirror_address(mirror)
+                except ConfigError as error:
+                    raise ConfigError(f"source {sid!r}: {error}") from None
+            sources.append(LanternSource(id=sid, url=url, pin_spki=pin, refuse_spki=refuse, mirror=mirror))
+            own = {"id", "kind", "url", "pin_spki", "refuse_spki", "mirror"}
         elif kind in ("tinfoil", "ownfoil", "aerofoil"):
             user, env = raw.get("user"), raw.get("password_env")
             for key, value in (("user", user), ("password_env", env)):

@@ -55,6 +55,7 @@
       <h2 id="ending">{{ _("Downloads under way") }}</h2>
       <label class="short">{{ _("They may go on for") }} <select name="grace">{% for minutes in graces %}<option value="{{ minutes }}"{% if form.grace == minutes | string %} selected{% endif %}>{{ (minutes * 60) | duration if minutes else _("Not at all") }}</option>{% endfor %}</select></label>
       <p class="under">{{ _("Counted from the start. Then they wait too, and go on afterwards from where they were.") }}</p>
+      {% if mirrored %}<p class="under">{{ _("The mirrors go on giving the copies they hold.") }}</p>{% endif %}
     </section>
     <div class="go">
       {% if window %}<button>{{ _("Save") }}</button>

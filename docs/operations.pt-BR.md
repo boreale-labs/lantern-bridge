@@ -382,6 +382,13 @@ de fora, então duas pontes podem ler uma à outra. Uma ponte aberta a todos
 das configurações. A cópia completa o contém, o zip não: depois de restaurar um
 zip, conecte de novo.
 
+Outra ponte também pode ser o **espelho** da sua, ou a sua o da outra: ela
+guarda cópias dos jogos que os consoles mais pedem e os entrega ela mesma. No
+cartão da fonte, *Servir os seus arquivos como espelho*; na ponte a que
+pertencem os jogos, *Fontes › Espelhos* e depois *Aceitar*. Uma máquina também
+pode fazer só isso. Aceite apenas uma máquina de confiança: ela guarda jogos
+inteiros. [Como funcionam os espelhos](mirrors.md) (em inglês).
+
 ### Homebrew do Bivouac e de outras fontes
 
 *Homebrew* lê uma vez por dia o
