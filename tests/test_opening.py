@@ -152,7 +152,7 @@ def test_a_source_that_is_down_is_named_with_what_is_left(tmp_path: Path) -> Non
     runtime.stats.sources["games"] = SourceState(reachable=False, error="gone")
     runtime.history.event("source_down", "games", "gone")
     block = client.get("/admin/?fragment=opening").text
-    assert "games is down</h1>" in block and "No answer since <time" in block
+    assert "games is down</h1>" in block and "No answer for " in block
     assert re.search(r'name="source" value="games"', block) and 'href="#wide-library" class="out"' in block
     assert "No game can be downloaded for now" in block
 

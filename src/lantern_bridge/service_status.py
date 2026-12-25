@@ -6,9 +6,9 @@ What is wrong is decided by ``health.py`` alone, which the home page, MQTT and `
 becomes a service that a person knows by its name, in plain words. Nobody's name, no address, path, version or error is
 in a `Service`; the id of a source is there for the operators only (`source`), the page of an account says "Source 2".
 
-`Board` looks every 30 seconds, in one thread, and the pages read what it last saw: a thousand visitors ask nothing of
-the disk nor of a source. It writes each change of state in ``status.sqlite3``, from which come "since when" and the
-incidents, kept 90 days.
+`Board` looks every 30 seconds, and at once when the journal says that something broke or came back, in one thread; the
+pages read what it last saw: a thousand visitors ask nothing of the disk nor of a source. It writes each change of
+state in ``status.sqlite3``, from which come "since when", the incidents and the last thirty days, kept 90 days.
 
 A new kind of service (a mirror, say) is one more function in `_READERS`; a route of an API gives `Board.look()`.
 """
@@ -19,8 +19,8 @@ import logging
 import sqlite3
 import threading
 import time
-from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass, replace
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -28,6 +28,7 @@ from lantern_bridge import health
 from lantern_bridge.config import RommSource
 
 if TYPE_CHECKING:
+    from lantern_bridge.history import Event
     from lantern_bridge.runtime import Runtime
 
 log = logging.getLogger("lantern_bridge.status")
@@ -38,6 +39,7 @@ EVERY = 30.0  # seconds between two looks
 KEEP = 90 * 86400.0
 SHOWN = 30 * 86400.0  # the incidents a page goes back to
 MOST = 10  # incidents on a page
+DAYS = 30  # as many marks in the strip of a service, one for each last 24 hours
 SHORT = 300.0  # a trouble that lasted less is not an incident, nor is a stop of the bridge (a restart, an update)
 
 OK, PART, DOWN, WAIT, OFF = "ok", "part", "down", "wait", "off"
@@ -45,6 +47,23 @@ _TROUBLE = (PART, DOWN)
 _STATE = {health.OK: OK, health.WARN: PART, health.FAIL: DOWN}
 #: The bridge itself, in the incidents only: while it is stopped, nothing else can be said.
 BRIDGE = "bridge"
+#: The lines of the journal after which something here may have changed: it is looked at without waiting.
+_TURNS = frozenset(
+    (
+        "scan",
+        "source_down",
+        "source_up",
+        "source_degraded",
+        "source_recovered",
+        "index_corrupt",
+        "index_rebuilt",
+        "backup_done",
+        "backup_failed",
+        "webhook_off",
+        "maintenance_started",
+        "maintenance_ended",
+    )
+)
 
 #: The groups of the page, in its order (English, translated by the page).
 GROUPS = ("What you use", "The games", "Behind the scenes")
@@ -74,11 +93,20 @@ class Incident:
 
 
 @dataclass(frozen=True, slots=True)
+class Past:
+    """The last thirty days of a service. A time nobody looked at is not counted, as working nor as failing."""
+
+    days: tuple[str, ...]  # the worst of each last 24 hours, the oldest first; empty when nothing is known of them
+    works: float  # the share of the time known without a trouble that lasted, never rounded up to 1
+
+
+@dataclass(frozen=True, slots=True)
 class Snapshot:
     at: float
     services: tuple[Service, ...]
     incidents: tuple[Incident, ...]
     followed: float  # the incidents are known from this moment on
+    past: Mapping[str, Past] = field(default_factory=dict)  # by service; none for one that is new here
 
     @property
     def state(self) -> str:
@@ -388,6 +416,13 @@ class Book:
         """The troubles that lasted, the newest first. A service that was slow, then down, had one."""
         if self._db is None:
             return []
+        lasted = (i for i in self._troubles() if (i.ended or now) - i.began >= SHORT and (i.ended or now) > now - SHOWN)
+        return sorted(lasted, key=lambda i: (i.ended is not None, -i.began))
+
+    def _troubles(self) -> list[Incident]:
+        """Every trouble, however short, service by service."""
+        if self._db is None:
+            return []
         rows = self._db.execute(
             "SELECT service, state, began, ended FROM spells WHERE state IN (?, ?) ORDER BY service, began", _TROUBLE
         )
@@ -398,13 +433,43 @@ class Book:
                 out[-1] = replace(last, worst=DOWN if DOWN in (state, last.worst) else PART, ended=ended)
             else:
                 out.append(Incident(key, state, began, ended))
-        lasted = (i for i in out if (i.ended or now) - i.began >= SHORT and (i.ended or now) > now - SHOWN)
-        return sorted(lasted, key=lambda i: (i.ended is not None, -i.began))
+        return out
+
+    def past(self, now: float) -> dict[str, Past]:
+        """The last thirty days of each service: what the incidents say, day by day."""
+        if self._db is None:
+            return {}
+        first = now - SHOWN
+        known: dict[str, list[tuple[float, float]]] = {}
+        rows = self._db.execute(
+            "SELECT service, began, COALESCE(ended, ?) FROM spells WHERE COALESCE(ended, ?) > ? AND service != ?",
+            (now, now, first, BRIDGE),
+        )
+        for key, began, ended in rows:
+            known.setdefault(key, []).append((max(began, first), ended))
+        wrong: dict[str, list[Incident]] = {}
+        for one in self.incidents(now):
+            wrong.setdefault(one.key, []).append(one)
+        return {key: _past(spans, wrong.get(key, ()), first, now) for key, spans in known.items()}
 
     def close(self) -> None:
         if self._db is not None:
             self._db.close()
             self._db = None
+
+
+def _past(known: Sequence[tuple[float, float]], wrong: Sequence[Incident], first: float, now: float) -> Past:
+    days = []
+    for n in range(DAYS):
+        start, end = first + n * 86400.0, first + (n + 1) * 86400.0
+        worst = {one.worst for one in wrong if one.began < end and (one.ended or now) > start}
+        seen = any(began < end and ended > start for began, ended in known)
+        days.append(DOWN if DOWN in worst else PART if worst else OK if seen else "")
+    lost = sum((one.ended or now) - max(one.began, first) for one in wrong)
+    # A stop of the bridge in the middle of a trouble is in neither: what was looked at is never less than what failed
+    total = max(sum(ended - began for began, ended in known), lost)
+    share = 1 - lost / total if total > 0 else 1.0
+    return Past(tuple(days), int(share * 1000) / 1000)
 
 
 class Board:
@@ -413,14 +478,21 @@ class Board:
         self._lock = threading.Lock()
         self._book = Book(runtime.state_dir / FILE, time.time())
         self._last: Snapshot | None = None
+        self._turn = threading.Event()  # something changed since the last look
+        runtime.history.listeners.append(self._heard)
+
+    def _heard(self, event: Event) -> None:
+        if event.kind in _TURNS:
+            self._turn.set()
 
     def look(self) -> Snapshot:
-        """What the last look saw. Only a bridge whose thread does not run (or not yet) looks for the asker."""
+        """What the last look saw, unless something turned since. Only a bridge whose thread does not run (or not yet)
+        looks for the asker otherwise."""
         last = self._last
-        if last is None or time.time() - last.at > 2 * EVERY:
+        if last is None or self._turn.is_set() or time.time() - last.at > 2 * EVERY:
             with self._lock:
                 last = self._last
-                if last is None or time.time() - last.at > 2 * EVERY:
+                if last is None or self._turn.is_set() or time.time() - last.at > 2 * EVERY:
                     last = self._see(time.time())
         return last
 
@@ -429,20 +501,23 @@ class Board:
             return self._see(time.time() if now is None else now)
 
     def _see(self, now: float) -> Snapshot:
+        self._turn.clear()  # first: a turn during the look asks for another
         found = services(self._runtime, now)
         since: dict[str, tuple[str, float]] = {}
         incidents: list[Incident] = []
         followed = now
+        past: dict[str, Past] = {}
         try:
             maintenance = self._runtime.maintenance
             self._book.write(found, now, *([maintenance.covers] if maintenance is not None else []))
             since, incidents, followed = self._book.since(), self._book.incidents(now), self._book.followed(now)
+            past = self._book.past(now)
         except sqlite3.Error as error:  # what is now is still said, without its past
             log.warning("the history of the services could not be kept: %s", error)
         dated = (
             replace(s, since=since[s.key][1]) if s.key in since and since[s.key][0] == s.state else s for s in found
         )
-        self._last = Snapshot(now, tuple(dated), tuple(incidents), followed)
+        self._last = Snapshot(now, tuple(dated), tuple(incidents), followed, past)
         return self._last
 
     def run(self, stop: threading.Event) -> None:
@@ -451,7 +526,11 @@ class Board:
                 self.refresh()
             except Exception:
                 log.exception("the state of the services could not be read")
-            stop.wait(EVERY)
+            self._turn.wait(EVERY)
+
+    def wake(self) -> None:
+        """Ends the wait of the thread: something turned, or the bridge stops."""
+        self._turn.set()
 
     def close(self) -> None:
         with self._lock:

@@ -19,7 +19,9 @@ def test_a_browser_gets_a_page(tmp_path: Path) -> None:
     client = _client(tmp_path, sources=True)
     response = client.get("/", headers=BROWSER)
     assert response.status_code == 200 and response.headers["content-type"].startswith("text/html")
-    assert "This is a Lantern server." in response.text and "Running" in response.text
+    assert "This is a Lantern server." in response.text and "The bridge is starting." in response.text
+    client.app.state.runtime.cycle()  # type: ignore[attr-defined]
+    assert "Everything works." in client.get("/", headers=BROWSER).text  # the words of the page of the services
     assert 'href="/admin/"' in response.text  # the test client is on the local network
 
 
@@ -46,5 +48,5 @@ def test_another_client_keeps_the_plain_404(tmp_path: Path) -> None:
 def test_the_page_speaks_french_to_a_french_browser(tmp_path: Path) -> None:
     text = _client(tmp_path, sources=True).get("/", headers={**BROWSER, "accept-language": "fr-FR,fr;q=0.9"}).text
     assert "Ceci est un serveur Lantern." in text and 'lang="fr"' in text
-    for line in ("This is a Lantern server.", "Running", "Open the administration"):
+    for line in ("This is a Lantern server.", "Everything works.", "Open the administration"):
         assert line in FR

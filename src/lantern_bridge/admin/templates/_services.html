@@ -1,8 +1,10 @@
-{# The status page's body, the same for the accounts and for the operators (service_status.py). `operator` adds what only they
-   may read: the id of a source, the services behind the scenes that are off, and the way to the details. #}
+{# The services, the same for the accounts and for the operators (service_status.py). `operator` adds what only they may
+   read: the id of a source, the services behind the scenes that are off, the way to the details, and what happened around
+   an incident (`moments`, of _health.html). Each service has its last thirty days, a mark a day: shorter, and of another
+   colour, the day something was wrong; the share says it in words. #}
 {% set words = {"ok": _("works"), "part": _("has a problem"), "down": _("does not work"), "wait": _("being checked")} %}
 {% macro called(s) %}{{ _(s.name, n=s.n) }}{% if operator and s.source %} <code>{{ s.source }}</code>{% endif %}{% endmacro %}
-<p class="lede">{{ _h("Checked {when}. It is looked at every 30 seconds: load the page again to see it change.", when=board.at | when) }}</p>
+{% macro days(p) %}{% if p and p.days | select | list | length > 1 %}<span class="days"><svg viewBox="0 0 148 18" width="148" height="18" aria-hidden="true">{% for d in p.days %}{% set tall = {"ok": 18, "part": 12, "down": 7}.get(d, 3) %}<rect class="{{ d or "none" }}" x="{{ loop.index0 * 5 }}" y="{{ 18 - tall }}" width="3" height="{{ tall }}" rx="1"/>{% endfor %}</svg><span class="text">{{ _("{share} over 30 days", share=(p.works * 100) | percent(0 if p.works == 1 else 1)) }}</span></span>{% endif %}{% endmacro %}
 <div class="services">
 {% for group, services in board.grouped() %}
 <section aria-labelledby="services-{{ loop.index }}">
@@ -11,6 +13,7 @@
     {% for s in services %}<li class="{{ s.state }}">
       <span class="lamp" aria-hidden="true"></span>
       <span class="what"><span class="name">{% if operator and s.href and can(s.href) %}<a href="{{ s.href }}">{{ called(s) }}</a>{% else %}{{ called(s) }}{% endif %}</span><span class="text">{{ _(s.text) }}</span></span>
+      {{ days(board.past.get(s.key)) }}
       <span class="says"><strong>{{ words[s.state] }}</strong>{% if s.since and board.at - s.since >= 60 %}<span class="text">{{ _("for {time}", time=(board.at - s.since) | duration) }}</span>{% endif %}</span>
     </li>
     {% endfor %}
@@ -26,7 +29,7 @@
   {% if told %}<ul>
     {% for i, s in told %}<li class="{{ i.worst if i.ended is none else "past" }}">
       <span class="lamp" aria-hidden="true"></span>
-      <span class="what"><span class="name">{% if s %}{{ called(s) }}{% else %}{{ _("The whole bridge") }}{% endif %}</span><span class="text">{% if not s %}{{ _("It was stopped.") }}{% elif i.worst == "down" %}{{ _("It did not work.") }}{% else %}{{ _("It had a problem.") }}{% endif %}</span></span>
+      <span class="what"><span class="name">{% if s %}{{ called(s) }}{% else %}{{ _("The whole bridge") }}{% endif %}</span><span class="text">{% if not s %}{{ _("It was stopped.") }}{% elif i.worst == "down" %}{{ _("It did not work.") }}{% else %}{{ _("It had a problem.") }}{% endif %}</span>{% if operator %}{{ moments("then-" ~ i.key ~ "-" ~ (i.began | int), around.get(i.began)) }}{% endif %}</span>
       <span class="says"><strong>{{ i.began | when }}</strong><span class="text">{% if i.ended is none %}{{ _("goes on") }}{% else %}{{ _("lasted {time}", time=(i.ended - i.began) | duration) }}{% endif %}</span></span>
     </li>
     {% endfor %}
