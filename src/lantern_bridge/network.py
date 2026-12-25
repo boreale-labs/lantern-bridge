@@ -483,6 +483,7 @@ class Flow:
         span.sent += count
         span.send += took
         self.length -= count
+        self._network.sent += count
         if self.remote:
             span.remote += count
         if time.perf_counter() - self._settled >= SETTLE:
@@ -525,6 +526,7 @@ class Network:
     def __init__(self, state_dir: Path) -> None:
         self.line = 0  # bytes a second the server's own connection can send; 0: nobody said
         self.names = Names()
+        self.sent = 0  # bytes that left since the start; only the loop adds to it
         self.total = Span()  # since the start, for /metrics
         self.sources: dict[str, Span] = {}  # likewise, by source
         self._lock = threading.Lock()
