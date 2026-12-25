@@ -70,6 +70,7 @@ class Who:
     total: int
     half: int  # how many of them took half of it
     unpaired: int  # bytes for machines without a pairing
+    bridges: int  # and for the bridges linked with this one, which are no consoles
 
 
 @dataclass(frozen=True, slots=True)
@@ -163,7 +164,9 @@ def _who(view: fleet.View, runtime: Runtime, named: Callable[[str], tuple[str, s
     if first > view.last:
         return None
     rows = runtime.history.takers(first.isoformat(), view.last.isoformat())
-    consoles = [(key.removeprefix("device:"), sent) for key, sent in rows if key.startswith("device:")]
+    paired = [(key.removeprefix("device:"), sent) for key, sent in rows if key.startswith("device:")]
+    given = runtime.shares.accounts()
+    consoles = [(id_, sent) for id_, sent in paired if (known := named(id_)) is None or known[1] not in given]
     total, half, run = sum(sent for _, sent in consoles), 0, 0
     while run * 2 < total:
         run, half = run + consoles[half][1], half + 1
@@ -172,7 +175,8 @@ def _who(view: fleet.View, runtime: Runtime, named: Callable[[str], tuple[str, s
         known = named(id_)
         takers.append(Taker(id_ if known else "", *(known or ("", "")), sent))
     unpaired = sum(sent for key, sent in rows if not key.startswith("device:"))
-    return Who(first, takers, len(consoles), consoles[0][1] if consoles else 0, total, half, unpaired)
+    bridges = sum(sent for _, sent in paired) - total
+    return Who(first, takers, len(consoles), consoles[0][1] if consoles else 0, total, half, unpaired, bridges)
 
 
 def _when(view: fleet.View, net: network.Network, since: date, today: date) -> When | None:
@@ -233,7 +237,9 @@ def _missing(runtime: Runtime, units: Sequence[fleet.Unit], shelf: Shelf) -> lis
         return [(id_, called) for _, called, id_ in ordered if called and called != id_][:NAMED]
 
     store = runtime.asks
-    asked = [ask for ask in gather(store.requests()) if ask.status == OPEN] if store is not None else []
+    bridges = runtime.shares.accounts()  # what another bridge would like, nobody here misses
+    here = [r for r in store.requests() if r.status == OPEN and r.user not in bridges] if store is not None else []
+    asked = gather(here)
     if asked:
         asked.sort(key=lambda ask: (-len(ask.people), ask.first))
         names = [(ask.title_id, shelf.title(ask.title_id) or ask.name or "") for ask in asked]

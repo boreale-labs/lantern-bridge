@@ -38,6 +38,8 @@ _RULES: tuple[tuple[re.Pattern[str], str, bool], ...] = tuple(
         (r"/admin/statistics/messages", "admin", False),
         # An admin's: which games no ranking shows, a setting
         (r"/admin/statistics/rankings/.+", "admin", False),
+        # An admin's, as the linked bridges are: asking one for a game, and sharing the one it asks for
+        (r"/admin/requests/(ask|unask|share)", "admin", False),
         # A manager's: who may use the bridge, and the consoles that do.
         (
             r"/admin/(accounts|pair|pairings|devices|invitations|app-backups|news|statistics|requests)(/.*)?",

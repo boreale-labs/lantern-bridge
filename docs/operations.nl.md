@@ -713,6 +713,11 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   vanzelf wanneer het spel in de bibliotheek komt.
 - **Wie mag vragen.** Een account met het recht om spellen te vragen: de
   voorinstellingen *Volledig* en *Kind* hebben het, *Gast* niet.
+- **Een vriend vragen.** *Een vriend vragen* geeft een verzoek door aan de
+  bridge van iemand anders, één tegelijk: die leest de naam van het spel en die
+  van uw bridge, nooit wie erom vroeg. Een gekoppelde bridge die u om een spel
+  vraagt, heeft een eigen regel. [Hoe het
+  werkt](linked-bridges.md#ask-a-friend-for-a-game) (in het Engels).
 - **Uitzetten.** `enabled = false` in `[requests]`, of *Instellingen ›
   Spelverzoeken*: niemand kan nog vragen en de pagina's verdwijnen. Wat
   gevraagd is, blijft bewaard tot u het weer aanzet.

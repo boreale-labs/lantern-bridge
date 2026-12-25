@@ -2203,5 +2203,14 @@
  "Once it is reached, its downloads stop, and go on from the same place on the 1st of the next month. It still sees your games.": "Quando é atingido, os downloads dela param e continuam do mesmo ponto no dia 1º do mês seguinte. Ela continua vendo seus jogos.",
  "{name} took all it may this month. Its downloads go on: {when}.": "{name} já baixou tudo o que pode este mês. Os downloads continuam: {when}.",
  "{name} gave you all it gives in a month. Next downloads from it: {when}. The games kept here are still given.": "{name} já deu a você tudo o que dá em um mês. Próximos downloads a partir dela: {when}. Os jogos guardados aqui continuam sendo dados.",
- "goes after your consoles": "vai depois dos seus consoles"
+ "goes after your consoles": "vai depois dos seus consoles",
+ "{name} is asked at the next contact.": "{name} recebe o pedido no próximo contato.",
+ "at the next contact": "no próximo contato",
+ "Noted: the other bridge is asked at the next contact, within a minute if it answers.": "Anotado: a outra ponte recebe o pedido no próximo contato, em até um minuto se responder.",
+ "Taken back: the other bridge is told at the next contact.": "Pedido retirado: a outra ponte fica sabendo no próximo contato.",
+ "You have this game and do not share it. {name} is not told.": "Você tem este jogo e não o compartilha. {name} não sabe disso.",
+ "You have this game, above the age limit of {name}, which is not told.": "Você tem este jogo, acima do limite de idade de {name}, que não sabe disso.",
+ "You have it from another bridge: it cannot be passed on.": "Você o recebeu de outra ponte: não pode ser repassado.",
+ "Shared: the other bridge sees this game now.": "Compartilhado: a outra ponte já vê este jogo.",
+ "This game could not be shared from here: see what this bridge sees, on its page.": "Não foi possível compartilhar este jogo daqui: veja na página desta ponte o que ela vê."
 }

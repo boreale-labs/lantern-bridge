@@ -15,7 +15,7 @@ from __future__ import annotations
 import dataclasses
 import logging
 import sqlite3
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
@@ -198,11 +198,12 @@ class Ask:
         return max(r.created if r.status == OPEN else r.updated or r.created for r in self.requests)
 
 
-def gather(requests: Iterable[StoredRequest]) -> list[Ask]:
+def gather(requests: Iterable[StoredRequest], bridges: Collection[str] = ()) -> list[Ask]:
     """The same game asked for by several people is one line, and so is one answer given to several. The latest
-    comes first."""
+    comes first. Those of the accounts of `bridges`, which are other bridges, are each a line of their own."""
     found: dict[tuple[str, ...], list[StoredRequest]] = {}
     for r in sorted(requests, key=lambda r: (r.created, r.id)):
         answer = () if r.status == OPEN else (r.reason or "", (r.updated or r.created)[:10])
-        found.setdefault((r.platform, r.title_id, r.status, *answer), []).append(r)
+        apart = r.user if r.user in bridges else ""
+        found.setdefault((r.platform, r.title_id, r.status, apart, *answer), []).append(r)
     return sorted((Ask(tuple(rows)) for rows in found.values()), key=lambda a: a.last, reverse=True)

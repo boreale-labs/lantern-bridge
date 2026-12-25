@@ -24,7 +24,7 @@ from lantern.homebrew import packages_of
 from lantern.server import MemoryLibrary
 from lantern.server.file_index import Entry, Row, SyncResult
 
-from lantern_bridge import __version__, ages, associations, keeping, package_facts, shop_headers
+from lantern_bridge import __version__, ages, asking, associations, keeping, package_facts, shop_headers
 from lantern_bridge.account.diary import Diary
 from lantern_bridge.ages import Ages
 from lantern_bridge.announce import Announcer
@@ -565,6 +565,8 @@ class Runtime:
         """What a shop gives beside its files (AeroFoil's cheats and requests, the sheets of one that has them)."""
         if source == (self.aero.id if self.aero else None):
             self._mirror(shop)
+        if isinstance(shop, LanternShop) and source in self.friends:
+            asking.talk(self, source, shop)
         if isinstance(shop, SheetShop):
             try:
                 sheets = shop.sheets()

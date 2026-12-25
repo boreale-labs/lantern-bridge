@@ -1048,6 +1048,20 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
   });
 }
 
+await test("phone: a game another bridge asked for is shared from its line, from the keyboard", { width: 390, height: 800 }, async (page) => {
+  await page.goto(`${BASE}/requests`);
+  const line = page.locator(".asks li", { hasText: "Kite Race" });
+  assert.ok((await line.innerText()).includes("You have this game and do not share it. Holiday home is not told."));
+  assert.equal(await line.getByRole("button", { name: /^(Write|Mark as added)/ }).count(), 0, "a bridge is no person to write to");
+  await line.getByRole("button", { name: /^Share/ }).focus();
+  await page.keyboard.press("Enter");
+  await landed(page, /m=bridge_lent/);
+  assert.equal(await line.count(), 0, "a game it sees now is no longer to decide");
+  assert.ok(await noSideScroll(page));
+  await page.goto(`${BASE}/bridges/to/holiday-home`);
+  await page.getByRole("button", { name: "Stop sharing Kite Race" }).waitFor();
+});
+
 await test("notifications: a choice and the quiet hours are kept, and a phone shows them whole", { width: 390, height: 800 }, async (page) => {
   await page.goto(`${BASE}/notifications`);
   const box = page.locator(".wants input[type=checkbox]").first();

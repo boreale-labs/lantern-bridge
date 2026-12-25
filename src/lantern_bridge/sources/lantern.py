@@ -93,6 +93,8 @@ CHANNEL_SCHEMA = 1
 MIRROR = "/api/link/v1/mirror"
 #: Where a bridge leaves its sealed copies with another one, and takes them back (see `lantern_bridge.standby`).
 LEFT = "/api/link/v1/copy"
+#: Where a bridge says which games it would like of another one (see `lantern_bridge.asking`).
+ASK = "/api/link/v1/ask"
 #: Bytes of a copy in one request: a line that breaks loses no more.
 PIECE = 4 << 20
 #: Sent with each request for a file: the uid of the bridge that reads.
@@ -140,6 +142,7 @@ NO_FILE = "the server does not have this file any more"
 SILENT = "nothing was heard of this bridge for 30 days: its games are set aside until it answers"
 NO_MIRRORS = "the server is not a bridge that takes mirrors"
 NO_COPIES = "the server is not a bridge that keeps copies"
+NO_ASKING = "the server is not a bridge that can be asked for games"
 #: Nobody was cut off: the bridge waits for a person to connect it.
 WAITS = (NOT_LINKED, OTHER_ADDRESS, OTHER_SERVER)
 #: What only a person can settle, said as it is by the pages, which translate it.
@@ -179,10 +182,11 @@ class Neighbour:
     version: str | None = None
     address: str | None = None
     linked: frozenset[str] = frozenset()  # its games that come from another Lantern server
+    asks: bool = False  # it can be asked for games
     spent_until: float | None = None  # this bridge had what it may take in a month: when it may go on (unix time)
 
 
-def _clean(name: str) -> str:
+def clean_name(name: str) -> str:
     return " ".join(_BAD_IN_NAME.sub(" ", name).split())[:MAX_NAME].strip()
 
 
@@ -213,7 +217,7 @@ def _file(app: App, address: Callable[[str, str], str]) -> _File | None:
         system=system.version if system is not None else None,
         system_exact=system is not None and system.exact,
     )
-    name = _clean(app.name or "") or app_id
+    name = clean_name(app.name or "") or app_id
     path = f"{sha256}#{name} [{app_id}][v{app.version_code}].{form}"
     return _File(path, url, app.size, sha256, what.title_id, said, app.chunks is not None)
 
@@ -617,6 +621,12 @@ class LanternShop(SheetShop):
                 raise NotThere(none) from why
             raise
 
+    # -- the games people here would like --------------------------------------------------------------------
+
+    def ask(self, document: JSONObject) -> Any:
+        """Says which games are asked of this server, and what became of each. `NotThere`: it cannot be asked."""
+        return self._say(ASK, document, NO_ASKING)
+
     # -- the copies of this bridge that it keeps -------------------------------------------------------------
 
     def report(self, document: JSONObject) -> Any:
@@ -704,6 +714,7 @@ def read_neighbour(document: Any) -> Neighbour:
         version=f"lantern-bridge {version}" if isinstance(version, str) and _VERSION.fullmatch(version) else None,
         address=_address(address),
         linked=frozenset(x for x in ids[:MAX_FILES] if isinstance(x, str) and _APP.fullmatch(x)),
+        asks=document.get("asks") is True,
         spent_until=_until(document.get(SPENT)),
     )
 

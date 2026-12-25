@@ -16,6 +16,7 @@ import dataclasses
 import heapq
 import logging
 import time
+from collections import Counter
 from collections.abc import Awaitable, Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
@@ -30,6 +31,7 @@ from lantern_bridge.actions import Refused
 from lantern_bridge.admin import neighbour, presets
 from lantern_bridge.catalog import named
 from lantern_bridge.config import Config, ConfigError, LanternSource
+from lantern_bridge.game_requests import OPEN
 from lantern_bridge.shares import (
     EVERYTHING,
     GAMES,
@@ -97,6 +99,8 @@ class Linked:
     given: int = 0  # the games it sees here
     received: int = 0  # the games it has
     alone: int = 0  # of these, those nobody else has
+    asks: int = 0  # the games it asks for
+    asked: int = 0  # those asked of it, that it did not answer
     volume: Volume = NONE_YET  # what it took here
     volume_until: float | None = None  # when it may go on, once it took all it may in a month
     spent_until: float | None = None  # the same of this one, over there
@@ -171,26 +175,50 @@ def _count(runtime: Runtime, links: Sequence[Linked], users: dict[str, User]) ->
     return ours
 
 
+def name_of(runtime: Runtime, source: str) -> str:
+    """What the pages call a bridge that is read."""
+    share = next((s for s in runtime.shares.given() if s.source == source), None)
+    link = runtime.links.get(source)
+    return share.name if share is not None else link.name if link is not None and link.name else source
+
+
+def keep(admin: Admin, before: Share, after: Share, session: Session) -> None:
+    """Changes what a bridge is given; it is told to look again. Raises `OSError`."""
+    if after == before:
+        return
+    admin.runtime.shares.keep(after)
+    admin.lantern.view_changed([after.account])
+    text = {
+        NOTHING: "nothing",
+        EVERYTHING: "the whole library",
+        SOURCES: ", ".join(sorted(after.sources)) or "nothing",
+        GAMES: f"{len(after.titles)} game(s)",
+    }[after.what]
+    admin.runtime.history.event("bridge_shared", after.account, text[:200], actor=session.name)
+
+
 def linked(runtime: Runtime, accounts: BridgeAccounts) -> list[Linked]:
     """The bridges this one is linked with: one's own first, then by name."""
-    kept, found = runtime.shares, list[Linked]()
+    kept, found, asks = runtime.shares, list[Linked](), runtime.asks
+    waiting = Counter(r.user for r in asks.requests() if r.status == OPEN) if asks is not None else Counter[str]()
     sources = {s.id: s for s in runtime.config.sources if isinstance(s, LanternSource)}
     left = dict(sources)
     for share in kept.given():
         source = left.pop(share.source, None)
         found.append(Linked(share.name, source.friend if source is not None else share.friend, share, source))
     for source in left.values():
-        link = runtime.links.get(source.id)
-        found.append(Linked(link.name if link is not None and link.name else source.id, source.friend, None, source))
+        found.append(Linked(name_of(runtime, source.id), source.friend, None, source))
     for one in found:
         if one.source is not None:
             one.seen = runtime.stats.sources.get(one.source.id)
             one.standing = neighbour.standing(runtime, one.source)
             one.silent = one.source.friend and kept.silent(one.source.id)
+            one.asked = sum(a.status in ("", OPEN) for a in kept.asked(one.source.id).values())
             if isinstance(shop := runtime.shops.get(one.source.id), LanternShop):
                 one.spent_until = shop.spent_until
         if one.share is not None:
             one.devices = accounts.devices(one.share.account)
+            one.asks = waiting[one.share.account]
             times = [at.timestamp() for d in one.devices if d.last_used and (at := parse_time(d.last_used))]
             one.heard = max(times, default=None)
             one.volume, one.volume_until = kept.volume(one.share.account), kept.spent(one.share.account)
@@ -465,20 +493,7 @@ def routes(
         offered = {x.id: x for x in runtime.config.sources if not isinstance(x, LanternSource)}
         ticked = [key.removeprefix("source-") for key in fields if key.startswith("source-")]
         what = fields.get("what", NOTHING)
-        kept(share, shares.chosen(share, what, ticked, offered), session)
-
-    def kept(before: Share, after: Share, session: Session) -> None:
-        if after == before:
-            return
-        admin.runtime.shares.keep(after)
-        admin.lantern.view_changed([after.account])
-        text = {
-            NOTHING: "nothing",
-            EVERYTHING: "the whole library",
-            SOURCES: ", ".join(sorted(after.sources)) or "nothing",
-            GAMES: f"{len(after.titles)} game(s)",
-        }[after.what]
-        admin.runtime.history.event("bridge_shared", after.account, text[:200], actor=session.name)
+        keep(admin, share, shares.chosen(share, what, ticked, offered), session)
 
     def measure(link: Linked, fields: dict[str, str], session: Session) -> None:
         """How much a bridge may take in a month."""
@@ -508,7 +523,7 @@ def routes(
             raise Refused("full", TOO_MANY_GAMES)
         else:
             titles = share.titles | {title}
-        kept(share, dataclasses.replace(share, titles=titles), session)
+        keep(admin, share, dataclasses.replace(share, titles=titles), session)
 
     def again(link: Linked, _fields: dict[str, str], session: Session) -> None:
         """Another invitation, in the place of the one there is."""
