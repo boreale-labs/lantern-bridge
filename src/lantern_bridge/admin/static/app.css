@@ -1539,7 +1539,7 @@ table.queued td.wide .pill{vertical-align:middle}table.queued .deeds{flex-wrap:n
 .pane .note.plain+form{margin-top:1.4rem}
 .by-line .setting>select{max-width:min(100%,20rem)}
 .by-line:has(#f-queue_mode option[value=off]:checked) :is(.only-fixed,.not-off):not(:has([aria-invalid])),.by-line:has(#f-queue_mode option[value=auto]:checked) .only-fixed:not(:has([aria-invalid])),.by-line:has(#f-queue_mode option[value=fixed]:checked) .only-auto:not(:has([aria-invalid])){display:none}
-@media (max-width:40rem){table.queued .spot{order:-3;width:auto;font-size:1.05rem}table.queued tr>td.lead{flex:1 1 8rem}table.queued td.deed{flex:none}table.queued .game-of{flex:1 1 100%}table.queued .howfar{gap:.6rem}.dots{min-width:44px}.own-line button{min-height:44px}}
+@media (max-width:40rem){table.queued tbody tr{display:grid;grid-template-columns:auto minmax(0,1fr) auto}table.queued td:not(.num,.deed){grid-column:1/3}table.queued td.wide{grid-column:1/-1}table.queued td.spot{grid-row:1;width:auto;font-size:1.05rem}table.queued .spot+td.lead{grid-column:2;grid-row:1}table.queued td.deed{grid-column:3;grid-row:1/span 2;align-self:center}table.queued .howfar{gap:.6rem}.dots{min-width:44px}.own-line button{min-height:44px}}
 
 /* -- the kept games: the room they take, and why each is there (_kept.html) ---------------------------------------- */
 .room{margin:0 0 1.4rem;max-width:46rem}.room .much{margin:0 0 .5rem}.room .much strong{font-size:1.25rem}.room .muted{margin:.6rem 0 0}
