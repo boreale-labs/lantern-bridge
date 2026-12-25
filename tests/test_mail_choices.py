@@ -22,6 +22,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from hidden import Hidden
 from lantern_bridge.admin import presets
 from lantern_bridge.config import ConfigError, load, parse_mail
 from lantern_bridge.logs import hide_feeds
@@ -157,7 +158,7 @@ def test_a_game_the_age_limit_hides_is_not_named(tmp_path: Path) -> None:
     app, box, lea, who = _ready(tmp_path)
     _choose(lea, games="mail", zone="UTC")
     name = app.state.runtime.game_name(GAME)
-    app.state.admin_pages.events.hides = lambda _user, _title: True
+    app.state.admin_pages.events.limit = lambda _user: Hidden(True)
     app.state.notices.tell("games", {"games": GAME}, to=who, key="g")
     (one,) = _said(app, box)
     assert name not in one.text + one.html

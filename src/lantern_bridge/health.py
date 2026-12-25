@@ -58,7 +58,8 @@ def run(runtime: Runtime, now: float | None = None) -> list[Check]:
             code = "certificate" if found is not None and found.blocked else "unreachable"
             if seen.error in SAID:  # a Lantern server that does not let the bridge in, or that nobody connected yet
                 code = "access"
-            state = WARN if seen.error in WAITS else FAIL
+            # A friend's bridge may be off at night: nobody here can do anything about it
+            state = WARN if seen.error in WAITS or source.id in runtime.friends else FAIL
             checks.append(Check(f"source:{source.id}", state, seen.error or "unreachable", code))
         else:
             checks.append(Check(f"source:{source.id}", OK))

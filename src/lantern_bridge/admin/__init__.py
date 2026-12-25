@@ -2071,7 +2071,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
         runtime, accounts = admin.runtime, admin.lantern.accounts
         traffic, catalog = runtime.traffic, runtime.browser.catalog()
         sources = [s.id for s in admin.config.sources]
-        down = [s for s in sources if (seen := runtime.stats.sources.get(s)) is not None and seen.reachable is False]
+        mine = [s for s in sources if s not in runtime.friends]  # a friend's bridge may be off: it is no trouble here
+        down = [s for s in mine if (seen := runtime.stats.sources.get(s)) is not None and seen.reachable is False]
         mood, cause = opening.mood(items, sources, down)
         crossings = traffic.crossings()
         devices = [d for d in accounts.devices() if not d.suspended] if accounts is not None else []

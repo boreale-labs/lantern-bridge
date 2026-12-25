@@ -47,6 +47,7 @@ from lantern_bridge.push import FILE as DEVICES
 from lantern_bridge.push import DeviceStore
 from lantern_bridge.runtime import Runtime
 from lantern_bridge.sealing import Sealer
+from lantern_bridge.sight import Limit, Sights
 from lantern_bridge.telemetry import open_telemetry
 from lantern_bridge.traffic import Transfer
 from lantern_bridge.webhooks import Webhooks
@@ -88,6 +89,7 @@ class BridgeAccounts(SqliteAccounts):
         self.webhooks: Webhooks | None = None  # told of the accounts and devices, whoever changes them
         self.network: Network | None = None  # what it measured of a device goes with it
         self.mail: Mail | None = None  # keeps their addresses, and tells them they are deleted
+        self.sights: Sights | None = None  # what each of them sees of the library, beside its age limit
         self.paired: Callable[[Device], None] | None = None  # told of each new device, by the notices
         self._files: dict[str, tuple[str, str, tuple[Content, ...]]] = {}  # file id -> title id, part, versions
         self._read, self._edition = 0.0, 0  # when they were, and of which library
@@ -120,6 +122,7 @@ class BridgeAccounts(SqliteAccounts):
         if self.mail is not None and user is not None:
             self.mail.farewell(user)
         self.people.remove(name)
+        self._unshare(name)
         try:
             self.tokens.forget(name)
         except sqlite3.Error as error:  # they open nothing without their account
@@ -188,6 +191,11 @@ class BridgeAccounts(SqliteAccounts):
             row = self._db.execute("SELECT user FROM devices WHERE id = ?", (device_id,)).fetchone()
         return next((d for d in self.devices(row[0]) if d.id == device_id), None) if row is not None else None
 
+    def consoles(self) -> list[Device]:
+        """The devices of people: all but the bridges this one gives to."""
+        links = {share.account for share in self.sights.shares.given()} if self.sights is not None else set[str]()
+        return [device for device in self.devices() if device.user not in links]
+
     def strictest_cap(self, user: User) -> RatingCap | None:
         """The strictest age limit there is on this person: the account's, or one put on any of their consoles. For
         what is read away from a console, a feed or a token of the API: it does not say which one it stands for, so it
@@ -196,6 +204,28 @@ class BridgeAccounts(SqliteAccounts):
         for device in self.devices(user.name):
             cap = ratings.stricter(cap, device.rating_cap)
         return cap
+
+    def rights(self, name: str) -> Sequence[str]:
+        user = self.user(name)
+        return user.scopes if user is not None else ()
+
+    def limit(self, user: User, *, strictest: bool = False) -> Limit:
+        """All that hides a game from this person, as `strictest_cap` when asked so."""
+        return self.limit_of(user.name, self.strictest_cap(user) if strictest else user.rating_cap)
+
+    def limit_of(self, name: str, cap: RatingCap | None) -> Limit:
+        """All that hides a game from this account, with the age limit that holds there."""
+        if self.sights is None:  # outside of the server, nothing is shown to anybody
+            raise RuntimeError("nobody said what the accounts see")
+        return self.sights.limit(name, cap)
+
+    def _unshare(self, name: str) -> None:
+        """What is shared with this account, and shown to it, ends with it."""
+        if self.sights is not None:
+            try:
+                self.sights.shares.forget(name)
+            except OSError as error:  # settled at the next start
+                log.error("what was shared with a deleted account is still written: %s", error)
 
     def revoke(self, device_id: str) -> bool:
         known = self.device(device_id) if self.webhooks is not None else None

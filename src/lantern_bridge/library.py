@@ -13,7 +13,9 @@ import logging
 import os
 import re
 import time
-from collections.abc import Callable, Collection, Iterator, Sequence
+from collections import OrderedDict
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 from lantern._generated.models import App, AppIncludes, Image, MinSystem, Players, Rating, Title
@@ -43,6 +45,9 @@ _READ = 1 << 20
 PICTURE_RETRY = 900.0
 #: Images refused in a row after which a shop is left alone until the next pass.
 PICTURE_FAILURES = 3
+#: What left the library is remembered that long, to tell those who saw it and nobody else (the toolkit's journal holds
+#: as many changes).
+LEFT = 10_000
 
 
 def _names(names: Sequence[str]) -> str | None:
@@ -72,12 +77,22 @@ def _min_system(identity: Identity) -> MinSystem | None:
     return MinSystem(version=identity.system, exact=identity.system_exact)
 
 
+@dataclass(frozen=True, slots=True)
+class Place:
+    """Where an app of the library comes from: what says who may see it (`sight`)."""
+
+    title_id: str
+    kind: str  # `base`, `update` or `dlc`
+    source: str  # the one it is served from
+    holders: frozenset[str]  # all those that have it
+
+
 class Projection:
     """Keeps a ``MemoryLibrary`` equal to the hashed rows of an ``SqliteIndex``.
 
     The same bytes (the same SHA-256) under several paths or sources are one app, served by the best source:
-    a folder before a slow one, a slow one before a shop, then the order of the configuration, then the path. A file of
-    a shop, or of a slow folder, is relayed.
+    a folder before a slow one, a slow one before a shop, a shop before a friend's bridge, then the order of the
+    configuration, then the path. A file of a shop, or of a slow folder, is relayed.
     """
 
     def __init__(
@@ -87,6 +102,8 @@ class Projection:
         roots: dict[str, Path],
         shops: dict[str, Shop] | None = None,
         order: Sequence[str] = (),
+        *,
+        friends: Collection[str] = (),
     ) -> None:
         self.library = library
         self.index = index
@@ -94,6 +111,14 @@ class Projection:
         self.shops = shops if shops is not None else {}
         self.order = {source: n for n, source in enumerate(order)}
         self.linked = {source for source, shop in self.shops.items() if isinstance(shop, LanternShop)}
+        self.friends = frozenset(friends)  # the bridges of other people: who sees their games is chosen (`sight`)
+        self.places: dict[str, Place] = {}  # app id -> where it comes from
+        self.of_title: dict[str, frozenset[Place]] = {}
+        self.left_places: OrderedDict[str, Place] = OrderedDict()  # those of what is not here any more
+        self.left_titles: OrderedDict[str, frozenset[Place]] = OrderedDict()
+        #: Told that a game is not where it was, so that who sees it is not the same: whether that is so for anybody, or
+        #: only for the bridges this one gives to.
+        self.moved: Callable[[bool], object] = lambda _all: None
         self._linked_files: set[str] = set()  # the library's ids of the files served from one of them
         self.slow: set[str] = set()  # the folders that are far: their files are served as those of a shop
         self.far: dict[str, tuple[Identity, Remote]] = {}  # hash -> what is served from a shop, or a slow folder
@@ -103,7 +128,10 @@ class Projection:
         self._titles: dict[str, Title] = {}
         self.edition = 0  # one more each time what the library offers, or says of a title, changes
         self.provenance: dict[str, dict[str, str]] = {}  # title id -> field -> where the value comes from
-        self.arrived: Callable[[list[tuple[str, int]]], object] = lambda _: None  # told of the versions just listed
+        #: Told of the versions just listed, and of those among them that are no news: they come from a source of
+        #: `silent`, which holds the friends' bridges read for the first time.
+        self.arrived: Callable[[list[tuple[str, int]], set[tuple[str, int]]], object] = lambda _, __: None
+        self.silent: set[str] = set()
         #: Told of a shop's file that is not the one that was hashed any more (source, path).
         self.replaced: Callable[[str, str], object] = lambda _source, _path: None
         #: What is read at the shops goes through it: it keeps to a limit (pacing.Valve).
@@ -157,6 +185,26 @@ class Projection:
         """The SHA-256 of a file of the library, by the name its address ends with."""
         return self._hashes.get(file_id)
 
+    def place_of(self, file_id: str) -> Place | None:
+        """Where a file of the library comes from, by the name its address ends with."""
+        sha256 = self._hashes.get(file_id)
+        return self.places.get("a_" + sha256[:12]) if sha256 is not None else None
+
+    def rated(self, title_id: str) -> bool:
+        """Whether the age of a game is known."""
+        sheet = self._titles.get(title_id)
+        return sheet is not None and bool(sheet.ratings)
+
+    def borrowed(self, title_id: str) -> bool:
+        """Whether only friends' bridges have this game: it is told to nobody outside of this one."""
+        places = self.of_title.get(title_id)
+        return bool(places) and bool(self.friends) and all(p.holders <= self.friends for p in places or ())
+
+    def lent(self, app_id: str) -> str | None:
+        """The friend's bridge that serves an app nothing else here has; None for any other."""
+        place = self.places.get(app_id)
+        return place.source if place is not None and place.holders <= self.friends else None
+
     def passes_on(self, file_id: str) -> bool:
         """Whether a file of the library is served from another Lantern server."""
         return file_id in self._linked_files
@@ -172,7 +220,7 @@ class Projection:
         return self._titles.get(title_id)
 
     def _rank(self, row: Row) -> tuple[int, int, str]:
-        far = 2 if row.source not in self.roots else 1 if row.source in self.slow else 0
+        far = 3 if row.source in self.friends else 2 if row.source not in self.roots else int(row.source in self.slow)
         return (far, self.order.get(row.source, len(self.order)), row.path)
 
     def _file(self, row: Row, sha256: str) -> FileRef | None:
@@ -261,6 +309,20 @@ class Projection:
         wanted: dict[str, tuple[Row, Identity, FileRef]] = {}
         for sha256, candidates in groups.items():
             wanted["a_" + sha256[:12]] = min(candidates, key=lambda c: self._rank(c[0]))
+        was, places = (
+            self.places,
+            {
+                app_id: Place(
+                    identity.title_id,
+                    identity.type,
+                    row.source,
+                    frozenset(held.source for held, _, _ in groups[row.sha256 or ""]),
+                )
+                for app_id, (row, identity, _) in wanted.items()
+            },
+        )
+        # Before anything changes in the library: whoever reads it meanwhile is shown nothing that is not theirs
+        self._place({**was, **places})
         removed = 0
         for app_id, (row, identity) in list(self._shown.items()):
             if app_id not in wanted or wanted[app_id][:2] != (row, identity):  # or another game than it was said to be
@@ -269,6 +331,7 @@ class Projection:
                 removed += 1
         added = 0
         listed: list[tuple[str, int]] = []
+        quiet: set[tuple[str, int]] = set()
         for app_id, (row, identity, ref) in wanted.items():
             if app_id in self._shown or self._refused.get(app_id) == (row, identity):
                 continue
@@ -299,6 +362,8 @@ class Projection:
             self._refused.pop(app_id, None)
             self._shown[app_id] = (row, identity)
             listed.extend(identity.versions)
+            if row.source in self.silent:
+                quiet.update(identity.versions)
             added += 1
         self.far = {
             ref.sha256: (identity, ref.read)
@@ -311,10 +376,32 @@ class Projection:
             linked = self.passed_on()
             self._linked_files = {a.file.rpartition("/")[2] for a in self.library.apps() if a.id in linked}
         if listed:
-            self.arrived(listed)
+            self.arrived(listed, quiet)
+        self._leave(was, places)
         if self._refresh_titles() or added or removed:
             self.edition += 1
         return added, removed
+
+    def _place(self, places: dict[str, Place]) -> None:
+        found: dict[str, set[Place]] = {}
+        for place in places.values():
+            found.setdefault(place.title_id, set()).add(place)
+        self.places, self.of_title = places, {title_id: frozenset(held) for title_id, held in found.items()}
+
+    def _leave(self, was: Mapping[str, Place], now: dict[str, Place]) -> None:
+        """What is gone is remembered; what is still here, but not where it was, may be shown to others now."""
+        titles = self.of_title
+        self._place(now)
+        for app_id in was.keys() - now.keys():
+            self.left_places[app_id] = was[app_id]
+        for title_id in titles.keys() - self.of_title.keys():
+            self.left_titles[title_id] = titles[title_id]
+        for kept in (self.left_places, self.left_titles):
+            while len(kept) > LEFT:
+                kept.popitem(last=False)
+        moved = [(was[a], now[a]) for a in was.keys() & now.keys() if was[a] != now[a]]
+        if moved:
+            self.moved(any((a.holders | b.holders) & self.friends for a, b in moved))
 
     def take_over(self, before: Projection, same: Collection[str]) -> None:
         """Start from what another library said of the games: the sheets of its sources, and the images of those that
@@ -351,8 +438,14 @@ class Projection:
 
     def _sheets_of(self, title_id: str) -> list[tuple[str, Sheet]]:
         """The sheets the sources give for a game, each with its source: in the order of the configuration, those of
-        other Lantern servers after all the others, since a person here chose nothing of them."""
-        found = [(source, sheets[title_id]) for source, sheets in list(self.sheets.items()) if title_id in sheets]
+        other Lantern servers after all the others, since a person here chose nothing of them. A friend's bridge says
+        nothing of a game this one has too: its words are for who sees its games."""
+        ours = self.friends if self.friends and not self.borrowed(title_id) else ()
+        found = [
+            (source, sheets[title_id])
+            for source, sheets in list(self.sheets.items())
+            if title_id in sheets and source not in ours
+        ]
         return sorted(found, key=lambda f: (f[0] in self.linked, self.order.get(f[0], len(self.order))))
 
     def _image(self, source: str, picture: Picture | None) -> Image | None:

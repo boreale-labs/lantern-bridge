@@ -71,12 +71,20 @@ class Net(httpx.BaseTransport):
 class Bridge:
     """A bridge of the test, with a folder of its own."""
 
-    def __init__(self, net: Net, folder: Path, name: str, reads: tuple[str, ...] = (), **settings: Any) -> None:
+    def __init__(
+        self,
+        net: Net,
+        folder: Path,
+        name: str,
+        reads: tuple[str, ...] = (),
+        friends: tuple[str, ...] = (),
+        **settings: Any,
+    ) -> None:
         self.net, self.name, self.folder = net, name, folder / name
         self.games = self.folder / "games"
         self.games.mkdir(parents=True)
         sources: list[Source] = [FolderSource("folder", self.games)]
-        sources += [LanternSource(x, f"https://{x}/") for x in reads]
+        sources += [LanternSource(x, f"https://{x}/", friend=x in friends) for x in (*reads, *friends)]
         config = Config(
             uid=new_uid(),
             name=f"Bridge {name}",

@@ -171,7 +171,8 @@ def _chosen(runtime: Runtime) -> bool:
 
 
 def _library(runtime: Runtime, checks: Checks) -> list[Service]:
-    sources = runtime.config.sources
+    # A friend's bridge is no part of what this one promises: what it does is on the page of the linked bridges
+    sources = [s for s in runtime.config.sources if s.id not in runtime.friends]
     states = {s.id: _source_state(runtime, checks, s.id) for s in sources}
     index = checks.get("index", health.OK)
     # A RomM read for its sheets alone has no file to give

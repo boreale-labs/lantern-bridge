@@ -44,6 +44,7 @@ from lantern_bridge.problems import Problem
 if TYPE_CHECKING:
     from lantern_bridge.accounts import BridgeAccounts
     from lantern_bridge.runtime import Runtime
+from lantern_bridge.sight import Limit
 
 ENTRIES = 50
 TOGETHER = 3600.0  # seconds between the first and the last thing of one entry
@@ -73,14 +74,16 @@ class Contents:
         """What the feed of this account says now, the newest first."""
         if feed.kind == MAINTENANCE:
             return self.maintenances(feed.lang)
-        cap = self.accounts.strictest_cap(user)
-        return self.library(feed.parts, feed.lang, cap) if feed.kind == LIBRARY else self.answers(feed, cap)
+        if feed.kind == LIBRARY:
+            return self.library(feed.parts, feed.lang, self.accounts.strictest_cap(user))
+        return self.answers(feed, self.accounts.limit(user, strictest=True))
 
     # -- what came to the library ----------------------------------------------------------------
 
     def library(self, parts: tuple[str, ...], lang: str, cap: RatingCap | None) -> list[Entry]:
         """Made once for all the people who chose the same, read the same language and have the same limit, until the
-        library changes."""
+        library changes. A feed is read outside of the bridge, by who has its address: it never tells of a game that
+        comes from a friend's."""
         said = json.dumps(cap.to_json(), sort_keys=True) if cap is not None else ""
         key, edition = (" ".join(parts), lang, said), self.runtime.projection.edition
         with self._lock:  # a thousand readers after a change wait for one list, instead of making a thousand
@@ -96,6 +99,8 @@ class Contents:
         projection = self.runtime.projection
         there: dict[tuple[str, int], tuple[str, str, str]] = {}  # a version -> its title, part and name
         for app in projection.library.apps():
+            if projection.lent(app.id) is not None:
+                continue
             for other in app.includes or ():  # an update or a DLC merged into the game
                 part = "update" if int(other.app_id, 16) & 0xFFF == 0x800 else "dlc"
                 there.setdefault((other.app_id, other.version_code), (app.title_id, part, ""))
@@ -127,15 +132,14 @@ class Contents:
 
     # -- the answers to the requests -------------------------------------------------------------
 
-    def answers(self, feed: Feed, cap: RatingCap | None) -> list[Entry]:
+    def answers(self, feed: Feed, limit: Limit) -> list[Entry]:
         store, t = self.runtime.asks, translator(feed.lang)
         out = []
         for r in store.requests(feed.account) if store is not None else ():
             when = parse_time(r.updated or r.created)
             if r.status == OPEN or when is None:
                 continue
-            sheet = self.runtime.projection.title(r.title_id)
-            if sheet is not None and ratings.hidden(sheet.ratings, cap):
+            if self.runtime.projection.title(r.title_id) is not None and limit.hides(r.title_id):
                 continue
             name, at = self.runtime.game_name(r.title_id) or r.name or r.title_id, when.timestamp()
             if r.status == DECLINED:

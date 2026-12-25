@@ -204,6 +204,8 @@ class Keeper:
             if update is None or title_id in pinned:
                 continue
             identity, remote = update
+            if remote.source in self.runtime.friends:  # their line is not taken before somebody asks
+                continue
             took = max((cache.lately(r.sha256) for i, r in files if r is not remote and i.type != "dlc"), default=0.0)
             wanted = max(late.get(title_id, 0), took)
             if round(wanted) < ENOUGH:  # asked before the journal, for most games of a large library

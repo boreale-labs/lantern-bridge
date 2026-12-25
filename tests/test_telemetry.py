@@ -378,7 +378,9 @@ def test_a_version_this_server_has_beyond_the_console_is_said(tmp_path: Path) ->
         Has(app_id="0100ABCD00011001", version_code=9**9),
     ]
     library = Has(apps=lambda: [game], homebrew=lambda _: [])
-    app = Has(state=Has(runtime=Has(projection=Has(library=library, atlas=None, title=lambda _: None))))
+    app = Has(
+        state=Has(runtime=Has(projection=Has(library=library, atlas=None, title=lambda _: None, lent=lambda _: None)))
+    )
     (item,) = _sheet(app, _document(apps=APPS)).games
     assert (item.version, item.newer, item.known, item.addons) == ("1.1.0", "v131072", True, 1)
     game.includes = [Has(app_id="0100ABCD00010800", version_code=65536)]

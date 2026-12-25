@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 from lantern.models import RatingCap
 
+from hidden import Hidden
 from lantern_bridge.atlas import Atlas
 from lantern_bridge.follows import GAME, SERIES, Follow, matching, named, part_of
 from lantern_bridge.notices import APP, NoticeStore, Reader
@@ -137,7 +138,9 @@ def test_the_strictest_age_limit_holds(tmp_path: Path) -> None:
     _follow(app, lea, GAME, MOSS)
     _pair(app, "lea", "Kids Switch", ("library",))
     accounts.update_device(accounts.devices("lea")[0].id, rating_cap=RatingCap(age=7))
-    events.hides = lambda cap, _title: cap is not None  # nothing here has a rating a child may see
+    events.limit = lambda user: Hidden(
+        app.state.accounts.strictest_cap(user) is not None
+    )  # nothing here has a rating a child may see
     _add(app, tmp_path, "Moss Garden [0100ABCD00020800][v131072]")
     assert _told(app, lea) == []
     browser = _signed(app)

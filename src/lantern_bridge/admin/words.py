@@ -206,6 +206,7 @@ _SETTLED = {
     lantern.NO_LONGER: "This server does not let the bridge in any more.",
     lantern.FROZEN: "The account this bridge has on this server is suspended.",
     lantern.NO_LIBRARY: "The account this bridge has on this server may not see its library.",
+    lantern.SILENT: "Nothing was heard of this bridge for 30 days: its games are set aside until it answers.",
     lantern.NO_MIRRORS: "This server takes no mirror: it is not a bridge, or it is too old for that.",
     lantern.NO_COPIES: "This server keeps no copies: it is not a bridge, or it is too old for that.",
     mirroring.SAID_CLOCK: "The clock of this machine and the one of the server differ: set them right.",

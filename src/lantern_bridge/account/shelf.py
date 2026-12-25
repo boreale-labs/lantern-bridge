@@ -7,7 +7,8 @@ A game an age limit hides is not counted, not named by a search, and not told ap
 (spec § 5.6 and § 24.1). So what the server lacks is only ever proposed to an account without a limit: to the others,
 "we do not have it" would say that it was not merely hidden.
 
-One shelf serves every account with the same limit, and is kept until something of the library changes.
+The games of a friend's bridge are hidden in the same way from whoever was not chosen to see them. One shelf serves
+every account from which the same is hidden, and is kept until something of the library changes.
 """
 
 from __future__ import annotations
@@ -21,12 +22,13 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
-from lantern import ratings
 from lantern.server.accounts import User
 
+from lantern_bridge.accounts import BridgeAccounts
 from lantern_bridge.arrivals import Arrivals, game_of
 from lantern_bridge.catalog import CONSOLES, Page, TitleInfo, build, cut
 from lantern_bridge.finding import plain, rank, words
+from lantern_bridge.sight import Limit
 from lantern_bridge.telemetry import Sheet
 
 if TYPE_CHECKING:
@@ -83,12 +85,12 @@ class Asked:
 
 
 class Shelves:
-    def __init__(self, runtime: Runtime) -> None:
-        self.runtime = runtime
+    def __init__(self, runtime: Runtime, accounts: BridgeAccounts) -> None:
+        self.runtime, self.accounts = runtime, accounts
         self._lock = threading.Lock()
         self._mark: tuple[object, ...] | None = None
         self._all: dict[str, TitleInfo] = {}
-        self._shelves: dict[str, Shelf] = {}  # by age limit
+        self._shelves: dict[str, Shelf] = {}  # by what is hidden from its readers
         self._new: tuple[float, dict[str, New]] | None = None
         self._atlas: tuple[object, list[tuple[str, str, str]]] | None = None
 
@@ -106,21 +108,18 @@ class Shelves:
 
     def of(self, user: User) -> Shelf:
         """What this account may see."""
+        limit = self.accounts.limit(user)
         with self._lock:
             self._fresh()
-            held = self._shelves.get(limit := repr(user.rating_cap))
+            held = self._shelves.get(limit.key)
             if held is None:
-                held = self._shelves[limit] = self._shelf(user)
+                held = self._shelves[limit.key] = self._shelf(limit)
             return held
 
-    def _shelf(self, user: User) -> Shelf:
-        projection, cap = self.runtime.projection, user.rating_cap
-
-        def seen(title_id: str) -> bool:
-            sheet = projection.title(title_id)
-            return not ratings.hidden(sheet.ratings if sheet is not None else None, cap)
-
-        titles = {k: t for k, t in self._all.items() if cap is None or seen(k)}
+    def _shelf(self, limit: Limit) -> Shelf:
+        titles = self._all
+        if limit.cap is not None or limit.sight is not None:
+            titles = {k: limit.trim(t) for k, t in titles.items() if not limit.hides(k)}
         return Shelf(
             titles,
             {k: plain(t.name) for k, t in titles.items()},
@@ -135,7 +134,8 @@ class Shelves:
             held = self._new
             if held is None or time.monotonic() - held[0] > _AGAIN:
                 held = self._new = (time.monotonic(), self._lately())
-        return {k: v for k, v in held[1].items() if k in shelf.titles}
+        limit, part = self.accounts.limit(user), {"game": "base", "update": "update"}
+        return {k: v for k, v in held[1].items() if k in shelf.titles and limit.shows_part(k, part[v.kind])}
 
     def _lately(self) -> dict[str, New]:
         out: dict[str, New] = {}
@@ -188,7 +188,8 @@ class Shelves:
 
     def elsewhere(self, user: User, asked: str) -> list[tuple[str, str]]:
         """Games Atlas knows by these words and this server does not have, as (title id, name): what a person may wish
-        for or ask for. Never for an account with an age limit."""
+        for or ask for. Never for an account with an age limit: "we do not have it" would say that it is not hidden. A
+        game hidden because only a friend's bridge has it is proposed, as if nobody had it."""
         sought, atlas = words(asked), self.runtime.projection.atlas
         if user.rating_cap is not None or atlas is None or len("".join(sought)) < 2:
             return []

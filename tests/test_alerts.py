@@ -18,7 +18,9 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from lantern.models import RatingCap
+from lantern.server.accounts import User
 
+from hidden import Hidden
 from lantern_bridge.admin import watching
 from lantern_bridge.admin.i18n import counter
 from lantern_bridge.alerts import ALERTS, CALM, HOLD, Alerts, subject_of
@@ -509,11 +511,11 @@ def test_the_strictest_age_limit_of_a_person_holds_for_their_notifications(tmp_p
     events = app.state.admin_pages.events
     asked: list[RatingCap | None] = []
 
-    def hides(cap: RatingCap | None, _title: str) -> bool:
-        asked.append(cap)
-        return cap is not None
+    def limit(user: User) -> Hidden:
+        asked.append(cap := accounts.strictest_cap(user))
+        return Hidden(cap is not None)
 
-    events.hides = hides
+    events.limit = limit
     app.state.runtime.cycle(batch=50)
     app.state.runtime.came = {"0100ABCD00020000": True}
     events.games()
