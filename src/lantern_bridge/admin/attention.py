@@ -20,6 +20,7 @@ from lantern.server.accounts import parse_time, utc
 
 from lantern_bridge import health, hook_health
 from lantern_bridge.admin import hooks, words
+from lantern_bridge.admin.mirrors import place
 from lantern_bridge.admin.outgoing import headline
 from lantern_bridge.admin.tokens import SOON
 from lantern_bridge.api.tokens import TokensOff
@@ -285,6 +286,23 @@ _HOOKS = {
 }
 
 
+def _mirrors(runtime: Runtime) -> list[Item]:
+    """The machines that ask to give games in the place of this bridge, or whose address changed."""
+    waiting = runtime.mirrors.waiting() if runtime.mirrors is not None else []
+    return [
+        Item(
+            WAIT,
+            "{name} has a new address" if one.moved else "{name} asks to be a mirror",
+            {"name": one.name},
+            detail=place(one.moved or one.url),
+            href="/admin/mirrors",
+            link="Decide",
+            private=True,
+        )
+        for one in waiting[:EACH]
+    ]
+
+
 def _hooks(runtime: Runtime) -> list[Item]:
     """The webhooks that somebody is to look at."""
     items: list[Item] = []
@@ -339,6 +357,7 @@ def collect(runtime: Runtime, pairings: Sequence[Pending], restart: bool, paired
     items += [item for _, item in checks(runtime)]
     items += _restored(runtime)
     items += _missed(runtime)
+    items += _mirrors(runtime)
     items += _hooks(runtime)
     items += _tokens(runtime)
     if restart:

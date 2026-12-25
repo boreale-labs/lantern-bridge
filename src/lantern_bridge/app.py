@@ -10,6 +10,7 @@ from __future__ import annotations
 import dataclasses
 import logging
 import secrets
+import time
 from collections.abc import Callable, Collection, Iterable, Sequence
 from datetime import date
 from functools import partial
@@ -22,8 +23,10 @@ from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse, Response
 from lantern import ratings
 from lantern._base import JSONObject
+from lantern.grants import make_grant
 from lantern.models import App
 from lantern.server import LanternApp, ServerRequest, ServerResponse
+from lantern.server.accounts import Device
 from lantern.server.fastapi import include
 from lantern.server.http import not_found
 from lantern.server.library import Account, Library
@@ -31,6 +34,7 @@ from lantern.server.message_parts import MessageParts
 from lantern.server.messages import MessageLimits
 from lantern.server.pairing import PairingDesk, Pending
 from lantern.server.rankings import Download, Rankings
+from lantern.server.secrets_file import SecretsFile, SecretsSchemaError
 from lantern.server.title_requests import RequestAnswers, StoredRequest
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -51,6 +55,7 @@ from lantern_bridge.api.tokens import FILE as TOKENS_FILE
 from lantern_bridge.api.tokens import TokenStore
 from lantern_bridge.app_backups import FOLDER as BACKUPS_FOLDER
 from lantern_bridge.app_backups import BridgeAppBackups, limits_of, open_app_backups
+from lantern_bridge.complete import SECRETS
 from lantern_bridge.compress import Compressor
 from lantern_bridge.config import Config, save
 from lantern_bridge.delivery import Delivery
@@ -70,6 +75,8 @@ from lantern_bridge.maintenance import Keeper
 from lantern_bridge.messages import FILE as MESSAGES_FILE
 from lantern_bridge.messages import open_messages
 from lantern_bridge.metrics import render
+from lantern_bridge.mirroring import Mirroring
+from lantern_bridge.mirrors import Mirrors
 from lantern_bridge.neighbours import Links
 from lantern_bridge.network import Names, Network
 from lantern_bridge.notice_events import Events, wire
@@ -82,10 +89,10 @@ from lantern_bridge.push import DeviceStore, Push
 from lantern_bridge.reload import Reloadable
 from lantern_bridge.runtime import Runtime
 from lantern_bridge.sealing import Sealer
-from lantern_bridge.sending import include_files
+from lantern_bridge.sending import Sender, include_files, include_mirror
 from lantern_bridge.sendings import Follower, stop_all
 from lantern_bridge.sources.certificates import Guard
-from lantern_bridge.sources.lantern import VIA
+from lantern_bridge.sources.lantern import COPY, VIA
 from lantern_bridge.targeting import USE as CHOSEN
 from lantern_bridge.targeting import follow_up
 from lantern_bridge.telemetry import Shelf, open_telemetry, settings_of, sweeper
@@ -134,6 +141,9 @@ def make_app(
     pacer = Pacer()  # shared: the files on their way go on, at the speed of the new settings
     pacer.usual = lambda key: known.rate if (known := network.usual(key)) is not None else None
     guard = Guard()  # shared: a certificate trusted until the bridge stops stays so through a settings reload
+    mirrors = Mirrors(state_dir)  # shared: what each holds is not asked again
+    mirroring = Mirroring(state_dir, cache)  # shared: what it gives goes on
+    mirroring.sent, mirroring.line = lambda: network.sent, lambda: network.line
     neighbours = Links(state_dir, Sealer(state_dir))  # shared: a server being asked to let the bridge in goes on
     webhooks = Webhooks(state_dir, port=port)  # shared: what waits to be sent goes on through a settings reload
     # The subscriptions of before had no owner, and told every operator of everything: they are dropped, and each
@@ -165,6 +175,8 @@ def make_app(
         lookout,
         limits,
         keeper,
+        mirrors,
+        mirroring,
         addresses,
     )
     return Reloadable(
@@ -201,6 +213,35 @@ def _move_webhook(config: Config, path: Path, webhooks: Webhooks) -> None:
         )
 
 
+def _seed(state_dir: Path) -> bytes | None:
+    """What the grants are signed with; None when it cannot be kept: there is then no mirror."""
+    try:
+        return SecretsFile(state_dir / SECRETS).get("grant", 32)
+    except (OSError, ValueError, SecretsSchemaError) as error:
+        logging.getLogger("lantern_bridge.mirrors").error("%s cannot be used: %s", SECRETS, error)
+        return None
+
+
+def _wire_mirrors(
+    runtime: Runtime, lantern: _Server, accounts: BridgeAccounts, *, mirrors: Mirrors, mirroring: Mirroring
+) -> None:
+    """The mirrors of this bridge, and the bridges it is a mirror of, follow the library and the accounts of now."""
+
+    def device(ident: str) -> Device | None:
+        found = accounts.device(ident) if ident else None
+        user = accounts.user(found.user) if found is not None else None
+        return found if user is not None and user.state == "active" else None
+
+    runtime.mirrors, runtime.mirroring, lantern.mirrors = mirrors, mirroring, mirrors
+    runtime.keeper.mirroring = mirroring
+    mirrors.runtime, mirrors.device = runtime, device
+    if (seed := lantern.grant_seed) is not None:
+        mirrors.grant = lambda sha256, size: make_grant(seed, lantern.uid, sha256, size, int(time.time()) + 60)
+    mirroring.local = runtime.projection.here
+    mirroring.own = lambda sha256: sha256 in runtime.projection.far
+    mirroring.changed = runtime.keeper.plan
+
+
 def _tell_of_pairings(desk: PairingDesk, webhooks: Webhooks) -> None:
     """Somebody waits for an approval: the webhooks are told which device, never its code, which is what approves it."""
     before = desk.announce
@@ -220,6 +261,7 @@ class _Server(LanternApp):
     def __init__(self, runtime: Runtime, library: Library, **how: Any) -> None:
         super().__init__(library, **how)
         self.runtime, self.history = runtime, runtime.history
+        self.mirrors: Mirrors | None = None
         self.pages_locked = False  # the accounts' pages answer nothing: their file cannot be read
         self.told: Callable[[Sequence[StoredRequest]], None] | None = None  # of the answers, by the notices
 
@@ -267,15 +309,31 @@ class _Server(LanternApp):
         return doc
 
     def h_file(self, request: ServerRequest, account: Account, args: Sequence[str]) -> ServerResponse:
-        """A game goes through one bridge, never two (`sources.lantern`): another one does not get it from here."""
+        """A game goes through one bridge, never two (`sources.lantern`): another one does not get it from here, unless
+        it is a mirror of this one, which copies what is on the disk here, and passes it on to consoles alone."""
+        if request.header(COPY):
+            sha256 = self.runtime.projection.hash_of(args[0]) or ""
+            if self.mirrors is None or not self.mirrors.is_on(account.device) or not self.mirrors.gives(sha256):
+                raise not_found("This file is not here to be copied.")
+            return super().h_file(request, account, args)
         if request.header(VIA) and self.runtime.projection.passes_on(args[0]):
             raise not_found("This file comes from another server: ask that one.")
         return super().h_file(request, account, args)
 
+    def h_grant(self, request: ServerRequest, account: Account, args: Sequence[str]) -> ServerResponse:
+        """Whoever asks for a grant takes the game, from here or from a mirror: it counts the same."""
+        answer = super().h_grant(request, account, args)
+        if account.device is not None and self.runtime.cache is not None:
+            self.runtime.cache.asked(args[0], f"device:{account.device}")
+        return answer
+
     def offered(self, family: str) -> bool:
-        """The apps' backups, once closed to new ones, stay as long as somebody has some to take back or erase."""
+        """The apps' backups, once closed to new ones, stay as long as somebody has some to take back or erase. The
+        grants are given while there is a mirror to show them to."""
         if family == "app_backups" and isinstance(store := self.app_backups, BridgeAppBackups):
             return store.usable() and (self.app_backups_mode == "open" or not store.empty())
+        if family == "peers" and (self.mirrors is None or not self.mirrors.any()):  # a grant opens nothing yet
+            return False
         return super().offered(family)
 
 
@@ -300,6 +358,8 @@ def _build(
         twins.Lookout,
         Limits,
         Keeper,
+        Mirrors,
+        Mirroring,
         bytes,
     ],
     shell: Reloadable,
@@ -307,8 +367,8 @@ def _build(
     """One Lantern server for `config`: what a reload makes again. What outlives it is `shared`: the operators'
     and the accounts' sessions, the recent log, the compression jobs, the webhooks, the notices with their
     devices, the e-mail, the kept games, the measurements of the network, the turns of the consoles, the other
-    Lantern servers, what the API counted, the maintenance, the addresses of the files, what was seen of the shops'
-    certificates, and of another bridge of the same identity."""
+    Lantern servers, what the API counted, the maintenance, the mirrors, the addresses of the files, what was seen of
+    the shops' certificates, and of another bridge of the same identity."""
     (
         store,
         people,
@@ -326,6 +386,8 @@ def _build(
         lookout,
         limits,
         keeper,
+        mirrors,
+        mirroring,
         addresses,
     ) = shared
     library = BridgeLibrary(base="/api/lantern", cache=cache, addresses=addresses)
@@ -380,6 +442,7 @@ def _build(
     returns.mount(app, mail.door)
     app.state.notices, app.state.push = notices, push
     runtime.tokens = accounts.tokens if config.api.enabled else None
+    seed = _seed(state_dir)
     lantern = _Server(
         runtime,
         library,
@@ -411,7 +474,11 @@ def _build(
         pair_page=_no_page,  # the bridge's own, below: it signs the operator in and approves
         pace=pacer.told,
         maintenance=keeper.door,
+        grant_seed=seed,
+        sources=mirrors.sources if seed is not None else None,
     )
+    app.state.mirrors, app.state.mirroring = mirrors, mirroring
+    _wire_mirrors(runtime, lantern, accounts, mirrors=mirrors, mirroring=mirroring)
     lantern.pages_locked = people.locked is not None
     if messages is None and accounts.messages is not None:
         accounts.messages.untarget()  # nobody is chosen any more while they are off, and the SDK does not see them
@@ -425,17 +492,11 @@ def _build(
         runtime.announcer = Announcer(lantern, config.announce_port)
     if lantern.desk is not None:
         _tell_of_pairings(lantern.desk, webhooks)
-    include_files(
-        app,
-        lantern,
-        cache,
-        network=network,
-        pacer=pacer,
-        source_of=runtime.source_of,
-        listed=lambda: runtime.listed,
-    )
+    sender = Sender(cache, network=network, pacer=pacer, source_of=runtime.source_of)
+    include_files(app, lantern, sender, listed=lambda: runtime.listed)
+    include_mirror(app, mirroring, sender)
     include(app, lantern)
-    channel.mount(app, lantern, runtime)
+    channel.mount(app, lantern, runtime, mirrors)
 
     def identify(token: str) -> Paired | None:
         device = accounts.device_of(token)
@@ -613,6 +674,8 @@ def _build(
         runtime.notifier.waits = lambda: keeper.active
         runtime.tidy.append(runtime.notifier.turn)
     runtime.traffic.waits = lambda: keeper.active
+    keeper.mirrored = mirrors.any
+    mirroring.configure(runtime.roles())
     keeper.tell, keeper.consoles = runtime.history.event, lambda: len(accounts.devices())
     keeper.turn()
     return app

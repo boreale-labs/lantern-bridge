@@ -118,7 +118,9 @@ def test_the_menu_depends_on_the_role_and_marks_where_you_are(tmp_path: Path) ->
     assert len(owner.entries) == 11 and [e.key for e in owner.bar] == ["home", "library", "messages", "consoles"]
     health, off = owner.at("developer"), nav.build("owner", False, tr)
     assert health is not None and health.key == "health" and off.at("developer") is None
-    assert "sources tasks" in owner.rest and "devices" not in owner.rest.split()  # the Menu button counts the rest
+    assert (
+        "sources mirrors tasks" in owner.rest and "devices" not in owner.rest.split()
+    )  # the Menu button counts the rest
     near = nav.build("owner", True, tr, far=False)  # nothing is kept where every source is a folder of the machine
     assert owner.at("kept") is not None and near.at("kept") is None
     assert [d["href"] for d in owner.deeds] and nav.build("observer", True, tr).deeds == ()

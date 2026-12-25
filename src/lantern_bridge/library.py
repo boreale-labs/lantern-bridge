@@ -97,6 +97,7 @@ class Projection:
         self._linked_files: set[str] = set()  # the library's ids of the files served from one of them
         self.slow: set[str] = set()  # the folders that are far: their files are served as those of a shop
         self.far: dict[str, tuple[Identity, Remote]] = {}  # hash -> what is served from a shop, or a slow folder
+        self._hashes: dict[str, str] = {}  # the name of each file the library gives -> its SHA-256
         self._shown: dict[str, tuple[Row, Identity]] = {}  # app id -> the row that serves it
         self._refused: dict[str, tuple[Row, Identity]] = {}  # what the library refused, so that it is said once
         self._titles: dict[str, Title] = {}
@@ -144,6 +145,17 @@ class Projection:
     def relayed(self) -> set[str]:
         """The hashes of the files served from a shop, or from a slow folder."""
         return set(self.far)
+
+    def here(self, sha256: str) -> FileRef | None:
+        """A file of the library that a folder of this machine holds, and gives at once; None for any other."""
+        shown = self._shown.get("a_" + sha256[:12])
+        if shown is None or shown[0].sha256 != sha256 or shown[0].source not in self.roots:
+            return None
+        return self._plain(shown[0], sha256) if shown[0].source not in self.slow else None
+
+    def hash_of(self, file_id: str) -> str | None:
+        """The SHA-256 of a file of the library, by the name its address ends with."""
+        return self._hashes.get(file_id)
 
     def passes_on(self, file_id: str) -> bool:
         """Whether a file of the library is served from another Lantern server."""
@@ -293,6 +305,8 @@ class Projection:
             for app_id, (_, identity, ref) in wanted.items()
             if app_id in self._shown and isinstance(ref.read, Remote)
         }
+        if added or removed:
+            self._hashes = {a.file.rpartition("/")[2]: a.sha256 for a in self.library.apps()}
         if self.linked and (added or removed):
             linked = self.passed_on()
             self._linked_files = {a.file.rpartition("/")[2] for a in self.library.apps() if a.id in linked}
