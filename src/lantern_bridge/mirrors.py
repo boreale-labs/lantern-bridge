@@ -29,7 +29,7 @@ import os
 import threading
 import time
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from math import inf, log2
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -439,7 +439,9 @@ class Mirrors:
                 far.append(source)
         # one next door is left for one further away only when it can take no more
         full, free = ([s for s in near if (s.load == "high") is busy] for busy in (True, False))
-        return [*spread(free, query), *spread(far, query), *spread(full, query)]
+        # each console its own order, not each address: a hundred of them at one place share it
+        asks = replace(query, address=f"{query.address} {query.account.device or query.account.name or ''}")
+        return [*spread(free, asks), *spread(far, asks), *spread(full, asks)]
 
     # -- by itself ---------------------------------------------------------------------------------------------------
 

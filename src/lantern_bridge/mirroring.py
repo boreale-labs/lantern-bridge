@@ -48,7 +48,7 @@ from lantern.vocabulary import SHA256
 
 from lantern_bridge import __version__
 from lantern_bridge.game_cache import GameCache, Order, Remote
-from lantern_bridge.sources.lantern import READS, LanternShop, NotThere
+from lantern_bridge.sources.lantern import NOT_LINKED, READS, LanternShop, NotThere
 from lantern_bridge.sources.tinfoil import Later, Unlinked, UpstreamError, Withdrawn
 
 log = logging.getLogger("lantern_bridge.mirroring")
@@ -60,7 +60,7 @@ TALK = 1
 #: Where the copies are, under the address of this machine.
 BASE = "/api/mirror"
 BLOBS = BASE + "/v1/blobs/sha256/"
-#: Seconds between two exchanges, and the least between them when what is held changed.
+#: Seconds between two exchanges, and the least between them when what is held, or how busy this is, changed.
 EVERY, SOON = 60.0, 10.0
 #: Seconds the clock of this machine may be off before it is said: a grant lasts ten minutes.
 DRIFT = 60.0
@@ -119,6 +119,7 @@ class Origin:
     error: str = ""  # why the last exchange failed
     every: float = EVERY
     told: str = ""  # the mark of what it was last told is held; empty: to be told again
+    busy: str = ""  # how busy it was last told this machine is
     stop: threading.Event = field(default_factory=threading.Event)
 
     def row(self) -> dict[str, Any]:
@@ -431,7 +432,9 @@ class Mirroring:
         while not stop.wait(min(5.0, max(0.05, after - time.monotonic()))):
             now = time.monotonic()
             if now < after and (
-                now - said < SOON or origin.error or origin.told == mark(c.sha256 for c in self.held(origin))
+                now - said < SOON
+                or origin.error
+                or (origin.busy == self.load() and origin.told == mark(c.sha256 for c in self.held(origin)))
             ):
                 continue
             try:
@@ -450,11 +453,12 @@ class Mirroring:
         held = self.held(origin)
         now = mark(c.sha256 for c in held)
         standing = self.cache.standing()
+        origin.busy = self.load()
         document: JSONObject = {
             "schema": TALK,
             "version": __version__,
             "url": base_of(role.url),
-            "load": self.load(),
+            "load": origin.busy,
             "room": standing.room,
             "size": sum(c.size for c in held),
             "sending": self.active,
@@ -471,7 +475,7 @@ class Mirroring:
             said = role.shop.tell(document)
         except (Unlinked, NotThere) as error:  # nobody was cut off: a person has to do something
             self._failed(origin, str(error))
-            return EVERY
+            return 2.0 if str(error) == NOT_LINKED else EVERY  # without a link, nothing is asked: it is only looked at
         except Withdrawn as error:
             self._over(origin, str(error))
             return EVERY

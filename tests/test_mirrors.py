@@ -6,6 +6,7 @@ named to the consoles of the other."""
 from __future__ import annotations
 
 import json
+import logging
 import time
 from collections.abc import Callable
 from dataclasses import replace
@@ -426,6 +427,12 @@ def test_a_console_is_sent_next_door_first_and_never_far_from_its_own_network(pa
     assert named("198.51.100.77")[-1] == "club"  # it can take no more
     orders = {tuple(named(f"192.0.2.{n}")[:2]) for n in range(40)}
     assert len(orders) == 2  # as busy, they share the consoles
+    mirrors._found["club"].load, mirrors._found["home"].address = "low", "198.51.100.5"
+    first = set()
+    for n in range(40):  # and so do they those of one place, which all come from one address
+        asked = SourceQuery(sha(data), len(data), "switch", "198.51.100.77", Account(device=f"device {n}"))
+        first.add(mirrors.sources(asked)[0].url.split("/")[2])
+    assert first == {"club", "home"}
 
 
 # -- the files and the documents ---------------------------------------------------------------------------------------
@@ -503,3 +510,20 @@ def test_the_address_of_a_mirror_in_the_settings() -> None:
 def test_roles_follow_the_settings(pair: Pair) -> None:
     assert [(r.source, r.url) for r in pair.far.runtime.roles()] == [("home", AT + "/")]
     assert isinstance(pair.far.runtime.roles()[0], Role) and pair.home.runtime.roles() == []
+
+
+def test_nothing_is_logged_of_who_takes_what_from_a_mirror() -> None:
+    from lantern_bridge.logs import LogRing, install
+
+    install(LogRing())
+    access = logging.getLogger("uvicorn.access")
+    kept: list[logging.LogRecord] = []
+    handler = logging.Handler()
+    handler.emit = kept.append  # type: ignore[assignment,method-assign]
+    access.addHandler(handler)
+    try:
+        for path in (BLOBS + "a" * 64, "/healthz"):
+            access.warning('%s - "%s %s HTTP/%s" %d', "192.0.2.7:1", "GET", path, "1.1", 200)
+    finally:
+        access.removeHandler(handler)
+    assert [r.args[2] for r in kept if r.args] == ["/healthz"]  # type: ignore[index]

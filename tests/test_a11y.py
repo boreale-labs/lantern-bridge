@@ -118,7 +118,9 @@ def test_the_menu_depends_on_the_role_and_marks_where_you_are(tmp_path: Path) ->
     assert len(owner.entries) == 12 and [e.key for e in owner.bar] == ["home", "library", "messages", "consoles"]
     health, off = owner.at("developer"), nav.build("owner", False, tr)
     assert health is not None and health.key == "health" and off.at("developer") is None
-    assert "sources tasks" in owner.rest and "devices" not in owner.rest.split()  # the Menu button counts the rest
+    assert (
+        "sources mirrors tasks" in owner.rest and "devices" not in owner.rest.split()
+    )  # the Menu button counts the rest
     client = _admin(_client(tmp_path, sources=True))
     page = client.get("/admin/config").text
     menu = page.split('<nav class="side"', 1)[1].split("</nav>", 1)[0]

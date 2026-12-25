@@ -31,10 +31,13 @@ def hide_feeds(text: str) -> str:
 
 
 class _HideFeeds(logging.Filter):
-    """uvicorn writes the address of each request in its log."""
+    """uvicorn writes the address of each request in its log. Nothing is written of who takes what from this machine as
+    the mirror of another bridge: they are people of that one (SPEC.md § 19.7)."""
 
     def filter(self, record: logging.LogRecord) -> bool:
         if isinstance(record.args, tuple):
+            if any(isinstance(arg, str) and arg.startswith("/api/mirror/") for arg in record.args):
+                return False
             record.args = tuple(hide_feeds(arg) if isinstance(arg, str) else arg for arg in record.args)
         if isinstance(record.msg, str):
             record.msg = hide_feeds(record.msg)
