@@ -928,6 +928,16 @@ class Network:
         where = places.most_common(1)[0][0] if places else ""
         return Now(state, since, whole, self.line, sending, sorted(rows, key=lambda c: -c.rate), worst, where)
 
+    def best(self, days: int) -> float:
+        """The most bytes a second that left over a minute, in so many days. Reads the file."""
+        found = self._rows(
+            "SELECT MAX(peak) FROM spans WHERE step = ? AND at >= ? AND kind = 'all'", HOUR, time.time() - days * DAY
+        )
+        with self._lock:
+            recent = [minute.spans[ALL] for minute in self._recent if ALL in minute.spans]
+        kept = float(str(found[0][0])) if found and found[0][0] is not None else 0.0
+        return max(kept, *(span.rate for span in recent if span.seconds > MINUTE * 0.8), 0.0)
+
     def downloading(self) -> int:
         """How many machines a file is being sent to."""
         with self._lock:

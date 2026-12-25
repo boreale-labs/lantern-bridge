@@ -139,6 +139,16 @@ def render(runtime: Runtime) -> str:
             "Consoles held back now, by a limit (console, account, place, total) or to share with the others (share).",
             *[(f'{{by="{cause}"}}', held[cause]) for cause in CAUSES],
         )
+    if runtime.line is not None:
+        queue = runtime.line.view()
+        metric("queue_open", "gauge", "1 while a console that asks for a game has to wait its turn.", ("", queue.open))
+        metric("queue_waiting", "gauge", "Consoles that wait their turn.", ("", queue.waiting))
+        metric("queue_turns", "gauge", "Consoles that have their turn.", ("", queue.turns))
+        if queue.wait is not None:
+            metric("queue_wait_seconds", "gauge", "How long one that comes now would wait.", ("", queue.wait))
+        given, used = runtime.line.turns_given, runtime.line.passes_used
+        metric("queue_turns_total", "counter", "Turns given to consoles that waited, since the start.", ("", given))
+        metric("queue_passes_total", "counter", "Fast passes used or given since the start.", ("", used))
     metric(
         "maintenance", "gauge", "1 while the consoles wait for the end of a maintenance.", ("", runtime.in_maintenance)
     )

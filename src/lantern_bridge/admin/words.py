@@ -289,6 +289,10 @@ EVENTS = {
     "maintenance_started": "Maintenance started",
     "maintenance_ended": "Maintenance over",
     "maintenance_cancelled": "Maintenance called off",
+    "queue_pass": "Fast pass given",
+    "queue_moved": "Place in the waiting line changed",
+    "queue_removed": "Place in the waiting line taken away",
+    "queue_rank": "Turn in the waiting line changed",
     "restored": "Backup restored",
     "backup_done": "Backup made",
     "backup_failed": "Backup failed",
@@ -379,7 +383,20 @@ FAMILIES = (
             "association_conflict",
         ),
     ),
-    ("consoles", "Consoles", ("paired", "pairing_refused", "revoked", "device_changed")),
+    (
+        "consoles",
+        "Consoles",
+        (
+            "paired",
+            "pairing_refused",
+            "revoked",
+            "device_changed",
+            "queue_pass",
+            "queue_moved",
+            "queue_removed",
+            "queue_rank",
+        ),
+    ),
     (
         "accounts",
         "Accounts",
@@ -544,6 +561,13 @@ RIGHTS = {
 }
 
 
+#: Where a place goes, and who always goes first or last (line.py).
+_TURNS = {
+    "first": "first in the line",
+    "fast": "always before the others",
+    "last": "after the others",
+    "usual": "like everybody",
+}
 _FILES = re.compile(r"\+(\d+) ~(\d+) -(\d+)")
 _COUNTED = (
     (re.compile(r"(\d+) session(?:\(s\))?"), "{count} session", "{count} sessions"),
@@ -575,8 +599,11 @@ def happened(kind: str, detail: str, tr: Callable[..., str], tn: Callable[..., s
     if kind == "device_changed":  # `Living room: suspended`: the name comes first, and is somebody's
         name, mark, state = detail.rpartition(": ")
         return f"{name}: {tr(state)}" if mark and state in ("active", "suspended") else detail
-    if kind in ("paired", "pairing_refused", "revoked", "message"):  # the name of a device
-        return detail
+    if kind in ("queue_moved", "queue_rank"):  # `Living room: first`, or the rank alone
+        name, mark, where = detail.rpartition(": ")
+        return f"{name}{mark}{tr(_TURNS[where])}" if where in _TURNS else detail
+    if kind in ("paired", "pairing_refused", "revoked", "queue_pass", "queue_removed", "message"):
+        return detail  # the name of a device
     if kind in ("message_missed", "connection_down"):  # why, in a sentence that a page gives too
         return tr(detail)
     if (planned := _PLANNED.fullmatch(detail)) and (planned[1] is None or planned[1] in _SAID):

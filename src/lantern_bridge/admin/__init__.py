@@ -2947,6 +2947,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             rate=admin.runtime.traffic.rates()["bytes"] if now.sending else 0,
             keeping=admin.runtime.config.cache.enabled,
             shops_held=pacer is not None and pacer.shops.held,
+            queue=admin.runtime.line.view() if admin.runtime.line is not None else None,
             usable=network.usable,
             heard=heard,
             told_weeks=await run_in_threadpool(speeds.weeks, admin.runtime.counts) if heard is not None else [],

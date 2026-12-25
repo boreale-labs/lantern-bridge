@@ -4,6 +4,12 @@
 {% set whole = now.whole %}{% set line = now.line %}{% set state = now.state %}{% set tight = state in ("limit", "bridge", "cold", "shop", "disk", "decide", "line", "shared") %}
 {% macro speed_link(text) %}{% if can("/admin/config/speed", "GET") %}<a class="button small ghost" href="/admin/config/speed#f-line_mbps">{{ text }}</a>{% endif %}{% endmacro %}
 {% macro split(parts) %}<svg class="split" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true">{% set at = namespace(x=0) %}{% for band, name, part in parts %}<rect class="{{ band }}" x="{{ (at.x * 100) | round(2) }}" width="{{ (part * 100) | round(2) }}" height="4"/>{% set at.x = at.x + part %}{% endfor %}</svg><ul class="legend">{% for band, name, part in parts %}<li><span class="swatch {{ band }}"></span>{{ name }} <strong>{{ part | part }}</strong></li>{% endfor %}</ul>{% endmacro %}
+{% if queue and queue.waiting %}
+<section class="verdict tight" aria-labelledby="queue">
+  <h2 id="queue">{{ _n("The waiting line is open: {count} console waits its turn", "The waiting line is open: {count} consoles wait their turn", queue.waiting) }}</h2>
+  <p>{{ _n("{count} console downloads meanwhile, with {rate}/s at least. Each of the others begins by itself.", "{count} consoles download meanwhile, with {rate}/s at least each. The others begin by themselves.", queue.turns, rate=queue.least | size) }}{% if queue.wait %} {{ _("One that comes now waits about {time}.", time=queue.wait | duration) }}{% endif %}</p>
+</section>
+{% endif %}
 <section class="verdict{% if tight %} tight{% endif %}" aria-labelledby="verdict">
   <h2 id="verdict">{% if state == "quiet" %}{{ _("Nothing is being downloaded") }}{% elif state == "measuring" %}{{ _("A few minutes more, to measure") }}{% elif state == "limit" %}{{ _("Your limits hold the downloads back") }}{% elif state == "bridge" %}{{ _("The bridge has too much to do") }}{% elif state == "cold" %}{{ _("Too much is read at the shops") }}{% elif state == "shop" %}{{ _("{name} gives its games slowly", name=now.source) if now.source else _("A shop gives its games slowly") }}{% elif state == "disk" %}{{ _("The disk is too slow") }}{% elif state == "decide" %}{{ _("The bridge takes long to answer") }}{% elif state == "line" %}{{ _("Your connection is full") }}{% elif state == "shared" %}{{ _("{name}: the consoles share a network that is full", name=now.where) if now.where else _("The consoles share a network that is full") }}{% elif state == "console" %}{{ _("One console is slower than usual") }}{% elif state == "consoles" %}{{ _("As fast as the consoles can") }}{% else %}{{ _("Nothing holds the downloads back") }}{% endif %}</h2>
   <p>{% if state == "quiet" %}{{ _("The next download will say how fast everything goes.") }}
@@ -84,7 +90,7 @@
 <p class="muted">{{ _("The usual speed is the best a console keeps when nothing here is in its way: its Wi-Fi, its dock and its memory card together. What each one does is kept for 48 hours.") }}</p>
 {{ lists.bar(consoles, _("Console, account or network")) }}
 <div id="results">
-{% set whys = {"console": _("limit of a console"), "account": _("limit of its account"), "place": _("limit of its place"), "total": _("limit of the bridge"), "share": _("shares with the others")} %}
+{% set whys = {"console": _("limit of a console"), "account": _("limit of its account"), "place": _("limit of its place"), "total": _("limit of the bridge"), "share": _("shares with the others"), "queue": _("waits its turn")} %}
 {% if consoles.rows %}<div class="scroll"><table class="list">
   <thead><tr>{{ lists.th(consoles, "name") }}{{ lists.th(consoles, "now", "num") }}{{ lists.th(consoles, "usual", "num") }}{{ lists.th(consoles, "sent", "num") }}</tr></thead>
   <tbody>{% for c in consoles.rows %}

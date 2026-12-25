@@ -73,6 +73,7 @@ class Transfer:
     account: str = ""  # its account alone
     total: int = 0  # bytes the response announced (Content-Length), 0 when unknown
     offset: int = 0  # where in the file the response starts
+    waits: bool = False  # it was told to wait its turn (line.py): no error
 
     @property
     def rate(self) -> float:
@@ -321,7 +322,7 @@ class Traffic:
             self._minute()[0] += 1
             self.totals.requests += 1
             self.totals.sent += transfer.sent
-            if transfer.status >= 500 and not (transfer.status == 503 and self.waits()):
+            if transfer.status >= 500 and not transfer.waits and not (transfer.status == 503 and self.waits()):
                 self.totals.errors += 1
             if transfer.status in (401, 403):
                 self.totals.refused += 1
@@ -352,7 +353,7 @@ class Traffic:
                 pend[0], pend[1], pend[2], pend[4] = transfer.label, transfer.client, agent or pend[2], now
                 pend[5] += 1
                 pend[6] += transfer.sent
-                pend[7] += 1 if transfer.status >= 500 else 0
+                pend[7] += 1 if transfer.status >= 500 and not transfer.waits else 0
         self.flush()
         if self.ended is not None and transfer.key.startswith("device:"):
             self.ended(transfer)
@@ -491,6 +492,8 @@ class TrafficMiddleware:
                         transfer.total = int(value)
                     elif name.lower() == b"content-range":
                         part = value
+                    elif name.lower() == b"lantern-pace" and transfer.status == 503:
+                        transfer.waits = True
                 if transfer.status == 200:
                     self.traffic.cross(transfer, 0, transfer.total)
                 elif transfer.status == 206 and (found := _PART.fullmatch(part)) is not None:

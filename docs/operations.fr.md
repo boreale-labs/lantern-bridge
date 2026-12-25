@@ -968,6 +968,10 @@ son premier appairage. Ensuite :
   Limites* le plafonne pour toutes, à certaines heures, pour un lieu, un compte
   ou une console, et pour ce qui est lu chez les boutiques
   ([détails](network.md#sharing-the-speed), en anglais).
+- Quand beaucoup de consoles remplissent la ligne, celles dont l'application sait
+  attendre passent à tour de rôle au lieu d'aller toutes lentement : quelques-unes
+  téléchargent bien, les autres connaissent leur place
+  ([détails](queue.md), en anglais).
 - `lantern-bridge status` affiche l'avancement du calcul et l'état des sources, depuis
   le conteneur : `docker exec bridge lantern-bridge status`.
 - *Diagnostic* (administrateur) produit un texte à coller dans une demande d'aide, sans

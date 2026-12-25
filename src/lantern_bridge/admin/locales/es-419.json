@@ -154,5 +154,10 @@
  "Controllers": "Controles",
  "Added one by one, below.": "Agregadas una a una, abajo.",
  "Find an account to add": "Buscar una cuenta para agregar",
- "Add {name}": "Agregar {name}"
+ "Add {name}": "Agregar {name}",
+ "Fast pass given": "Pase rápido otorgado",
+ "Place in the waiting line changed": "Lugar cambiado en la fila de espera",
+ "Place in the waiting line taken away": "Lugar retirado de la fila de espera",
+ "Turn in the waiting line changed": "Orden de paso cambiado en la fila de espera",
+ "first in the line": "primera de la fila"
 }

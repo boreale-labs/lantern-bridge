@@ -979,6 +979,63 @@ def parse_limits(raw: object) -> LimitsPlan:
     return plan
 
 
+@dataclass(slots=True)
+class QueuePlan:
+    """The waiting line (`[queue]`, line.py): some consoles download well while the others wait their turn."""
+
+    mode: str = "auto"  # one of QUEUE_MODES
+    consoles: int = 20  # at once, in the mode "fixed"
+    least_mbps: int = 32  # what each console has at least, in Mb/s: under that, the next one waits
+    turn_minutes: int = 20  # after which a console with much left goes behind, when others wait
+    keep_minutes: int = 15  # a place is kept for a console that says nothing
+    small_mib: int = 256  # files up to that size never wait
+    small_percent: int = 10  # of what the server can send, for them while others wait
+    passes_a_week: int = 0  # fast passes each account may use by itself
+    pass_percent: int = 50  # of the turns, the most that go to the passes while others wait
+    tell_place: bool = True  # each console is told its place and about how long
+    extra: dict[str, Any] = field(default_factory=dict)
+
+    def table(self) -> dict[str, Any]:
+        usual = QueuePlan()
+        keys = ("mode", *QUEUE_BOUNDS, "tell_place")
+        return dict(self.extra) | {key: getattr(self, key) for key in keys if getattr(self, key) != getattr(usual, key)}
+
+
+#: `auto`: the line opens when the server's line is full; `fixed`: past a number of consoles; `off`: never.
+QUEUE_MODES = ("auto", "fixed", "off")
+QUEUE_BOUNDS = {
+    "consoles": (1, 10_000),
+    "least_mbps": (1, 1000),
+    "turn_minutes": (5, 1440),
+    "keep_minutes": (5, 1440),
+    "small_mib": (0, 4096),
+    "small_percent": (1, 50),
+    "passes_a_week": (0, 1000),
+    "pass_percent": (25, 67),
+}
+
+
+def parse_queue(raw: object) -> QueuePlan:
+    if raw is None:
+        return QueuePlan()
+    if not isinstance(raw, dict):
+        raise ConfigError("`queue` must be a table")
+    plan = QueuePlan()
+    plan.mode = raw.get("mode", plan.mode)
+    if plan.mode not in QUEUE_MODES:
+        raise ConfigError('`queue.mode` must be "auto", "fixed" or "off"')
+    for key, (least, most) in QUEUE_BOUNDS.items():
+        value = raw.get(key, getattr(plan, key))
+        if isinstance(value, bool) or not isinstance(value, int) or not least <= value <= most:
+            raise ConfigError(f"`queue.{key}` must be a whole number from {least} to {most}")
+        setattr(plan, key, value)
+    plan.tell_place = raw.get("tell_place", True)
+    if not isinstance(plan.tell_place, bool):
+        raise ConfigError("`queue.tell_place` must be true or false")
+    plan.extra = {k: v for k, v in raw.items() if k not in {"mode", *QUEUE_BOUNDS, "tell_place"}}
+    return plan
+
+
 def parse_feeds(raw: object) -> FeedsPlan:
     if raw is None:
         return FeedsPlan()
@@ -1144,6 +1201,8 @@ class Config:
     networks: dict[str, str] = field(default_factory=dict)
     # How fast the consoles may take their games: as fast as they can by default.
     limits: LimitsPlan = field(default_factory=LimitsPlan)
+    # When some of them wait their turn: by itself, once the line is full.
+    queue: QueuePlan = field(default_factory=QueuePlan)
     # Files hashed at once, from the folders (0: the machine decides, see `hashing.workers`). Hashing is the SHA-256
     # of OpenSSL, which already uses the processor's own instructions; more files at once use more cores.
     hash_threads: int = 0
@@ -1209,6 +1268,8 @@ class Config:
             data["networks"] = [{"name": n, "ranges": [r for r, of in self.networks.items() if of == n]} for n in names]
         if self.limits != LimitsPlan():
             data["limits"] = self.limits.table()
+        if queue := self.queue.table():
+            data["queue"] = queue
         if self.hash_threads:
             data["hash_threads"] = self.hash_threads
         if self.compress_threads:
@@ -1606,6 +1667,7 @@ def _parse(data: dict[str, Any]) -> Config:
         "line_mbps",
         "networks",
         "limits",
+        "queue",
         "hash_threads",
         "compress_threads",
         "homebrew",
@@ -1874,6 +1936,7 @@ def _parse(data: dict[str, Any]) -> Config:
         line_mbps=line,
         networks=parse_named_networks(data.get("networks")),
         limits=parse_limits(data.get("limits")),
+        queue=parse_queue(data.get("queue")),
         homebrew=homebrew,
         homebrew_sources=homebrew_sources,
         github_token_env=token_env.strip() if isinstance(token_env, str) else None,

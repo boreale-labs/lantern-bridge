@@ -967,6 +967,9 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   *Impostazioni › Limiti* la limita per tutte, in certe ore, per un luogo, un
   account o una console, e per ciò che si legge dagli shop
   ([dettagli](network.md#sharing-the-speed), in inglese).
+- Quando molte console riempiono la linea, quelle la cui app sa aspettare vanno
+  a turno invece di procedere tutte lentamente: alcune scaricano bene, le altre
+  conoscono il loro posto ([dettagli](queue.md), in inglese).
 - `lantern-bridge status` stampa dall'interno del container l'avanzamento del
   calcolo degli hash e lo stato delle sorgenti: `docker exec bridge lantern-bridge status`.
 - *Diagnostica* (amministratore) produce un testo da incollare in una richiesta

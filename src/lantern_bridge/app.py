@@ -70,6 +70,7 @@ from lantern_bridge.game_requests import FILE as REQUESTS_FILE
 from lantern_bridge.history import machine_of
 from lantern_bridge.hook_events import Item
 from lantern_bridge.keeping import behind
+from lantern_bridge.line import HOW, Line
 from lantern_bridge.logs import LogRing, install
 from lantern_bridge.mail import Mail, returns
 from lantern_bridge.maintenance import Keeper
@@ -151,6 +152,7 @@ def make_app(
     cache.meter = network.read
     pacer = Pacer()  # shared: the files on their way go on, at the speed of the new settings
     pacer.usual = lambda key: known.rate if (known := network.usual(key)) is not None else None
+    line = Line(state_dir, network, pacer)  # shared: nobody loses their place
     guard = Guard()  # shared: a certificate trusted until the bridge stops stays so through a settings reload
     connections = Connections()  # shared: one that is down is not news again after a settings reload
     mirrors = Mirrors(state_dir)  # shared: what each holds is not asked again
@@ -188,6 +190,7 @@ def make_app(
         cache,
         network,
         pacer,
+        line,
         neighbours,
         shares,
         lookout,
@@ -393,9 +396,11 @@ class _Server(LanternApp):
             sha256 = self.runtime.projection.hash_of(args[0]) or ""
             if self.mirrors is None or not self.mirrors.is_on(account.device) or not self.mirrors.gives(sha256):
                 raise not_found("This file is not here to be copied.")
+            HOW.set("copy")  # it does not wait: the copy is what makes the line shorter
             return super().h_file(request, account, args)
         if request.header(VIA) and self.runtime.projection.passes_on(args[0]):
             raise not_found("This file comes from another server: ask that one.")
+        HOW.set("linked" if request.header(VIA) else "")
         return super().h_file(request, account, args)
 
     def h_grant(self, request: ServerRequest, account: Account, args: Sequence[str]) -> ServerResponse:
@@ -440,6 +445,7 @@ def _build(
         GameCache,
         Network,
         Pacer,
+        Line,
         Links,
         Shares,
         twins.Lookout,
@@ -457,10 +463,10 @@ def _build(
 ) -> FastAPI:
     """One Lantern server for `config`: what a reload makes again. What outlives it is `shared`: the operators'
     and the accounts' sessions, the recent log, the compression jobs, the webhooks, the notices with their
-    devices, the e-mail, the kept games, the measurements of the network, the turns of the consoles, the other
-    Lantern servers, what the API counted, the maintenance, how each connection goes, the mirrors, the copies left
-    here and elsewhere with the bridges started from them, the addresses of the files, what was seen of
-    the shops' certificates, and of another bridge of the same identity."""
+    devices, the e-mail, the kept games, the measurements of the network, the turns of the consoles, the waiting
+    line, the other Lantern servers, what the API counted, the maintenance, how each connection goes, the mirrors,
+    the copies left here and elsewhere with the bridges started from them, the addresses of the files, what was seen
+    of the shops' certificates, and of another bridge of the same identity."""
     (
         store,
         people,
@@ -474,6 +480,7 @@ def _build(
         cache,
         network,
         pacer,
+        line,
         neighbours,
         shares,
         lookout,
@@ -542,6 +549,7 @@ def _build(
     app.state.cache = runtime.cache = cache
     app.state.network = runtime.network = accounts.network = network
     app.state.pacer = runtime.pacer = pacer
+    app.state.line = runtime.line = accounts.line = line
     app.state.maintenance = runtime.maintenance = keeper
     app.state.webhooks = webhooks
     webhooks.attach(runtime)
@@ -587,6 +595,7 @@ def _build(
         about=server_about(config.about, config_path),
         pair_page=_no_page,  # the bridge's own, below: it signs the operator in and approves
         pace=pacer.told,
+        queue=line if config.queue.mode != "off" else None,
         maintenance=keeper.door,
         grant_seed=seed,
         sources=mirrors.sources if seed is not None else None,
@@ -615,7 +624,7 @@ def _build(
         runtime.announcer = Announcer(lantern, config.announce_port)
     if lantern.desk is not None:
         _tell_of_pairings(lantern.desk, webhooks)
-    sender = Sender(cache, network=network, pacer=pacer, source_of=runtime.source_of)
+    sender = Sender(cache, network=network, pacer=pacer, source_of=runtime.source_of, line=line)
     include_files(app, lantern, sender, listed=lambda: runtime.listed)
     include_mirror(app, mirroring, sender)
     include(app, lantern)
@@ -811,6 +820,8 @@ def _build(
     cache.configure(config.cache)
     network.line, network.names = config.line_mbps * 125_000, Names(config.networks)
     pacer.configure(config.limits)
+    line.frozen, line.came = lambda: keeper.active, lantern.turn_came
+    line.configure(config.queue)
     lookout.config = config
     runtime.projection.slowed = pacer.shops.slowed
     if runtime.notifier is not None:

@@ -36,6 +36,7 @@ from lantern_bridge.config import ConfigError, load
 from lantern_bridge.feeds.store import FILE as FEEDS_FILE
 from lantern_bridge.feeds.store import FeedStore
 from lantern_bridge.game_requests import GameRequests
+from lantern_bridge.line import Line, Store
 from lantern_bridge.mail import Mail
 from lantern_bridge.mail.store import FILE as MAIL_FILE
 from lantern_bridge.messages import BridgeMessages, open_messages
@@ -92,6 +93,7 @@ class BridgeAccounts(SqliteAccounts):
         self.notices, self.push = notices, push  # what they chose to be told of, and on which devices; likewise
         self.webhooks: Webhooks | None = None  # told of the accounts and devices, whoever changes them
         self.network: Network | None = None  # what it measured of a device goes with it
+        self.line: Line | Store | None = None  # likewise its place; a terminal only has the file
         self.mail: Mail | None = None  # keeps their addresses, and tells them they are deleted
         self.sights: Sights | None = None  # what each of them sees of the library, beside its age limit
         self.paired: Callable[[Device], None] | None = None  # told of each new device, by the notices
@@ -123,6 +125,10 @@ class BridgeAccounts(SqliteAccounts):
         for device_id in paired:
             if self.network is not None:
                 self.network.forget(device_id)
+            if self.line is not None:
+                self.line.forget_device(device_id)
+        if self.line is not None:
+            self.line.forget_account(name)
         if self.mail is not None and user is not None:
             self.mail.farewell(user)
         self.people.remove(name)
@@ -242,6 +248,8 @@ class BridgeAccounts(SqliteAccounts):
         done = super().revoke(device_id)
         if done and self.network is not None:
             self.network.forget(device_id)
+        if done and self.line is not None:
+            self.line.forget_device(device_id)
         if done and known is not None:
             self._tell("device.revoked", known.user, known.device)
         return done

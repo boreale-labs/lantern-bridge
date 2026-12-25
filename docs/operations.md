@@ -908,6 +908,9 @@ and its first pairing. Then:
   whatever the number of connections each opens. *Settings › Limits* caps it for
   all of them, at some hours, for a place, an account or a console, and for what
   is read at the shops ([more](network.md#sharing-the-speed)).
+- When many consoles fill the line, those whose app can wait take turns instead
+  of all going slowly: some download well, the others are told their place
+  ([more](queue.md)).
 - `lantern-bridge status` prints the hashing progress and the state of the
   sources from inside the container: `docker exec bridge lantern-bridge status`.
 - *Diagnostic* (administrator) produces a text to paste into a support

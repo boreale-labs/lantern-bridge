@@ -55,6 +55,7 @@ from lantern_bridge.homebrew_sources import HomebrewSources
 from lantern_bridge.identify import identify, name_parts
 from lantern_bridge.index_check import EVERY, open_sound, problems
 from lantern_bridge.library import Projection
+from lantern_bridge.line import Line
 from lantern_bridge.mail import Mail
 from lantern_bridge.messages import BridgeMessages
 from lantern_bridge.mirroring import Mirroring, Role
@@ -341,6 +342,7 @@ class Runtime:
         self.keeper = keeping.Keeper(self, state_dir)  # which of them are read before anybody asks
         self.network: Network | None = None  # where the time of the downloads goes; likewise
         self.pacer: Pacer | None = None  # how fast each console may take its games; likewise
+        self.line: Line | None = None  # who has its turn, and who waits; likewise
         self.compressor: Compressor | None = None  # set by the application: it outlives a reload
         self.webhooks: Webhooks | None = None  # likewise
         self.mail: Mail | None = None  # likewise
@@ -1261,6 +1263,8 @@ class Runtime:
             self.mirroring.configure(self.roles(), run=True)
         if self.network is not None:
             self.network.start()
+        if self.line is not None:
+            self.line.start()
         if self.maintenance is not None:
             self.maintenance.start()
         if self.announcer is not None:
