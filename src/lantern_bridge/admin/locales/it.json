@@ -4414,6 +4414,8 @@
  "Linked. It did not come to read yet.": "Collegato. Non è ancora venuto a leggere.",
  "Nobody used the invitation yet.": "Nessuno ha ancora usato l'invito.",
  "No game received": "Nessun gioco ricevuto",
+ "Change what it sees": "Cambia che cosa vede",
+ "list read {when}": "elenco letto: {when}",
  "came {when}": "venuto {when}",
  "linked": "collegato",
  "does not answer": "non risponde",

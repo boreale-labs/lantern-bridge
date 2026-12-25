@@ -4414,6 +4414,8 @@
  "Linked. It did not come to read yet.": "Gekoppeld. Hij heeft nog niet gelezen.",
  "Nobody used the invitation yet.": "Nog niemand heeft de uitnodiging gebruikt.",
  "No game received": "Geen game ontvangen",
+ "Change what it sees": "Wijzigen wat hij ziet",
+ "list read {when}": "lijst gelezen: {when}",
  "came {when}": "kwam {when}",
  "linked": "gekoppeld",
  "does not answer": "antwoordt niet",

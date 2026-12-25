@@ -4414,6 +4414,8 @@
  "Linked. It did not come to read yet.": "연결됨. 아직 읽으러 오지 않았습니다.",
  "Nobody used the invitation yet.": "아직 아무도 초대를 사용하지 않았습니다.",
  "No game received": "받은 게임 없음",
+ "Change what it sees": "보여 줄 것 변경",
+ "list read {when}": "목록 읽음: {when}",
  "came {when}": "{when} 다녀감",
  "linked": "연결됨",
  "does not answer": "응답 없음",

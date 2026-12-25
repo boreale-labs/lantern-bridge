@@ -4489,6 +4489,8 @@
  "Linked. It did not come to read yet.": "Связан. Ещё не приходил читать.",
  "Nobody used the invitation yet.": "Приглашением ещё никто не воспользовался.",
  "No game received": "Игр не получено",
+ "Change what it sees": "Изменить, что он видит",
+ "list read {when}": "список прочитан: {when}",
  "came {when}": "приходил {when}",
  "linked": "связан",
  "does not answer": "не отвечает",

@@ -171,7 +171,7 @@ def link(app, linked) -> None:  # type: ignore[no-untyped-def]
     while runtime.cycle(batch=50):
         pass
     chosen = frozenset(f"0100ABCD{number:04X}0000" for number in (1, 4, 5, 9))
-    for name, account, source, friend in (("Holiday home", "holiday-home", "holiday", False), ("Lou", "lou", "", True)):
+    for name, account, source, friend in (("Holiday home", "holiday-home", "holiday", False), ("Noor", "noor", "", True)):
         share = Share(account, name, "everything" if source else "games", titles=chosen, source=source, friend=friend)
         runtime.shares.keep(share)
         accounts.create_user(account, ["library"])

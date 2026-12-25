@@ -4414,6 +4414,8 @@
  "Linked. It did not come to read yet.": "Relié. Il n'est pas encore venu lire.",
  "Nobody used the invitation yet.": "Personne n'a encore utilisé l'invitation.",
  "No game received": "Aucun jeu reçu",
+ "Change what it sees": "Changer ce qu'il voit",
+ "list read {when}": "liste lue {when}",
  "came {when}": "venu {when}",
  "linked": "relié",
  "does not answer": "ne répond pas",

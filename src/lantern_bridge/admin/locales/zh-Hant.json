@@ -4414,6 +4414,8 @@
  "Linked. It did not come to read yet.": "已連線。它還沒有來讀取。",
  "Nobody used the invitation yet.": "還沒有人使用邀請。",
  "No game received": "未收到遊戲",
+ "Change what it sees": "變更它能看到的內容",
+ "list read {when}": "清單讀取於 {when}",
  "came {when}": "來訪：{when}",
  "linked": "已連線",
  "does not answer": "沒有回應",

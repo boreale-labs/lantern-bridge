@@ -14,7 +14,7 @@
   {{ row(_("Games"), _("{count} of {total}", count=one.given | number, total=ours | number)) }}
   {{ row(_("Age limit"), _("up to age {age}", age=user.rating_cap.age) if user and user.rating_cap and user.rating_cap.age is not none else _("no limit")) }}
   {{ row(_("Let in as"), one.devices | map(attribute="device") | join(", ") if one.devices else _("nobody yet")) }}
-</dl><p><a class="button ghost full" href="#what">{{ _("Change") }}</a></p>
+</dl><p><a class="button ghost full" href="#what">{{ _("Change what it sees") }}</a></p>
 {% else %}<p class="muted">{{ _("Nothing: it does not see your library.") }}</p><p><a class="button ghost full" href="/admin/bridges/new?from={{ source.id }}">{{ _("Share in return") }}</a></p>{% endif %}
 </section>
 <section class="card" aria-labelledby="received"><h2 id="received">{{ _("What you receive") }}</h2>
@@ -22,7 +22,7 @@
   {{ row(_("Games"), one.received | number) }}
   {{ row(_("That you do not have"), one.alone | number) }}
   {{ row(_("Who sees them"), _("everybody here") if not source.friend or readers.everyone else _n("{count} account of {total}", "{count} accounts of {total}", seen_by, total=others | number) if seen_by else _("nobody yet")) }}
-</dl><p><a class="button ghost full" href="#who">{{ _("Choose who sees them") if source.friend else _("Change") }}</a></p>
+</dl>{% if source.friend %}<p><a class="button ghost full" href="#who">{{ _("Choose who sees them") }}</a></p>{% endif %}
 {% else %}<p class="muted">{{ _("Nothing: its games are not here.") }}</p><p><a class="button ghost full" href="/admin/bridges/new?to={{ share.account }}">{{ _("Receive in return") }}</a></p>{% endif %}
 </section>
 </div>
