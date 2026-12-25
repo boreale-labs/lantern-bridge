@@ -170,6 +170,8 @@ class Traffic:
     identify: Callable[[str], Paired | None] | None = None
     #: Told of each request a paired device made, once it is over (the account's own activity).
     ended: Callable[[Transfer], object] | None = None
+    #: Whether the bridge is in maintenance: its 503 are then no errors. Set by the application.
+    waits: Callable[[], bool] = lambda: False
     #: Bumped when a transfer starts or ends, so the pages' live blocks look again at once.
     pulse: Pulse | None = None
     #: The files on their way or just gone, by who asked and address, the latest last (memory only).
@@ -318,7 +320,7 @@ class Traffic:
             self._minute()[0] += 1
             self.totals.requests += 1
             self.totals.sent += transfer.sent
-            if transfer.status >= 500:
+            if transfer.status >= 500 and not (transfer.status == 503 and self.waits()):
                 self.totals.errors += 1
             if transfer.status in (401, 403):
                 self.totals.refused += 1

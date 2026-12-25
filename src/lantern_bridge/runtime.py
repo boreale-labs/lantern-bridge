@@ -77,6 +77,7 @@ from lantern_bridge.webhooks import Webhooks
 
 if TYPE_CHECKING:  # it reads the accounts, which know the runtime
     from lantern_bridge.group_mail import GroupMail
+    from lantern_bridge.maintenance import Keeper as Maintenances
 
 log = logging.getLogger("lantern_bridge.runtime")
 
@@ -266,6 +267,7 @@ class Runtime:
         self.compressor: Compressor | None = None  # set by the application: it outlives a reload
         self.webhooks: Webhooks | None = None  # likewise
         self.mail: Mail | None = None  # likewise
+        self.maintenance: Maintenances | None = None  # likewise
         self.notices: Notices | None = None  # likewise: what people chose to be told of
         self.group_mail: GroupMail | None = None  # likewise: the messages to many that go by e-mail too
         self.tokens: TokenStore | None = None  # those of the API, while the settings have it on; likewise
@@ -308,6 +310,10 @@ class Runtime:
         self._thread: threading.Thread | None = None
         self._remote_threads: list[threading.Thread] = []  # one per shop
         self._atlas_thread: threading.Thread | None = None
+
+    @property
+    def in_maintenance(self) -> bool:
+        return self.maintenance is not None and self.maintenance.active
 
     @property
     def asks(self) -> GameRequests | None:
@@ -1064,6 +1070,8 @@ class Runtime:
             self.cache.start()
         if self.network is not None:
             self.network.start()
+        if self.maintenance is not None:
+            self.maintenance.start()
         if self.announcer is not None:
             self.announcer.start()
         self._services_thread = threading.Thread(

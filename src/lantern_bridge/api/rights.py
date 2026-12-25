@@ -16,6 +16,7 @@ from collections.abc import Collection
 RIGHTS = (
     "status.read",
     "status.run",
+    "maintenance.write",
     "library.read",
     "library.write",
     "files.delete",
@@ -48,6 +49,7 @@ ROUTED = frozenset(
     {
         "status.read",
         "status.run",
+        "maintenance.write",
         "journal.read",
         "statistics.read",
         "library.read",

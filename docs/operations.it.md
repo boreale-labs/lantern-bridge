@@ -398,6 +398,29 @@ Il bridge controlla su GitHub una volta al giorno se esiste una versione più
 recente e lo segnala in *Home* (`update_check = false` disattiva il
 controllo). Non scarica nulla.
 
+### Mentre lavori sul server
+
+Per cambiare un disco o spostare i giochi, metti il bridge in manutenzione invece
+di fermarlo. Le console vengono avvisate, conservano la loro libreria, lasciano in
+attesa i download e poi riprendono da sole, poche alla volta:
+
+```sh
+docker exec bridge lantern-bridge maintenance on --for 2h --text "Di ritorno alle 23"
+docker exec bridge lantern-bridge maintenance on --at 21:00 --until 23:00
+docker exec bridge lantern-bridge maintenance status
+docker exec bridge lantern-bridge maintenance off
+```
+
+- Ciò che era in download continua per 15 minuti (`--grace`), poi attende.
+- La manutenzione finisce da sola all'ora che indichi, tranne con `--stay`. Senza
+  una fine, termina dopo 24 ore. Un riavvio non cambia nulla.
+- Le pagine, `/healthz` e l'API restano aperte, e una console il cui account ha il
+  permesso `admin` legge ancora la libreria.
+- Una sorgente che nel frattempo non risponde non crea incidenti e non invia avvisi
+  prima della fine. Un disco pieno o guasto viene comunque segnalato subito.
+- Se puoi, lascia acceso il bridge: una console che non trova nulla non può sapere
+  perché.
+
 ## 6. Accesso alle pagine di amministrazione
 
 Il primo avvio scrive nel log un **codice di configurazione** monouso (cerca

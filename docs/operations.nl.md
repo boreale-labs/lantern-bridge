@@ -398,6 +398,29 @@ De bridge controleert eens per dag op GitHub of er een nieuwere release is en
 meldt dat op *Start* (`update_check = false` zet dit uit). Hij downloadt
 niets.
 
+### Terwijl je aan de server werkt
+
+Zet de bridge in onderhoud in plaats van hem te stoppen als je een schijf vervangt
+of de games verplaatst. De consoles krijgen bericht, houden hun bibliotheek, laten
+hun downloads wachten en gaan daarna vanzelf verder, een paar tegelijk:
+
+```sh
+docker exec bridge lantern-bridge maintenance on --for 2h --text "Terug om 23.00 uur"
+docker exec bridge lantern-bridge maintenance on --at 21:00 --until 23:00
+docker exec bridge lantern-bridge maintenance status
+docker exec bridge lantern-bridge maintenance off
+```
+
+- Wat aan het downloaden was, gaat nog 15 minuten door (`--grace`) en wacht daarna.
+- Het onderhoud stopt vanzelf op het einde dat je opgeeft, behalve met `--stay`.
+  Zonder einde stopt het na 24 uur. Een herstart verandert daar niets aan.
+- De pagina's, `/healthz` en de API blijven open, en een console waarvan het account
+  het recht `admin` heeft, leest de bibliotheek nog steeds.
+- Een bron die intussen niet antwoordt, geeft geen storing en stuurt vóór het einde
+  geen melding. Een volle of defecte schijf wordt nog steeds meteen gemeld.
+- Laat de bridge draaien als dat kan: een console die helemaal niets vindt, kan niet
+  weten waarom.
+
 ## 6. Toegang tot de beheerpagina's
 
 Bij de eerste start wordt een eenmalige **installatiecode** naar het log
