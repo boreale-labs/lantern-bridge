@@ -418,6 +418,7 @@ def test_the_detail_of_a_line_is_only_given_where_it_was_looked_at(tmp_path: Pat
     kinds = {kind for _, _, some in words.FAMILIES for kind in some}
     unsaid = {
         "source_down",
+        "connection_down",
         "source_degraded",
         "index_rebuilt",
         "index_corrupt",

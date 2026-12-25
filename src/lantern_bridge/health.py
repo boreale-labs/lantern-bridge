@@ -15,7 +15,9 @@ import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from lantern_bridge import hook_health
 from lantern_bridge.config import ShopSource
+from lantern_bridge.connections import NTFY, SIGNIN
 from lantern_bridge.game_cache import WRONG
 from lantern_bridge.mail.ways import WHY as MAIL_WHY
 from lantern_bridge.mirrors import WHY as MIRROR_WHY
@@ -36,7 +38,7 @@ OLD_ATLAS = 21 * 86400.0
 @dataclass(frozen=True, slots=True)
 class Check:
     #: "source:<id>", "scan:<id>", "disk", "index", "atlas", "cache", "backup", "twin", "mirror:<device>", "homebrew",
-    #: "mqtt", "alerts", "mail", "store-<key>"
+    #: "mqtt", "alerts", "webhooks", "mail", "signin", "store-<key>"
     name: str
     status: str
     detail: str = ""  # for the pages: it may quote a path, or what a shop answered
@@ -115,10 +117,6 @@ def run(runtime: Runtime, now: float | None = None) -> list[Check]:
     return checks + _links(runtime)
 
 
-#: Why the alerts need a look when it is only a webhook the bridge turned off: the home page then says which.
-HOOK_OFF = "a webhook was turned off"
-
-
 def _links(runtime: Runtime) -> list[Check]:
     """What the bridge does beside serving the games: a trouble here is worth a look and never fails the whole."""
     checks: list[Check] = []
@@ -137,16 +135,21 @@ def _links(runtime: Runtime) -> list[Check]:
     if runtime.publisher is not None and runtime.publisher.connected is not None:  # None: no answer yet
         up = runtime.publisher.connected
         checks.append(Check("mqtt", OK if up else WARN, "" if up else "the broker does not answer"))
-    hooks = runtime.webhooks.store.destinations() if runtime.webhooks is not None else []
-    stopped = any(hook.off_because is not None for hook in hooks)  # the bridge turned it off: it kept failing
-    notifier = runtime.notifier
-    if notifier is not None or stopped or any(hook.enabled for hook in hooks):
-        why = (notifier.error if notifier is not None else None) or (HOOK_OFF if stopped else None)
+    if runtime.notifier is not None:
+        why = runtime.connections.error(NTFY)
         checks.append(Check("alerts", WARN if why else OK, why or ""))
+    if runtime.webhooks is not None:
+        store = runtime.webhooks.store
+        hooks = [hook_health.look(store, one) for one in store.destinations()]
+        wrong = [how for how in hooks if how.trouble]  # its page and the home page say which, and why
+        if wrong or any(how.state != hook_health.PAUSED for how in hooks):
+            checks.append(Check("webhooks", WARN if wrong else OK, str(len(wrong)) if wrong else ""))
     if runtime.mail is not None and runtime.config.mail.enabled:
         mail = runtime.mail
         why = MAIL_WHY[mail.trouble] if mail.trouble else "" if mail.store.usable else "mail.sqlite3 cannot be used"
         checks.append(Check("mail", WARN if why else OK, why))
+    if (link := runtime.connections.of(SIGNIN)) is not None and (link.at is not None or link.error):  # asked already
+        checks.append(Check("signin", WARN if link.error else OK, link.error or ""))
     checks += [Check(f"store-{key}", WARN, file) for key, file in runtime.unusable.items()]
     return checks
 

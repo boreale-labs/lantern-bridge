@@ -4,7 +4,7 @@
 <p class="lede">{{ _("After the password, a six-digit code from an app or a password manager. Consoles do not sign in this way: nothing changes for them, nor for the API tokens.") }}</p>
 {{ ui.open() }}
   {{ ui.choice("second_for", file.two_factor.required, (("nobody", _(second_said.nobody)), ("operators", _(second_said.operators)), ("everyone", _(second_said.everyone)))) }}
-  {{ ui.number("second_days", file.two_factor.days) }}
+  <div class="depends">{{ ui.number("second_days", file.two_factor.days) }}</div>
   {% if starts %}<p class="note plain">{{ _h("Compulsory from {day}.", day=starts.isoformat() | date) }}</p>{% endif %}
 {{ ui.close() }}
 {% if missing %}<p class="muted">{{ _("Operators without it: {names}", names=missing | join(", ")) }}</p>{% endif %}

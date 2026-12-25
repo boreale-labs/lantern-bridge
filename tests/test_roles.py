@@ -180,7 +180,7 @@ def test_the_tabs_of_an_entry_are_those_the_role_may_open(tmp_path: Path) -> Non
     team = _team(tmp_path)
     page = team["admin"].get("/admin/config").text
     assert 'href="/admin/sessions"' in page and "/admin/operators" not in page
-    assert "/admin/sessions" in team["admin"].get("/admin/config/general").text.split('class="subnav"', 1)[1]
+    assert "/admin/sessions" in team["admin"].get("/admin/config/access").text.split('class="tabs"', 1)[1]
     assert "/admin/operators" in team["owner"].get("/admin/config").text
     assert '<nav class="tabs"' in team["admin"].get("/admin/homebrew").text
     assert '<nav class="tabs"' not in team["observer"].get("/admin/library").text  # a single page has no tabs

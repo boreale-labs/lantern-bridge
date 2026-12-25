@@ -1,0 +1,4 @@
+{% extends "settings_base.html" %}
+{% block pane %}
+<div data-live="/admin/connections?fragment=list" data-every="10">{% include "_connections.html" %}</div>
+{% endblock %}
