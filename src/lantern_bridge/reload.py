@@ -115,6 +115,7 @@ class Reloadable:
                 self.current.state.runtime.links.close()  # nobody waits for a server to let the bridge in any more
                 await loop.run_in_executor(None, self.current.state.cache.close)
                 await loop.run_in_executor(None, self.current.state.line.close)
+                await loop.run_in_executor(None, self.current.state.runtime.shares.close)
                 await loop.run_in_executor(None, self.current.state.network.close)
                 await loop.run_in_executor(None, self.current.state.webhooks.close)  # last: it hears of all the rest
                 await loop.run_in_executor(None, self.current.state.mail.close)

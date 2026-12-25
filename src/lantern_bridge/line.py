@@ -10,7 +10,8 @@ would bring everybody under a least speed (`[queue]`). Then:
   somebody waits and it has much left, it goes behind and goes on later from the same byte. An answer that began is
   never cut.
 - **Who is next**: one account after the other, whatever the number of their consoles. A fast pass goes first, for a
-  part of the turns only. Linked bridges, and the accounts the operator chose, go after everybody.
+  part of the turns only. The accounts the operator chose go after everybody, and so do the linked bridges, which take
+  no room of a console: what they are sent leaves after what the consoles take (`pacing`).
 - **How many at once**: as many as the least speed allows, a console slower than that by itself counting for what it
   takes. When the line is not full after all, one more is let in.
 - **Small files** go beside the line, in a small part of it, and so do the copies the mirrors take.
@@ -449,6 +450,7 @@ class Line:
         said = self._network.line * NET if self._network.line else math.inf
         said = min(said, self._pacer.most())
         self._known = said < math.inf
+        self._pacer.line = said if self._known else 0.0
         self.capacity = said if self._known else self._best
 
     @property
@@ -458,13 +460,20 @@ class Line:
         return min(least, self.capacity / LEAST_AT_ONCE) if self.capacity else least
 
     def _cost(self, seat: Seat) -> float:
-        """What a console takes of the line: the least speed, or its own when it is slower than that."""
+        """What a console takes of the line: the least speed, or its own when it is slower than that. A linked bridge
+        only has what the consoles leave."""
+        if seat.linked:
+            return 0.0
         usual = self.usual(seat.machine)
         limit = self._pacer.limits.console or math.inf
         return min(self.least, limit, usual if usual else math.inf)
 
+    def _having(self) -> list[Seat]:
+        """The consoles that have their turn; the linked bridges take no room of theirs."""
+        return [seat for seat in self._seats.values() if seat.turn and not seat.linked]
+
     def _fits(self, cost: float) -> bool:
-        having = [seat for seat in self._seats.values() if seat.turn]
+        having = self._having()
         if self.plan.mode == "fixed":
             return len(having) < self.plan.consoles
         if not having or not self.capacity:
@@ -476,7 +485,7 @@ class Line:
         parts = []
         for seat in self._seats.values():
             rate, usual = self._pacer.rate_of(seat.machine), self.usual(seat.machine)
-            if seat.going and rate and usual:
+            if seat.going and not seat.linked and rate and usual:
                 parts.append(rate / usual)
         return len(parts) >= LEAST_AT_ONCE and sum(part < 0.8 for part in parts) * 2 >= len(parts)
 
@@ -729,7 +738,7 @@ class Line:
 
     def _waits(self, order: Iterable[Seat], now: float) -> Iterator[float | None]:
         """In how many seconds each one's turn comes, when they all go as they are expected to."""
-        having = [seat for seat in self._seats.values() if seat.turn]
+        having = self._having()
         if self.plan.mode == "fixed":
             at_once = self.plan.consoles
         elif self.capacity and having and (cost := sum(seat.cost for seat in having)):
@@ -903,9 +912,9 @@ class Line:
 
     def _judge(self, now: float) -> None:
         """Opens the line, lets one more in, or closes it."""
-        having = [seat for seat in self._seats.values() if seat.turn]
-        waiting = len(self._seats) - len(having)
-        full = bool(self.capacity) and self.rate >= FULL * self.capacity
+        having = self._having()
+        waiting = sum(not seat.turn for seat in self._seats.values())
+        full = bool(self.capacity) and self.rate - self._pacer.behind_rate() >= FULL * self.capacity
         if self._opened is None:
             able = sum(seat.can_wait for seat in having) * 2 >= len(having) > 0
             crowded = full and able and not self._fits(self.least) and (self._known or self._strained())

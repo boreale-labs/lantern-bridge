@@ -4,6 +4,7 @@ Back to the [README](../README.md). Two bridges can each have the games of the o
 
 - [Link two bridges](#link-two-bridges)
 - [What a bridge sees of yours](#what-a-bridge-sees-of-yours)
+- [How much it may take](#how-much-it-may-take)
 - [Yours, or somebody else's](#yours-or-somebody-elses)
 - [Who sees what is received](#who-sees-what-is-received)
 - [What never goes out](#what-never-goes-out)
@@ -37,6 +38,23 @@ An **age limit** applies on top, with the choice to hide the games whose age rat
 The other bridge sees a change at its next look. What leaves the choice leaves its library, and its consoles can no longer download it; what they already have stays on them.
 
 To share a game is to give a copy of it. Share only what you may give.
+
+## How much it may take
+
+**Your consoles always go first.** This needs no setting.
+
+- **Speed**: while your consoles download, a linked bridge has what they leave of your connection, and at least 5 % of it, so that its downloads go on. It has all of it once they are done. Say what your connection can send (*Settings › Speed and disk*): the bridge then knows what is left. When it does not, it starts low and goes up until your consoles feel it.
+- **Waiting line**: a linked bridge takes no turn and makes nobody wait. It cannot get a fast pass.
+
+**A volume for each month** can be set on its page, under *How much it may take*, in GiB. Empty, the default, means no limit. The page says what it took this month and the month before, also without a limit.
+
+Once the volume is reached:
+
+- its downloads stop, in the middle of a game if need be. They go on from the same place on the 1st of the next month, by the clock of your server, or as soon as you raise the limit;
+- it still sees your games;
+- its own page says when it may download again. It still gives the games it kept.
+
+What a [mirror](mirrors.md) copies for you is not counted, and is never stopped by the limit.
 
 ## Yours, or somebody else's
 
@@ -84,4 +102,4 @@ The other bridge can do the same on its side, or take back your access: its game
 
 ## Files
 
-What you share and who sees what is in `shares.json`, in the state directory. The [complete copy](operations.md#complete-copy-with-the-accounts-and-the-pairings) holds it, with the accounts it is about; the zip holds neither. When this file cannot be read, or was written by a newer version, the bridge leaves it as it is and closes what it governs: linked bridges see nothing, and the games of others are shown to nobody. The logs and the pages say so.
+What you share, what each bridge took in the last two months, and who sees what is in `shares.json`, in the state directory. The [complete copy](operations.md#complete-copy-with-the-accounts-and-the-pairings) holds it, with the accounts it is about; the zip holds neither. When this file cannot be read, or was written by a newer version, the bridge leaves it as it is and closes what it governs: linked bridges see nothing, and the games of others are shown to nobody. The logs and the pages say so.

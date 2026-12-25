@@ -30,8 +30,20 @@ from lantern_bridge.actions import Refused
 from lantern_bridge.admin import neighbour, presets
 from lantern_bridge.catalog import named
 from lantern_bridge.config import Config, ConfigError, LanternSource
-from lantern_bridge.shares import EVERYTHING, GAMES, MOST, MOST_TITLES, NOTHING, SOURCES, Readers, Share
+from lantern_bridge.shares import (
+    EVERYTHING,
+    GAMES,
+    MOST,
+    MOST_GIB,
+    MOST_TITLES,
+    NOTHING,
+    SOURCES,
+    Readers,
+    Share,
+    Volume,
+)
 from lantern_bridge.sight import Limit, Sight
+from lantern_bridge.sources.lantern import LanternShop
 
 if TYPE_CHECKING:
     from lantern.server.accounts import Device, User
@@ -44,16 +56,20 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("lantern_bridge.admin")
 
+NONE_YET = Volume()
+
 NO_LINK = "This bridge is not linked any more."
 NO_NAME = "Give this bridge a name, so that you know it here."
 NOT_WRITTEN = "This could not be saved: the disk of the server does not take it."
 TOO_MANY = "This bridge gives its games to 8 others already: cut one of the links first."
 TOO_MANY_GAMES = "5000 games are chosen already: share the sources they are in instead."
+NOT_A_LIMIT = "The volume of a month is a whole number of GiB, up to 1000000; leave it empty for no limit."
 LOCKED = "What this page knows cannot be read: it is left as it is, and nothing moves. The logs say why."
 
 DONE = {
     "bridge_given": "Ready. Choose what this bridge gives, then send the invitation.",
     "bridge_choice": "Saved: the other bridge sees it at its next look.",
+    "bridge_volume": "Saved: it counts from now on.",
     "bridge_readers": "Saved.",
     "bridge_whose": "Saved.",
     "bridge_tied": "Saved: both directions are on this page.",
@@ -81,6 +97,9 @@ class Linked:
     given: int = 0  # the games it sees here
     received: int = 0  # the games it has
     alone: int = 0  # of these, those nobody else has
+    volume: Volume = NONE_YET  # what it took here
+    volume_until: float | None = None  # when it may go on, once it took all it may in a month
+    spent_until: float | None = None  # the same of this one, over there
 
     @property
     def path(self) -> str:
@@ -168,10 +187,13 @@ def linked(runtime: Runtime, accounts: BridgeAccounts) -> list[Linked]:
             one.seen = runtime.stats.sources.get(one.source.id)
             one.standing = neighbour.standing(runtime, one.source)
             one.silent = one.source.friend and kept.silent(one.source.id)
+            if isinstance(shop := runtime.shops.get(one.source.id), LanternShop):
+                one.spent_until = shop.spent_until
         if one.share is not None:
             one.devices = accounts.devices(one.share.account)
             times = [at.timestamp() for d in one.devices if d.last_used and (at := parse_time(d.last_used))]
             one.heard = max(times, default=None)
+            one.volume, one.volume_until = kept.volume(one.share.account), kept.spent(one.share.account)
     return sorted(found, key=lambda x: (x.friend, finding.plain(x.name), x.path))
 
 
@@ -338,6 +360,8 @@ def routes(
             readers=readers,
             others=sum(1 for name in users if name not in given),
             seen_by=sum(1 for name in readers.accounts if name in users),
+            most_gib=MOST_GIB,
+            line_known=bool(runtime.pacer.line) if runtime.pacer is not None else True,
             last=runtime.shares.last_heard(source.id) if source is not None else 0,
             now=time.time(),
             games=games(runtime, share, asked.get("game", "")[:100], asked.get("games", "")) if share else None,
@@ -456,6 +480,21 @@ def routes(
         }[after.what]
         admin.runtime.history.event("bridge_shared", after.account, text[:200], actor=session.name)
 
+    def measure(link: Linked, fields: dict[str, str], session: Session) -> None:
+        """How much a bridge may take in a month."""
+        runtime, share, asked = admin.runtime, link.share, fields.get("gib", "").strip()
+        if share is None:
+            raise Refused("gone", NO_LINK)
+        if asked and not (asked.isascii() and asked.isdigit() and len(asked) < 9 and int(asked) <= MOST_GIB):
+            raise Refused("gib", NOT_A_LIMIT)
+        gib = int(asked or 0)
+        if gib == share.monthly_gib:
+            return
+        runtime.shares.keep(dataclasses.replace(share, monthly_gib=gib))
+        admin.lantern.view_changed([share.account])  # it looks again, and goes on when it may
+        text = f"{gib} GiB a month" if gib else "no limit"
+        runtime.history.event("bridge_volume", share.account, text, actor=session.name)
+
     def pick(link: Linked, fields: dict[str, str], session: Session) -> None:
         """Adds a game to those chosen one by one, or takes one out."""
         share, title = link.share, fields.get("title", "")
@@ -513,6 +552,7 @@ def routes(
     deeds: dict[str, tuple[str, Callable[[Linked, dict[str, str], Session], None], str, str]] = {
         "choice": ("to", choose, "bridge_choice", "#games"),
         "games": ("to", pick, "bridge_choice", "#games"),
+        "volume": ("to", measure, "bridge_volume", "#volume"),
         "invite": ("to", again, "bridge_invited", ""),
         "tie": ("to", bind, "bridge_tied", ""),
         "readers": ("from", show, "bridge_readers", "#persons"),

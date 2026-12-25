@@ -4826,5 +4826,21 @@
  "This console is not in the line any more.": "Этой консоли больше нет в очереди.",
  "Its turn came, or it cannot go before the others.": "Её очередь подошла, или она не может идти перед остальными.",
  "The file of the waiting line cannot be written.": "Не удаётся записать файл очереди.",
- "No pass was used: its turn came, or none is left.": "Проход не потрачен: её очередь подошла, или их не осталось."
+ "No pass was used: its turn came, or none is left.": "Проход не потрачен: её очередь подошла, или их не осталось.",
+ "How much it may take": "Сколько он может скачать",
+ "Your consoles always go first: while they download, this bridge has what they leave of the connection.": "Ваши консоли всегда первые: пока они скачивают, этому шлюзу достаётся то, что они оставляют от канала.",
+ "Sent this month": "Отправлено в этом месяце",
+ "of {total} this month": "из {total} в этом месяце",
+ "this month": "в этом месяце",
+ "Volume of the month": "Объём за месяц",
+ "Last month: {size}": "В прошлом месяце: {size}",
+ "At most each month, in GiB": "Не больше в месяц, ГиБ",
+ "Once it is reached, its downloads stop, and go on from the same place on the 1st of the next month. It still sees your games.": "Когда этот объём исчерпан, его загрузки останавливаются и продолжаются с того же места 1-го числа следующего месяца. Ваши игры он по-прежнему видит.",
+ "{name} took all it may this month. Its downloads go on: {when}.": "{name}: в этом месяце скачано всё, что разрешено. Загрузки продолжатся: {when}.",
+ "Change the limit": "Изменить ограничение",
+ "{name} gave you all it gives in a month. Next downloads from it: {when}. The games kept here are still given.": "{name}: вам отдано всё, что даётся за месяц. Следующие загрузки оттуда: {when}. Игры, хранящиеся здесь, по-прежнему доступны.",
+ "volume of the month used up": "объём за месяц исчерпан",
+ "goes after your consoles": "идёт после ваших консолей",
+ "Volume of another bridge changed": "Изменён объём для другого шлюза",
+ "The volume of a month is a whole number of GiB, up to 1000000; leave it empty for no limit.": "Объём за месяц — целое число ГиБ, не больше 1000000; оставьте поле пустым, чтобы не ограничивать."
 }

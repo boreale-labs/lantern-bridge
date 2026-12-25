@@ -20,7 +20,7 @@ from lantern.server.library import Account
 from lantern_bridge import network as network_module
 from lantern_bridge.config import MBPS, Config, ConfigError, LimitsPlan, load, save
 from lantern_bridge.network import Network, Span, judge
-from lantern_bridge.pacing import ASKING, QUIET, Limits, Pacer, Turn, divide, renamed
+from lantern_bridge.pacing import ASKING, LATELY, QUIET, Limits, Pacer, Turn, divide, renamed
 from test_admin import _csrf
 from test_network import MB, _bridge, _folder, _held_back, _pages, _span
 
@@ -387,3 +387,70 @@ def test_the_page_of_the_network_says_who_is_held_back(tmp_path: Path) -> None:
     state.pacer.configure(LimitsPlan(shops_mbps=8))
     state.pacer.shops.take(10 << 20)
     assert "Your limit for the shops is reached" in client.get("/admin/activity/network").text
+
+
+# -- after the consoles --------------------------------------------------------------------------------------
+
+
+class _Sea(Pipe):
+    """A pipe that a linked bridge takes from too: the consoles whose key begins with `bridge`."""
+
+    def run(self, seconds: float) -> list[float]:
+        for one in self.consoles:
+            if one.turn is None and one.starts <= self.now and one.key.startswith("bridge"):
+                one.turn = self.pacer.turn(one.key, one.account, one.place, 1 << 34, behind=True)
+        return super().run(seconds)
+
+
+@pytest.mark.parametrize("said", [True, False])
+def test_a_linked_bridge_goes_after_a_console(said: bool) -> None:
+    pipe = _Sea(100, Console("bridge", 1000, connections=16, place="there"), Console("a", 1000, starts=20))
+    pipe.pacer.line = 100 * MB if said else 0.0
+    assert pipe.run(20)[0] > 95  # alone, it has it all
+    pipe.run(15)
+    bridge, console = pipe.run(60)
+    assert console > (88 if said else 75) and 4 < bridge < 25, (bridge, console)
+    held = pipe.pacer.held()
+    assert set(held) == {"bridge"} and held["bridge"].by == "behind"
+
+
+@pytest.mark.parametrize("said", [True, False])
+def test_a_linked_bridge_has_what_the_consoles_leave(said: bool) -> None:
+    pipe = _Sea(100, Console("bridge", 1000, connections=16, place="there"), Console("a", 20), Console("b", 10))
+    pipe.pacer.line = 100 * MB if said else 0.0
+    pipe.run(60)
+    bridge, a, b = pipe.run(60)
+    assert a == pytest.approx(20, rel=0.12) and b == pytest.approx(10, rel=0.12)
+    assert bridge > (60 if said else 30), bridge
+
+
+def test_the_consoles_gone_a_linked_bridge_has_it_all() -> None:
+    pipe = _Sea(100, Console("bridge", 1000, place="there"), Console("a", 1000))
+    pipe.pacer.line = 100 * MB
+    pipe.run(20)
+    console = pipe.consoles[1]
+    assert console.turn is not None
+    console.turn.end()
+    console.starts, console.turn = math.inf, None
+    pipe.run(LATELY + 2)
+    assert pipe.run(10)[0] > 95
+
+
+def test_linked_bridges_share_what_is_left() -> None:
+    pipe = _Sea(100, Console("bridge1", 1000, connections=16), Console("bridge2", 1000), Console("a", 40))
+    pipe.pacer.line = 100 * MB
+    pipe.run(30)
+    one, two, console = pipe.run(30)
+    assert console > 32 and one == pytest.approx(two, rel=0.1) and one > 22
+
+
+def test_a_linked_bridge_is_told_it_is_busy() -> None:
+    pipe = _Sea(100, Console("bridge", 1000), Console("a", 1000))
+    pipe.pacer.line = 100 * MB
+    pipe.run(10)
+    ASKING.set("bridge")
+    try:
+        said = pipe.pacer.told(PaceQuery("00" * 32, 1 << 30, "192.0.2.1", Account()))
+    finally:
+        ASKING.set("")
+    assert said is not None and said.word == "busy"

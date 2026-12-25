@@ -412,6 +412,27 @@ def test_another_bridge_goes_last_and_a_copy_does_not_wait(folder: Path) -> None
     assert world.pacer.lane_of == {"device:copy": SMALL_FILES}
 
 
+def test_a_linked_bridge_takes_no_room_of_a_console(folder: Path) -> None:
+    """It downloads, and the first console that comes has its turn at once all the same."""
+    world = World(folder, Console("bridge", how="linked", files=[GB] * 30), mode="fixed", consoles=1).run(2)
+    assert world.turns() == ["bridge"]
+    world.consoles.append(Console("mia1", "mia"))
+    world.run(1)
+    assert world.turns() == ["bridge", "mia1"]
+    world.consoles.append(Console("noah1", "noah"))
+    world.run(1)
+    assert world.waiting() == ["noah1"]
+
+
+def test_linked_bridges_alone_do_not_open_the_line(folder: Path) -> None:
+    several = [Console(f"bridge{n}", how="linked", files=[GB] * 60, speed=60 * MB) for n in range(4)]
+    world = World(folder, *several)
+    world.line._pacer.behind_rate = lambda: world.line.rate  # type: ignore[method-assign]
+    world.run(OPENS + 60)
+    assert not world.line.open and world.line.rate > 80 * MB
+    assert world.pacer.line == world.line.capacity > 0  # what the pacer goes by
+
+
 # -- a turn ----------------------------------------------------------------------------------------------------------
 
 

@@ -28,7 +28,7 @@ What the bridge can send is `line_mbps` (*Settings › Speed and disk*) or the l
 | A console sent to a [mirror](mirrors.md) | it takes no place here: the mirror gives its games |
 | A mirror that copies | it does not wait, and has the small part of the line: its copy makes the line shorter |
 | An app that does not know the line | once the line is open it takes a place like the others, and its games come very slowly until its turn: a twentieth of the line for all of them together |
-| Another bridge linked to this one | it goes after the consoles of this one, always |
+| Another bridge linked to this one | it goes after the consoles of this one, always: it takes no turn, makes nobody wait, and downloads with [what they leave](linked-bridges.md#how-much-it-may-take) |
 
 ## What you see
 

@@ -2197,5 +2197,11 @@
  "This console is not in the line any more.": "Este console não está mais na fila.",
  "Its turn came, or it cannot go before the others.": "A vez dele chegou, ou não pode passar antes dos outros.",
  "The file of the waiting line cannot be written.": "O arquivo da fila de espera não pode ser escrito.",
- "No pass was used: its turn came, or none is left.": "Nenhum passe usado: a vez dele chegou, ou não resta nenhum."
+ "No pass was used: its turn came, or none is left.": "Nenhum passe usado: a vez dele chegou, ou não resta nenhum.",
+ "How much it may take": "Quanto ela pode baixar",
+ "Your consoles always go first: while they download, this bridge has what they leave of the connection.": "Seus consoles vão sempre primeiro: enquanto eles baixam, esta ponte fica com o que eles deixam da conexão.",
+ "Once it is reached, its downloads stop, and go on from the same place on the 1st of the next month. It still sees your games.": "Quando é atingido, os downloads dela param e continuam do mesmo ponto no dia 1º do mês seguinte. Ela continua vendo seus jogos.",
+ "{name} took all it may this month. Its downloads go on: {when}.": "{name} já baixou tudo o que pode este mês. Os downloads continuam: {when}.",
+ "{name} gave you all it gives in a month. Next downloads from it: {when}. The games kept here are still given.": "{name} já deu a você tudo o que dá em um mês. Próximos downloads a partir dela: {when}. Os jogos guardados aqui continuam sendo dados.",
+ "goes after your consoles": "vai depois dos seus consoles"
 }

@@ -4728,5 +4728,21 @@
  "This console is not in the line any more.": "Esta consola já não está na fila.",
  "Its turn came, or it cannot go before the others.": "A vez dela chegou, ou não pode passar antes das outras.",
  "The file of the waiting line cannot be written.": "O ficheiro da fila de espera não pode ser escrito.",
- "No pass was used: its turn came, or none is left.": "Nenhum passe usado: a vez dela chegou, ou não resta nenhum."
+ "No pass was used: its turn came, or none is left.": "Nenhum passe usado: a vez dela chegou, ou não resta nenhum.",
+ "How much it may take": "Quanto pode transferir",
+ "Your consoles always go first: while they download, this bridge has what they leave of the connection.": "As suas consolas vão sempre primeiro: enquanto transferem, esta ponte tem o que elas deixam da ligação.",
+ "Sent this month": "Enviado este mês",
+ "of {total} this month": "de {total} este mês",
+ "this month": "este mês",
+ "Volume of the month": "Volume do mês",
+ "Last month: {size}": "No mês passado: {size}",
+ "At most each month, in GiB": "No máximo por mês, em GiB",
+ "Once it is reached, its downloads stop, and go on from the same place on the 1st of the next month. It still sees your games.": "Quando é atingido, as transferências dela param e continuam do mesmo ponto no dia 1 do mês seguinte. Continua a ver os seus jogos.",
+ "{name} took all it may this month. Its downloads go on: {when}.": "{name} já transferiu tudo o que pode este mês. As transferências continuam: {when}.",
+ "Change the limit": "Alterar o limite",
+ "{name} gave you all it gives in a month. Next downloads from it: {when}. The games kept here are still given.": "{name} já lhe deu tudo o que dá num mês. Próximas transferências a partir dela: {when}. Os jogos guardados aqui continuam a ser dados.",
+ "volume of the month used up": "volume do mês esgotado",
+ "goes after your consoles": "vai depois das suas consolas",
+ "Volume of another bridge changed": "Volume de outra ponte alterado",
+ "The volume of a month is a whole number of GiB, up to 1000000; leave it empty for no limit.": "O volume de um mês é um número inteiro de GiB, até 1000000; deixe vazio para não ter limite."
 }

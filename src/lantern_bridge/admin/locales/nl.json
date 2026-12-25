@@ -4728,5 +4728,21 @@
  "This console is not in the line any more.": "Deze console staat niet meer in de wachtrij.",
  "Its turn came, or it cannot go before the others.": "Hij was aan de beurt, of kan niet vóór de andere gaan.",
  "The file of the waiting line cannot be written.": "Het bestand van de wachtrij kan niet worden geschreven.",
- "No pass was used: its turn came, or none is left.": "Geen pas gebruikt: hij was aan de beurt, of er is er geen meer over."
+ "No pass was used: its turn came, or none is left.": "Geen pas gebruikt: hij was aan de beurt, of er is er geen meer over.",
+ "How much it may take": "Hoeveel hij mag downloaden",
+ "Your consoles always go first: while they download, this bridge has what they leave of the connection.": "Uw consoles gaan altijd voor: terwijl ze downloaden, krijgt deze bridge wat ze van de verbinding overlaten.",
+ "Sent this month": "Deze maand verzonden",
+ "of {total} this month": "van {total} deze maand",
+ "this month": "deze maand",
+ "Volume of the month": "Volume van de maand",
+ "Last month: {size}": "Vorige maand: {size}",
+ "At most each month, in GiB": "Hoogstens per maand, in GiB",
+ "Once it is reached, its downloads stop, and go on from the same place on the 1st of the next month. It still sees your games.": "Als dit bereikt is, stoppen zijn downloads en gaan ze op de 1e van de volgende maand op dezelfde plek verder. Hij ziet uw games nog steeds.",
+ "{name} took all it may this month. Its downloads go on: {when}.": "{name} heeft deze maand alles gedownload wat mag. De downloads gaan verder: {when}.",
+ "Change the limit": "De grenswaarde wijzigen",
+ "{name} gave you all it gives in a month. Next downloads from it: {when}. The games kept here are still given.": "{name} heeft u alles gegeven wat het in een maand geeft. Volgende downloads daarvandaan: {when}. De games die hier bewaard zijn, worden nog steeds gegeven.",
+ "volume of the month used up": "volume van de maand opgebruikt",
+ "goes after your consoles": "komt na uw consoles",
+ "Volume of another bridge changed": "Volume van een andere bridge gewijzigd",
+ "The volume of a month is a whole number of GiB, up to 1000000; leave it empty for no limit.": "Het volume van een maand is een geheel getal in GiB, tot 1000000; laat leeg voor geen grens."
 }

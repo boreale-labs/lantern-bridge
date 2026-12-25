@@ -14,7 +14,7 @@ import asyncio
 import logging
 import time
 from collections.abc import AsyncIterator, Callable, Generator
-from functools import lru_cache
+from functools import lru_cache, partial
 from math import ceil
 
 from anyio import CapacityLimiter, to_thread
@@ -27,7 +27,7 @@ from lantern.server.http import FileBody, ProblemError, problem_response
 from starlette.types import Receive, Scope, Send
 
 from lantern_bridge.game_cache import TAKES, GameCache, Remote, Sending
-from lantern_bridge.line import GIVEN, Line, Ticket
+from lantern_bridge.line import GIVEN, HOW, Line, Ticket
 from lantern_bridge.mirroring import BLOBS, CHUNKS, Mirroring
 from lantern_bridge.network import Flow, Network, network_of
 from lantern_bridge.pacing import ASKING, Pacer, Turn
@@ -107,8 +107,11 @@ class _Answer(StreamingResponse):
             self._over()
 
 
-async def _timed(sending: Sending | _Disk, flow: Flow, turn: Turn) -> AsyncIterator[bytes]:
-    """The bytes as they come, each when its turn comes. What happens between two of them is their way out."""
+async def _timed(
+    sending: Sending | _Disk, flow: Flow, turn: Turn, took: Callable[[int], object] | None = None
+) -> AsyncIterator[bytes]:
+    """The bytes as they come, each when its turn comes. What happens between two of them is their way out. `took`: told
+    how many left."""
     pieces, begun = aiter(sending), False
     while True:
         asked, disk, shop = time.perf_counter(), sending.disk, sending.shop
@@ -138,6 +141,8 @@ async def _timed(sending: Sending | _Disk, flow: Flow, turn: Turn) -> AsyncItera
             leaves = time.perf_counter()
             yield data if size == len(data) else data[at : at + size]
             flow.gave(size, time.perf_counter() - leaves)
+            if took is not None:
+                took(size)
             at += size
 
 
@@ -158,10 +163,11 @@ class Sender:
         pacer: Pacer,
         source_of: Callable[[str], str],
         line: Line | None = None,
+        gave: Callable[[str, int], object] | None = None,
     ) -> None:
         """`source_of`: the source a file of this machine belongs to, by its path. `line`: the waiting line, for the
-        files it was asked about."""
-        self.cache, self.network, self.pacer, self.line = cache, network, pacer, line
+        files it was asked about. `gave`: told of the bytes a linked bridge takes, by its account."""
+        self.cache, self.network, self.pacer, self.line, self.gave = cache, network, pacer, line, gave
         self.owner = lru_cache(maxsize=4096)(source_of)  # asked for each piece of a file, of which a console takes many
         self.threads = CapacityLimiter(READS)
 
@@ -183,7 +189,7 @@ class Sender:
         client = request.client.host if request.client else ""
         flow = self.network.flow(machine, client)
         response: Response | None = None
-        sends = False
+        sends = behind = False
         ticket: Ticket | None = None
         begun: tuple[Ticket, int, int] | None = None  # as the line was told
 
@@ -203,12 +209,13 @@ class Sender:
             asked = time.perf_counter()
 
             def decided() -> tuple[ServerResponse, float]:
-                nonlocal sends, ticket
+                nonlocal sends, ticket, behind
                 began = time.perf_counter()
                 ASKING.set(machine)  # in the context of this thread alone
                 GIVEN.set(None)
+                HOW.set("")
                 answer = decide(converted)
-                ticket = GIVEN.get()
+                ticket, behind = GIVEN.get(), HOW.get() == "linked"
                 sends = isinstance(answer.body, FileBody)
                 return answer, time.perf_counter() - began
 
@@ -234,15 +241,16 @@ class Sender:
                 begun = ticket, body.start, body.length
                 self.line.begin(ticket, flow, body.start, body.length)
             place = self.network.names.of(network_of(client))
-            turn = self.pacer.turn(machine, account, place, body.length)
+            turn = self.pacer.turn(machine, account, place, body.length, behind=behind)
+            count = partial(self.gave, account) if behind and self.gave is not None else None
             if remote is None:
                 if asks and body.length >= TAKES and (sha256 := digest_sha256(answer.headers.get("Repr-Digest"))):
                     self.cache.asked(sha256, machine)
                 read = _Disk(body, self.threads)
-                response = _Answer(read, _timed(read, flow, turn), answer, flow, turn, over=over)
+                response = _Answer(read, _timed(read, flow, turn, count), answer, flow, turn, over=over)
                 return response
             sending = self.cache.send(remote, body.start, body.length, machine if asks else "")
-            response = await self._remote(converted, answer, sending, flow=flow, turn=turn, over=over)
+            response = await self._remote(converted, answer, sending, flow=flow, turn=turn, over=over, took=count)
             return response
         finally:
             if not isinstance(response, _Answer):  # which ends it itself, once sent
@@ -258,8 +266,9 @@ class Sender:
         flow: Flow,
         turn: Turn,
         over: Callable[[], None],
+        took: Callable[[int], object] | None,
     ) -> Response:
-        remote, pieces = sending.remote, _timed(sending, flow, turn)
+        remote, pieces = sending.remote, _timed(sending, flow, turn, took)
         try:  # the first bytes before the headers: a shop that does not answer can still be said
             first = await anext(pieces)
         except (UpstreamError, StopAsyncIteration) as error:

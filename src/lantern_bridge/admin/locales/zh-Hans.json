@@ -4728,5 +4728,21 @@
  "This console is not in the line any more.": "这台主机已不在排队中。",
  "Its turn came, or it cannot go before the others.": "已经轮到它，或者它不能排在其他主机之前。",
  "The file of the waiting line cannot be written.": "无法写入排队文件。",
- "No pass was used: its turn came, or none is left.": "没有使用通行证：已经轮到它，或者没有剩余。"
+ "No pass was used: its turn came, or none is left.": "没有使用通行证：已经轮到它，或者没有剩余。",
+ "How much it may take": "它可以下载多少",
+ "Your consoles always go first: while they download, this bridge has what they leave of the connection.": "您的游戏机始终优先：它们下载时，此桥接器使用它们剩下的带宽。",
+ "Sent this month": "本月已发送",
+ "of {total} this month": "/ {total}（本月）",
+ "this month": "本月",
+ "Volume of the month": "本月流量",
+ "Last month: {size}": "上月：{size}",
+ "At most each month, in GiB": "每月最多（GiB）",
+ "Once it is reached, its downloads stop, and go on from the same place on the 1st of the next month. It still sees your games.": "达到后，它的下载会停止，并在下月 1 日从同一位置继续。它仍能看到您的游戏。",
+ "{name} took all it may this month. Its downloads go on: {when}.": "{name} 本月已用完可下载的流量。下载将继续：{when}。",
+ "Change the limit": "更改限制",
+ "{name} gave you all it gives in a month. Next downloads from it: {when}. The games kept here are still given.": "{name} 已给完它一个月能给您的流量。下次可从它下载：{when}。保存在这里的游戏仍可下载。",
+ "volume of the month used up": "本月流量已用完",
+ "goes after your consoles": "排在您的游戏机之后",
+ "Volume of another bridge changed": "另一个桥接器的流量已更改",
+ "The volume of a month is a whole number of GiB, up to 1000000; leave it empty for no limit.": "每月流量为不超过 1000000 的整数（GiB）；留空表示无限制。"
 }
