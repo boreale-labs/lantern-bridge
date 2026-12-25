@@ -687,6 +687,17 @@ source, sa première lecture et son premier jumelage. Ensuite :
   *Mes notifications*. Beaucoup de fichiers arrivés ensemble font un seul
   message, et un jeu au-dessus de la limite d'âge la plus stricte, celle du
   compte ou de ses consoles, n'est jamais annoncé.
+- **Envoyer un jeu à une console.** Sur la page d'un jeu que vous avez,
+  *Envoyer à une console* laisse choisir une de ses propres consoles, ou
+  toutes. La console vient chercher le jeu à la prochaine ouverture de son app
+  Lantern, et demande avant de le télécharger, sauf si son propriétaire en a
+  décidé autrement là-bas. *Mes envois* dit ce qui attend, ce qui est installé
+  et ce qui a été refusé ou a échoué, et permet d'annuler. L'app de la console
+  doit savoir le faire ; une console appairée avant doit l'être de nouveau. Un
+  jeu attend 30 jours au plus et ne passe jamais une limite d'âge. *Réglages ›
+  Envoyer des jeux à ses consoles* désactive le tout. Les envois sont dans
+  `pickups.sqlite3` et ne regardent que leur auteur : vous ne les voyez pas.
+  Supprimer un compte efface les siens, et la sauvegarde n'en contient aucun.
 - **Arriver depuis un site.** Un site qui présente des jeux peut mener à l'un
   d'eux sur votre serveur, à l'adresse
   `/.well-known/lantern-title?platform=switch&title_id=0100ABCD00010000`. La
@@ -738,9 +749,8 @@ source, sa première lecture et son premier jumelage. Ensuite :
 - **Ce que c'est.** Une console peut vous parler d'elle-même : son système,
   les jeux et les homebrews installés, et le temps de jeu par semaine. Une app
   qui parle Lantern le demande d'abord à la personne, sur la console, partie
-  par partie, et n'envoie rien avant son accord. C'est activé par défaut ;
-  tant qu'aucune app ne le demande, *Télémétrie* est vide.
-- **Qui la voit.** Vous et les gestionnaires, dans *Télémétrie* et sur la page
+  par partie, et n'envoie rien avant son accord. C'est activé par défaut.
+- **Qui la voit.** Vous et les gestionnaires, dans *Consoles* et sur la page
   de l'appareil, avec le nom du compte et celui de l'appareil. Chaque personne
   voit dans `/account/telemetry` ce que ses consoles ont envoyé, et l'arrête
   là : une partie, une app ou tout. Ce qui est arrêté est effacé ici tout de
@@ -888,7 +898,7 @@ source, sa première lecture et son premier jumelage. Ensuite :
 - **La désactiver.** Avec `enabled = false`, rien n'est demandé aux consoles
   et rien de nouveau n'est pris. Ce qui était gardé ne vous est plus montré ;
   ses propriétaires peuvent encore l'effacer, et un administrateur peut tout
-  effacer depuis *Télémétrie*.
+  effacer depuis *Réglages › Télémétrie*.
 - **Effacement et sauvegarde.** Révoquer ou déconnecter un appareil efface ce
   qu'il a envoyé, et supprimer un compte efface tout ce qui est à lui. Elle
   est dans `telemetry.sqlite3`, que la sauvegarde du pont ne contient pas.

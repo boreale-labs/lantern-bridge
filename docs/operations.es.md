@@ -670,6 +670,17 @@ su primera fuente, su primera lectura y su primera vinculación. Después:
   dónde en *Mis notificaciones*. Muchos archivos que llegan juntos son un solo
   mensaje, y un juego por encima del límite de edad más estricto, el de la
   cuenta o el de sus consolas, nunca se anuncia.
+- **Enviar un juego a una consola.** En la página de un juego que usted tiene,
+  *Enviar a una consola* deja elegir una de las consolas propias, o todas. La
+  consola viene a buscar el juego la próxima vez que se abre su aplicación
+  Lantern, y pregunta antes de descargarlo, salvo que su dueño haya elegido
+  otra cosa allí. *Mis envíos* dice qué espera, qué está instalado y qué se
+  rechazó o falló, y permite cancelar. La aplicación de la consola tiene que
+  saber hacerlo; una consola vinculada antes tiene que vincularse de nuevo. Un
+  juego espera 30 días como máximo y nunca pasa un límite de edad. *Ajustes ›
+  Enviar juegos a sus consolas* lo desactiva todo. Los envíos están en
+  `pickups.sqlite3` y son solo de quien los hizo: usted no los ve. Al eliminar
+  una cuenta se borran los suyos, y la copia de seguridad no contiene ninguno.
 - **Llegar desde un sitio web.** Un sitio que muestra juegos puede enlazar a
   uno en su servidor, en
   `/.well-known/lantern-title?platform=switch&title_id=0100ABCD00010000`. La
@@ -719,9 +730,8 @@ su primera fuente, su primera lectura y su primera vinculación. Después:
 - **Qué es.** Una consola puede hablarle de sí misma: su sistema, los juegos y
   el homebrew instalados, y el tiempo de juego por semana. Una app que habla
   Lantern lo pregunta antes a la persona, en la consola, parte por parte, y no
-  envía nada antes de su acuerdo. Está activada por defecto; mientras ninguna
-  app lo pregunte, *Telemetría* está vacía.
-- **Quién la ve.** Usted y los gestores, en *Telemetría* y en la página del
+  envía nada antes de su acuerdo. Está activada por defecto.
+- **Quién la ve.** Usted y los gestores, en *Consolas* y en la página del
   dispositivo, con el nombre de la cuenta y el del dispositivo. Cada persona
   ve en `/account/telemetry` lo que enviaron sus consolas, y lo detiene allí:
   una parte, una app o todo. Lo que se detiene se borra aquí de inmediato.
@@ -863,7 +873,7 @@ su primera fuente, su primera lectura y su primera vinculación. Después:
   los historiales.
 - **Desactivarla.** Con `enabled = false`, no se pregunta a ninguna consola y
   no se acepta nada nuevo. Lo guardado ya no se le muestra; sus dueños aún
-  pueden borrarlo, y un administrador puede borrarlo todo desde *Telemetría*.
+  pueden borrarlo, y un administrador puede borrarlo todo desde *Ajustes › Telemetría*.
 - **Borrado y copia de seguridad.** Revocar un dispositivo o cerrar su sesión
   borra lo que envió, y eliminar una cuenta borra todo lo suyo. Está en
   `telemetry.sqlite3`, que la copia de seguridad del puente no contiene.

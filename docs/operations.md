@@ -624,6 +624,17 @@ and its first pairing. Then:
   notifications*. Many files that arrive together are one message, and a game
   above the strictest age limit, of the account or of its consoles, is never
   told.
+- **Sending a game to a console.** On the page of a game you have, *Send to a
+  console* lets a person choose one of their own consoles, or all of them. The
+  console comes for the game the next time its Lantern app is open, and asks
+  before it downloads it unless its owner chose otherwise there. *Sent to my
+  consoles* says what waits, what is installed and what was declined or
+  failed, and a person can cancel there. The app of the console has to know
+  how; a console paired before has to pair again. A game waits 30 days at
+  most, and never goes past an age limit. *Settings › Sending games to their
+  consoles* turns it all off. What was sent is in `pickups.sqlite3`, for its
+  owner only: you do not see it. Deleting an account erases its own, and the
+  backup does not hold any of it.
 - **Coming from a web site.** A site that shows games can link to one on your
   server, at
   `/.well-known/lantern-title?platform=switch&title_id=0100ABCD00010000`. The
@@ -671,9 +682,8 @@ and its first pairing. Then:
 - **What it is.** A console can tell you about itself: its system, the games
   and the homebrew installed, and the time played by week. An app that speaks
   Lantern asks its user on the console first, part by part, and sends nothing
-  before they agree. It is on by default; until an app asks, *Telemetry* is
-  empty.
-- **Who sees it.** You and the managers, in *Telemetry* and on the device's
+  before they agree. It is on by default.
+- **Who sees it.** You and the managers, in *Consoles* and on the device's
   page, with the name of the account and of the device. Each person sees at
   `/account/telemetry` what their consoles sent, and stops it there: one part,
   one app or everything. What is stopped is erased here at once.
@@ -804,7 +814,7 @@ and its first pairing. Then:
   histories too.
 - **Turning it off.** With `enabled = false`, no console is asked and nothing
   new is taken. What was kept is no longer shown to you; its owners can still
-  erase it, and an administrator can erase it all from *Telemetry*.
+  erase it, and an administrator can erase it all from *Settings › Telemetry*.
 - **Erasing and backup.** Revoking or signing out a device erases what it
   sent, and deleting an account erases all of its own. It is in
   `telemetry.sqlite3`, which the bridge's own backup does not hold.

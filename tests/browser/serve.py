@@ -186,6 +186,7 @@ if __name__ == "__main__":
         def build_again(config, shell):  # type: ignore[no-untyped-def]
             """The settings saved from the pages make another server, which sends what waits as this one did."""
             new = built(config, shell)
+            new.state.runtime.cycle(batch=50)  # and has the library, as after a first pass
             new.state.runtime.postman.start()
             return new
 

@@ -114,14 +114,12 @@ def test_a_device_in_another_console_keeps_the_page_of_the_first(tmp_path: Path)
     _send(console, apps=APPS)
     where = f"/admin/devices/{_device(app).id}"
     first = f"{where}?console={CONSOLE}"
-    assert f'href="{first}"' in boss.get("/admin/telemetry").text
+    assert f'href="{first}"' in boss.get("/admin/accounts/lea").text
     other = "B7rT2mXv9KpLw4ZsB1nYcE"
     app.state.admin_pages.lantern.telemetry.now = lambda: datetime.now(UTC) + timedelta(minutes=1)
     kart = [{"title_id": KART, "app_id": KART, "type": "base", "version_code": 0}]
     sent = _document(apps=kart, consent=new_uid())
     assert console.put(f"{API}/{other}/{SHELF}?platform=switch", json=sent).status_code == 201
-    listed = boss.get("/admin/telemetry").text
-    assert f'href="{first}"' in listed and f'href="{where}?console={other}"' in listed
     assert QUEST in boss.get(first).text and KART not in boss.get(first).text.split('class="heard"', 1)[1]
     page = boss.get(where).text
     assert KART in page and f"?console={CONSOLE}" in page

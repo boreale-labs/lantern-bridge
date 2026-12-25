@@ -365,7 +365,7 @@ curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/js
 | `atlas` | `enabled`, `images`, `images_mib` |
 | `mail` | `chosen_a_day`; `enabled` is only read |
 | `integrations` | `metrics`; `mqtt` and `ntfy`, whether they are on, are only read |
-| `feeds`, `requests` | `enabled` |
+| `feeds`, `requests`, `pickups` | `enabled` |
 | `messages` | `enabled`, `rich`, `views`, `days` |
 | `app_backups` | `enabled`, `size_mib`, `kept`, `device_mib`, `account_mib`, `account_kept` |
 | `telemetry` | `enabled`, `sections`, `days`, `messages`, `history`, `history_days` |

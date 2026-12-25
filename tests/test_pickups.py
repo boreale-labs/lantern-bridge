@@ -92,7 +92,7 @@ def _sent(browser: TestClient) -> str:
 
 
 def _press(browser: TestClient, deed: str, **fields: str) -> Any:
-    return _post(browser, f"/account/sent/{deed}", "/account/sent", **fields)
+    return _post(browser, f"/account/sent/{deed}", "/account/me", **fields)
 
 
 def _ids(app: Any, user: str = "lea") -> list[str]:
@@ -253,7 +253,7 @@ def test_only_one_of_our_own_forms_sends_something(tmp_path: Path) -> None:
 def test_who_may_not_send_sees_nothing_of_it(tmp_path: Path) -> None:
     app = _bridge(tmp_path)
     guest = _signed(app, "zoe")
-    for path in (PAGE, "/account/sent"):
+    for path in (PAGE, "/account/wishes", "/account/sent"):
         assert 'href="/account/sent"' not in guest.get(path).text
     assert "You cannot send games" in _sent(guest) and 'name="draw"' not in guest.get(PAGE).text
     browser, console = _signed(app), Console(app, "Living room")
@@ -364,7 +364,8 @@ def test_the_operators_have_a_switch_and_no_view(tmp_path: Path) -> None:
     app = make_app(config, tmp_path / "state", run=False)
     app.state.runtime.cycle()
     browser = _signed(app)
-    assert 'name="draw"' not in browser.get(PAGE).text and 'href="/account/sent"' not in browser.get("/account").text
+    assert 'name="draw"' not in browser.get(PAGE).text
+    assert 'href="/account/sent"' not in browser.get("/account/wishes").text
     assert (
         "pickup_days"
         not in _console(app, _pair(app, "lea", "New one", ("library", "pickups"))).get("/.well-known/lantern").text
@@ -378,7 +379,8 @@ def test_the_operators_have_a_switch_and_no_view(tmp_path: Path) -> None:
 def test_the_setting_is_read_strictly_and_keeps_what_it_does_not_know() -> None:
     assert parse_pickups(None) == PickupsPlan() and PickupsPlan().enabled
     assert parse_pickups({"enabled": False, "later": 1}).table() == {"enabled": False, "later": 1}
-    for wrong in ([], {"enabled": "yes"}):
+    refused: tuple[Any, ...] = ([], {"enabled": "yes"})
+    for wrong in refused:
         with pytest.raises(ConfigError):
             parse_pickups(wrong)
 

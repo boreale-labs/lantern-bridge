@@ -11,7 +11,6 @@ line in the function that reads the form, its control in ``templates/settings_<t
 from __future__ import annotations
 
 import re
-import unicodedata
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -60,6 +59,7 @@ from lantern_bridge.config import (
     parse_telemetry,
     parse_two_factor,
 )
+from lantern_bridge.finding import plain, words
 from lantern_bridge.pacing import renamed
 
 HOUR = re.compile(r"([01][0-9]|2[0-3]):[0-5][0-9]")
@@ -1300,11 +1300,6 @@ def states(
     return said
 
 
-def _plain(text: str) -> str:
-    """For comparing: without case nor accents, so that `reseau` finds `réseau`."""
-    return "".join(c for c in unicodedata.normalize("NFKD", text.casefold()) if not unicodedata.combining(c))
-
-
 @dataclass(frozen=True, slots=True)
 class Found:
     topic: Topic
@@ -1318,27 +1313,28 @@ class Found:
 def search(asked: str, topics: Sequence[Topic], t: Callable[..., str]) -> list[Found]:
     """The settings whose words, in the reader's language or in English, or whose key in the file hold every word of
     `asked`: those whose name says it first, then those whose explanation does."""
-    words, whole = _plain(asked[:100]).split(), " ".join(_plain(asked[:100]).split())
-    if not words:
+    sought = words(asked)
+    whole = " ".join(sought)
+    if not sought:
         return []
 
     def every() -> Iterator[tuple[int, Found]]:
         for topic in topics:
-            if whole in (_plain(t(topic.label)), _plain(topic.label)):
+            if whole in (plain(t(topic.label)), plain(topic.label)):
                 yield 0, Found(topic, None)
             for field in (
                 None,
                 *(x for x in topic.fields if x.label != topic.label),
             ):  # a page's own switch is the page
-                if field is None and whole in (_plain(t(topic.label)), _plain(topic.label)):
+                if field is None and whole in (plain(t(topic.label)), plain(topic.label)):
                     continue
                 one = field or topic
                 about = field.hint if field is not None else topic.what
-                name = _plain(" ".join((t(one.label), one.label, one.key)))
-                more = _plain(" ".join((name, t(topic.label), topic.label, t(about) if about else "", about)))
-                if all(w in name for w in words):
+                name = plain(" ".join((t(one.label), one.label, one.key)))
+                more = plain(" ".join((name, t(topic.label), topic.label, t(about) if about else "", about)))
+                if all(w in name for w in sought):
                     yield 1, Found(topic, field)
-                elif all(w in more for w in words):
+                elif all(w in more for w in sought):
                     yield 2, Found(topic, field)
 
     return [found for _, found in sorted(every(), key=lambda pair: pair[0])]

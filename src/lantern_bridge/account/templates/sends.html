@@ -1,10 +1,10 @@
 {% extends "base.html" %}
+{% if one %}{% set parent = ("/account/sent", _("All the games sent")) %}{% endif %}
 {% block title %}{{ _("Sent to my consoles") }}{% endblock %}
 {% block body %}
 {% if not on %}<p class="note" role="status">{{ _("Your account is frozen: you can do this once the person who runs the server thaws it.") if account.state != "active" else _("You cannot send games to your consoles from here for now.") }}</p>
 {% else %}
-{% if one %}<p class="crumb"><a href="/account/sent">{{ _("All the games sent") }}</a></p>
-{% else %}<p class="lede">{{ _n("The games you sent, and what became of them. A console has {count} day to come for one.", "The games you sent, and what became of them. A console has {count} days to come for one.", days) }}</p>{% endif %}
+{% if not one %}<p class="lede">{{ _n("The games you sent, and what became of them. A console has {count} day to come for one.", "The games you sent, and what became of them. A console has {count} days to come for one.", days) }}</p>{% endif %}
 <div data-live="/account/sent?{% if kept %}{{ kept }}&amp;{% endif %}{% if number > 1 %}p={{ number }}&amp;{% endif %}fragment=list">{% include "_sends.html" %}</div>
 {% if games and silent("sent_game") %}<p class="muted">{{ _("Do you want to be told what becomes of them?") }} <a href="/account/notifications">{{ _("Choose how") }}</a></p>{% endif %}
 {% endif %}

@@ -8,6 +8,7 @@
 
 <form class="toolbar filters-bar" method="get" action="/admin/library" role="search" data-autosubmit>
   <label class="grow find-label">{{ _("Search") }} <span class="searchbox"><input type="search" name="q" id="q" value="{{ f.q }}" placeholder="{{ _('A name or a title id') }}" maxlength="100"><kbd class="key" aria-hidden="true">/</kbd></span></label>
+  {% set narrowed = [f.source, f.console, f.genre, f.state] | select | list | length %}<button type="button" class="ghost" data-folds hidden aria-expanded="false">{{ _("Filters") }}{% if narrowed %} <span class="dot info">{{ narrowed }}</span>{% endif %}</button>
   <label>{{ _("Source") }} <select name="source"><option value="">{{ _("All sources") }}</option>{% for s in sources %}<option value="{{ s }}"{% if f.source == s %} selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>
   {% if consoles.switch1 and consoles.switch2 or f.console %}<label>{{ _("Console") }} <select name="console"><option value="">{{ _("All consoles") }}</option><option value="switch1"{% if f.console == "switch1" %} selected{% endif %}>Switch 1 ({{ consoles.switch1 }})</option><option value="switch2"{% if f.console == "switch2" %} selected{% endif %}>Switch 2 ({{ consoles.switch2 }})</option></select></label>{% endif %}
   {% if genres %}<label>{{ _("Genre") }} <select name="genre"><option value="">{{ _("All genres") }}</option>{% for g in genres %}<option value="{{ g }}"{% if f.genre == g %} selected{% endif %}>{{ g }}</option>{% endfor %}</select></label>{% endif %}
@@ -68,17 +69,18 @@
     <span class="meta">
       <strong>{{ t.name }}</strong>
       <span class="badges">
-        {% if t.count("base") %}<span class="badge">{{ _("game") }}{% set v = version_of(t.latest, t.latest_name) %}{% if v and (t.latest_name or not t.count("update")) %} {{ v }}{% endif %}</span>{% endif %}
+        {# what most games are goes without saying: a badge is for what sets this one apart #}
+        {% if not t.count("base") %}<span class="badge wait">{{ _("without its game") }}</span>{% endif %}
         {% if t.update_exists %}<span class="badge" title="{{ _('Newest version known') }}: {{ version_of(t.known.version) or _('first version') }}">{{ _("update out") }}</span>{% endif %}
         {% if t.count("update") %}<span class="badge">{{ _n("{count} update", "{count} updates", t.count("update")) }}</span>{% endif %}
         {% if t.count("dlc") %}<span class="badge">{{ t.count("dlc") }} DLC</span>{% endif %}
         {% if cheats.get(t.title_id) %}<span class="badge">{{ _n("{count} cheat", "{count} cheats", cheats[t.title_id]) }}</span>{% endif %}
-        {% if t.console %}<span class="badge">{{ "Switch 2" if t.console == "switch2" else "Switch 1" }}</span>{% endif %}
+        {% if t.console and consoles.switch1 and consoles.switch2 %}<span class="badge">{{ "Switch 2" if t.console == "switch2" else "Switch 1" }}</span>{% endif %}
         {% for g in t.genres[:2] %}<span class="badge genre">{{ g }}</span>{% endfor %}
         {% if t.title_id in flagged %}<span class="badge wait">{{ _("to check") }}</span>{% endif %}
         {% if t.pending %}<span class="badge wait">{{ _n("{count} file waiting", "{count} files waiting", t.pending) }}</span>{% endif %}
       </span>
-      <span class="dim small">{{ t.size | size }} · {{ t.sources | join(", ") }}</span>
+      {% set v = version_of(t.latest, t.latest_name) %}<span class="dim small">{% if v and (t.latest_name or not t.count("update")) %}{{ v }} · {% endif %}{{ t.size | size }}{% if sources | length > 1 %} · {{ t.sources | join(", ") }}{% endif %}</span>
     </span></a></li>
   {% endfor %}
 </ul>

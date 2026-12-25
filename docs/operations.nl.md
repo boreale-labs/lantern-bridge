@@ -669,6 +669,18 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   meldingen*. Veel bestanden die samen binnenkomen zijn één bericht, en een
   spel boven de strengste leeftijdsgrens, van het account of van zijn consoles,
   wordt nooit gemeld.
+- **Een spel naar een console verzenden.** Op de pagina van een spel dat u
+  hebt, laat *Naar een console verzenden* iemand een van de eigen consoles
+  kiezen, of allemaal. De console haalt het spel op de volgende keer dat de
+  Lantern-app er open is, en vraagt het voor de download, tenzij daar anders
+  is gekozen. *Verzonden spellen* zegt wat wacht, wat geïnstalleerd is en wat
+  geweigerd of mislukt is, en laat annuleren. De app van de console moet dit
+  kunnen; een eerder gekoppelde console moet opnieuw worden gekoppeld. Een
+  spel wacht hoogstens 30 dagen en gaat nooit voorbij een leeftijdsgrens.
+  *Instellingen › Spellen naar de eigen consoles verzenden* zet alles uit. Wat
+  verzonden is, staat in `pickups.sqlite3` en is alleen van wie het verzond: u
+  ziet het niet. Een account verwijderen wist het zijne, en de back-up bevat
+  er niets van.
 - **Vanaf een website.** Een site die spellen toont, kan naar een spel op uw
   server verwijzen, op
   `/.well-known/lantern-title?platform=switch&title_id=0100ABCD00010000`. De
@@ -716,9 +728,8 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
 - **Wat het is.** Een console kan u iets over zichzelf melden: het systeem, de
   geïnstalleerde spellen en homebrew, en de speeltijd per week. Een app die
   Lantern spreekt, vraagt het eerst aan de persoon op de console, deel voor
-  deel, en verzendt niets voordat die instemt. Het staat standaard aan; zolang
-  geen app het vraagt, is *Telemetrie* leeg.
-- **Wie het ziet.** U en de managers, in *Telemetrie* en
+  deel, en verzendt niets voordat die instemt. Het staat standaard aan.
+- **Wie het ziet.** U en de managers, in *Consoles* en
   op de pagina van het apparaat, met de naam van het account en van het
   apparaat. Iedereen ziet op `/account/telemetry` wat de eigen consoles hebben
   verzonden, en stopt het daar: een deel, een app of alles. Wat gestopt is,
@@ -863,7 +874,7 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
 - **Uitzetten.** Met `enabled = false` krijgt geen console de vraag en wordt
   er niets nieuws aangenomen. Wat bewaard was, ziet u niet meer; de eigenaars
   kunnen het nog wissen, en een beheerder kan alles wissen vanuit
-  *Telemetrie*.
+  *Instellingen › Telemetrie*.
 - **Wissen en back-up.** Een apparaat intrekken of afmelden wist wat het
   verzond, en een account verwijderen wist alles van dat account. Het staat in
   `telemetry.sqlite3`, en de back-up van de bridge bevat dat bestand niet.

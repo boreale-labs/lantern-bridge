@@ -697,6 +697,19 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   jede Person unter *Meine Benachrichtigungen*. Viele Dateien, die zusammen
   eintreffen, sind eine Nachricht, und ein Spiel über der strengsten
   Altersgrenze, der des Kontos oder seiner Konsolen, wird nie gemeldet.
+- **Ein Spiel an eine Konsole senden.** Auf der Seite eines Spiels, das Sie
+  haben, wählt eine Person mit *An eine Konsole senden* eine ihrer eigenen
+  Konsolen oder alle. Die Konsole holt das Spiel, sobald ihre Lantern-App das
+  nächste Mal offen ist, und fragt vor dem Download, sofern dort nichts
+  anderes gewählt wurde. *Gesendete Spiele* zeigt, was wartet, was installiert
+  ist und was abgelehnt wurde oder fehlschlug; dort lässt es sich auch
+  abbrechen. Die App der Konsole muss das können; eine früher gekoppelte
+  Konsole muss neu gekoppelt werden. Ein Spiel wartet höchstens 30 Tage und
+  überschreitet nie eine Altersgrenze. *Einstellungen › Spiele an die eigenen
+  Konsolen senden* schaltet alles aus. Die Sendungen liegen in
+  `pickups.sqlite3` und gehen nur die Person selbst an: Sie sehen sie nicht.
+  Wird ein Konto gelöscht, werden seine gelöscht, und die Sicherung enthält
+  nichts davon.
 - **Von einer Website kommend.** Eine Website, die Spiele zeigt, kann auf
   eines davon auf Ihrem Server verlinken, unter
   `/.well-known/lantern-title?platform=switch&title_id=0100ABCD00010000`. Die
@@ -748,9 +761,8 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
 - **Was das ist.** Eine Konsole kann Ihnen etwas über sich melden: ihr System,
   die installierten Spiele und Homebrew und die Spielzeit pro Woche. Eine App,
   die Lantern spricht, fragt zuerst die Person auf der Konsole, Teil für Teil,
-  und sendet nichts vor ihrer Zustimmung. Es ist standardmäßig eingeschaltet;
-  solange keine App fragt, ist *Telemetrie* leer.
-- **Wer sie sieht.** Sie und die Manager, unter *Telemetrie* und auf der
+  und sendet nichts vor ihrer Zustimmung. Es ist standardmäßig eingeschaltet.
+- **Wer sie sieht.** Sie und die Manager, unter *Konsolen* und auf der
   Seite des Geräts, mit dem Namen des Kontos und des Geräts. Jede Person sieht
   unter `/account/telemetry`, was ihre Konsolen gesendet haben, und beendet es
   dort: einen Teil, eine App oder alles. Was beendet wird, wird hier sofort
@@ -899,7 +911,7 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
 - **Ausschalten.** Mit `enabled = false` wird keine Konsole gefragt und nichts
   Neues angenommen. Gespeichertes wird Ihnen nicht mehr gezeigt; seine
   Besitzer können es weiterhin löschen, und ein Administrator kann unter
-  *Telemetrie* alles löschen.
+  *Einstellungen › Telemetrie* alles löschen.
 - **Löschen und Sicherung.** Wird ein Gerät widerrufen oder abgemeldet, wird
   gelöscht, was es gesendet hat; mit einem Konto wird alles gelöscht, was ihm
   gehört. Die Daten liegen in `telemetry.sqlite3`, und die Sicherung der

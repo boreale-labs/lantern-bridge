@@ -9,7 +9,7 @@
 {% for item in games %}{% set g = item.game %}
 <li class="tone-{{ item.title.tone if item.title else 4 }}">
   <div class="of">
-    <span class="cover" aria-hidden="true"><span>{{ item.title.initials if item.title else g.name[:1] | upper }}</span>{% if item.icon %}<img src="/account/game/{{ g.title_id }}/image" alt="">{% endif %}</span>
+    <span class="cover" aria-hidden="true"><span>{{ item.title.initials if item.title else g.name[:1] | upper }}</span>{% if item.icon %}<img src="/account/game/{{ g.title_id }}/image/icon" alt="" loading="lazy">{% endif %}</span>
     <div class="what">
       <h2 dir="auto">{% if item.link %}<a href="/account/game?{{ item.link }}">{{ g.name }}</a>{% else %}{{ g.name }}{% endif %}</h2>
       {% if g.rows | length > 1 %}<p class="fates">{% for key, count in g.counts %}<span>{{ shows[key] }} <b>{{ count | number }}</b></span>{% endfor %}</p>{% endif %}

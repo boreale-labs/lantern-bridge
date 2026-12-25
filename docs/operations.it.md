@@ -663,6 +663,18 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   in *Le mie notifiche*. Molti file arrivati insieme sono un solo messaggio, e
   un gioco oltre il limite di età più severo, dell'account o delle sue console,
   non viene mai annunciato.
+- **Inviare un gioco a una console.** Nella pagina di un gioco che ha, *Invia
+  a una console* fa scegliere una delle proprie console, o tutte. La console
+  viene a prendere il gioco la prossima volta che la sua app Lantern è aperta,
+  e chiede prima di scaricarlo, a meno che lì non sia stato scelto altrimenti.
+  *I miei invii* dice che cosa aspetta, che cosa è installato e che cosa è
+  stato rifiutato o non è riuscito, e permette di annullare. L'app della
+  console deve saperlo fare; una console abbinata prima va abbinata di nuovo.
+  Un gioco aspetta al massimo 30 giorni e non supera mai un limite di età.
+  *Impostazioni › Inviare giochi alle proprie console* disattiva tutto. Gli
+  invii sono in `pickups.sqlite3` e riguardano solo chi li ha fatti: lei non
+  li vede. Eliminare un account cancella i suoi, e il backup non ne contiene
+  nessuno.
 - **Arrivare da un sito.** Un sito che presenta giochi può rimandare a uno di
   essi sul suo server, all'indirizzo
   `/.well-known/lantern-title?platform=switch&title_id=0100ABCD00010000`. La
@@ -712,9 +724,8 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
 - **Che cos'è.** Una console può parlarle di sé: il suo sistema, i giochi e
   gli homebrew installati e il tempo di gioco per settimana. Un'app che parla
   Lantern lo chiede prima alla persona, sulla console, parte per parte, e non
-  invia nulla prima del suo consenso. È attiva per impostazione predefinita;
-  finché nessuna app lo chiede, *Telemetria* è vuota.
-- **Chi la vede.** Lei e i gestori, in *Telemetria* e nella pagina del
+  invia nulla prima del suo consenso. È attiva per impostazione predefinita.
+- **Chi la vede.** Lei e i gestori, in *Console* e nella pagina del
   dispositivo, con il nome dell'account e quello del dispositivo. Ogni persona
   vede in `/account/telemetry` ciò che le sue console hanno inviato e lo
   interrompe lì: una parte, un'app o tutto. Ciò che viene interrotto è
@@ -858,7 +869,7 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
 - **Disattivarla.** Con `enabled = false`, a nessuna console viene chiesto
   nulla e nulla di nuovo viene accettato. Ciò che era conservato non le viene
   più mostrato; i proprietari possono ancora cancellarlo, e un amministratore
-  può cancellare tutto da *Telemetria*.
+  può cancellare tutto da *Impostazioni › Telemetria*.
 - **Cancellazione e backup.** Revocare o disconnettere un dispositivo cancella
   ciò che ha inviato, ed eliminare un account cancella tutto ciò che è suo. Si
   trova in `telemetry.sqlite3`, che il backup del bridge non contiene.

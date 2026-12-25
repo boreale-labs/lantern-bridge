@@ -78,7 +78,7 @@ def _ask(client: TestClient, scopes: tuple[str, ...] = ("library", "saves"), key
     return client.app.state.admin_pages.lantern.desk.start("Kitchen Switch", scopes, key)  # type: ignore[attr-defined]
 
 
-def _post(client: TestClient, path: str, page: str = "/account", **fields: str) -> Any:
+def _post(client: TestClient, path: str, page: str = "/account/me", **fields: str) -> Any:
     return client.post(path, data={"csrf": _csrf(client.get(page).text), **fields})
 
 
@@ -117,7 +117,7 @@ def test_the_operator_gives_a_link_which_opens_the_account_once(tmp_path: Path) 
     assert browser.post("/account/first", data={**fields, "again": "other"}).status_code == 400
     assert browser.post("/account/first", data=fields).status_code == 200
     home = browser.get("/account")
-    assert home.status_code == 200 and "lea" in home.text and RIGHTS["saves"] in home.text
+    assert home.status_code == 200 and "lea" in home.text and RIGHTS["saves"] in browser.get("/account/me").text
     assert _browser(app).post("/account/first", data=fields).status_code == 400
     assert "password set" in boss.get("/admin/accounts/lea/access").text
     kinds = [(e.kind, e.subject, e.detail) for e in app.state.runtime.history.events()]

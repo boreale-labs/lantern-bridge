@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Game requests") }}{% endblock %}
 {% block body %}
-<p class="lede">{{ _("The games you asked the person who runs this server for, and their answers. You ask for one from your Lantern app.") }}</p>
+<p class="lede">{{ _("The games you asked the person who runs this server for, and their answers.") }}</p>
 {% if not on %}<p class="note" role="status">{{ _("This server takes no game request.") }}</p>
 {% elif rows %}
 <div class="scroll"><table class="list wished">
