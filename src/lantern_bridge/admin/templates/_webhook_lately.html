@@ -1,0 +1,2 @@
+{# The last calls of a webhook as marks, the latest on the right (`latest`): the words beside them say how it does. #}
+{% if latest %}<span class="lately" aria-hidden="true">{% for state in latest %}<i class="{{ {'done': 'ok', 'failed': 'bad'}.get(state, 'wait') }}"></i>{% endfor %}</span>{% endif %}

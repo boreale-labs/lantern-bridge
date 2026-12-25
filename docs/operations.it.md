@@ -169,6 +169,43 @@ Il logo scelto dalle pagine viene salvato con le impostazioni.
   libreria e le impostazioni. Un backup che non hai mai ripristinato è
   un'incognita.
 
+### Copia completa, con gli account e gli abbinamenti
+
+Lo zip qui sopra non contiene né gli account né gli abbinamenti. Una copia
+completa contiene tutto ciò che nient'altro restituisce, e tutto ciò che questa
+guida dice «non nel backup»: account, abbinamenti, token, messaggi, richieste,
+salvataggi, telemetria, i segreti sigillati con la loro chiave. Dopo un disco
+perso, il bridge torna su un'altra macchina e nessuna console si abbina di nuovo.
+
+- **Crea la tua chiave di recupero** in *Impostazioni › Backup*, oppure con
+  `docker exec bridge lantern-bridge recovery-key`. Viene mostrata una sola volta
+  e il bridge ne conserva solo la metà pubblica. **Senza questa chiave nessuno può
+  leggere le copie, nemmeno tu:** mettila in un gestore di password o su carta,
+  lontano dalla macchina.
+- **Da quel momento la pianificazione qui sopra scrive copie complete**, chiamate
+  `lantern-bridge-backup-YYYYMMDD-HHMMSS.age` (formato
+  [age](https://age-encryption.org/v1)). Ognuna viene ripristinata in una cartella
+  provvisoria prima di essere tenuta. La cartella riceve anche
+  `lantern-bridge-access.age`, riscritto entro un minuto da un cambio di accesso:
+  portalo con le copie.
+- **Provala con la tua chiave** di tanto in tanto: *Prova un ripristino con la mia
+  chiave* nella stessa pagina, oppure `lantern-bridge restore --check FILE`. Non
+  cambia nulla.
+- **Su un'altra macchina:** ferma prima il vecchio bridge, metti la copia e
+  `lantern-bridge-access.age` nella nuova cartella `config`, poi:
+  ```sh
+  docker run --rm -it -v ./config:/config lantern-bridge restore /config/FILE.age
+  ```
+  Chiede la chiave (`--key-file` la legge da un file). Rifiuta finché il vecchio
+  bridge risponde ancora, e un bridge che incontra più tardi il suo gemello lo
+  dice in *Home* e in `/healthz`.
+- **Dopo:** niente di ciò che attendeva di partire (e-mail, webhook, messaggi
+  programmati) riparte. Con `lantern-bridge-access.age`, ciò che è stato revocato
+  dopo la copia resta revocato. Senza, il bridge non può saperlo: chiude i vecchi
+  inviti, e *Home* ti chiede di controllare gli account, le console e i token.
+- **Non contiene:** i giochi, `prod.keys`, il certificato del tuo reverse proxy, le
+  variabili d'ambiente e ciò che il bridge riscarica o misura di nuovo.
+
 ## 3. Integrità dell'indice
 
 L'indice (`index.sqlite3`) contiene gli hash; ricalcolarli per una libreria
@@ -764,11 +801,18 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   silenziose dopo il messaggio, o non più condivise. È ciò che è cambiato dopo
   il messaggio, non la prova che ne sia la causa. Funziona sia che le persone
   condividano ciò che hanno visto, sia che non lo facciano.
+- **Velocità dei download.** Un'app può anche condividere a che velocità la
+  console scarica da qui (`transfers`): su quattro settimane al massimo, quanti
+  download da 200 MB in su, la loro velocità, Wi-Fi o cavo, l'archiviazione e
+  che cosa li ha rallentati. Mai il gioco né il giorno. *Attività › Rete* dice
+  allora se a rallentare la maggior parte sono le console, il loro luogo o
+  questo server, e che cosa aiuta; con meno di tre risposte, non conclude
+  nulla. La persona vede la stessa cosa sulla sua pagina.
 - **Impostazioni.** `[telemetry]` contiene `enabled`, `sections` (`system`,
-  `apps`, `homebrew`, `play`: il bridge non chiede altro, e una parte tolta
-  viene cancellata per tutte le console) e `days` (180 per impostazione
-  predefinita, da 30 a 366: ciò che una console ha inviato è cancellato
-  trascorso questo tempo dal suo ultimo invio).
+  `apps`, `homebrew`, `play`, `transfers`: il bridge non chiede altro, e una
+  parte tolta viene cancellata per tutte le console) e `days` (180 per
+  impostazione predefinita, da 30 a 366: ciò che una console ha inviato è
+  cancellato trascorso questo tempo dal suo ultimo invio).
 - **La cronologia di una console.** Una persona può anche scegliere, nell'app,
   di far conservare la cronologia della sua console: ogni modifica del
   sistema, dei giochi e degli homebrew, con la data in cui questo server l'ha

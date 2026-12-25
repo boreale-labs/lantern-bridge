@@ -8,7 +8,7 @@ service messages that only that browser can read: encrypted with the browser's o
 signed with the bridge's VAPID key (RFC 8292), so that nobody else can push to the subscription. No account anywhere
 is needed. The push service sees that a message goes by, never what it says.
 
-`push.sqlite3` (0600, `schema` 1 as its `user_version`, in no backup) holds the VAPID key and the devices, each with
+`push.sqlite3` (0600, `schema` 1 as `user_version`, sealed in the copies) holds the VAPID key and the devices, each with
 whose it is. The key, and what a device gave, are sealed (`sealing.py`): the address of a subscription is a
 capability, which lets anyone who has the keys push to that browser. It is never logged and never shown in a page. A
 file of a newer schema is left alone and push stays off.

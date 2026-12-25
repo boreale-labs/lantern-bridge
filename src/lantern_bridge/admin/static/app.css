@@ -403,6 +403,15 @@ table.dense td,table.dense th{padding:.45rem .7rem}
 .card h3{font:600 1rem var(--display);margin:1.4rem 0 .6rem}
 div.facts~h3{margin:1.4rem 0 .6rem}
 details+form.row{margin-top:.9rem}
+/* The complete copy: what it holds and when it was last put back, at a glance. */
+dl.copy{display:block;margin:1.1rem 0}
+dl.copy>div{display:grid;grid-template-columns:minmax(9rem,14rem) minmax(0,1fr);gap:.25rem 1rem;padding:.65rem 0;border-top:1px solid var(--line)}
+dl.copy dt{color:var(--dusk);font-weight:500}dl.copy dd{margin:0}
+dl.copy ul{display:flex;flex-wrap:wrap;gap:.35rem 1.2rem;list-style:none;margin:0;padding:0;font-weight:500}
+.copies details{border-top:1px solid var(--line);padding:.75rem 0}.copies details summary{cursor:pointer;font-weight:500}
+.setting+.size{margin:-.6rem 0 .9rem}
+.copies .row+details{margin-top:1.2rem}.copies details:last-child{padding-bottom:0}
+@media (max-width:34rem){dl.copy>div{grid-template-columns:1fr}}
 .card>h3:first-child,.card>ul:first-child{margin-top:0}
 .scroll+form{margin-top:1rem}
 .card[data-dirty]{overflow:visible}
@@ -1380,6 +1389,9 @@ table.tokens .more>summary{font-size:.88rem;min-height:36px}table.tokens .lead{m
 .families label.check{min-height:36px}.families legend .dim{font-weight:400}
 .hooks .lit{margin-inline:.25rem .1rem;background:var(--aurora);box-shadow:none}.hooks .lit.warn{background:var(--warn)}.hooks .lit.no{background:none}.hooks .lit.no.warn{border-color:var(--warn)}
 .topics.hooks .what::first-letter{text-transform:none}  /* a host is written as it is */
+.lately{flex:none;display:inline-flex;align-items:flex-end;gap:3px;height:1.25rem}.lately i{width:5px;height:100%;border-radius:2px;background:var(--aurora)}.lately .wait{height:65%;background:var(--warn)}.lately .bad{height:35%;background:var(--warn)}.topics .how .under{display:block;color:var(--mist);font-size:.82rem}.hooks .how{max-width:19rem}.tallied{margin:.5rem 0 0}
+@media (max-width:40rem){.hooks .lately{display:none}}
+@media (forced-colors:active){.lately i{background:CanvasText;forced-color-adjust:none}}
 .hooklife{margin-top:1.4rem}.hooklife h2{margin:1.4rem 0 .4rem}table.sent code.under{width:fit-content;overflow-wrap:anywhere}
 .late-wait{color:var(--warn)}.late-bad{color:var(--danger)}
 .recipes{margin-top:1.2rem}
@@ -1388,7 +1400,7 @@ table.tokens .more>summary{font-size:.88rem;min-height:36px}table.tokens .lead{m
 
 /* -- the network: what holds the downloads back, the way they go, and how it went (_network.html) ------------------ */
 .verdict{margin:0 0 1.2rem;padding-inline-start:1.1rem;border-inline-start:4px solid var(--aurora)}.verdict.tight{border-color:var(--warn)}
-.verdict h2{margin:0;font-size:clamp(1.35rem,3vw,1.8rem)}.verdict p{max-width:62ch;margin:.4rem 0 0}.verdict p+p{margin-top:.8rem}
+.verdict h2{margin:0;font-size:clamp(1.35rem,3vw,1.8rem)}.verdict h3{margin:0;font-size:1.25rem}.verdict p{max-width:62ch;margin:.4rem 0 0}.verdict p+p{margin-top:.8rem}
 .way{position:relative;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0 .6rem;list-style:none;margin:1.6rem 0 1rem;padding:0;text-align:center}
 .way li{position:relative;display:flex;flex-direction:column;align-items:center;gap:.1rem;color:var(--mist)}
 .way svg{display:block;width:100%;height:6.5rem;margin-bottom:.9rem;overflow:visible}

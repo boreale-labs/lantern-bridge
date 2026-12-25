@@ -20,7 +20,7 @@ from test_account_pages import _bridge
 from test_api_reading import _bearer, _client, _member
 from test_api_writing import _do, _journal
 
-READS = {"/settings": "settings.read", "/backup": "status.read"}
+READS = {"/settings": "settings.read", "/backup": "status.read", "/webhooks": "settings.read"}
 #: Every address that acts here: the right it asks for, and a body it takes.
 WRITES: dict[tuple[str, str], tuple[str, dict[str, Any] | None]] = {
     ("PATCH", "/settings"): ("settings.write", {"messages": {"rich": False}}),
@@ -139,7 +139,7 @@ def test_settings_change_together_with_one_line_in_the_journal(tmp_path: Path) -
     asked: dict[str, Any] = {
         "general": {"name": " Shelf ", "motd": None},
         "speed": {"remote_rate": 2.5, "line_mbps": 300},
-        "telemetry": {"sections": ["play", "system", "apps", "homebrew"]},
+        "telemetry": {"sections": ["play", "transfers", "system", "apps", "homebrew"]},
         "rankings": {"lists": ["rising"], "without": ["0100abcd00020000"]},
         "mail": {"chosen_a_day": 10},
     }
@@ -291,7 +291,13 @@ def test_the_two_documents_name_the_same_topics() -> None:
 
 def test_a_backup_is_made_without_a_schedule_and_its_folder_is_not_told(tmp_path: Path) -> None:
     app = _open(tmp_path)
-    assert _do(app, "GET", "/backup") == {"schema": 1, "scheduled": False, "running": False, "kept": 0}
+    assert _do(app, "GET", "/backup") == {
+        "schema": 1,
+        "scheduled": False,
+        "running": False,
+        "complete": False,
+        "kept": 0,
+    }
     answer = _client(app).post(f"{BASE}/backup", headers=_bearer(app, "settings.write"))
     assert answer.status_code == 202 and answer.headers["Location"] == f"{BASE}/backup"
     said = _made(app)

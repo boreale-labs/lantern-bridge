@@ -163,6 +163,43 @@ O logótipo escolhido nas páginas é copiado com as definições.
   para uma pasta `config` vazia, arranque aí a ponte e verifique a biblioteca e
   as definições. Uma cópia de segurança que nunca restaurou é uma incógnita.
 
+### Cópia completa, com as contas e os emparelhamentos
+
+O zip acima não contém nem as contas nem os emparelhamentos. Uma cópia completa
+contém tudo o que mais nada devolve, e tudo o que este guia diz não estar na cópia
+de segurança: contas, emparelhamentos, tokens, mensagens, pedidos, jogos
+guardados, telemetria e os segredos selados com a sua chave. Depois de um disco
+perdido, a ponte volta noutra máquina e nenhuma consola emparelha de novo.
+
+- **Crie a sua chave de recuperação** em *Definições › Cópia de segurança*, ou com
+  `docker exec bridge lantern-bridge recovery-key`. É mostrada uma só vez e a ponte
+  só guarda a sua metade pública. **Sem esta chave ninguém consegue ler as cópias,
+  nem você:** ponha-a num gestor de palavras-passe ou em papel, longe da máquina.
+- **A partir daí, o agendamento acima escreve cópias completas**, com o nome
+  `lantern-bridge-backup-YYYYMMDD-HHMMSS.age` (formato
+  [age](https://age-encryption.org/v1)). Cada uma é restaurada numa pasta
+  provisória antes de ser guardada. A pasta recebe também
+  `lantern-bridge-access.age`, reescrito no minuto que se segue a uma mudança de
+  acesso: leve-o com as cópias.
+- **Experimente com a sua chave** de vez em quando: *Experimentar um restauro com a
+  minha chave* na mesma página, ou `lantern-bridge restore --check FICHEIRO`. Nada
+  é mudado.
+- **Noutra máquina:** pare primeiro a ponte antiga, ponha a cópia e
+  `lantern-bridge-access.age` na nova pasta `config`, e depois:
+  ```sh
+  docker run --rm -it -v ./config:/config lantern-bridge restore /config/FICHEIRO.age
+  ```
+  É pedida a chave (`--key-file` lê-a de um ficheiro). O restauro recusa enquanto a
+  ponte antiga ainda responder, e uma ponte que encontre mais tarde a sua gémea
+  di-lo em *Início* e em `/healthz`.
+- **Depois:** nada do que esperava para sair (e-mails, webhooks, mensagens
+  agendadas) volta a sair. Com `lantern-bridge-access.age`, o que foi revogado
+  desde a cópia continua revogado. Sem ele, a ponte não o pode saber: fecha os
+  convites antigos, e *Início* pede-lhe que veja as contas, as consolas e os
+  tokens.
+- **Não contém:** os jogos, `prod.keys`, o certificado do seu proxy inverso, as
+  variáveis de ambiente e o que a ponte volta a transferir ou a medir.
+
 ## 3. Integridade do índice
 
 O índice (`index.sqlite3`) guarda os hashes; voltar a calculá-los para uma
@@ -751,11 +788,18 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   notícias desde a mensagem, ou que já não partilham. É o que mudou depois da
   mensagem, não a prova de que ela seja a causa. Funciona quer as pessoas
   partilhem o que viram, quer não.
-- **Definições.** `[telemetry]` contém `enabled`, `sections` (`system`,
-  `apps`, `homebrew`, `play`: a ponte não pede mais nada, e uma parte retirada
-  é apagada para todas as consolas) e `days` (180 por predefinição, de 30 a
-  366: o que uma consola enviou é apagado passado esse prazo desde o último
-  envio).
+- **Velocidade das transferências.** Uma aplicação também pode partilhar a
+  velocidade a que a consola transfere daqui (`transfers`): em quatro semanas
+  no máximo, quantas transferências de 200 MB ou mais, a sua velocidade, Wi-Fi
+  ou cabo, o armazenamento e o que as atrasou. Nunca o jogo nem o dia.
+  *Atividade › Rede* diz então se são as consolas, o local delas ou este
+  servidor que atrasam a maioria, e o que ajuda; com menos de três respostas,
+  não conclui nada. A pessoa vê o mesmo na sua página.
+- **Definições.** `[telemetry]` contém `enabled`, `sections` (`system`, `apps`,
+  `homebrew`, `play`, `transfers`: a ponte não pede mais nada, e uma parte
+  retirada é apagada para todas as consolas) e `days` (180 por predefinição, de
+  30 a 366: o que uma consola enviou é apagado passado esse prazo desde o
+  último envio).
 - **O histórico de uma consola.** Uma pessoa também pode escolher, na
   aplicação, que o histórico da sua consola seja guardado: cada alteração do
   sistema, dos jogos e do homebrew, com o dia em que este servidor soube dela,

@@ -5,11 +5,12 @@ from __future__ import annotations
 import argparse
 import os
 import sys
-from collections.abc import Sequence
+import time
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from lantern_bridge import SPEC_DRAFT, associations, build, package_facts
-from lantern_bridge.config import ConfigError, load_or_create
+from lantern_bridge.config import ConfigError, load, load_or_create, save
 
 _DEFAULT_CONFIG = Path(os.environ.get("LANTERN_BRIDGE_CONFIG", "config.toml"))
 _CONFIG_HELP = "the configuration file, created with a new uid when absent (default: ./config.toml)"
@@ -38,8 +39,29 @@ def build_parser() -> argparse.ArgumentParser:
     invite.add_argument("--admin", action="store_true", help="give the account every scope, administration included")
     backup = commands.add_parser("backup", help="write a backup of the settings and the index (the bridge may run)")
     backup.add_argument("-o", "--output", type=Path, help="the file to write (default: lantern-bridge-backup.zip)")
+    backup.add_argument(
+        "--complete", action="store_true", help="the accounts and the pairings too, sealed for the recovery key"
+    )
     restore = commands.add_parser("restore", help="restore a backup (stop the bridge first)")
     restore.add_argument("file", type=Path)
+    restore.add_argument(
+        "--key-file", type=Path, help="the recovery key of a complete copy, in a file (asked for when not given)"
+    )
+    restore.add_argument(
+        "--check", action="store_true", help="only try: restore a complete copy in a scratch folder, change nothing"
+    )
+    restore.add_argument(
+        "--as-it-was",
+        action="store_true",
+        help="keep the accesses of the copy, even when newer ones (lantern-bridge-access.age) are beside it",
+    )
+    restore.add_argument(
+        "--anyway", action="store_true", help="restore even when the bridge of this copy still answers somewhere"
+    )
+    recovery = commands.add_parser(
+        "recovery-key", help="make the key of the complete copies (accounts and pairings included), shown once"
+    )
+    recovery.add_argument("--replace", action="store_true", help="make a new one, when there is one already")
     aero_key = commands.add_parser(
         "aerofoil-key",
         help="make the key pair for an AeroFoil whose index is encrypted for the bridge (see docs/sources.md)",
@@ -64,7 +86,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="turn an operator's two-factor sign-in off and remove their passkeys, when these are lost",
     )
     second.add_argument("name", help="the operator's name")
-    for command in (status, rehash, invite, backup, restore, listing, reset, second):
+    for command in (status, rehash, invite, backup, restore, recovery, listing, reset, second):
         command.add_argument("--config", type=Path, default=_DEFAULT_CONFIG, help=_CONFIG_HELP)
     from lantern_bridge import cli_accounts, cli_maintenance, cli_tokens
 
@@ -144,14 +166,20 @@ def _note_restore(state: Path, names: list[str]) -> None:
 
 
 def _backup(args: argparse.Namespace) -> int:
-    from lantern_bridge import backup
+    from lantern_bridge import backup, complete
 
     config = args.config.resolve()
     try:
         if args.command == "backup":
+            if args.complete:
+                return _complete_copy(args, config)
             out = (args.output or Path("lantern-bridge-backup.zip")).resolve()
             names = backup.make(config.parent, config, out)
             print(f"{out}: {', '.join(names)}")
+        elif complete.sealed(args.file):
+            return _restore_complete(args, config)
+        elif args.check:
+            print(f"{args.file} can be restored: {', '.join(backup.verify(args.file))}")
         else:
             names = backup.restore(args.file, config.parent, config)
             _note_restore(config.parent, names)
@@ -159,6 +187,100 @@ def _backup(args: argparse.Namespace) -> int:
     except (backup.BackupError, ConfigError, OSError) as error:
         print(f"lantern-bridge: {error}", file=sys.stderr)
         return 1
+    return 0
+
+
+def _recovery_key(args: argparse.Namespace) -> int:
+    from lantern_bridge import age
+
+    path = args.config.resolve()
+    try:
+        config = load(path)
+        if config.backup.key is not None and not args.replace:
+            print("lantern-bridge: there is a recovery key already; --replace makes another", file=sys.stderr)
+            return 1
+        private = age.new_key()
+        config.backup.key = age.public_of(private)
+        config.backup.enabled = True
+        save(path, config)
+    except (ConfigError, OSError) as error:
+        print(f"lantern-bridge: {error}", file=sys.stderr)
+        return 1
+    print("The recovery key of your complete copies. It is shown once, and the bridge does not keep it:\n")
+    print(private)
+    print(
+        "\nPut it away from this machine, in a password manager for instance. Without it, nobody can read the copies."
+    )
+    if args.replace:
+        print("The copies made before still take the key they had.")
+    return 0
+
+
+def _complete_copy(args: argparse.Namespace, config: Path) -> int:
+    from lantern_bridge import complete
+
+    plan = load(config).backup
+    if plan.key is None:
+        print("lantern-bridge: there is no recovery key yet: lantern-bridge recovery-key makes one", file=sys.stderr)
+        return 1
+    out = (args.output or Path("lantern-bridge-backup.age")).resolve()
+    opens = complete.make(config.parent, config, out, plan.key, app_backups=plan.app_backups)
+    holds = complete.check(out, config.parent, file_key=opens).copy.holds
+    print(f"{out}: {_held(holds)}")
+    return 0
+
+
+def _held(holds: Mapping[str, int]) -> str:
+    said = (("accounts", "accounts"), ("consoles", "paired consoles"), ("messages", "messages"))
+    return ", ".join(f"{holds.get(key, 0)} {words}" for key, words in said)
+
+
+def _recovery_key_typed(file: Path | None) -> str:
+    """The key of the copies: from a file, from what is piped in, or asked for without showing it."""
+    from getpass import getpass
+
+    from lantern_bridge import age
+
+    if file is not None:
+        return age.private_in(file.read_text(encoding="utf-8"))
+    return age.private_in(getpass("Recovery key: ") if sys.stdin.isatty() else sys.stdin.read())
+
+
+def _restore_complete(args: argparse.Namespace, config: Path) -> int:
+    from lantern_bridge import age, backup, complete, twins
+
+    def day(moment: float) -> str:
+        return time.strftime("%Y-%m-%d %H:%M", time.localtime(moment))
+
+    try:
+        private = _recovery_key_typed(args.key_file)
+    except (age.AgeError, UnicodeDecodeError) as error:
+        raise backup.BackupError(f"the recovery key: {error}") from error
+    if args.check:
+        copy = complete.check(args.file, config.parent, private).copy
+        print(f"{args.file} can be restored: {_held(copy.holds)}, of {day(copy.created)}")
+        return 0
+    copy, settings = complete.settings_in(args.file, private)
+    if not args.anyway and (twin := twins.look(settings)) is not None:
+        print(
+            f"lantern-bridge: the bridge of this copy still answers at {twin.address}. Stop it first: two bridges "
+            "cannot live with one identity. --anyway restores all the same.",
+            file=sys.stderr,
+        )
+        return 1
+    done = complete.restore(args.file, config.parent, config, private, as_it_was=args.as_it_was)
+    _note_restore(config.parent, [args.file.name])
+    print(f"restored {_held(done.copy.holds)}, of {day(done.copy.created)}")
+    if done.access is not None:
+        print(f"Who may come in is as it was on {day(done.access)}, the newest known.")
+        if done.gone:
+            print(f"{done.gone} account(s) deleted since the copy were erased from it.")
+    else:
+        print(f"Who may come in is as it was on {day(done.copy.created)}. What was taken back since then is not known:")
+        print("look at the accounts, the consoles and the API tokens. The open invitations were closed.")
+    if done.dropped:
+        print(f"{done.dropped} e-mail(s), notice(s) or call(s) waited to leave: they may have left, and do not again.")
+    print("What was replaced is kept beside it as .before-restore. Never start the old bridge again.")
     return 0
 
 
@@ -271,6 +393,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return cli_inspect.run(args)
     if args.command == "invite":
         return _invite(args)
+    if args.command == "recovery-key":
+        return _recovery_key(args)
     if args.command in {"backup", "restore"}:
         return _backup(args)
     if args.command == "operator":

@@ -64,7 +64,7 @@ Give the bridge a broker (*Settings › Integrations*, or a `[mqtt]` table: `hos
 
 ## Webhooks
 
-In *Settings › Webhooks* the bridge calls Home Assistant, n8n or a script of yours when something happens: each one with its own events, its own secret, and the list of what was sent. [webhooks.md](webhooks.md) says how to add one, with ready recipes for both, what a call holds and how to check it.
+In *Settings › Webhooks* the bridge calls Home Assistant, n8n or a script of yours when something happens: each one with its own events, its own secret, and the list of what was sent. A failure that lasts shows on *Home* with its reason, and [one that is dead or keeps failing is turned off](webhooks.md#when-the-bridge-turns-one-off) by itself. [webhooks.md](webhooks.md) says how to add one, with ready recipes for both, what a call holds and how to check it.
 
 ## Notifications
 
@@ -99,7 +99,7 @@ A `.nup` of a RomM or of a Tinfoil shop is the same app, checked the same way: i
 
 ## Backup
 
-*Settings › Backup* downloads a zip, and `lantern-bridge backup -o file.zip` writes one (the bridge may run): the settings (`config.toml`, no secret in it: passwords are read from the environment) with the logo the pages keep, the index with the hashes already computed, the activity history, the daily counts of *Statistics*, the games chosen by hand and the message templates. Pairings are not in it, so a device pairs again, and neither are the messages, the app backups nor the telemetry. To restore, stop the bridge and run `lantern-bridge restore file.zip` (in a container, with the file in the `./config` volume: `docker run --rm -v ./config:/config lantern-bridge restore file.zip`); it refuses an archive of a newer schema, and keeps what it replaces beside it as `.before-restore`.
+*Settings › Backup* downloads a zip, and `lantern-bridge backup -o file.zip` writes one (the bridge may run): the settings (`config.toml`, no secret in it: passwords are read from the environment) with the logo the pages keep, the index with the hashes already computed, the activity history, the daily counts of *Statistics*, the games chosen by hand and the message templates. Pairings are not in it, so a device pairs again, and neither are the messages, the app backups nor the telemetry: they are in the [complete copy](#complete-copy), like everything this page says is not in the backup. To restore, stop the bridge and run `lantern-bridge restore file.zip` (in a container, with the file in the `./config` volume: `docker run --rm -v ./config:/config lantern-bridge restore file.zip`); it refuses an archive of a newer schema, and keeps what it replaces beside it as `.before-restore`.
 
 ## Scheduled backup
 
@@ -112,9 +112,28 @@ every = "daily"      # or "weekly" (Mondays)
 hour = 3             # local time of the machine, 0 to 23
 keep = 7             # archives kept, 1 to 365
 directory = "backups" # optional; relative to the settings' folder, which is the default
+# key = "age1…"      # written by Settings › Backup: the archives are complete copies, sealed for your recovery key
+# app_backups = true # with a key: hold the backups of the consoles' apps too
 ```
 
-At the hour, the bridge writes the same archive as above to `lantern-bridge-backup-YYYYMMDD-HHMMSS.zip` (first as a hidden `.partial` file), then **reads it back as a restoration would**: the manifest and its `schema`, the settings, the integrity of the zip and of each database (`PRAGMA integrity_check`). Only a good archive is kept, and only then are the oldest ones beyond `keep` deleted; the schedule only ever deletes files named like its own, so nothing else in the folder is touched. A bridge that was off at the hour makes the missed backup when it starts. A failure leaves the old archives alone, is tried again an hour later, and shows as a `backup_failed` line of the journal (also sent to the notification address), a `backup` warning in the health (`/healthz` goes to `warn`) and an item of *Home*'s list of what needs a look; a bridge whose last archive is two days old (two weeks for a weekly one) warns too. Each good one is a `backup_done` line. A token of the [API](api.md#change-the-settings) can ask for one at any moment, kept in the same folder and counted among the same `keep`, with or without a schedule. The archives are on this machine like the files they copy: send them elsewhere (a synchronized folder, a NAS) if the disk is what you fear. They hold no secret (see above).
+At the hour, the bridge writes the same archive as above to `lantern-bridge-backup-YYYYMMDD-HHMMSS.zip` (first as a hidden `.partial` file), then **reads it back as a restoration would**: the manifest and its `schema`, the settings, the integrity of the zip and of each database (`PRAGMA integrity_check`). Only a good archive is kept, and only then are the oldest ones beyond `keep` deleted; the schedule only ever deletes files named like its own, so nothing else in the folder is touched. A bridge that was off at the hour makes the missed backup when it starts. A failure leaves the old archives alone, is tried again an hour later, and shows as a `backup_failed` line of the journal (also sent to the notification address), a `backup` warning in the health (`/healthz` goes to `warn`) and an item of *Home*'s list of what needs a look; a bridge whose last archive is two days old (two weeks for a weekly one) warns too. Each good one is a `backup_done` line. A token of the [API](api.md#change-the-settings) can ask for one at any moment, kept in the same folder and counted among the same `keep`, with or without a schedule. The archives are on this machine like the files they copy: send them elsewhere (a synchronized folder, a NAS) if the disk is what you fear. They hold no secret (see above). With a recovery key, the archives are [complete copies](#complete-copy) instead, sealed.
+
+## Complete copy
+
+A copy of everything that nothing else gives back: the settings, the accounts and their access, the pairings, the invitations, the API tokens, the messages and drafts, the game requests, the wishes and sync data, the save backups, the app backups (unless `app_backups = false`), the telemetry, the webhooks, the mail and notification choices, the activity, the index, and `seal.key` with what it seals. A bridge restored from one, on this machine or another, is the same bridge for the consoles: none pairs again.
+
+- **The recovery key.** *Settings › Backup* makes it, or `lantern-bridge recovery-key` (`--replace` for another one). It is shown once and has to be pasted back; the bridge keeps only the public half, in `config.toml` (`[backup] key = "age1…"`), which seals and cannot open. **Without the recovery key nobody can read the copies: not a thief, not the bridge, not you.** Keep it in a password manager or on paper, away from the machine. After a change of key, the copies made before still open with the old one only.
+- **The file** is in the [age](https://age-encryption.org/v1) format, version 1 (X25519, HKDF-SHA256, ChaCha20-Poly1305), so the `age` tool opens it too: a zip with a `manifest.json` (`schema` 1) in it.
+- **When.** Once there is a key, the schedule above writes complete copies (`lantern-bridge-backup-YYYYMMDD-HHMMSS.age`) with the same `keep`. *Make a copy now* and *Download a copy* are on the page, and `lantern-bridge backup --complete -o file.age` writes one. The zips of before stay readable, and count among the `keep`.
+- **Checked by a restoration.** Each copy is restored in a scratch folder before it is kept: every file, every database opened and checked. The page says when, and what the copy holds. What the bridge cannot check alone is the key you kept: *Try a restoration with my key*, or `lantern-bridge restore --check FILE`, does the same with it and changes nothing.
+- **The accesses, apart.** `lantern-bridge-access.age`, beside the copies and sealed for the same key, holds only who may come in (accounts, pairings, tokens, feeds), and is written again within a minute of a change. Restored with an older copy, it keeps revoked what was revoked since, and keeps the consoles paired since. Take it with the copies.
+- **To restore**, stop the bridge, put the copy and `lantern-bridge-access.age` in the same folder, and run `lantern-bridge restore FILE.age` (in a container, `docker run --rm -it -v ./config:/config lantern-bridge restore /config/FILE.age`). It asks for the recovery key, or reads it from `--key-file`. The whole state is built and checked beside the present one before anything moves, and what it replaces is kept as `<name>.before-restore`. `--as-it-was` ignores the newer accesses.
+- **Nothing leaves twice.** The e-mails, webhooks, notifications and scheduled messages that waited in the copy may have left since: they are not sent, and the pages say why. A message that went on being sent to new consoles is ended. A new source scan does not announce the whole library as new.
+- **What cannot be known.** Without `lantern-bridge-access.age`, the bridge cannot know what was taken back after the copy. It closes the invitations and first-access links of the copy, and *Home* asks to look at the accounts, the consoles and the API tokens until you say that you have. What was written after the copy is lost.
+- **Never two at once.** Two bridges with one identity would both answer the consoles. The restoration refuses while the bridge of the copy still answers at its address or on the local network (`--anyway` passes over it). Each bridge then looks for a twin every hour in the same places: *Home* and `/healthz` (`twin`) say so, and which of the two is probably the old one. A twin that neither place reaches is not seen, so stop the old bridge first.
+- **Not in it**, on purpose: the games, `prod.keys` and `keys.txt`, the certificate of your reverse proxy, the environment variables (the passwords of the sources), a logo file you named yourself, and what the bridge finds or measures again (the kept games, Atlas data, pictures, `network.sqlite3`, `status.sqlite3`).
+- **Where.** A folder on another disk is what saves you when this one dies: `directory` may name one, and the page warns when the copies are on the same disk as the bridge. The files say nothing without the key, but their names and sizes do show, so keep the folder to yourself.
+- **What was erased** stays in the copies made before, until newer ones replace them: with `keep = 7` and one a day, a week.
 
 ## Announcement
 
@@ -269,7 +288,7 @@ The access of each account (a hashed password or the provider's identifier) is i
 `lantern-bridge maintenance on|off|status` lets the consoles wait while you work on the server, without stopping the bridge: they are told, keep their library, and go on by themselves afterwards. `on` begins now or `--at` an hour, until `--until` an hour or `--for` a length (`90m`, `2h`, `1d`); run again, it changes the maintenance there is. `--text "Back at 11 pm"` is what the consoles show, `--text-in fr="De retour à 23 h"` the same in a language. `status --json` prints JSON of `schema` 1. The bridge follows within two seconds, or is in maintenance when it starts.
 
 - The consoles come back over a minute, and one second more for each ten consoles past 600, so that a big bridge is not asked for everything at once.
-- It is kept in `maintenance.sqlite3`, which is not in the backup. Its start, its end and each change are lines of the journal, with who did it.
+- It is kept in `maintenance.sqlite3`, which is not in the backup. Restoring a [complete copy](#complete-copy) ends the one of then; one planned for later still comes. Its start, its end and each change are lines of the journal, with who did it.
 - Changing the settings during one does not end it, but what was still downloading then waits for the end like the rest.
 - The rest is in [the operating guide](operations.md#while-you-work-on-the-server), and for a script or Home Assistant in [the API](api.md#put-the-bridge-in-maintenance).
 
@@ -332,26 +351,27 @@ account_kept = 200   # and how many (1 to 5000)
 
 ## Telemetry
 
-A console can say things of itself to the server (Lantern spec § 5.10): its system, the games and the homebrew installed, the time played by week. An app asks its user on the console first, part by part, and sends nothing before they agree. *Telemetry*, in the administration, shows what each console said last, and so does the page of its device: the managers and the administrators see it, a read-only operator does not.
+A console can say things of itself to the server (Lantern spec § 5.10): its system, the games and the homebrew installed, the time played by week, how fast it downloads from here. An app asks its user on the console first, part by part, and sends nothing before they agree. *Telemetry*, in the administration, shows what each console said last, and so does the page of its device: the managers and the administrators see it, a read-only operator does not.
 
 - The person sees at `/account/telemetry` what was sent, word for word, and stops there one part, one app or everything. What is stopped is erased at once, and the app has to ask again. The right is `account`, in the presets *Full* and *Child*.
 - The bridge asks for several things: to *see* it, to *count* the console with the others, to *choose* by it whom to write to, and to count its games in the *rankings* (all below). A person may agree to one without the others. What an app did not say reads as not known, and what the person kept to themselves as not shared.
 - *History* is a choice of its own: for who makes it, the bridge also keeps what changed on the console, by the day it learned of it, and the time played by week beyond the 12 weeks an app sends. It is on the console's page and at `/account/telemetry`, where stopping it erases it. A longer `history_days` waits for the person to agree again; without an end, a silent console is not erased either.
 - Turned off, no console is asked and nothing is taken; the histories are erased. What is kept stays hidden from the operators; its owners can erase it, or an administrator erases it all from *Telemetry*.
+- *Download speeds* (`transfers`) hold, over four weeks at most, how many downloads of 200 MB and one minute or more, their usual speed by link and by storage, and what slowed them: never the game nor the day. The device's page and `/account/telemetry` say in one sentence whether anything slows this console, and what helps; [*Activity › Network*](network.md#what-the-consoles-say) puts them together. No history keeps them.
 - It is in `telemetry.sqlite3`, for the bridge's user only. It is erased `days` days after a console's last sending, with the device, and with the account. It is in the person's *Download a copy*, never in the logs nor in the bridge's backup.
 
 ```toml
 [telemetry]
-enabled = true                                    # false: the apps are told nothing of it
-sections = ["system", "apps", "homebrew", "play"] # what the bridge asks for; one taken out is erased
-days = 180                                        # without news of a console (30 to 366)
-messages = true                                   # false: nobody is chosen by it for a message, and no app asks for that
-history = true                                    # false: no history is offered, and those kept are erased
-history_days = 365                                # how long one is kept (90 to 730), 0 for no end
-rankings = true                                   # false: no list of the popular games, and those kept are erased
-rankings_accounts = 10                            # how many accounts a game needs to be in one (1 to 1000)
+enabled = true                                                 # false: the apps are told nothing of it
+sections = ["system", "apps", "homebrew", "play", "transfers"] # what the bridge asks for; one taken out is erased
+days = 180                                                     # without news of a console (30 to 366)
+messages = true                                                # false: nobody is chosen by it for a message, and no app asks for that
+history = true                                                 # false: no history is offered, and those kept are erased
+history_days = 365                                             # how long one is kept (90 to 730), 0 for no end
+rankings = true                                                # false: no list of the popular games, and those kept are erased
+rankings_accounts = 10                                         # how many accounts a game needs to be in one (1 to 1000)
 rankings_kinds = ["most-played", "rising", "most-installed", "most-downloaded"]
-rankings_without = []                             # title ids no list shows
+rankings_without = []                                          # title ids no list shows
 ```
 
 ## Statistics

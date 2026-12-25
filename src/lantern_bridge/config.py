@@ -22,6 +22,7 @@ import tomli_w
 from lantern.server import ServerAbout
 from lantern.uid import check_uid, new_uid
 
+from lantern_bridge.age import AgeError, checked_public
 from lantern_bridge.api.rights import MEMBER_RIGHTS, ordered
 
 SCHEMA = 1
@@ -233,6 +234,11 @@ class BackupPlan:
     directory: str | None = None
     # Everything this version does not know, kept to be written back.
     extra: dict[str, Any] = field(default_factory=dict, repr=False)
+    # The public key (`age1…`) the archives are sealed for: they are then complete copies, accounts and pairings
+    # included (see complete.py). None: the archives hold neither, and are not sealed.
+    key: str | None = None
+    # Whether a complete copy holds what the consoles' apps keep here, which may be large.
+    app_backups: bool = True
 
     def table(self) -> dict[str, Any]:
         table: dict[str, Any] = {
@@ -244,6 +250,10 @@ class BackupPlan:
         }
         if self.directory is not None:
             table["directory"] = self.directory
+        if self.key is not None:
+            table["key"] = self.key
+        if not self.app_backups:
+            table["app_backups"] = False
         return table
 
 
@@ -503,7 +513,7 @@ def parse_mail(raw: object) -> MailPlan:
 
 
 #: What a console may say of itself (Lantern spec § 5.10); the bridge asks for all of it unless told otherwise.
-TELEMETRY_SECTIONS = ("system", "apps", "homebrew", "play")
+TELEMETRY_SECTIONS = ("system", "apps", "homebrew", "play", "transfers")
 #: How long a console's history may be kept, in days; 0 keeps it without an end.
 HISTORY_DAYS = (90, 730)
 #: The rankings of games (rankings.py), and how many accounts a game may be asked to have before it is in one.
@@ -894,8 +904,26 @@ def parse_backup(raw: object) -> BackupPlan:
     directory = raw.get("directory")
     if directory is not None and (not isinstance(directory, str) or not directory.strip() or "\0" in directory):
         raise ConfigError("`backup.directory` must be a folder")
-    extra = {k: v for k, v in raw.items() if k not in {"enabled", "every", "hour", "keep", "directory"}}
-    return BackupPlan(enabled, every, hour, keep, directory.strip() if isinstance(directory, str) else None, extra)
+    key = raw.get("key")
+    if key is not None:
+        try:
+            key = checked_public(key if isinstance(key, str) else "")
+        except AgeError as error:
+            raise ConfigError("`backup.key` must be the public recovery key (age1…)") from error
+    app_backups = raw.get("app_backups", True)
+    if not isinstance(app_backups, bool):
+        raise ConfigError("`backup.app_backups` must be true or false")
+    known = {"enabled", "every", "hour", "keep", "directory", "key", "app_backups"}
+    return BackupPlan(
+        enabled,
+        every,
+        hour,
+        keep,
+        directory.strip() if isinstance(directory, str) else None,
+        {k: v for k, v in raw.items() if k not in known},
+        key,
+        app_backups,
+    )
 
 
 @dataclass(frozen=True, slots=True)

@@ -10,7 +10,7 @@
 {% if not usable %}<p class="error" role="alert">{{ _("The drafts cannot be used: the log of the bridge says why.") }}</p>{% endif %}
 {{ lists.bar(list, _("A word or a name")) }}
 <div id="results"><div id="live" data-live="{{ list.query(fragment=1, page=list.page) }}">{% include "_outbox.html" %}</div></div>
-<p class="dim small">{{ _("A draft nobody touches is erased after {days} days. The backup does not hold what is here.", days=days) }}</p>
+<p class="dim small">{{ _("A draft nobody touches is erased after {days} days.", days=days) }} {{ _("A complete copy of the bridge, which is sealed, keeps what it held until newer ones replace it.") }}</p>
 <section class="card templates" id="templates" aria-labelledby="templates-title">
   <h2 id="templates-title">{{ _("Templates") }}</h2>
   <p class="muted">{{ _("To start a message from. To change one, use it, then keep it under the same name.") }}</p>

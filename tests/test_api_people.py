@@ -29,6 +29,7 @@ from lantern_bridge.notices import APP
 from test_account_pages import WORD, _bridge, _pair, _signed
 from test_api_reading import LONE, MOSS, TIDE, _bearer, _client, _rate, _shelf
 from test_api_settings import WRITES as OF_THE_SETTINGS
+from test_api_webhooks import WRITES as OF_THE_WEBHOOKS
 from test_api_writing import WRITES as OF_THE_LIBRARY
 from test_api_writing import _do, _journal
 from test_targeting import _drawn, _form
@@ -117,7 +118,7 @@ def test_the_tables_have_every_address(tmp_path: Path) -> None:
         for method, operation in item.items()
         if method != "get"
     ]
-    known = OF_THE_LIBRARY | WRITES | OF_THE_SETTINGS | FOR_MEMBERS
+    known = OF_THE_LIBRARY | WRITES | OF_THE_SETTINGS | OF_THE_WEBHOOKS | FOR_MEMBERS
     assert sorted(acts) == sorted((method, [right]) for (method, _), (right, _) in known.items())
 
 

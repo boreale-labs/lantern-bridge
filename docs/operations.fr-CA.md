@@ -172,6 +172,45 @@ Le logo choisi depuis les pages est sauvegardé avec les réglages.
   vérifiez la bibliothèque et les réglages. Une sauvegarde que vous n'avez jamais
   restaurée reste une supposition.
 
+### Copie complète, avec les comptes et les appairages
+
+L'archive zip ci-dessus ne contient ni les comptes ni les appairages. Une copie
+complète contient tout ce que rien d'autre ne rend, et tout ce que ce guide dit
+« pas dans la sauvegarde » : comptes, appairages, jetons, messages, demandes,
+sauvegardes de jeux, télémétrie, secrets scellés avec leur clé. Après un disque
+perdu, le pont revient sur une autre machine et aucune console ne s'appaire de
+nouveau.
+
+- **Créez votre clé de récupération** dans *Réglages › Sauvegarde*, ou avec
+  `docker exec bridge lantern-bridge recovery-key`. Elle est montrée une seule
+  fois et le pont n'en garde que la moitié publique. **Sans cette clé, personne
+  ne peut lire les copies, vous compris :** rangez-la dans un gestionnaire de mots
+  de passe ou sur papier, loin de la machine.
+- **Dès lors, la planification ci-dessus écrit des copies complètes**, nommées
+  `lantern-bridge-backup-AAAAMMJJ-HHMMSS.age` (format
+  [age](https://age-encryption.org/v1)). Chacune est restaurée dans un dossier
+  provisoire avant d'être gardée. Le dossier reçoit aussi
+  `lantern-bridge-access.age`, réécrit dans la minute qui suit un changement
+  d'accès : emportez-le avec les copies.
+- **Essayez avec votre clé** de temps en temps : *Essayer une restauration avec ma
+  clé* sur la même page, ou `lantern-bridge restore --check FICHIER`. Rien n'est
+  changé.
+- **Sur une autre machine :** arrêtez d'abord l'ancien pont, mettez la copie et
+  `lantern-bridge-access.age` dans le nouveau dossier `config`, puis :
+  ```sh
+  docker run --rm -it -v ./config:/config lantern-bridge restore /config/FICHIER.age
+  ```
+  La clé est demandée (`--key-file` la lit dans un fichier). La restauration
+  refuse tant que l'ancien pont répond encore, et un pont qui rencontre son jumeau
+  plus tard le dit sur *Accueil* et dans `/healthz`.
+- **Ensuite :** rien de ce qui attendait de partir (courriels, webhooks, messages
+  programmés) ne repart. Avec `lantern-bridge-access.age`, ce qui a été révoqué
+  depuis la copie le reste. Sans lui, le pont ne peut pas le savoir : il ferme les
+  anciennes invitations, et *Accueil* vous demande de regarder les comptes, les
+  consoles et les jetons.
+- **Pas dedans :** les jeux, `prod.keys`, le certificat de votre proxy inverse, les
+  variables d'environnement, et ce que le pont retélécharge ou mesure de nouveau.
+
 ## 3. Intégrité de l'index
 
 L'index (`index.sqlite3`) contient les empreintes; recalculer celles d'une grande
@@ -790,11 +829,19 @@ source, sa première lecture et son premier jumelage. Ensuite :
   silencieuses depuis le message, ou qui ne partagent plus. C'est ce qui a
   changé après le message, pas la preuve que le message en est la cause. Cela
   marche que les personnes partagent leurs vues ou non.
-- **Réglages.** `[telemetry]` contient `enabled`, `sections` (`system`,
-  `apps`, `homebrew`, `play` : le pont ne demande rien d'autre, et une partie
-  retirée est effacée pour toutes les consoles) et `days` (180 par défaut, de
-  30 à 366 : ce qu'une console a envoyé est effacé au bout de ce délai après
-  son dernier envoi).
+- **Vitesse des téléchargements.** Une app peut aussi partager la vitesse à
+  laquelle la console télécharge d'ici (`transfers`) : sur quatre semaines au
+  plus, combien de téléchargements de 200 Mo ou plus, leur vitesse, Wi-Fi ou
+  câble, le stockage, et ce qui les a ralentis. Jamais le jeu ni le jour.
+  *Activité › Réseau* dit alors si ce sont les consoles, leur lieu ou ce
+  serveur qui ralentissent la plupart d'entre elles, et ce qui aide ; à moins
+  de trois réponses, la page ne conclut pas. La personne voit la même chose sur
+  sa page.
+- **Réglages.** `[telemetry]` contient `enabled`, `sections` (`system`, `apps`,
+  `homebrew`, `play`, `transfers` : le pont ne demande rien d'autre, et une
+  partie retirée est effacée pour toutes les consoles) et `days` (180 par
+  défaut, de 30 à 366 : ce qu'une console a envoyé est effacé au bout de ce
+  délai après son dernier envoi).
 - **L'historique d'une console.** Une personne peut aussi choisir, dans l'app,
   de faire garder l'historique de sa console : chaque changement de son
   système, de ses jeux et de ses homebrews, daté du jour où ce serveur l'a

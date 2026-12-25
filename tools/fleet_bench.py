@@ -117,7 +117,7 @@ def make_big(path: Path) -> None:
 def share(
     records: TelemetryRecords, user: str, device: str, device_id: str, *, ids: list[str], rnd: random.Random
 ) -> None:
-    """The telemetry of one console: 30 games installed, ten of them played for twelve weeks."""
+    """The telemetry of one console: 30 games installed, ten of them played for twelve weeks, and its speeds."""
     today = datetime.now(UTC).date()
     weeks = [week_of(today - timedelta(weeks=back)) for back in range(11, -1, -1)]
     mine = rnd.sample(ids, 30)
@@ -144,6 +144,20 @@ def share(
                 "last_week": weeks[-1],
                 "partial": [weeks[-1]],
                 "titles": [{"title_id": t, "weeks": dict.fromkeys(weeks, 60)} for t in mine[:10]],
+            },
+            "transfers": {
+                "first_week": weeks[-4],
+                "last_week": weeks[-1],
+                "groups": [
+                    {
+                        "link": "wifi",
+                        "bars": rnd.randint(1, 3),
+                        "storage": "card",
+                        "downloads": 9,
+                        "rate": rnd.randint(2_000_000, 12_000_000),
+                        "slowed_by": {rnd.choice(["network", "storage", "processing"]): 7},
+                    }
+                ],
             },
         },
         platform="switch",

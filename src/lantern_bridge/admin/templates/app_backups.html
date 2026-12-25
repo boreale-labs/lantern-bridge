@@ -22,7 +22,7 @@
 <p class="muted">{{ _("{size} in all.", size=total | size) }}</p>
 {% elif usable and on %}<p class="empty card">{{ _("No app has sent a backup yet. A person starts it from the app, on their console.") }}</p>{% endif %}
 {% if usable and on %}<p class="muted">{{ _("The bridge keeps up to {kept} backups of {size} of each app on each console, {device} for a console and {account} for an account.", kept=limits.kept, size=(limits.size_mib * 1048576) | size, device=(limits.device_mib * 1048576) | size, account=(limits.account_mib * 1048576) | size) }}{% if can("/admin/config") %} <a href="/admin/config/app-backups">{{ _("Settings") }}</a>{% endif %}</p>{% endif %}
-<p class="dim small">{{ _("A backup goes when its owner or an operator erases it, when newer ones replace it, or with its account. The bridge's own backup does not hold them.") }}</p>
+<p class="dim small">{{ _("A backup goes when its owner or an operator erases it, when newer ones replace it, or with its account.") }} {{ _("A complete copy of the bridge, which is sealed, keeps what it held until newer ones replace it.") }}</p>
 {% if usable and on and without %}
 <form method="post" action="/admin/app-backups/rights" class="card" id="rights">
   <input type="hidden" name="csrf" value="{{ session.csrf }}">

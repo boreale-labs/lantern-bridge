@@ -159,6 +159,44 @@ O logotipo escolhido pelas páginas vai junto com as configurações.
   biblioteca e as configurações. Um backup que você nunca restaurou é uma
   aposta.
 
+### Cópia completa, com as contas e os pareamentos
+
+O zip acima não contém nem as contas nem os pareamentos. Uma cópia completa contém
+tudo o que nada mais devolve, e tudo o que este guia diz não estar no backup:
+contas, pareamentos, tokens, mensagens, solicitações, saves, telemetria e os
+segredos lacrados com a sua chave. Depois de um disco perdido, a ponte volta em
+outra máquina e nenhum console precisa parear de novo.
+
+- **Crie a sua chave de recuperação** em *Configurações › Backup*, ou com
+  `docker exec bridge lantern-bridge recovery-key`. Ela é mostrada uma única vez e
+  a ponte só guarda a metade pública. **Sem esta chave ninguém consegue ler as
+  cópias, nem você:** coloque-a em um gerenciador de senhas ou no papel, longe da
+  máquina.
+- **A partir daí, o agendamento acima grava cópias completas**, com o nome
+  `lantern-bridge-backup-YYYYMMDD-HHMMSS.age` (formato
+  [age](https://age-encryption.org/v1)). Cada uma é restaurada em uma pasta
+  temporária antes de ser guardada. A pasta recebe também
+  `lantern-bridge-access.age`, regravado no minuto seguinte a uma mudança de
+  acesso: leve-o com as cópias.
+- **Teste com a sua chave** de vez em quando: *Testar uma restauração com a minha
+  chave* na mesma página, ou `lantern-bridge restore --check ARQUIVO`. Nada é
+  alterado.
+- **Em outra máquina:** pare primeiro a ponte antiga, coloque a cópia e
+  `lantern-bridge-access.age` na nova pasta `config`, e depois:
+  ```sh
+  docker run --rm -it -v ./config:/config lantern-bridge restore /config/ARQUIVO.age
+  ```
+  A chave é pedida (`--key-file` a lê de um arquivo). A restauração recusa enquanto
+  a ponte antiga ainda responder, e uma ponte que encontrar a sua gêmea mais tarde
+  avisa em *Início* e em `/healthz`.
+- **Depois:** nada do que esperava para sair (e-mails, webhooks, mensagens
+  agendadas) sai de novo. Com `lantern-bridge-access.age`, o que foi revogado desde
+  a cópia continua revogado. Sem ele, a ponte não tem como saber: ela fecha os
+  convites antigos, e *Início* pede que você veja as contas, os consoles e os
+  tokens.
+- **Não contém:** os jogos, `prod.keys`, o certificado do seu proxy reverso, as
+  variáveis de ambiente e o que a ponte baixa ou mede de novo.
+
 ## 3. Integridade do índice
 
 O índice (`index.sqlite3`) guarda os hashes; recalcular os hashes de uma
@@ -743,11 +781,18 @@ primeira leitura e pelo primeiro pareamento. Depois:
   mensagem, ou que não compartilham mais. É o que mudou depois da mensagem, não
   a prova de que ela seja a causa. Funciona quer as pessoas compartilhem o que
   viram, quer não.
+- **Velocidade dos downloads.** Um app também pode compartilhar a velocidade
+  com que o console baixa daqui (`transfers`): em quatro semanas no máximo,
+  quantos downloads de 200 MB ou mais, a velocidade deles, Wi-Fi ou cabo, o
+  armazenamento e o que os atrasou. Nunca o jogo nem o dia. *Atividade › Rede*
+  diz então se são os consoles, o local deles ou este servidor que atrasam a
+  maioria, e o que ajuda; com menos de três respostas, não conclui nada. A
+  pessoa vê o mesmo na página dela.
 - **Configurações.** `[telemetry]` contém `enabled`, `sections` (`system`,
-  `apps`, `homebrew`, `play`: a ponte não pede mais nada, e uma parte retirada
-  é apagada para todos os consoles) e `days` (180 por padrão, de 30 a 366: o
-  que um console enviou é apagado depois desse prazo, contado do último
-  envio).
+  `apps`, `homebrew`, `play`, `transfers`: a ponte não pede mais nada, e uma
+  parte retirada é apagada para todos os consoles) e `days` (180 por padrão, de
+  30 a 366: o que um console enviou é apagado depois desse prazo, contado do
+  último envio).
 - **O histórico de um console.** Uma pessoa também pode escolher, no app, que
   o histórico do seu console seja guardado: cada mudança do sistema, dos jogos
   e do homebrew, com o dia em que este servidor soube dela, e o tempo de jogo

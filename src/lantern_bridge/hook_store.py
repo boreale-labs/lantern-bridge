@@ -3,8 +3,8 @@
 """Where the webhooks are kept (`api-events.sqlite3`): the events of the last days, the destinations, and what was sent
 to each.
 
-The file is for its owner only (0600) and in no backup: it holds the secret each destination checks the calls with, and
-the address of a destination is often a secret itself (Home Assistant's is), so neither is ever logged. It carries its
+The file is for its owner only (0600), sealed in the copies: it holds the secret each destination checks the calls with,
+and the address of a destination is often a secret itself (Home Assistant's is), so neither is ever logged. It has its
 schema number: one of a newer bridge is left alone, and there are no webhooks then.
 
 It stays small whatever happens: `KEEP_DAYS` of events or `MAX_EVENTS` of them, the first reached, and `MAX_WAITING`
@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from lantern_bridge.hook_events import NAMING, TYPES, without
+from lantern_bridge.hook_events import NAMING, TEST, TYPES, without
 
 log = logging.getLogger("lantern_bridge.webhooks")
 
@@ -42,6 +42,16 @@ MAX_NAME = 64
 #: Seconds a secret that was replaced still signs, beside the new one.
 OLD_SECRET = 24 * 3600.0
 
+#: A receiver that takes a call now and then is turned off all the same when, over the days that are kept, it lost more
+#: calls than it took, and lost some on this many different days.
+LOSING_DAYS = 5
+#: Why the bridge turns a webhook off, as the journal says it.
+OFF = {
+    "gone": "the receiver asked for no more calls",
+    "failing": "nothing got through for five days",
+    "losing": "more calls were lost than taken",
+}
+
 #: The states of a delivery: to be sent (again), taken, given up after the last try, given up to make room or because
 #: its destination was turned off.
 WAITING, DONE, FAILED, DROPPED = "waiting", "done", "failed", "dropped"
@@ -53,7 +63,8 @@ CREATE INDEX IF NOT EXISTS events_ts ON events (ts);
 CREATE TABLE IF NOT EXISTS destinations (id TEXT PRIMARY KEY, name TEXT NOT NULL, url TEXT NOT NULL,
     secret TEXT NOT NULL, old_secret TEXT, old_until REAL, types TEXT NOT NULL, agreed TEXT NOT NULL,
     enabled INTEGER NOT NULL DEFAULT 1, off_because TEXT, created REAL NOT NULL, failures INTEGER NOT NULL DEFAULT 0,
-    failing_since REAL, resume_at REAL NOT NULL DEFAULT 0);
+    failing_since REAL, resume_at REAL NOT NULL DEFAULT 0, since REAL NOT NULL DEFAULT 0, taken_at REAL, off_at REAL,
+    off_why TEXT, off_code INTEGER);
 CREATE TABLE IF NOT EXISTS deliveries (id INTEGER PRIMARY KEY AUTOINCREMENT,
     event INTEGER NOT NULL REFERENCES events(seq) ON DELETE CASCADE,
     destination TEXT NOT NULL REFERENCES destinations(id) ON DELETE CASCADE,
@@ -61,11 +72,20 @@ CREATE TABLE IF NOT EXISTS deliveries (id INTEGER PRIMARY KEY AUTOINCREMENT,
     ms INTEGER, why TEXT);
 CREATE INDEX IF NOT EXISTS deliveries_due ON deliveries (destination, state, next_at);
 CREATE INDEX IF NOT EXISTS deliveries_event ON deliveries (event);
+CREATE INDEX IF NOT EXISTS deliveries_last ON deliveries (destination, last_at, state);
 CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY);
 """
+#: The columns that came after the first ones; a file written before is given them.
+_LATER = {
+    "since": "REAL NOT NULL DEFAULT 0",
+    "taken_at": "REAL",
+    "off_at": "REAL",
+    "off_why": "TEXT",
+    "off_code": "INTEGER",
+}
 _DESTINATION = (
     "id, name, url, secret, old_secret, old_until, types, agreed, enabled, off_because, created, failures, "
-    "failing_since, resume_at"
+    "failing_since, resume_at, since, taken_at, off_at, off_why, off_code"
 )
 
 
@@ -88,11 +108,16 @@ class Destination:
     types: frozenset[str]
     agreed: frozenset[str]  # the addresses of the house somebody agreed to for it
     enabled: bool
-    off_because: str | None  # the bridge turned it off: `gone` (it answered 410) or `failing` (days of failures)
+    off_because: str | None  # the bridge turned it off: a key of `OFF`
     created: float
     failures: int  # calls that failed in a row
     failing_since: float | None
     resume_at: float  # not called before
+    since: float  # turned on or changed last: what was lost before does not count
+    taken_at: float | None  # the last call it took
+    off_at: float | None  # when the bridge turned it off, and what became of the last call
+    off_why: str | None
+    off_code: int | None
 
     @property
     def host(self) -> str:
@@ -129,6 +154,20 @@ class Kept:
     id: str
     type: str
     body: str
+
+
+@dataclass(frozen=True, slots=True)
+class Tally:
+    """What became of the calls to a destination over the days that are kept, trials apart when they are lost."""
+
+    taken: int
+    lost: int  # given up after the last try
+    days: int  # different ones on which some were lost
+    between: bool  # whether one was taken between the first and the last that were lost
+
+    @property
+    def losing(self) -> bool:
+        return self.lost > self.taken
 
 
 def new_secret() -> str:
@@ -197,6 +236,11 @@ def _destination(row: tuple[object, ...]) -> Destination:
         failures=int(str(row[11])),
         failing_since=float(str(row[12])) if row[12] is not None else None,
         resume_at=float(str(row[13])),
+        since=float(str(row[14])),
+        taken_at=float(str(row[15])) if row[15] is not None else None,
+        off_at=float(str(row[16])) if row[16] is not None else None,
+        off_why=str(row[17]) if row[17] is not None else None,
+        off_code=int(str(row[18])) if row[18] is not None else None,
     )
 
 
@@ -222,6 +266,10 @@ class Store:
             db.execute("PRAGMA foreign_keys = ON")
             db.execute("PRAGMA secure_delete = ON")  # a secret, or a name, that is erased is erased
             db.executescript(_TABLES)
+            there = {str(row[1]) for row in db.execute("PRAGMA table_info(destinations)")}
+            for column, kind in _LATER.items():
+                if column not in there:
+                    db.execute(f"ALTER TABLE destinations ADD COLUMN {column} {kind}")
             db.execute(f"PRAGMA user_version = {SCHEMA}")
         except sqlite3.Error as error:
             log.warning("webhooks are off: %s cannot be used (%s)", path.name, type(error).__name__)
@@ -311,7 +359,8 @@ class Store:
                 ),
             )
             db.execute(
-                "UPDATE destinations SET failures = 0, failing_since = NULL, resume_at = 0 WHERE id = ?", (ident,)
+                "UPDATE destinations SET failures = 0, failing_since = NULL, resume_at = 0, since = ? WHERE id = ?",
+                (time.time(), ident),
             )
             # what waited for its next try may well pass now
             db.execute(
@@ -327,11 +376,23 @@ class Store:
         return self._known(ident)
 
     @staticmethod
-    def _turn(db: sqlite3.Connection, ident: str, on: bool, because: str | None) -> None:
+    def _turn(
+        db: sqlite3.Connection,
+        ident: str,
+        on: bool,
+        because: str | None,
+        *,
+        why: str | None = None,
+        code: int | None = None,
+        now: float | None = None,
+    ) -> None:
+        """`because`: the bridge does it by itself, after a call that failed for this reason (`why`, `code`)."""
+        now = time.time() if now is None else now
+        off = (None,) * 4 if on or because is None else (because, now, why, code)
         db.execute(
-            "UPDATE destinations SET enabled = ?, off_because = ?, failures = 0, failing_since = NULL, resume_at = 0 "
-            "WHERE id = ?",
-            (int(on), None if on else because, ident),
+            "UPDATE destinations SET enabled = ?, off_because = ?, off_at = ?, off_why = ?, off_code = ?, "
+            "failures = 0, failing_since = NULL, resume_at = 0, since = CASE WHEN ? THEN ? ELSE since END WHERE id = ?",
+            (int(on), *off, int(on), now, ident),
         )
         if not on:
             db.execute("UPDATE deliveries SET state = ? WHERE destination = ? AND state = ?", (DROPPED, ident, WAITING))
@@ -354,7 +415,8 @@ class Store:
     # -- the events ----------------------------------------------------------------------------------------------
 
     def record(self, kind: str, at: float, body: str, *, only: str | None = None) -> str:
-        """Writes an event down, to be sent to the destinations that chose it (or to `only` this one)."""
+        """Writes an event down, to be sent to the destinations that chose it. To `only` this one, somebody waits for
+        the answer: it goes before the rest, whatever the destination was left alone for."""
         ident, now = "evt_" + secrets.token_urlsafe(18), time.time()
         to = [
             d.id for d in self.destinations() if d.enabled and (d.id == only if only is not None else kind in d.types)
@@ -366,8 +428,10 @@ class Store:
             for one in to:
                 db.execute(
                     "INSERT INTO deliveries (event, destination, state, next_at) VALUES (?,?,?,?)",
-                    (seq, one, WAITING, now),
+                    (seq, one, WAITING, now if only is None else 0.0),
                 )
+                if only is not None:
+                    db.execute("UPDATE destinations SET resume_at = 0 WHERE id = ?", (one,))
                 waiting = db.execute(
                     "SELECT COUNT(*) FROM deliveries WHERE destination = ? AND state = ?", (one, WAITING)
                 ).fetchone()[0]
@@ -471,8 +535,8 @@ class Store:
                 (DONE, now, code, ms, delivery.id),
             )
             db.execute(
-                "UPDATE destinations SET failures = 0, failing_since = NULL, resume_at = 0 WHERE id = ?",
-                (delivery.destination,),
+                "UPDATE destinations SET failures = 0, failing_since = NULL, resume_at = 0, taken_at = ? WHERE id = ?",
+                (now, delivery.destination),
             )
 
     def refused(
@@ -487,9 +551,10 @@ class Store:
         again: float | None,
         resume: float,
         off: str | None,
-    ) -> None:
+    ) -> str | None:
         """It did not: to be sent `again` then (None: that was the last try), and the destination is left alone until
-        `resume`, or turned `off`. What belongs to an address it no longer has (`url`) does not count against it."""
+        `resume`, or turned `off`. What belongs to an address it no longer has (`url`) does not count against it.
+        Returns why it is turned off now, if it is."""
         with self._write() as db:
             db.execute(
                 "UPDATE deliveries SET state = ?, attempts = attempts + 1, next_at = ?, last_at = ?, code = ?, ms = ?, "
@@ -501,8 +566,54 @@ class Store:
                 "resume_at = ? WHERE id = ? AND url = ? AND enabled = 1",
                 (now, resume, delivery.destination, url),
             ).rowcount
-            if counted and off is not None:
-                self._turn(db, delivery.destination, False, off)
+            if not counted:
+                return None
+            if off is None and again is None and self._keeps_losing(db, delivery.destination, now):
+                off = "losing"
+            if off is not None:
+                self._turn(db, delivery.destination, False, off, why=why, code=code, now=now)
+            return off
+
+    def _keeps_losing(self, db: sqlite3.Connection, ident: str, now: float) -> bool:
+        """Whether it fails again and again though a call gets through now and then. When none does, it is a single
+        outage, which has its own delay (`webhooks.GIVE_UP`)."""
+        since = float(db.execute("SELECT since FROM destinations WHERE id = ?", (ident,)).fetchone()[0])
+        found = self.tally(ident, since, now)
+        return found.losing and found.days >= LOSING_DAYS and found.between
+
+    def tally(self, ident: str, since: float, now: float) -> Tally:
+        """What became of its calls since then, and over `KEEP_DAYS` at most."""
+        since = max(since, now - KEEP_DAYS * 86400)
+        with self._lock:
+            lost, days, first, last = self._read(
+                "SELECT COUNT(*), COUNT(DISTINCT CAST(d.last_at / 86400 AS INTEGER)), MIN(d.last_at), MAX(d.last_at) "
+                "FROM deliveries d JOIN events e ON e.seq = d.event "
+                "WHERE d.destination = ? AND d.state = ? AND d.last_at >= ? AND e.type != ?",
+                (ident, FAILED, since, TEST),
+            )[0] or (0, 0, None, None)
+            where = "SELECT COUNT(*) FROM deliveries WHERE destination = ? AND state = ? AND last_at >= ?"
+            taken = self._read(where, (ident, DONE, since))[0][0]
+            between = first is not None and bool(
+                self._read(
+                    "SELECT 1 FROM deliveries WHERE destination = ? AND state = ? AND last_at > ? AND last_at < ? "
+                    "LIMIT 1",
+                    (ident, DONE, first, last),
+                )
+            )
+        return Tally(int(str(taken)), int(str(lost)), int(str(days)), between)
+
+    def latest(self, ident: str, limit: int) -> list[str]:
+        """The states of the last calls that were tried, the oldest first."""
+        rows = self._read(
+            "SELECT state FROM deliveries WHERE destination = ? AND last_at IS NOT NULL ORDER BY last_at DESC LIMIT ?",
+            (ident, limit),
+        )
+        return [str(row[0]) for row in reversed(rows)]
+
+    def count(self, ident: str) -> int:
+        """How many deliveries of this destination are kept."""
+        rows = self._read("SELECT COUNT(*) FROM deliveries WHERE destination = ?", (ident,))
+        return int(str(rows[0][0])) if rows else 0
 
     def deliveries(self, ident: str, limit: int = 50, before: int | None = None) -> list[Delivery]:
         """What was sent to a destination or is to be, the latest first; `before`: those older than this one."""
@@ -525,17 +636,19 @@ class Store:
         return _delivery(rows[0]) if rows else None
 
     def again(self, delivery: int, ident: str) -> bool:
-        """Sends one of this destination again, as if for the first time (the same event, so the same id). False when it
-        is not kept any more, still waits, or when its destination is off."""
+        """Sends one of this destination again (the same event, so the same id), now: one that is settled as if for the
+        first time, one that failed and waits without waiting. False when it is not kept any more, was not tried yet,
+        or when its destination is off."""
         with self._write() as db:
-            return (
-                db.execute(
-                    "UPDATE deliveries SET state = ?, attempts = 0, next_at = ? WHERE id = ? AND state != ? AND "
-                    "destination IN (SELECT id FROM destinations WHERE enabled = 1 AND id = ?)",
-                    (WAITING, time.time(), delivery, WAITING, ident),
-                ).rowcount
-                > 0
-            )
+            done = db.execute(
+                "UPDATE deliveries SET attempts = CASE WHEN state = ? THEN attempts ELSE 0 END, state = ?, next_at = 0 "
+                "WHERE id = ? AND (state != ? OR attempts > 0) AND "
+                "destination IN (SELECT id FROM destinations WHERE enabled = 1 AND id = ?)",
+                (WAITING, WAITING, delivery, WAITING, ident),
+            ).rowcount
+            if done:
+                db.execute("UPDATE destinations SET resume_at = 0 WHERE id = ?", (ident,))
+            return done > 0
 
     def close(self) -> None:
         with self._lock:

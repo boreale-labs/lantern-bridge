@@ -524,6 +524,33 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
   });
 }
 
+await test("settings: the recovery key is shown once, asked back, and opens the copy that is made", { width: 390, height: 844 }, async (page) => {
+  await page.goto(`${BASE}/config/backup`);
+  await page.getByRole("button", { name: "Make my recovery key" }).click();
+  const key = await page.locator(".given code").innerText();
+  assert.match(key, /^AGE-SECRET-KEY-1[0-9A-Z]+$/);
+  assert.ok(await noSideScroll(page), "the key scrolls sideways");
+  await page.getByLabel("Paste it back").fill(`${key.slice(0, -1)}${key.endsWith("Q") ? "P" : "Q"}`);
+  await page.getByRole("button", { name: "Use this key" }).click();
+  await page.locator(".error").first().waitFor();
+  assert.equal(await page.locator(".given code").innerText(), key, "a mistake keeps the key on the page");
+  await page.getByLabel("Paste it back").fill(key);
+  await page.getByRole("button", { name: "Use this key" }).click();
+  await landed(page, /backup\?m=copy_key/);
+  assert.equal(await page.getByText(key).count(), 0, "the key is not shown again");
+  for (let tries = 0; !(await page.getByText("by the bridge, right after writing it").count()); tries++) {
+    assert.ok(tries < 40, "the first copy is not made");
+    await page.waitForTimeout(250);
+    await page.reload();
+  }
+  assert.ok(await noSideScroll(page), "what the copy holds scrolls sideways");
+  await page.getByText("Try a restoration with my key").click();
+  await page.getByLabel("Recovery key", { exact: true }).fill(key);
+  await page.getByRole("button", { name: "Try it", exact: true }).click();
+  await landed(page, /backup\?m=copy_opens/);
+  assert.equal(await page.getByText("Not yet: try it once").count(), 0);
+});
+
 await test("settings: a refusal is beside its field, a saved change can be taken back there", { width: 1280, height: 800 }, async (page) => {
   await page.goto(`${BASE}/config/integrations`);
   await page.fill("#f-host", "192.0.2.10");
@@ -2093,7 +2120,7 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
       await page.getByLabel("Name", { exact: true }).fill(name);
       await page.getByLabel("Address to call").fill(`http://127.0.0.1:${receiver.address().port}/hook/very-secret`);
       const events = page.getByRole("group", { name: "Events" });
-      assert.equal(await events.getByRole("checkbox").count(), 28, "every event can be chosen");
+      assert.equal(await events.getByRole("checkbox").count(), 29, "every event can be chosen");
       assert.ok(await events.getByRole("group", { name: "Library" }).getByLabel("Files added").isChecked());
       await fits("the form");
       await page.getByRole("button", { name: "Add", exact: true }).click();
@@ -2110,7 +2137,11 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
       await fits("the page of a webhook");
       assert.ok(!(await page.content()).includes("very-secret"), "the address is not shown");
       await page.getByRole("button", { name: "Send a test" }).click();
-      await page.getByText("It answered with the error 500.").first().waitFor(); // it follows the server by itself
+      await page.getByText("It has a problem of its own: error 500.").first().waitFor(); // it follows the server by itself
+      await page.locator("#live").getByText("Try 1 of 7").waitFor();
+      await page.locator("#live").getByRole("button", { name: "Try now: Trial call" }).click();
+      await page.locator("#live").getByText("Try 2 of 7").waitFor();
+      await fits("a call that waits for its next try");
       assert.equal(await box.count(), 0, "the secret was shown once");
       assert.equal(calls[0].body.type, "webhook.test");
       assert.ok(calls[0].headers["webhook-signature"].startsWith("v1,"));

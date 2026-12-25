@@ -165,6 +165,45 @@ Het logo dat via de pagina's is gekozen, gaat mee met de instellingen.
   een lege map `config`, start de bridge daar en controleer de bibliotheek en de
   instellingen. Een back-up die je niet hebt teruggezet, is een gok.
 
+### Volledige kopie, met de accounts en de koppelingen
+
+De zip hierboven bevat noch de accounts, noch de koppelingen. Een volledige kopie
+bevat alles wat niets anders teruggeeft, en alles waarvan deze gids zegt dat het
+niet in de back-up zit: accounts, koppelingen, tokens, berichten, verzoeken,
+savegames, telemetrie en de verzegelde geheimen met hun sleutel. Na een verloren
+schijf komt de bridge op een andere machine terug en hoeft geen console opnieuw te
+koppelen.
+
+- **Maak uw herstelsleutel** in *Instellingen › Back-up*, of met
+  `docker exec bridge lantern-bridge recovery-key`. Hij wordt één keer getoond en
+  de bridge bewaart alleen de openbare helft. **Zonder deze sleutel kan niemand de
+  kopieën lezen, ook u niet:** zet hem in een wachtwoordbeheerder of op papier,
+  niet op de machine.
+- **Vanaf dan schrijft het schema hierboven volledige kopieën**, met de naam
+  `lantern-bridge-backup-YYYYMMDD-HHMMSS.age` (formaat
+  [age](https://age-encryption.org/v1)). Elke kopie wordt in een tijdelijke map
+  hersteld voordat ze wordt bewaard. In de map komt ook
+  `lantern-bridge-access.age`, dat binnen een minuut na een wijziging van de
+  toegang opnieuw wordt geschreven: neem het mee met de kopieën.
+- **Probeer het af en toe met uw sleutel:** *Een herstel proberen met mijn
+  sleutel* op dezelfde pagina, of `lantern-bridge restore --check BESTAND`. Er
+  verandert niets.
+- **Op een andere machine:** stop eerst de oude bridge, zet de kopie en
+  `lantern-bridge-access.age` in de nieuwe map `config`, en dan:
+  ```sh
+  docker run --rm -it -v ./config:/config lantern-bridge restore /config/BESTAND.age
+  ```
+  Er wordt om de sleutel gevraagd (`--key-file` leest hem uit een bestand). Het
+  herstel weigert zolang de oude bridge nog antwoordt, en een bridge die later haar
+  tweeling tegenkomt, zegt dat op *Start* en in `/healthz`.
+- **Daarna:** niets wat nog moest vertrekken (e-mails, webhooks, geplande
+  berichten) vertrekt opnieuw. Met `lantern-bridge-access.age` blijft ingetrokken
+  wat sinds de kopie is ingetrokken. Zonder dat bestand kan de bridge het niet
+  weten: ze sluit de oude uitnodigingen, en *Start* vraagt u naar de accounts, de
+  consoles en de tokens te kijken.
+- **Zit er niet in:** de spellen, `prod.keys`, het certificaat van uw reverse
+  proxy, de omgevingsvariabelen en wat de bridge opnieuw downloadt of meet.
+
 ## 3. Integriteit van de index
 
 De index (`index.sqlite3`) bevat de hashes; een grote bibliotheek opnieuw hashen
@@ -767,11 +806,18 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   bericht, of niet meer gedeeld. Dat is wat er na het bericht is veranderd,
   geen bewijs dat het bericht de oorzaak is. Het werkt of mensen nu delen wat
   ze zagen of niet.
+- **Downloadsnelheid.** Een app kan ook delen hoe snel de console hiervandaan
+  downloadt (`transfers`): over hoogstens vier weken hoeveel downloads van 200
+  MB of meer, hun snelheid, wifi of kabel, de opslag en wat ze vertraagde.
+  Nooit het spel of de dag. *Activiteit › Netwerk* zegt dan of de consoles, hun
+  plek of deze server de meeste vertraagt, en wat helpt; bij minder dan drie
+  antwoorden trekt de pagina geen conclusie. De persoon ziet hetzelfde op de
+  eigen pagina.
 - **Instellingen.** `[telemetry]` bevat `enabled`, `sections` (`system`,
-  `apps`, `homebrew`, `play`: de bridge vraagt niets anders, en een deel dat u
-  weghaalt wordt voor alle consoles gewist) en `days` (standaard 180, van 30
-  tot 366: wat een console verzond, wordt zo lang na de laatste verzending
-  gewist).
+  `apps`, `homebrew`, `play`, `transfers`: de bridge vraagt niets anders, en
+  een deel dat u weghaalt wordt voor alle consoles gewist) en `days` (standaard
+  180, van 30 tot 366: wat een console verzond, wordt zo lang na de laatste
+  verzending gewist).
 - **De geschiedenis van een console.** Iemand kan er in de app ook voor kiezen
   de geschiedenis van de eigen console te laten bewaren: elke wijziging van
   systeem, spellen en homebrew, met de dag waarop deze server ervan hoorde, en

@@ -21,13 +21,19 @@
 <div class="deeds">
   {% if one.enabled %}{% call act("test") %}<button>{{ _("Send a test") }}</button>{% endcall %}
   {% call act("pause") %}<button class="ghost" data-confirm="{{ _('Pause {name}? What waits to be sent is given up, and nothing is kept for later.', name=one.name) }}">{{ _("Pause") }}</button>{% endcall %}
-  {% else %}{% call act("resume") %}<button>{{ _("Resume") }}</button>{% endcall %}{% endif %}
+  {% else %}{% call act("resume") %}<button>{{ _("Turn it back on") if one.off_because else _("Resume") }}</button>{% endcall %}{% endif %}
   <a class="button ghost" href="{{ path }}/{{ one.id }}/edit">{{ _("Edit") }}</a>
 </div>
 <div id="live" class="hooklife" data-live="{{ path }}/{{ one.id }}?fragment=1{{ '&before=%d' % before if before }}">{% include "_webhook.html" %}</div>
 <section class="card" aria-labelledby="chosen">
   <h2 id="chosen">{{ _("Events") }}</h2>
   <p>{% for name in events %}{{ _(name) }}{{ ", " if not loop.last }}{% endfor %}</p>
+</section>
+<section class="card" aria-labelledby="failures">
+  <h2 id="failures">{{ _("When calls fail") }}</h2>
+  <p>{{ _("A call that is not taken is made again up to six times, further and further apart, over about eighteen hours.") }}</p>
+  <p>{{ _("The bridge turns a webhook off when nothing gets through for five days, or when it loses more calls than it takes in seven days, on five of them at least. A receiver that asks for no more calls (error 410) is left alone at once. A shorter outage turns nothing off.") }}</p>
+  <p class="muted">{{ _("Home says so after an hour of failures, and the operators who chose it are told when one is turned off. Turned back on, a webhook hears of what happens from then on: nothing old is sent.") }}</p>
 </section>
 <section class="card" aria-labelledby="signature">
   <h2 id="signature">{{ _("Secret") }}</h2>

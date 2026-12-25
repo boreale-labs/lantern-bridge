@@ -1,0 +1,9 @@
+{# How fast a console downloads from here, as it measured it: `sheet.speed` (speeds.Speed). The accounts' own page shows it too. #}
+{% set speed = sheet.speed %}
+<p class="speed-says"><strong>{{ _(speed.finding) }}</strong>{% if speed.advice %} {{ _(speed.advice) }}{% endif %}</p>
+{% if speed.groups %}<div class="scroll"><table class="list">
+  <thead><tr><th scope="col">{{ _("Connection") }}</th><th scope="col">{{ _("Written to") }}</th><th scope="col" class="num">{{ _("Downloads") }}</th><th scope="col" class="num">{{ _("Usual speed") }}</th></tr></thead>
+  <tbody>{% for g in speed.groups %}
+  <tr><td class="lead">{% if g.link == "wifi" %}{% if g.bars is not none %}{{ _("Wi-Fi, signal {bars} of 3", bars=g.bars) }}{% else %}{{ _("Wi-Fi") }}{% endif %}{% elif g.link == "wired" %}{{ _("Cable") }}{% else %}{{ _("Unknown connection") }}{% endif %}</td><td data-label="{{ _('Written to') }}">{% if g.storage == "card" %}{{ _("SD card") }}{% elif g.storage == "internal" %}{{ _("Console memory") }}{% else %}{{ _("not known") }}{% endif %}</td><td class="num" data-label="{{ _('Downloads') }}">{{ g.downloads | number }}</td><td class="num" data-label="{{ _('Usual speed') }}">{{ g.rate | size }}/s</td></tr>{% endfor %}
+  </tbody></table></div>{% endif %}
+{% if speed.first and speed.until %}<p class="dim small">{{ _h("From {first} to {last}. Only downloads of 200 MB and one minute at least count.", first=speed.first | string | date, last=speed.until | string | date) }}</p>{% endif %}

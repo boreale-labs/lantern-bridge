@@ -400,6 +400,7 @@ def build(runtime: Runtime, door: Door, live: Live, admin: Admin, accounts: Brid
         people,
         reading,
         settings,
+        webhooks,
         writing,
     )  # they are written with what is above
 
@@ -416,6 +417,7 @@ def build(runtime: Runtime, door: Door, live: Live, admin: Admin, accounts: Brid
     settings.add_routes(routes, runtime, admin)
     if runtime.maintenance is not None:  # the application always gives one
         maintenance.add_routes(routes, runtime, runtime.maintenance)
+    webhooks.add_routes(routes, reader)
     app.state.live, app.state.limits = live, door.limits
 
     described = b""

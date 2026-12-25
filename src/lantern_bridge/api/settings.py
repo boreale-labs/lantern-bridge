@@ -179,7 +179,7 @@ class AppBackupsSettings(Topic):
 
 class TelemetrySettings(Topic):
     enabled: bool | None = Field(None, description="Whether people may be asked to share what their console says.")
-    sections: list[Literal["system", "apps", "homebrew", "play"]] | None = Field(
+    sections: list[Literal["system", "apps", "homebrew", "play", "transfers"]] | None = Field(
         None, min_length=1, description="What they are asked for."
     )
     days: int | None = _within("telemetry_days", description="Without news of a console, before it is erased.")
@@ -205,6 +205,9 @@ class BackupSettings(Topic):
     every: Literal["daily", "weekly"] | None = Field(None, description="Every day, or every Monday.")
     hour: int | None = _within("hour", description="By the clock of the machine.")
     keep: int | None = _within("keep", description="Archives kept; the oldest ones are deleted.")
+    app_backups: bool | None = Field(
+        None, description="Whether a complete copy holds the backups of the consoles' apps too."
+    )
 
 
 class Settings(Document):
@@ -269,6 +272,9 @@ class Backup(Document):
     running: bool = Field(description="Whether one is being made now.")
     last: str | None = Field(None, description="When the newest was made. Absent: there is none.")
     kept: int = Field(description="How many there are.")
+    complete: bool = Field(
+        description="Whether they hold the accounts and the pairings too, sealed for the recovery key of the operator."
+    )
     problem: str | None = Field(None, description="`failed`: the last try did. The logs of the bridge say why.")
 
 
@@ -330,6 +336,7 @@ KEYS = {
     "backup.every": "backup.every",
     "backup.hour": "backup.hour",
     "backup.keep": "backup.keep",
+    "backup.app_backups": "backup.app_backups",
 }
 #: The texts that may be none.
 _OPTIONAL = ("general.motd", "about.provider", "about.text")
@@ -471,5 +478,6 @@ def _backup(runtime: Runtime) -> Backup:
         running=held.running,
         last=stamp(last) if last is not None else None,
         kept=held.count(),
+        complete=held.plan.key is not None,
         problem="failed" if held.error else None,
     )

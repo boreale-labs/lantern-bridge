@@ -21,10 +21,11 @@ from typing import TYPE_CHECKING, Any
 from fastapi import APIRouter, Request
 from fastapi.responses import Response
 
-from lantern_bridge import addresses
+from lantern_bridge import addresses, hook_health
 from lantern_bridge.admin.i18n import counter
 from lantern_bridge.admin.settings import ADDRESS
 from lantern_bridge.hook_events import FAMILIES, NAMING, TEST
+from lantern_bridge.hook_health import Health
 from lantern_bridge.hook_store import (
     DONE,
     DROPPED,
@@ -46,8 +47,9 @@ if TYPE_CHECKING:
 log = logging.getLogger("lantern_bridge.admin")
 
 PATH = "/admin/config/webhooks"
-#: How many deliveries a page shows.
+#: How many deliveries a page shows, and how many of the last ones are drawn beside a name.
 SHOWN = 20
+DRAWN = 12
 #: Seconds a page waits to know where a name leads.
 PATIENCE = 5.0
 
@@ -94,6 +96,7 @@ EVENT_NAMES: Mapping[str, str] = {
     "bridge.signin_blocked": "Sign-ins blocked",
     "bridge.token_created": "API token created",
     "bridge.token_revoked": "API token revoked",
+    "bridge.webhook_off": "Webhook turned off",
     TEST: "Trial call",
 }
 _UNREADABLE = "Its answer cannot be read."
@@ -101,7 +104,11 @@ _UNREADABLE = "Its answer cannot be read."
 WHY: Mapping[str, str] = {
     "timeout": "No answer within ten seconds.",
     "connect": "It cannot be reached.",
+    "refused": "Nothing listens at this address: the connection was refused.",
     "tls": "Its certificate is not valid.",
+    "tls_expired": "Its certificate has expired.",
+    "tls_name": "Its certificate is for another name.",
+    "tls_unknown": "Its certificate comes from an authority the bridge does not know.",
     "dns": "Its name leads nowhere from the bridge.",
     addresses.NOT_AGREED: "It is on your network, and you have not allowed that address.",
     addresses.NOT_HTTPS: "It is on the internet: its address must start with https://.",
@@ -113,6 +120,21 @@ WHY: Mapping[str, str] = {
     "too_many": "Given up: too many calls were waiting.",
 }
 _ANSWERED = "It answered with the error {code}."
+_BROKEN = "It has a problem of its own: error {code}."
+#: What the codes one meets most mean.
+CODES: Mapping[int, str] = {
+    401: "It refuses the call: error {code}.",
+    403: "It refuses the call: error {code}.",
+    404: "There is nothing at this address: error {code}.",
+    410: "It asks for no more calls: error {code}.",
+    429: "It gets too many calls: error {code}.",
+}
+#: Why the bridge turned one off (`hook_store.OFF`).
+OFF_FOR: Mapping[str, str] = {
+    "gone": "Turned off: the receiver asked for no more calls.",
+    "failing": "Turned off: nothing got through for five days.",
+    "losing": "Turned off: more calls were lost than taken, day after day.",
+}
 _PAUSED = "Given up: the webhook was paused."
 OFF = "The webhooks cannot be used: the log of the bridge says why."
 #: What a form is refused for: the field it is said beside (none: above the form), and the sentence.
@@ -134,6 +156,7 @@ SAID: Mapping[str, str] = {
     "again": "It is sent again: its answer appears below.",
     "paused": "Paused: nothing is sent until you resume it.",
     "resumed": "Resumed: it hears of what happens from now on.",
+    "tried": "It is on again, and a test is on its way: its answer appears below.",
     "deleted": "The webhook is deleted.",
 }
 
@@ -149,37 +172,39 @@ class Standing:
 
 def reason(why: str | None, code: int | None) -> tuple[str, int | None]:
     """Why a call was not taken: a sentence, and the code that goes in it."""
-    return (_ANSWERED, code) if why == "status" else (WHY.get(why or "", _UNREADABLE), None)
+    if why != "status":
+        return WHY.get(why or "", _UNREADABLE), None
+    return CODES.get(code or 0, _BROKEN if (code or 0) >= 500 else _ANSWERED), code
 
 
-def blocked(one: Destination, last: Delivery | None) -> bool:
-    """Whether it only waits for somebody to allow the address it leads to."""
-    return one.enabled and one.failures > 0 and last is not None and last.why == addresses.NOT_AGREED
-
-
-def standing(one: Destination, last: Delivery | None) -> Standing:
-    if one.off_because == "gone":
-        return Standing("bad", "Turned off: the receiver asked for no more calls.")
-    if one.off_because is not None:
-        return Standing("bad", "Turned off: nothing got through for five days.")
-    if not one.enabled:
+def standing(one: Destination, how: Health) -> Standing:
+    if how.state == hook_health.OFF:
+        return Standing("bad", OFF_FOR.get(one.off_because or "", OFF_FOR["failing"]))
+    if how.state == hook_health.PAUSED:
         return Standing("", "Paused")
-    if blocked(one, last):
+    if how.state == hook_health.BLOCKED:
         return Standing("wait", "Waits for you to allow its address")
-    if one.failures and last is not None:
-        return Standing("wait", *reason(last.why, last.code))
-    if last is not None and last.state == DONE:
+    if how.state == hook_health.FAILING:
+        return Standing("wait", *reason(how.why, how.code))
+    if how.state == hook_health.LOSING:
+        return Standing("wait", "More calls are lost than taken.")
+    if how.state == hook_health.OK:
         return Standing("ok", "The last call was taken.")
     return Standing("", "No call yet")
 
 
-def stuck(runtime: Runtime) -> list[tuple[Destination, Standing]]:
-    """The webhooks that nothing reaches until somebody does something: turned off by the bridge, or not allowed."""
+def troubled(runtime: Runtime) -> tuple[list[tuple[Destination, Health]], list[tuple[Destination, Health]]]:
+    """The webhooks somebody is to look at: those nothing reaches until they do something (turned off by the bridge, or
+    not allowed), and those that keep failing."""
     if runtime.webhooks is None:
-        return []
+        return [], []
     store = runtime.webhooks.store
-    looked = [(one, store.last(one.id)) for one in store.destinations()]
-    return [(one, standing(one, last)) for one, last in looked if one.off_because or blocked(one, last)]
+    looked = [(one, hook_health.look(store, one)) for one in store.destinations()]
+    waits = (hook_health.OFF, hook_health.BLOCKED)
+    return (
+        [(one, how) for one, how in looked if how.trouble and how.state in waits],
+        [(one, how) for one, how in looked if how.trouble and how.state not in waits],
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -196,10 +221,12 @@ class Row:
     code: int | None
     ms: int | None
     next: float | None  # when it is tried again
+    tries: int
 
     @property
-    def settled(self) -> bool:
-        return self.state != WAITING
+    def again(self) -> bool:
+        """Whether one may ask for another try: not of the one that is about to leave."""
+        return self.state != WAITING or self.tries > 0
 
 
 def row(one: Delivery, resume: float) -> Row:
@@ -211,9 +238,19 @@ def row(one: Delivery, resume: float) -> Row:
         text, level = (_PAUSED if one.why != "too_many" else WHY["too_many"]), ""
     elif one.state != DONE:
         text, code = reason(one.why, one.code)
-        level, later = ("wait", max(one.next_at, resume)) if one.state == WAITING else ("bad", None)
+        level, later = ("wait", max(one.next_at, resume) or None) if one.state == WAITING else ("bad", None)
     return Row(
-        one.id, EVENT_NAMES.get(one.type, one.type), one.type, one.at, one.state, level, text, code, one.ms, later
+        one.id,
+        EVENT_NAMES.get(one.type, one.type),
+        one.type,
+        one.at,
+        one.state,
+        level,
+        text,
+        code,
+        one.ms,
+        later,
+        one.attempts,
     )
 
 
@@ -294,7 +331,9 @@ def routes(
         rows, t = [], admin.tr(request)
         try:
             store = engine().store
-            rows = [(one, standing(one, store.last(one.id))) for one in store.destinations()]
+            for one in store.destinations():
+                how = hook_health.look(store, one)
+                rows.append((one, how, standing(one, how), store.latest(one.id, DRAWN)))
         except HookError:
             status, error = 503, t(OFF)
         fragment = bool(request.query_params.get("fragment"))
@@ -415,9 +454,13 @@ def routes(
         store, asked = engine().store, request.query_params.get("before", "")
         before = int(asked) if asked.isascii() and asked.isdigit() and len(asked) < 16 else None
         found = store.deliveries(one.id, SHOWN + 1, before)
+        how = hook_health.look(store, one)
         shared: dict[str, Any] = {
             "one": one,
-            "standing": standing(one, store.last(one.id)),
+            "how": how,
+            "standing": standing(one, how),
+            "cause": reason(one.off_why, one.off_code) if one.off_why and one.off_because != "gone" else None,
+            "tries": len(engine().steps) + 1,
             "rows": [row(each, one.resume_at) for each in found[:SHOWN]],
             "before": before,
             "older": found[SHOWN - 1].id if len(found) > SHOWN else None,
@@ -487,9 +530,11 @@ def routes(
                 asked = fields.get("delivery", "")
                 if asked.isascii() and asked.isdigit() and len(asked) < 16:
                     done = "again" if await asyncio.to_thread(store.again, int(asked), one.id) else ""
-            elif what in ("pause", "resume"):
-                await asyncio.to_thread(store.turn, one.id, what == "resume")
-                done = "paused" if what == "pause" else "resumed"
+            elif what == "pause":
+                await asyncio.to_thread(store.turn, one.id, False)
+                done = "paused"
+            elif what == "resume":
+                done = "tried" if await asyncio.to_thread(hooks.resume, one.id) else "resumed"
             elif what == "secret":
                 renewed = await asyncio.to_thread(store.renew_secret, one.id)
                 fresh[session.csrf] = (one.id, renewed.secret, True)
@@ -504,5 +549,5 @@ def routes(
         if done:
             hooks.changed()
             if done not in ("tested", "again"):
-                noted(session, one, done)
+                noted(session, one, "resumed" if done == "tried" else done)
         return redirect(f"/config/webhooks/{one.id}" + (f"?m={done}" if done else ""), request)
