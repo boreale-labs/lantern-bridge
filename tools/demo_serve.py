@@ -12,7 +12,8 @@ consoles, quiet…, as network.STATES), the page Network has a quarter of downlo
 DEMO_CONSOLES=<number>, noah has that many consoles more to send games to.
 DEMO_QUEUE=<number>, that many consoles wait their turn while three of them download.
 DEMO_MIRRORS=1, three machines are mirrors, one of which stopped, and a fourth asks to be one. With
-DEMO_STANDBY=copies, runs, closed or back, the page of the standby shows that moment.
+DEMO_STANDBY=copies, runs, closed or back, the page of the standby shows that moment. DEMO_BRIDGES=1, two more made-up
+bridges run beside this one, linked with it: one of its own that gives and is given, and one of somebody else.
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ import os
 import struct
 import sys
 import tempfile
+import threading
 import time
 import zlib
 from datetime import UTC, datetime, timedelta
@@ -61,6 +63,7 @@ from lantern_bridge.messages import Desk
 from lantern_bridge.network import _PUT, ALL, Minute, Span, Times, Took, Usual
 from lantern_bridge.notice_events import reader_of
 from lantern_bridge.sendings import Sending, mark_of
+from lantern_bridge.shares import Readers, Share
 from lantern_bridge.sources.sheets import Picture, Sheet
 from lantern_bridge.standby import Place, Return
 from lantern_bridge.standin import StandIn
@@ -97,6 +100,7 @@ def build(root: Path):  # type: ignore[no-untyped-def]
         if update:
             with (games / f"{name} [{title[:13]}800][v{update}].nsp").open("wb") as file:
                 file.truncate(update_size * MB)
+    linked = neighbours(root) if "DEMO_BRIDGES" in os.environ else {}
     config = Config(
         uid=new_uid(),
         name=TEXTS["bridge"],
@@ -105,7 +109,7 @@ def build(root: Path):  # type: ignore[no-untyped-def]
         trusted_proxies=["127.0.0.0/8"],
         admin_hosts=["127.0.0.1", "games.example.org"],
         tls_spki="3f9a1c07b2e455d0" + "ab" * 24,
-        sources=[FolderSource("games", games)],
+        sources=[FolderSource("games", games), *linked],
         telemetry=TelemetryPlan(rankings_accounts=3),
         networks={"192.168.20.0/24": "Club"} if "DEMO_NETWORK" in os.environ else {},
         limits=LimitsPlan(total_mbps=400, hours=[{"start": "18:00", "end": "23:00", "mbps": 160}], places={"Club": 200})
@@ -129,6 +133,8 @@ def build(root: Path):  # type: ignore[no-untyped-def]
         mirrors(app)
     if "DEMO_STANDBY" in os.environ:
         spare(app, os.environ["DEMO_STANDBY"])
+    if linked:
+        link(app, linked)
     return app
 
 
@@ -171,6 +177,57 @@ def waiting(app, count: int) -> None:  # type: ignore[no-untyped-def]
     line.usual = lambda key: 12 * MB
     line._opened, line.rate, line.turns_given = now - 1260, 11.0 * MB, 9
     line.set_rank("console", seats[4].id, "last")
+
+
+def neighbours(root: Path):  # type: ignore[no-untyped-def]
+    """Two made-up bridges that run on this machine too, as the sources they are here, each with its invitation."""
+    found = {}
+    for name, sid, friend, numbers in (("Holiday home", "holiday", False, (1, 2, 4)), ("Lou", "lou", True, (3, 5))):
+        games = root / sid / "games"
+        games.mkdir(parents=True)
+        for number, game in enumerate(("Lantern Lake", "Copper Fjord", "Night Ferry", "Snowbound", "Little Atlas"), 1):
+            if number in numbers:
+                with (games / f"{game} [0100ABCE{number:04X}0000][v0].nsp").open("wb") as file:
+                    file.truncate((60 + 20 * number) * MB)
+        config = Config(uid=new_uid(), name=name, atlas=False, sources=[FolderSource("games", games)])
+        app = make_app(config, root / sid / "state", run=False)
+        while app.state.runtime.cycle(batch=50):
+            pass
+        app.state.accounts.create_user("ludo", ["library"])
+        until = utc(datetime.now(UTC) + timedelta(days=1))
+        code = app.state.accounts.create_invitation("ludo", ["library"], until, 1).code
+        server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=0, log_level="error"))
+        threading.Thread(target=server.run, daemon=True).start()
+        while not server.started:
+            time.sleep(0.05)
+        port = server.servers[0].sockets[0].getsockname()[1]
+        found[LanternSource(sid, f"http://127.0.0.1:{port}/", friend=friend)] = code
+    return found
+
+
+def link(app, linked) -> None:  # type: ignore[no-untyped-def]
+    """Lets this bridge in at the two, and gives the first some games back."""
+    runtime, accounts = app.state.runtime, app.state.accounts
+    for source, code in linked.items():
+        attempt = runtime.links.begin(source.id, runtime.open_shop(source), runtime.config.name, code)
+        while attempt.going:
+            time.sleep(0.05)
+        runtime.read_now(source.id)
+    while runtime.cycle(batch=50):
+        pass
+    chosen = frozenset(f"0100ABCD{number:04X}0000" for number in (1, 4, 5, 9))
+    for name, account, source, friend in (
+        ("Holiday home", "holiday-home", "holiday", False),
+        ("Noor", "noor", "", True),
+    ):
+        share = Share(account, name, "everything" if source else "games", titles=chosen, source=source, friend=friend)
+        runtime.shares.keep(share)
+        accounts.create_user(account, ["library"])
+        if source:
+            accounts.issue(account, name, ["library"])
+        else:
+            accounts.create_invitation(account, ["library"], utc(datetime.now(UTC) + timedelta(days=7)), 1)
+    runtime.shares.show("lou", Readers(accounts=frozenset({"noah"})))
 
 
 def mirrors(app) -> None:  # type: ignore[no-untyped-def]

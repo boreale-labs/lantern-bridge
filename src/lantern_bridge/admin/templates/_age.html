@@ -1,0 +1,5 @@
+{# The age limit of a bridge that is given games. #}
+<div class="form-grid">
+  <label>{{ _("Age limit") }} <input name="age" inputmode="numeric" pattern="[0-9]{1,2}" maxlength="2" value="{{ age }}" placeholder="{{ _('no limit') }}" autocomplete="off"></label>
+</div>
+<label class="check"><input type="checkbox" name="hide_unrated"{% if unrated %} checked{% endif %}> {{ _("Hide the games whose age rating is not known") }}</label>

@@ -134,7 +134,7 @@
   "more_self_x": "Agendado, com as contas e os pareamentos, lacrado com uma chave que só você tem.",
   "q_title": "Bom saber",
   "q_server_q": "Preciso trocar de servidor?",
-  "q_server_a": "Não. O Ownfoil, o AeroFoil ou o RomM (5.3 ou mais recente) continua como antes: a ponte roda ao lado e o lê. Ela também lê qualquer loja com índice Tinfoil e simples pastas, sem outro servidor. Ela lê também outro Lantern Bridge, como o de um parente. Cada um pode guardar cópias dos jogos mais pedidos do outro e enviá-las no lugar dele. Cada um pode também guardar uma cópia selada do outro, e reiniciá-lo no dia em que a máquina dele quebrar.",
+  "q_server_a": "Não. O Ownfoil, o AeroFoil ou o RomM (5.3 ou mais recente) continua como antes: a ponte roda ao lado e o lê. Ela também lê qualquer loja com índice Tinfoil e simples pastas, sem outro servidor. Ela lê também outro Lantern Bridge, como o seu em outro lugar, e você escolhe o que cada um mostra ao outro. Cada um pode guardar cópias dos jogos mais pedidos do outro e enviá-las no lugar dele. Cada um pode também guardar uma cópia selada do outro, e reiniciá-lo no dia em que a máquina dele quebrar.",
   "q_open_q": "Preciso abri-la para a internet?",
   "q_open_a": "Não. Ela funciona na sua rede local, onde seus consoles podem encontrá-la sem digitar um endereço, e por padrão só essa rede acessa as páginas de administração. Abri-la para fora é uma escolha sua: o guia explica como.",
   "q_apps_q": "Quais apps conseguem lê-lo?",

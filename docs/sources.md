@@ -167,6 +167,8 @@ url = "https://games.example.org/"
 
 **A game goes through one bridge, never two.** A bridge says which of its games come from another Lantern server, and these are not taken from it; it also refuses them to a bridge that asks. Two bridges can therefore read each other, and three in a ring, with no file going round. To have the games of a third server, connect the bridge to it. A bridge does not read itself, and one open to everybody (`public = true`) reads no Lantern server: it would give the games of somebody else to anybody.
 
+**Whose bridge it is.** `friend = true`, or *This bridge is somebody else's* on the page: its games are shown to nobody until you choose who, and it is neither a mirror nor a standby. What your bridge gives to others is chosen on the same page. See [Linked bridges](linked-bridges.md).
+
 **When it moves.** A bridge whose settings give its address (*Settings › E-mail*, or `public_url` of OpenID Connect) says it to those that read it. The page then offers *Use this address*; the token is sent there only once you accept and the same server answered. An address changed in the file by hand needs a new connection, since a token only goes to the address that gave it.
 
 **As its mirror.** *Serve its files as a mirror*, on its card, or `mirror = "https://…"` in the file: this bridge then gives its consoles what they ask for the most, once somebody accepted it there. See [Mirrors](mirrors.md).

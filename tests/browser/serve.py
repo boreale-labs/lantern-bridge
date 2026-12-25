@@ -38,6 +38,7 @@ from lantern_bridge.mail import person_of
 from lantern_bridge.mail.store import COMPLAINT, REFUSED
 from lantern_bridge.network import _PUT, ALL, Minute, Span
 from lantern_bridge.notices import ACCOUNT, MAIL, Reader
+from lantern_bridge.shares import GAMES, Share
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 import demo_homebrew  # type: ignore[import-not-found]
@@ -117,6 +118,7 @@ def build(root: Path):  # type: ignore[no-untyped-def]
     play_time(app)
     mirrors(app)
     copies(app)
+    linked(app)
     devices = app.state.accounts.devices()
     downloads(app.state.runtime.network, devices)
     now = time.time()
@@ -154,6 +156,15 @@ def copies(app) -> None:  # type: ignore[no-untyped-def]
     left.set(device.id, "on").heard = float("inf")  # it never goes silent
     (left.folder / device.id).mkdir(parents=True)
     (left.folder / device.id / f"copy-{int(time.time())}-{'a' * 64}.age").write_bytes(b"sealed")
+
+
+def linked(app) -> None:  # type: ignore[no-untyped-def]
+    """Another bridge, given two games, which has not come yet."""
+    name = "Holiday home"
+    app.state.runtime.shares.keep(
+        Share("holiday-home", name, what=GAMES, titles=frozenset(sorted(TITLES.values())[:2]), friend=False)
+    )
+    app.state.accounts.create_user("holiday-home", presets.PRESETS["guest"])
 
 
 def downloads(network, devices) -> None:  # type: ignore[no-untyped-def]

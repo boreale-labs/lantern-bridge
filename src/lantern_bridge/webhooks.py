@@ -209,7 +209,10 @@ class Webhooks:
             self.tell("bridge.health_changed", {"status": status, "before": before})
 
     def scanned(self, runtime: Runtime, source: str, result: SyncResult) -> None:
-        """What a scan found: how many files, and which versions of which games as far as their names say."""
+        """What a scan found: how many files, and which versions of which games as far as their names say. Never of a
+        friend's bridge: what it shares is not told outside."""
+        if source in runtime.friends:
+            return
         for kind, count, paths in (
             ("library.added", result.added, result.added_paths),
             ("library.updated", result.changed, result.changed_paths),

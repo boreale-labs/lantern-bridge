@@ -169,6 +169,10 @@ def routes(
         """The server as the bridge runs with it: one that is only in the file is not read yet."""
         return next((s for s in admin.runtime.config.sources if s.id == sid and isinstance(s, LanternSource)), None)
 
+    def back(fields: dict[str, str], sid: str) -> str:
+        """The page the form was on: that of the sources, or that of the link."""
+        return f"/bridges/from/{sid}" if fields.get("back") == "bridges" else "/sources"
+
     def wrong(request: Request, session: Session | None, status: int, text: str) -> Response:
         return sources_view(request, session, status, error=admin.tr(request)(text))
 
@@ -188,15 +192,15 @@ def routes(
             return wrong(request, session, 400, str(error))
         await asyncio.to_thread(ask, admin.runtime, source, read["invitation"])
         admin.audit(session, [sid], "asked to be let in")
-        return redirect("/sources?m=connecting", request)
+        return redirect(f"{back(fields, sid)}?m=connecting", request)
 
     @router.post("/config/sources/{sid}/connect/stop")
     async def stop(sid: str, request: Request) -> Response:
-        _, _, refused = await authed(request)
+        _, fields, refused = await authed(request)
         if refused is not None:
             return refused
         admin.runtime.links.give_up(sid)
-        return redirect("/sources", request)
+        return redirect(back(fields, sid), request)
 
     @router.post("/config/sources/{sid}/address")
     async def address(sid: str, request: Request) -> Response:
@@ -228,4 +232,4 @@ def routes(
         except (ConfigError, OSError) as error:
             text = str(error) if isinstance(error, ConfigError) else NOT_WRITTEN
             return wrong(request, session, 400, text)
-        return redirect("/sources?m=saved", request)
+        return redirect(f"{back(fields, sid)}?m=saved", request)

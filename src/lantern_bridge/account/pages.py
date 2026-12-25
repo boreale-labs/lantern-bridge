@@ -242,7 +242,7 @@ class Space:
         self.copies = Limiter(6, 3600.0)  # copies of an account's data, per account: each reads all its backups
         self.mail = self.runtime.mail
         self.sends = sends.Sends(self.lantern, accounts, self.runtime)
-        self.shelves = Shelves(self.runtime)
+        self.shelves = Shelves(self.runtime, self.accounts)
         self.hashing = asyncio.Semaphore(2)  # each hash takes 64 MiB: a crowd waits instead of filling the memory
         self.env = Environment(
             loader=ChoiceLoader(
@@ -433,8 +433,8 @@ class Space:
     def seen_by(self, user: User) -> Callable[[str], bool]:
         """Whether a game of the library may be shown among what to follow: as in the notices, the strictest age limit
         among the account and its consoles holds."""
-        cap, hides = self.accounts.strictest_cap(user), self.admin.events.hides
-        return lambda title_id: not hides(cap, title_id)
+        limit = self.admin.events.limit(user)
+        return lambda title_id: not limit.hides(title_id)
 
     def to_follow(self, user: User, text: str) -> dict[str, Any]:
         """The games of the library and the series this search finds, each with whether they follow it already."""
@@ -480,11 +480,15 @@ class Space:
 
     def shared(self, user: User, platform: str) -> list[str]:
         """The games this account sees, for a web site it sends them to (spec § 24.2): in no order that tells
-        anything, unless there are too many to send, when what came lately goes first."""
+        anything, unless there are too many to send, when what came lately goes first. Never those only a friend's
+        bridge has: they are not told outside."""
         if platform != "switch" or not self.browses(user):
             return []
-        ids = sorted(self.shelves.of(user).titles)
-        return ids if len(ids) <= links.SHARED_LIMIT else [*dict.fromkeys([*self.shelves.new(user), *ids])]
+        ids = sorted(i for i in self.shelves.of(user).titles if not self.runtime.projection.borrowed(i))
+        if len(ids) <= links.SHARED_LIMIT:
+            return ids
+        told = set(ids)
+        return [*dict.fromkeys([*(i for i in self.shelves.new(user) if i in told), *ids])]
 
     def name_for(self, user: User, title_id: str) -> str | None:
         """The name this account may be told of a game: never the library's for one it hides."""
@@ -595,7 +599,8 @@ class Space:
             dataclasses.replace(load, id="", name="") if load.id and self.hides(user, load.id) else load
             for load in self.admin.loads(crossings, names)
         ]
-        down = [s.id for s in self.config.sources if (seen := stats.sources.get(s.id)) and seen.reachable is False]
+        mine = [s.id for s in self.config.sources if s.id not in self.runtime.friends]
+        down = [s for s in mine if (seen := stats.sources.get(s)) and seen.reachable is False]
         titles = self.runtime.browser.catalog().titles
         here, games = opening.reachable(titles, down)
         _, clients, _ = traffic.snapshot()
@@ -640,8 +645,8 @@ class Space:
         return [line for line in lines if line.title_id is None or not self.hides(user, line.title_id)]
 
     def hides(self, user: User, title_id: str) -> bool:
-        """Whether the account's age limit hides this title now."""
-        return self.runtime.projection.hides(title_id, user.rating_cap)
+        """Whether this title is hidden from the account now: by its age limit, or as a friend's."""
+        return self.accounts.limit(user).hides(title_id)
 
     def grantable(self, entry: Pending, user: User) -> tuple[str, ...]:
         return tuple(s for s in entry.scopes if s in user.scopes and s != OPERATORS_ONLY)

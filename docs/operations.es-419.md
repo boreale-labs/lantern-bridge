@@ -395,6 +395,11 @@ abierto a todos (`public`) no lee ningún otro. El acceso está sellado en
 `links.json`, junto a la configuración. La copia completa lo contiene, el zip
 no: tras restaurar un zip, vuelve a conectar.
 
+Si ese puente es de otra persona, indícalo al agregarlo: nadie ve sus juegos
+hasta que elijas quién. La página *Puentes conectados* dice, para cada puente,
+lo que le das, lo que recibes y quién lo ve, y corta la conexión. [Cómo
+funcionan los puentes conectados](linked-bridges.md) (en inglés).
+
 Otro puente también puede ser el **espejo** del tuyo, o el tuyo el del otro:
 guarda copias de los juegos que más piden las consolas y los entrega él mismo.
 En la tarjeta de la fuente, *Servir sus archivos como espejo*; en el puente al

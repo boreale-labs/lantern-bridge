@@ -97,6 +97,8 @@ from lantern_bridge.runtime import Runtime
 from lantern_bridge.sealing import Sealer
 from lantern_bridge.sending import Sender, include_files, include_mirror
 from lantern_bridge.sendings import Follower, stop_all
+from lantern_bridge.shares import Shares
+from lantern_bridge.sight import Sight, Sights
 from lantern_bridge.sources.certificates import Guard
 from lantern_bridge.sources.lantern import COPY, VIA
 from lantern_bridge.standby import Standby
@@ -161,6 +163,7 @@ def make_app(
     standins = StandIns(state_dir, deposits, host=host, port=port, json_logs=json_logs)  # shared: they go on
     deposits.raised = standins.raised
     neighbours = Links(state_dir, Sealer(state_dir))  # shared: a server being asked to let the bridge in goes on
+    shares = Shares(state_dir)  # shared: what is given to other bridges, and who sees what they give
     webhooks = Webhooks(state_dir, port=port)  # shared: what waits to be sent goes on through a settings reload
     # The subscriptions of before had no owner, and told every operator of everything: they are dropped, and each
     # browser is turned on again by its person. This line goes with the first release after 0.1.0.
@@ -189,6 +192,7 @@ def make_app(
         pacer,
         line,
         neighbours,
+        shares,
         lookout,
         limits,
         keeper,
@@ -211,10 +215,23 @@ def make_app(
 
 
 def _hidden(runtime: Runtime, accounts: BridgeAccounts, name: str, title_id: str) -> bool:
-    """Whether the age limit of this account hides this title now."""
-    user, projection = accounts.user(name), runtime.projection
-    there = user is not None and projection.title(title_id) is not None
-    return user is not None and there and projection.hides(title_id, user.rating_cap)
+    """Whether this title is there, and hidden from this account."""
+    user = accounts.user(name)
+    return user is not None and runtime.projection.title(title_id) is not None and accounts.limit(user).hides(title_id)
+
+
+def _wire_sights(runtime: Runtime, lantern: _Server, accounts: BridgeAccounts, sights: Sights) -> None:
+    """Who sees what is asked of `sights` by the protocol; those concerned are told when a game changes place."""
+
+    def moved(everybody: bool) -> None:
+        lantern.view_changed(None if everybody else [share.account for share in runtime.shares.given()])
+
+    lantern.view = sights.view
+    runtime.projection.moved = moved
+    try:
+        runtime.shares.settle([user.name for user in accounts.users()], runtime.friends)
+    except OSError as error:
+        logging.getLogger("lantern_bridge.shares").error("%s cannot be written: %s", runtime.shares.path.name, error)
 
 
 def _no_page(_: ServerRequest) -> ServerResponse:
@@ -284,11 +301,12 @@ class _Server(LanternApp):
         self.asked: Callable[[str, str | None], None] | None = None  # who asks for a game, and in which languages
         self.moved: Callable[[Sequence[NewEvent]], None] | None = None  # of the games sent, likewise
 
-    def hides(self, account: Account) -> Callable[[str, str], bool]:
-        """What the SDK hides, and the games whose age no source could tell yet."""
+    def caps(self, account: Account) -> Callable[[str, str], bool]:
+        """What the SDK hides for their age, and the games whose age no source could tell yet. What `view` hides comes
+        on top of it: `hides` stays the SDK's."""
         cap, projection = account.rating_cap, self.runtime.projection
         if cap is None:
-            return super().hides(account)
+            return super().caps(account)
         elsewhere = ratings.hidden((), cap)  # the bridge has games of one platform: no other has a rating
         return lambda platform, title_id: projection.hides(title_id, cap) if platform == "switch" else elsewhere
 
@@ -305,7 +323,20 @@ class _Server(LanternApp):
             return None
         if not rankings.covers(self.runtime.diary.whole_since(), first):
             return None
-        return super()._downloads(first, users)
+        given = {share.account for share in self.runtime.shares.given()}  # what a bridge takes, nobody plays
+        return super()._downloads(first, [user for user in users if user not in given])
+
+    def file_hidden(self, account: Account, file_id: str) -> bool:
+        """The same answer as the SDK's, without going through the whole library for each piece of each game."""
+        place = self.runtime.projection.place_of(file_id)
+        if place is None:
+            if self.runtime.shares.of(account.name) is not None:
+                return True
+            return super().file_hidden(account, file_id)
+        view = self.view_of(account)
+        if view is not None and not (isinstance(view, Sight) and view.sees(place)):
+            return True
+        return self.runtime.projection.hides(place.title_id, account.rating_cap)
 
     def h_account_sign_out(self, request: ServerRequest, account: Account, args: Sequence[str]) -> ServerResponse:
         answer = super().h_account_sign_out(request, account, args)
@@ -416,6 +447,7 @@ def _build(
         Pacer,
         Line,
         Links,
+        Shares,
         twins.Lookout,
         Limits,
         Keeper,
@@ -450,6 +482,7 @@ def _build(
         pacer,
         line,
         neighbours,
+        shares,
         lookout,
         limits,
         keeper,
@@ -470,6 +503,7 @@ def _build(
         certificates=guard,
         links=neighbours,
         connections=connections,
+        shares=shares,
     )
     neighbours.told = runtime.read_now
     backups = open_app_backups(state_dir, config.app_backups)
@@ -489,6 +523,7 @@ def _build(
         sync=open_sync(state_dir),
     )
     accounts.pickups = open_pickups(state_dir, accounts)
+    accounts.sights = Sights(runtime.projection, shares, scopes=accounts.rights)
     seed = passes.signing_key(state_dir)  # before the file it depends on
     accounts.offline = passes.open_offline(state_dir) if seed is not None else None
     kept = config.messages
@@ -570,6 +605,7 @@ def _build(
         offline_away=lambda: () if runtime.listed else None,  # a source that does not answer keeps its games
     )
     lantern.pickups_on = config.pickups.enabled
+    _wire_sights(runtime, lantern, accounts, accounts.sights)
     app.state.mirrors, app.state.mirroring = mirrors, mirroring
     _wire_mirrors(runtime, lantern, accounts, mirrors=mirrors, mirroring=mirroring)
     app.state.standby, app.state.deposits, app.state.standins = standby, deposits, standins
@@ -796,6 +832,6 @@ def _build(
     mirroring.configure(runtime.roles())
     standby.configure(runtime)
     deposits.floor, standins.config = config.low_disk_mb << 20, config
-    keeper.tell, keeper.consoles = runtime.history.event, lambda: len(accounts.devices())
+    keeper.tell, keeper.consoles = runtime.history.event, lambda: len(accounts.consoles())
     keeper.turn()
     return app

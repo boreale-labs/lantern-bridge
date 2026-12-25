@@ -108,6 +108,7 @@ if TYPE_CHECKING:
     from lantern_bridge.admin import Admin
     from lantern_bridge.messages import BridgeMessages
     from lantern_bridge.runtime import Runtime
+from lantern_bridge.sight import Limit
 
 #: What a token may do to an account: as much as this role of the pages.
 ROLE = "manager"
@@ -634,11 +635,13 @@ def _add_invitations(routes: Routes, reader: Reader, admin: Admin, accounts: Bri
 # -- the games they ask for ----------------------------------------------------------------------------------
 
 
-def _request(runtime: Runtime, found: StoredRequest, member: sdk.User | None) -> dict[str, Any]:
-    """`member`: who reads it, None for the bridge's own token. Under an age limit, a game has its name only when the
-    library shows it to them: one that is hidden is told as one that is not there."""
+def _request(
+    runtime: Runtime, found: StoredRequest, member: sdk.User | None, limit: Limit | None = None
+) -> dict[str, Any]:
+    """`member`: who reads it, None for the bridge's own token, and what is hidden from them. Under an age limit, a
+    game has its name only when the library shows it to them: one that is hidden is told as one that is not there."""
     ours = found.platform == "switch"  # what the library and Atlas know of
-    named = member is None or member.rating_cap is None or (ours and allows(runtime, member)(found.title_id.upper()))
+    named = member is None or member.rating_cap is None or (ours and allows(runtime, limit)(found.title_id.upper()))
     return {
         "id": found.id,
         "account": found.user if member is None else None,
@@ -692,7 +695,8 @@ def _add_requests(routes: Routes, reader: Reader, admin: Admin) -> None:
         ]
         rows.sort(key=lambda row: row[:2])
         items, said = reader.cut(request, rows, lambda row: row[:2], cursor, page_size, status, account, since)
-        return GameRequests(items=[GameRequest(**_request(runtime, r, member)) for *_, r in items], **said)
+        limit = reader.limit(member)
+        return GameRequests(items=[GameRequest(**_request(runtime, r, member, limit)) for *_, r in items], **said)
 
     @routes.add("POST", "/requests", "requests.write", GameRequestSheet, members=True, status=201)
     def ask_for_game(request: Request, response: Response, asked: NewRequest) -> GameRequestSheet:
@@ -709,7 +713,8 @@ def _add_requests(routes: Routes, reader: Reader, admin: Admin) -> None:
         kept = next((r for r in store.requests(who.name) if r.id == made["id"]), None) if store is not None else None
         if kept is None:
             raise not_found("The request was withdrawn.")
-        return GameRequestSheet(**_request(runtime, kept, account_of(request)))
+        member = account_of(request)
+        return GameRequestSheet(**_request(runtime, kept, member, reader.limit(member)))
 
     @routes.add("DELETE", "/requests/{request_id}", "requests.write", RequestGone, members=True)
     def withdraw_request(request: Request, request_id: Named) -> RequestGone:

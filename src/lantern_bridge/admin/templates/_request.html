@@ -15,6 +15,7 @@
     {% if r.listed %}<span class="hint">{{ _("Already in the library.") }}</span>{% endif %}
     {% if r.due %}<span class="hint">{{ (_("Comes out on {day}, according to Atlas.") | escape).format(day=r.due | date) }}</span>{% endif %}
     {% if r.barred %}<span class="hint">{{ _("Above the age limit of {names}: it will stay hidden from them.", names=r.barred | join(", ")) }}</span>{% endif %}
+    {% if r.unshown %}<span class="hint">{{ _("Only a friend's bridge has it, and {names} may not see its games.", names=r.unshown | join(", ")) }} <a href="/admin/bridges">{{ _("Linked bridges") }}</a></span>{% endif %}
     {% endif %}
   </div>
   {% if r.ask.status == "open" %}<div class="act">

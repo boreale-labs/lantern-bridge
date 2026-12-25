@@ -153,10 +153,16 @@ class Sends:
 
     # -- where a game may go ------------------------------------------------------------------------------------------
 
-    def _hidden(self, title_id: str) -> Callable[[RatingCap | None], bool]:
-        """Whether an age limit hides this game. Many consoles share one limit, or have none."""
-        hides = self.runtime.projection.hides
-        return lambda cap: hides(title_id, cap)
+    def _hidden(self, user: User, title_id: str) -> Callable[[RatingCap | None], bool]:
+        """Whether this game is hidden from a console with this age limit. Many share one limit, or have none."""
+        found: dict[str, bool] = {}
+
+        def hidden(cap: RatingCap | None) -> bool:
+            if (key := repr(cap)) not in found:
+                found[key] = self.accounts.limit_of(user.name, cap).hides(title_id)
+            return found[key]
+
+        return hidden
 
     def _holding(self, user: User, platform: str, title_id: str) -> set[str]:
         """The consoles that said they have this game: what each one syncs of what is installed there."""
@@ -175,7 +181,7 @@ class Sends:
         waiting = [p for p in self.lantern.pickups_of(user.name) if p.open]
         many = Counter(p.console for p in waiting)
         coming = {p.console for p in waiting if (p.platform, p.title_id) == (platform, title_id)}
-        holding, hidden = self._holding(user, platform, title_id), self._hidden(title_id)
+        holding, hidden = self._holding(user, platform, title_id), self._hidden(user, title_id)
         found, silent = [], 0
         for device in self.accounts.devices(user.name):
             console = said.get(device.id)

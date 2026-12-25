@@ -371,6 +371,11 @@ everybody (`public`) reads no other. The access is sealed in `links.json`,
 beside the settings. The complete copy holds it, the zip does not: after
 restoring a zip, connect again.
 
+When that bridge is somebody else's, say so when you add it: its games are
+shown to nobody before you choose who. The page *Linked bridges* says, for
+each bridge, what you give it, what you receive and who sees it, and cuts the
+link. [How linked bridges work](linked-bridges.md).
+
 The other way round, that bridge can be a **mirror** of yours, or yours of it:
 it keeps copies of the games your consoles ask for the most, and gives them
 itself. On the card of the source, *Serve its files as a mirror*; on the bridge

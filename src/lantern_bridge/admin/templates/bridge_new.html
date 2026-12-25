@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% set to = back_of or out_of %}
+{% set parent = ("/admin" ~ to.path, to.name) if to else ("/admin/bridges", _("Linked bridges")) %}
+{% block title %}{{ _("Receive the games of {name}", name=back_of.name) if back_of else _("Share with {name}", name=out_of.name) if out_of else _("Link a bridge") }}{% endblock %}
+{% block body %}
+{% if not to %}<p class="lede">{{ _("Each direction is a choice of its own: start with either, the other one can come later.") }}</p>{% endif %}
+<div class="twoways">
+{% if not back_of %}<form method="post" action="/admin/bridges/give" class="card" aria-labelledby="give-title">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">{% if out_of %}<input type="hidden" name="source" value="{{ out_of.source.id }}">{% endif %}
+  <h2 id="give-title">{{ _("Give it games of mine") }}</h2>
+  <p class="muted">{{ _("You get an invitation to send. The other bridge sees nothing until you choose what, on the next page.") }}</p>
+  <label class="field"><span>{{ _("Name of this bridge, for you") }}</span> <input name="name" maxlength="64" required value="{{ typed.name if typed.name is defined else out_of.name if out_of else '' }}" placeholder="{{ _('Holiday home') }}" autocomplete="off"></label>
+  {% if out_of %}<input type="hidden" name="whose" value="{{ 'friend' if out_of.friend else 'mine' }}">{% else %}{% with whose = typed.whose or "friend", theirs = _("Listed with the bridges of others."), ours = _("Listed with yours.") %}{% include "_whose.html" %}{% endwith %}{% endif %}
+  {% with age = typed.age or "", unrated = typed.hide_unrated %}{% include "_age.html" %}{% endwith %}
+  <p class="note plain">{{ _("To share a game is to give a copy of it: the consoles over there can download what you choose. Share only what you may give.") }}</p>
+  <button>{{ _("Make the invitation") }}</button>
+</form>{% endif %}
+{% if not out_of %}<form method="post" action="/admin/config/sources" class="card" aria-labelledby="take-title">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="back" value="bridges"><input type="hidden" name="kind" value="lantern">{% if back_of %}<input type="hidden" name="account" value="{{ back_of.share.account }}">{% endif %}
+  <h2 id="take-title">{{ _("Have its games here") }}</h2>
+  <p class="muted">{{ _("With the invitation you were sent. Its games join your library, after your own when both have one.") }}</p>
+  <label class="field"><span>{{ _("Link of the invitation, or address of the bridge") }}</span> <input name="where" maxlength="500" required value="{{ typed.where }}" placeholder="https://games.example.org/pair?invitation=…" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+  <label class="field"><span>{{ _("Code of the invitation, if it is not in the link") }}</span> <input name="invitation" maxlength="500" value="{{ typed.invitation }}" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+  {% with whose = typed.whose or ("mine" if back_of and not back_of.friend else "friend"), theirs = _("You choose who sees its games here."), ours = _("Everybody here sees its games.") %}{% include "_whose.html" %}{% endwith %}
+  <button>{{ _("Link it") }}</button>
+  <p class="dim small">{{ _("Without an invitation, this bridge asks to be let in, and shows a code that somebody approves over there.") }}</p>
+</form>{% endif %}
+</div>
+{% endblock %}

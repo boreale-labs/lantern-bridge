@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% import "_list.html" as lists with context %}
+{% set parent = ("/admin/bridges", _("Linked bridges")) %}
+{% macro csrf() %}<input type="hidden" name="csrf" value="{{ session.csrf }}">{% endmacro %}
+{% macro row(label, value) %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endmacro %}
+{% macro cover(t) %}<span class="cover tone-{{ t.tone }}" aria-hidden="true"><span>{{ t.initials }}</span><img src="/admin/library/{{ t.title_id }}/image/icon" alt="" loading="lazy"></span>{% endmacro %}
+{% macro search(name, value, label, at) %}<form method="get" action="/admin{{ one.path }}#{{ at }}" role="search" class="row"><label class="grow">{{ label }} <input type="search" name="{{ name }}" value="{{ value }}" maxlength="100" autocomplete="off" enterkeyhint="search"></label><button class="ghost">{{ _("Search") }}</button></form>{% endmacro %}
+{% block title %}{{ one.name }}{% endblock %}
+{% block body %}
+<div class="linkstate" id="live" data-live="/admin{{ one.path }}?fragment=state">{% include "_bridge_state.html" %}</div>
+<div class="twoways">
+<section class="card" aria-labelledby="given"><h2 id="given">{{ _("What you share") }}</h2>
+{% if share %}<dl class="sums">
+  {{ row(_("Games"), _("{count} of {total}", count=one.given | number, total=ours | number)) }}
+  {{ row(_("Age limit"), _("up to age {age}", age=user.rating_cap.age) if user and user.rating_cap and user.rating_cap.age is not none else _("no limit")) }}
+  {{ row(_("Let in as"), one.devices | map(attribute="device") | join(", ") if one.devices else _("nobody yet")) }}
+</dl><p><a class="button ghost full" href="#what">{{ _("Change what it sees") }}</a></p>
+{% else %}<p class="muted">{{ _("Nothing: it does not see your library.") }}</p><p><a class="button ghost full" href="/admin/bridges/new?from={{ source.id }}">{{ _("Share in return") }}</a></p>{% endif %}
+</section>
+<section class="card" aria-labelledby="received"><h2 id="received">{{ _("What you receive") }}</h2>
+{% if source %}<dl class="sums">
+  {{ row(_("Games"), one.received | number) }}
+  {{ row(_("That you do not have"), one.alone | number) }}
+  {{ row(_("Who sees them"), _("everybody here") if not source.friend or readers.everyone else _n("{count} account of {total}", "{count} accounts of {total}", seen_by, total=others | number) if seen_by else _("nobody yet")) }}
+</dl>{% if source.friend %}<p><a class="button ghost full" href="#who">{{ _("Choose who sees them") }}</a></p>{% endif %}
+{% else %}<p class="muted">{{ _("Nothing: its games are not here.") }}</p><p><a class="button ghost full" href="/admin/bridges/new?to={{ share.account }}">{{ _("Receive in return") }}</a></p>{% endif %}
+</section>
+</div>
+{% if share and not one.devices %}
+<section class="card give" aria-labelledby="invite">
+  <h2 id="invite">{{ _("Its invitation") }}</h2>
+  {% if invitation %}<ol>
+    <li><p>{{ _("On the other bridge, open Linked bridges, then Link a bridge.") }}</p></li>
+    <li>{% if way %}<p>{{ _("Paste this link there:") }}</p><p class="given"><code class="long">{{ way }}</code> <button type="button" class="ghost small" data-copy-text="{{ way }}">{{ icon("copy", 16) }}{{ _("Copy") }}</button></p>{% else %}<p>{{ _("Give the address of this bridge there, and this code:") }}</p><p class="given"><code class="code">{{ invitation.code }}</code> <button type="button" class="ghost small" data-copy-text="{{ invitation.code }}">{{ icon("copy", 16) }}{{ _("Copy") }}</button></p>{% endif %}</li>
+  </ol>
+  {% if code %}<div class="far"><svg class="qr" viewBox="0 0 {{ code.size }} {{ code.size }}" role="img" aria-label="{{ _('QR code of the invitation') }}" shape-rendering="crispEdges"><rect width="{{ code.size }}" height="{{ code.size }}" fill="#fff"/><path d="{{ code.path }}" fill="#000"/></svg></div>{% endif %}
+  <p class="dim small">{{ _("Good for one bridge. Send it to nobody else: whoever has it sees what you share.") }} {{ _("Expires") }} {{ until | when }}</p>
+  {% else %}<p>{{ _("The invitation is over, and nobody used it.") }}</p>{% endif %}
+  <form method="post" action="/admin/bridges/to/{{ share.account }}/invite">{{ csrf() }}<button class="ghost small">{{ _("Make a new invitation") }}</button></form>
+</section>
+{% endif %}
+{% if share %}
+<section class="card" aria-labelledby="what"><h2 id="what">{{ _("What {name} sees of your library", name=one.name) }}</h2>
+  <form method="post" action="/admin/bridges/to/{{ share.account }}/choice">{{ csrf() }}
+    <fieldset class="ways two"><legend class="sr">{{ _("What you share") }}</legend>
+    {% for value, name, hint in (("nothing", _("Nothing"), _("The link stays, and shows nothing.")), ("everything", _("All my games"), _("Those to come too. Never those you receive from other bridges.")), ("sources", _("The games of some sources"), _("Those that come into these sources follow.")), ("games", _("Some games"), _("Chosen one by one; their updates and DLC follow."))) %}
+      <label class="pick choice"><input type="radio" name="what" value="{{ value }}"{% if share.what == value %} checked{% endif %}><span><strong>{{ name }}</strong><small>{{ hint }}</small></span></label>
+    {% endfor %}</fieldset>
+    <fieldset class="somesources"><legend>{{ _("Sources") }}</legend>{% for s in offered %}<label class="check"><input type="checkbox" name="source-{{ s }}"{% if s in share.sources %} checked{% endif %}> {{ s }}</label>{% else %}<p class="dim">{{ _("This bridge has no source of its own.") }}</p>{% endfor %}</fieldset>
+    {% with age = user.rating_cap.age if user and user.rating_cap and user.rating_cap.age is not none else "", unrated = user and user.rating_cap and user.rating_cap.unrated == "hide" %}{% include "_age.html" %}{% endwith %}
+    <button>{{ _("Save") }}</button>
+  </form>
+</section>
+{% if share.what == "games" %}
+<section class="card" id="games" aria-labelledby="games-title"><h2 id="games-title">{{ _("Games chosen") }} <span class="count">{{ games.total | number }}</span></h2>
+  {{ search("game", games.q, _("Find a game to share"), "games") }}
+  {% if games.q %}{% if games.found %}<ul class="berth" role="list">{% for t in games.found %}<li>{{ cover(t) }}<span class="name">{{ t.name }}</span><form method="post" action="/admin/bridges/to/{{ share.account }}/games">{{ csrf() }}<input type="hidden" name="title" value="{{ t.title_id }}"><button class="small" aria-label="{{ _('Share {name}', name=t.name) }}">{{ _("Share") }}</button></form></li>{% endfor %}</ul>{% if games.more %}<p class="dim small">{{ _n("{count} more: type more of the name.", "{count} more: type more of the name.", games.more) }}</p>{% endif %}{% else %}<p class="dim">{{ _("No other game of yours has this name.") }}</p>{% endif %}<hr>{% endif %}
+  {% if games.rows %}<ul class="berth" role="list">{% for t in games.rows %}<li>{% if t is string %}<span class="name"><code>{{ t }}</code> <span class="dim small">{{ _("not in the library now") }}</span></span>{% else %}{{ cover(t) }}<span class="name">{{ t.name }}</span>{% endif %}<form method="post" action="/admin/bridges/to/{{ share.account }}/games">{{ csrf() }}<input type="hidden" name="deed" value="drop"><input type="hidden" name="title" value="{{ t if t is string else t.title_id }}"><button class="ghost small" aria-label="{{ _('Stop sharing {name}', name=t if t is string else t.name) }}">{{ _("Remove") }}</button></form></li>{% endfor %}</ul>
+  {{ lists.steps(games.page, games.pages, "?games=" ~ (games.page - 1) ~ "#games", "?games=" ~ (games.page + 1) ~ "#games") }}{% else %}<p class="muted">{{ _("None yet: find the first one above.") }}</p>{% endif %}
+</section>
+{% endif %}
+{% endif %}
+{% if source %}
+<section class="card" id="persons" aria-labelledby="who"><h2 id="who">{{ _("Who sees the games of {name}", name=one.name) }}</h2>
+{% if source.friend %}
+  <form method="post" action="/admin/bridges/from/{{ source.id }}/readers">{{ csrf() }}
+    <fieldset class="ways"><legend class="sr">{{ _("Who sees them") }}</legend>
+    {% set who = "everyone" if readers.everyone else "some" if readers.accounts else "nobody" %}
+    {% for value, name, hint in (("nobody", _("Nobody"), _("Only these pages show them.")), ("everyone", _("Everybody here"), _("Within the age limit of each. A game whose age is not known stays hidden from an account that has one.")), ("some", _("Some accounts"), _("Added one by one, below."))) %}
+      <label class="pick choice"><input type="radio" name="who" value="{{ value }}"{% if who == value %} checked{% endif %}><span><strong>{{ name }}</strong><small>{{ hint }}</small></span></label>
+    {% endfor %}</fieldset><button>{{ _("Save") }}</button>
+  </form>
+  {% if not readers.everyone %}<div class="somepeople"><h3>{{ _("Accounts chosen") }} <span class="count">{{ persons.total | number }}</span></h3>
+  {{ search("person", persons.q, _("Find an account to add"), "persons") }}
+  {% if persons.q %}{% if persons.found %}<ul class="berth" role="list">{% for p in persons.found %}<li><span class="avatar" aria-hidden="true">{{ p[:1] | upper }}</span><span class="name">{{ p }}</span><form method="post" action="/admin/bridges/from/{{ source.id }}/readers">{{ csrf() }}<input type="hidden" name="deed" value="add"><input type="hidden" name="person" value="{{ p }}"><button class="small" aria-label="{{ _('Add {name}', name=p) }}">{{ _("Add") }}</button></form></li>{% endfor %}</ul>{% if persons.more %}<p class="dim small">{{ _n("{count} more: type more of the name.", "{count} more: type more of the name.", persons.more) }}</p>{% endif %}{% else %}<p class="dim">{{ _("No other account has this name.") }}</p>{% endif %}<hr>{% endif %}
+  {% if persons.rows %}<ul class="berth" role="list">{% for p in persons.rows %}<li><span class="avatar" aria-hidden="true">{{ p[:1] | upper }}</span><span class="name"><a href="/admin/accounts/{{ p }}">{{ p }}</a></span><form method="post" action="/admin/bridges/from/{{ source.id }}/readers">{{ csrf() }}<input type="hidden" name="deed" value="drop"><input type="hidden" name="person" value="{{ p }}"><button class="ghost small" aria-label="{{ _('Remove {name}', name=p) }}">{{ _("Remove") }}</button></form></li>{% endfor %}</ul>
+  {{ lists.steps(persons.page, persons.pages, "?persons=" ~ (persons.page - 1) ~ "#persons", "?persons=" ~ (persons.page + 1) ~ "#persons") }}{% endif %}</div>{% endif %}
+{% else %}<p>{{ _("This bridge is yours: everybody here sees its games, within the age limit of each.") }}</p>{% endif %}
+  <details><summary>{{ _("Whose bridge is it?") }}</summary>
+    <form method="post" action="/admin/bridges/from/{{ source.id }}/whose">{{ csrf() }}{% with whose = "friend" if source.friend else "mine", theirs = _("You choose who sees its games here."), ours = _("Everybody here sees its games.") %}{% include "_whose.html" %}{% endwith %}<button class="ghost">{{ _("Save") }}</button></form>
+  </details>
+</section>
+{% endif %}
+<section class="between" aria-labelledby="between"><h2 id="between">{{ _("Between you two") }}</h2>
+<ul class="truths" role="list">
+  {% if source %}<li>{{ icon("consoles", 22) }}<p><strong>{{ _("{name} sees one device, “{here}”", name=one.name, here=name) }}</strong><span>{{ _("The games asked for, when, and how much was sent. Neither the people here nor their consoles.") }}</span></p></li>{% endif %}
+  {% if share %}<li>{{ icon("key", 22) }}<p><strong>{{ _("{name} sees your games, and nothing else", name=one.name) }}</strong><span>{{ _("No homebrew, no account, no backup, no message.") }}</span></p></li>{% endif %}
+  <li>{{ icon("library", 22) }}<p><strong>{{ _("Nothing goes further") }}</strong><span>{{ _("A bridge does not pass on what it has from another one.") }}</span></p></li>
+</ul>
+{% if untied and share %}<details><summary>{{ _("This bridge is also one of my sources") }}</summary>
+  <form method="post" action="/admin/bridges/to/{{ share.account }}/tie" class="row">{{ csrf() }}<label>{{ _("Which one") }} <select name="source">{% for x in untied %}<option value="{{ x.source.id }}">{{ x.name }}</option>{% endfor %}</select></label><button class="ghost">{{ _("Put both on this page") }}</button></form></details>{% endif %}
+</section>
+<form method="post" action="/admin{{ one.path }}/cut" class="cutlink">{{ csrf() }}
+  <button class="danger" data-confirm="{{ _('Cut the link with {name}?', name=one.name) }}">{{ _("Cut the link") }}</button>
+  <p class="muted">{% if share %}{{ _("It is let in no more, at once.") }} {% endif %}{% if source %}{{ _("Its games leave this library, and the copies kept here are erased within a day.") }} {% endif %}{{ _("What the consoles have downloaded stays on them.") }}</p>
+</form>
+{% endblock %}

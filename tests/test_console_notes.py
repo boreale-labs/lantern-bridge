@@ -18,6 +18,7 @@ from lantern.server.message_parts import read_rich
 from lantern.server.messages import StoredMessage
 from lantern.server.title_requests import StoredRequest
 
+from hidden import Hidden
 from lantern_bridge.admin.i18n import LANGUAGES, counter, translator
 from lantern_bridge.config import Messages
 from lantern_bridge.console_notes import Answer, compose
@@ -220,7 +221,7 @@ def test_a_game_an_age_limit_hides_is_not_named(tmp_path: Path) -> None:
     app = _bridge(tmp_path)
     token, events = _pair(app, "lea", "Living room", RIGHTS), app.state.admin_pages.events
     first = _ask(app, token, GALE)
-    events.hides = lambda _cap, _title: True
+    events.limit = lambda _user: Hidden(True)
     _answer(app, first, reason="Too scary.")
     _leave(app)
     (one,) = _read(app, token)["items"]

@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Linked bridges") }}{% endblock %}
+{% block action %}{% if links %}<a class="button" href="/admin/bridges/new">{{ icon("plus", 18) }}{{ _("Link a bridge") }}</a>{% endif %}{% endblock %}
+{% block body %}
+<p class="lede">{{ _("Your other bridges, and those of people you know. You choose what each one sees of your library, and who sees its games here.") }}</p>
+{% set small = true %}{% include "_place.html" %}
+<div id="live" data-live="/admin/bridges?fragment=1">{% include "_bridges.html" %}</div>
+<p class="dim">{{ _("What comes from one bridge is never passed on to another. The games of others are told in no feed, no web site and no message outside.") }} <a href="https://github.com/boreale-labs/lantern-bridge/blob/main/docs/linked-bridges.md">{{ _("Guide of the linked bridges (in English)") }}</a></p>
+{% endblock %}

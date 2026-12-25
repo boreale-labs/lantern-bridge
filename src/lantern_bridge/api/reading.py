@@ -29,13 +29,13 @@ from functools import cached_property
 from typing import TYPE_CHECKING, Annotated, Any, Literal
 
 from fastapi import Query, Request
-from lantern import ratings
 from lantern.server.accounts import User, parse_time
 from lantern.server.http import ProblemError, bad_request, not_found
 from lantern.server.paging import SortKey
 from lantern.text import caseless
 
 from lantern_bridge import health
+from lantern_bridge.accounts import BridgeAccounts
 from lantern_bridge.admin import words
 from lantern_bridge.api.answers import (
     ArrivalLine,
@@ -80,6 +80,7 @@ from lantern_bridge.history import KEEP_DAYS as TRAFFIC_DAYS
 
 if TYPE_CHECKING:
     from lantern_bridge.runtime import Runtime
+from lantern_bridge.sight import Limit
 
 log = logging.getLogger("lantern_bridge.api")
 
@@ -235,16 +236,11 @@ class Shelves:
             self._refreshing.release()
 
 
-def allows(runtime: Runtime, account: User | None) -> Callable[[str], bool]:
-    """Whether this reader may see a title now: the catalogue may be a moment old, the age limit never is."""
-    if account is None:
+def allows(runtime: Runtime, limit: Limit | None) -> Callable[[str], bool]:
+    """Whether this reader may see a title now: the catalogue may be a moment old, what is hidden never is."""
+    if limit is None:
         return lambda _: True
-
-    def allowed(title_id: str) -> bool:
-        there = runtime.projection.title(title_id) is not None
-        return there and not runtime.projection.hides(title_id, account.rating_cap)
-
-    return allowed
+    return lambda title_id: runtime.projection.title(title_id) is not None and not limit.hides(title_id)
 
 
 def _title(title: TitleInfo, shelf: Shelf, inside: bool) -> dict[str, Any]:
@@ -310,6 +306,11 @@ class Reader:
     runtime: Runtime
     pages: Callable[[], Pages]
     shelves: Shelves
+    accounts: BridgeAccounts
+
+    def limit(self, account: User | None) -> Limit | None:
+        """What is hidden from a member; None for the bridge's own token, from which nothing is."""
+        return self.accounts.limit(account) if account is not None else None
 
     def cut[T](
         self,
@@ -347,10 +348,10 @@ def account_of(request: Request) -> User | None:
     return caller.account
 
 
-def add_routes(routes: Routes, runtime: Runtime, pages: Callable[[], Pages]) -> Reader:
+def add_routes(routes: Routes, runtime: Runtime, accounts: BridgeAccounts, pages: Callable[[], Pages]) -> Reader:
     """Every route of this file; what they share, for the routes that act. `pages` is asked for on each request: the
     tokens' file, which has the key of the cursors, may not be readable when the bridge starts."""
-    reader = Reader(runtime, pages, Shelves(runtime))
+    reader = Reader(runtime, pages, Shelves(runtime), accounts)
     _add_library(routes, reader)
     _add_files_to_settle(routes, reader)
     _add_state(routes, reader)
@@ -389,7 +390,8 @@ def _add_library(routes: Routes, reader: Reader) -> None:
         inside = account is None
         if not inside and (source or state):
             raise ProblemError(403, "forbidden", "A member's token does not narrow by source nor by state.")
-        library, allowed = reader.shelves.now(), allows(runtime, account)
+        library, limit = reader.shelves.now(), reader.limit(account)
+        allowed = allows(runtime, limit)
         shelf = library.whole if inside else library.offered
         mirrors = runtime.mirrors if state == "unmirrored" else None
         left = mirrors.coverage() if mirrors is not None and mirrors.any() else None
@@ -403,7 +405,10 @@ def _add_library(routes: Routes, reader: Reader) -> None:
             flagged=library.flagged if state == "check" else (),
             alone=left.alone if left is not None else (),
         )
-        found = [t for t in shelf.titles if wanted(t) and allowed(t.title_id)]
+        titles: Iterable[TitleInfo] = shelf.titles
+        if limit is not None and limit.sight is not None:  # a filter sees no more than the reader does
+            titles = (limit.trim(t) for t in titles if allowed(t.title_id))
+        found = [t for t in titles if wanted(t) and allowed(t.title_id)]
         items, said = reader.cut(request, found, _by_name, cursor, page_size, q, type, genre, console, source, state)
         return Titles(
             items=[TitleLine(**_title(t, shelf, inside), files=len(t.files) if inside else None) for t in items], **said
@@ -419,8 +424,10 @@ def _add_library(routes: Routes, reader: Reader) -> None:
         library = reader.shelves.now()
         shelf = library.whole if account is None else library.offered
         title = shelf.by_id.get(title_id.upper())
-        if title is None or not allows(runtime, account)(title.title_id):
+        limit = reader.limit(account)
+        if title is None or not allows(runtime, limit)(title.title_id):
             raise not_found("No such title.")
+        title = limit.trim(title) if limit is not None else title
         sheet = runtime.projection.title(title.title_id)
         about = {k: getattr(sheet, k) for k in ("publisher", "developer", "release", "languages", "summary")}
         files = [_file(f, shelf, account is None) for f in title.files]
@@ -436,8 +443,13 @@ def _add_library(routes: Routes, reader: Reader) -> None:
         read only what came meanwhile.
         """
         account, library, start = account_of(request), reader.shelves.now(), moment(since, "since")
-        shelf, allowed = library.whole if account is None else library.offered, allows(runtime, account)
-        found = [c for c in shelf.arrivals if (start is None or c.at >= start) and allowed(c.title.title_id)]
+        shelf, limit = library.whole if account is None else library.offered, reader.limit(account)
+        allowed = allows(runtime, limit)
+        found = [
+            c
+            for c in shelf.arrivals
+            if (start is None or c.at >= start) and allowed(c.title.title_id) and (limit is None or limit.shows(c.file))
+        ]
         items, said = reader.cut(request, found, lambda c: c.key, cursor, page_size, since)
         return ArrivalList(
             items=[
@@ -462,9 +474,8 @@ def _add_library(routes: Routes, reader: Reader) -> None:
 
         A member gets those their console would show.
         """
-        account = account_of(request)
-        cap = account.rating_cap if account is not None else None
-        found = [e for e in runtime.projection.library.homebrew(()) if not ratings.hidden(e.ratings, cap)]
+        limit = reader.limit(account_of(request))
+        found = [e for e in runtime.projection.library.homebrew(()) if limit is None or not limit.hides_homebrew(e)]
         found.sort(key=lambda e: (caseless(e.name), e.id))
         items, said = reader.cut(request, found, lambda e: (caseless(e.name), e.id), cursor, page_size)
         return HomebrewList(

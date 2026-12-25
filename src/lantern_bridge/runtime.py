@@ -76,11 +76,12 @@ from lantern_bridge.releases import Releases
 from lantern_bridge.rows import identify_row, known_facts, own_identity
 from lantern_bridge.sealing import Sealer
 from lantern_bridge.service_status import Board
+from lantern_bridge.shares import Shares
 from lantern_bridge.shop_images import ShopImages
 from lantern_bridge.sources import shopkey
 from lantern_bridge.sources.aerofoil import AeroFoil
 from lantern_bridge.sources.certificates import Door, Guard, Standing, standing
-from lantern_bridge.sources.lantern import LanternShop
+from lantern_bridge.sources.lantern import SILENT, LanternShop
 from lantern_bridge.sources.ownfoil import Ownfoil
 from lantern_bridge.sources.romm import Romm
 from lantern_bridge.sources.sheets import Live, SheetShop
@@ -217,6 +218,7 @@ class Runtime:
         certificates: Guard | None = None,
         *,
         links: Links | None = None,
+        shares: Shares | None = None,
         connections: Connections | None = None,
     ) -> None:
         self.config = config
@@ -262,12 +264,17 @@ class Runtime:
         self._unread: dict[str, deque[Entry]] = {}  # shop -> its files whose header is to be read
         self._remote_wake = {source: threading.Event() for source in self.shops}  # its list was just read
         self._remote_active = 0  # shops a file is being read from for its hash, which share `remote_rate`
+        #: The bridges of other people, whose games are for those chosen (`shares`).
+        self.friends = frozenset(s.id for s in config.sources if isinstance(s, LanternSource) and s.friend)
+        #: What is shared with other bridges, and who sees what they share; the application's own, likewise.
+        self.shares = shares or Shares(state_dir)
         self.projection = Projection(
             library,
             self.index,
             self.roots,
             self.shops,
             [s.id for s in config.sources],
+            friends=self.friends,
             ages=Ages(state_dir / ages.FILE),
         )
         self.projection.shop_images = ShopImages(state_dir / "shop-images")
@@ -392,8 +399,8 @@ class Runtime:
         """The requests for games, when they are on."""
         return self.requests if self.config.requests.enabled else None
 
-    def _arrived(self, versions: list[tuple[str, int]]) -> None:
-        new = self.history.arrived(versions)
+    def _arrived(self, versions: list[tuple[str, int]], quiet: set[tuple[str, int]]) -> None:
+        new = self.history.arrived(versions, quiet)
         if self.listed:  # before, it is the library as it was found
             for app_id, first in new.items():
                 self.came[app_id] = first or self.came.get(app_id, False)
@@ -586,6 +593,9 @@ class Runtime:
             if isinstance(error, Withdrawn):
                 self._withdraw(source, state, error)
                 return
+            if source in self.friends and self.shares.silent(source):
+                self._withdraw(source, state, Withdrawn(SILENT))
+                return
             # A certificate to decide on, or a server to update, is no hiccup: the shop is down at once.
             if state.failures >= DOWN_AFTER or isinstance(error, CertificateBlocked | Outdated):
                 state.degraded = False  # down says more than degraded: the journal gets the one event
@@ -594,6 +604,10 @@ class Runtime:
                 state.error = str(error)
                 self._degrade(source, state, str(error))
             return
+        if source in self.friends:
+            if not self.index.rows(source):  # all it has the day it is linked is no news: only what comes after is
+                self.projection.silent.add(source)
+            self._hear(source)
         result = self.index.sync(source, outcome.entries)
         self._adopt(source)
         shop_headers.keep_only(source, [e.path for e in (*outcome.entries, *outcome.unnamed)])
@@ -612,6 +626,12 @@ class Runtime:
         self._degrade(source, state, f"the shop took {outcome.seconds:.0f} s to answer" if slow else None)
         self._note(source, result)
         self._remote_wake[source].set()
+
+    def _hear(self, source: str) -> None:
+        try:
+            self.shares.heard(source)
+        except OSError as error:  # its games may then be set aside too early: they come back with its next answer
+            log.error("source %s: when it was heard of cannot be written: %s", source, error)
 
     def _withdraw(self, source: str, state: SourceState, error: Withdrawn) -> None:
         """The server does not let the bridge in, or no longer: what came from it leaves the library now."""
@@ -1058,6 +1078,7 @@ class Runtime:
         self._read_known(batch * 5)
         taken = self.projection.fetch_pictures() + self.projection.fetch_atlas_images()
         self.projection.refresh()
+        self.projection.silent.clear()
         if not self.listed:
             self.listed = True
             self.services.wake()  # nothing is "being read" any more

@@ -131,6 +131,7 @@ NO_LONGER = "the server does not let the bridge in any more"
 FROZEN = "the account of the bridge is suspended on this server"
 NO_LIBRARY = "the server does not let the bridge see its library"
 NO_FILE = "the server does not have this file any more"
+SILENT = "nothing was heard of this bridge for 30 days: its games are set aside until it answers"
 NO_MIRRORS = "the server is not a bridge that takes mirrors"
 NO_COPIES = "the server is not a bridge that keeps copies"
 #: Nobody was cut off: the bridge waits for a person to connect it.
@@ -143,6 +144,7 @@ SAID = (
     NO_LONGER,
     FROZEN,
     NO_LIBRARY,
+    SILENT,
 )
 
 
