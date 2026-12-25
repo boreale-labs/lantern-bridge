@@ -22,7 +22,7 @@
 .lamp { transform-box: fill-box; transform-origin: center; }
 .scene.live .lamp { animation: lamp 20s linear calc(var(--k) * 11s / var(--bays) - 1.2s) infinite; --bays: 13; }
 @keyframes lamp { 0%, 14%, 100% { transform: none; } 6% { transform: scale(1.6); } }
-@media (max-width: 760px) {
+@media (max-width: 47.5em) {
   .load { --over: 360px; }
   .scene.live .lamp { --bays: 9; }
 }
@@ -74,7 +74,7 @@
 .shelf li[data-seen="2"]::after { content: "×2"; position: absolute; top: -7px; right: -7px; }
 .shelf li[data-seen="2"]::after, .twice {
   min-width: 32px; padding: 0 7px; border-radius: 999px; background: var(--accent); color: var(--bg); box-shadow: 0 0 0 3px var(--surface);
-  font: 700 0.875rem/24px var(--body); text-align: center;
+  font: 700 0.875rem/1.5rem var(--body); text-align: center;
 }
 .twice { display: inline-block; margin-right: 4px; }
 .tally { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }
@@ -82,7 +82,7 @@
 .tally dt { color: var(--muted); font-size: 1rem; line-height: 1.4; }
 .tally dd { font: 600 2.25rem/1.15 var(--display); letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
 .shelf-note { display: grid; gap: 6px; margin-top: 18px; color: var(--muted); font-size: 0.9375rem; text-wrap: balance; }
-@media (max-width: 600px) {
+@media (max-width: 37.5em) {
   .switches button { min-height: 64px; }
   .shelf .name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .shelf li[data-seen="2"]::after { min-width: 28px; padding: 0 5px; line-height: 21px; }
@@ -106,7 +106,7 @@
 .path p { color: var(--muted); }
 .state { padding: 1px 10px; border: 1px solid var(--edge); border-radius: 999px; color: var(--muted); font: 400 0.875rem/1.4 var(--body); letter-spacing: 0; }
 @media (hover: hover) { .path h3 a:hover { text-decoration-color: currentcolor; } }
-@media (max-width: 720px) and (min-width: 601px) {
+@media (max-width: 45em) and (min-width: 37.5625em) {
   .path { grid-template-columns: minmax(0, 1fr); gap: 32px; }
   .path li { grid-template-columns: 49px minmax(0, 1fr); gap: 4px 18px; min-height: 84px; }
   .path li > :first-child { grid-row: 1 / span 2; margin: 0 0 0 -7px; }
@@ -114,7 +114,7 @@
   .path li:not(:last-child)::after { top: auto; bottom: -20px; left: 17px; right: auto; }
 }
 /* On a phone, the line goes on past the screen's edge: a row to swipe through. */
-@media (max-width: 600px) {
+@media (max-width: 37.5em) {
   .path.swipe { grid-template-columns: none; grid-auto-columns: min(62%, 260px); gap: 20px; }
   .path.swipe li { gap: 6px; }
   .path.swipe li > :first-child { margin-bottom: 8px; }
@@ -122,11 +122,11 @@
 }
 
 /* A phone's home page: a little less air. */
-@media (max-width: 600px) {
+@media (max-width: 37.5em) {
   .home { --rhythm: 56px; }
   .home .facts { row-gap: 22px; }
 }
-@media (min-width: 961px) { .home .facts { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 60.0625em) { .home .facts { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
 /* ---- "Getting started": the steps, each with its title as large as a section's. */
 .journey { gap: clamp(48px, 6vw, 80px); }
@@ -152,7 +152,7 @@
 .field > span { font-weight: 600; font-size: 1rem; line-height: 1.4; }
 :is(.field input, textarea) {
   width: 100%; min-width: 0; min-height: 48px; padding: 10px 14px; border: 1px solid var(--muted); border-radius: var(--round-small);
-  background: var(--surface); color: var(--text); font: 16px/1.5 var(--body);
+  background: var(--surface); color: var(--text); font: 1rem/1.5 var(--body);
 }
 .field ::placeholder { color: var(--muted); opacity: 1; }
 textarea { display: block; resize: vertical; }
@@ -163,8 +163,8 @@ textarea { display: block; resize: vertical; }
 .gen-out { min-width: 0; }
 .gen-out h3 { margin-bottom: 10px; font: 600 1rem/1.4 var(--mono); letter-spacing: 0; }
 .gen-out > * + h3 { margin-top: 28px; }
-@media (max-width: 900px) { .gen { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 600px) {
+@media (max-width: 56.25em) { .gen { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 37.5em) {
   .journey > li { padding-left: 0; }
   .journey > li::before { position: static; margin-bottom: 4px; }
   .journey > li:not(:last-child)::after { content: none; }
@@ -183,7 +183,7 @@ textarea { display: block; resize: vertical; }
 .code-copy .i-done, .code-copy[data-done] .i-copy, .code-copy:not([data-done]) .code-text { display: none; }
 .code-copy[data-done] .i-done { display: block; color: var(--accent); }
 @media (hover: hover) { .code-copy:hover { border-color: var(--muted); } }
-@media (max-width: 600px) { .code-wrap pre { padding: 18px 10px 18px 16px; font-size: 0.875rem; } }
+@media (max-width: 37.5em) { .code-wrap pre { padding: 18px 10px 18px 16px; font-size: 0.875rem; } }
 
 /* "Will my files be recognised?" */
 .idf { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
@@ -204,7 +204,7 @@ textarea { display: block; resize: vertical; }
 .compat :is(th, td) { padding-inline: 10px; }
 .compat :is(th[scope="row"], thead td) { padding-left: 0; }
 .compat .cmp-yes { color: var(--accent); font-weight: 700; }
-@media (max-width: 760px) {
+@media (max-width: 47.5em) {
   .compat :is(table, thead, tbody) { display: block; }
   .compat tr { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 14px 0; border-bottom: 1px solid var(--line); }
   .compat thead tr { align-items: end; padding-top: 0; }
@@ -224,7 +224,7 @@ textarea { display: block; resize: vertical; }
 .toc ul { padding: 0 20px 14px; list-style: none; }
 .toc a { display: flex; align-items: center; min-height: 44px; color: var(--text); line-height: 1.35; text-decoration-color: transparent; }
 @media (hover: hover) { .toc a:hover { text-decoration-color: currentcolor; } }
-@media (min-width: 1000px) {
+@media (min-width: 62.5em) {
   .guide { grid-template-columns: 250px minmax(0, 1fr); gap: clamp(48px, 6vw, 88px); align-items: start; }
   .toc { position: sticky; top: calc(var(--top) + 24px); max-height: calc(100vh - var(--top) - 48px); overflow: auto; }
   .toc details { border: 0; border-radius: 0; background: none; }
