@@ -1,0 +1,36 @@
+{% extends "settings_base.html" %}
+{% import "_settings.html" as ui with context %}
+{# `hours`: (start, end, speed), `places`: (name, speed), both as they are written (network_page.limits). #}
+{% macro speed(name, value, label) %}<input type="number" inputmode="numeric" name="{{ name }}" value="{{ value }}" min="0" max="{{ fields.limit_total.most | int }}" aria-label="{{ label }}"{% if locked %} disabled{% endif %}>{% endmacro %}
+{% macro group(name) %}<div class="setting wide" id="f-{{ name }}" role="group" aria-labelledby="l-{{ name }}" aria-describedby="{{ 'e-' ~ name ~ ' ' if wrong and wrong[0] == name }}h-{{ name }}">
+    <p class="label" id="l-{{ name }}">{{ _(fields[name].label) }}</p>
+    {{ ui.about(name) }}{{ caller() }}
+  </div>{% endmacro %}
+{% block pane %}
+<p>{{ _("The consoles already share fairly, without any setting: one that opens many connections never starves the others, and nobody is held back while there is room. A limit is for what you want to keep for the rest.") }}</p>
+{% if file.line_mbps %}<p class="muted">{{ _("Your connection can send {count} Mb/s, as you said in Speed and disk.", count=file.line_mbps) }}</p>{% endif %}
+{{ ui.open() }}
+  {{ ui.number("limit_total", file.limits.total_mbps) }}
+  {% call group("limit_hours") %}
+    <table class="list naming">
+      <thead><tr><th scope="col">{{ _("Starts at") }}</th><th scope="col">{{ _("Ends at") }}</th><th scope="col">{{ _("Mb/s") }}</th></tr></thead>
+      <tbody>{% for start, end, mbps in hours %}{% set n = loop.index0 %}
+      <tr><td data-label="{{ _('Starts at') }}"><input type="time" name="start-{{ n }}" value="{{ start }}" aria-label="{{ _('Starts at') }}"{% if locked %} disabled{% endif %}></td><td data-label="{{ _('Ends at') }}"><input type="time" name="end-{{ n }}" value="{{ end }}" aria-label="{{ _('Ends at') }}"{% if locked %} disabled{% endif %}></td><td data-label="{{ _('Mb/s') }}">{{ speed("hours-" ~ n, mbps, _("Mb/s")) }}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  {% endcall %}
+  {% call group("limit_places") %}
+    {% if places %}<table class="list naming">
+      <thead><tr><th scope="col">{{ _("Network") }}</th><th scope="col">{{ _("Mb/s") }}</th></tr></thead>
+      <tbody>{% for name, mbps in places %}{% set n = loop.index0 %}
+      <tr><td>{{ name }}<input type="hidden" name="place-{{ n }}" value="{{ name }}"></td><td data-label="{{ _('Mb/s') }}">{{ speed("places-" ~ n, mbps, name) }}</td></tr>{% endfor %}
+      </tbody>
+    </table>{% endif %}
+    {% if can("/admin/config/networks", "GET") %}<p class="small"><a href="/admin/config/networks">{{ _("Name the networks") }}</a></p>{% endif %}
+  {% endcall %}
+  {{ ui.number("limit_account", file.limits.account_mbps) }}
+  {{ ui.number("limit_console", file.limits.console_mbps) }}
+  {{ ui.number("limit_shops", file.limits.shops_mbps) }}
+{{ ui.close() }}
+<p class="muted">{{ _("Activity › Network says which consoles are held back now, and why. The apps are told too, for their players to know.") }}</p>
+{% endblock %}

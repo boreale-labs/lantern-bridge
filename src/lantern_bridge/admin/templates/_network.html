@@ -1,13 +1,14 @@
 {# The page of the network (network_page.py). First what holds the downloads back, in words (`now.state`, one of network.STATES)
    and on the way the bytes go; then figures, the past, and the consoles one by one. #}
 {% import "_list.html" as lists with context %}
-{% set whole = now.whole %}{% set line = now.line %}{% set state = now.state %}{% set tight = state in ("bridge", "cold", "shop", "disk", "decide", "line", "shared") %}
+{% set whole = now.whole %}{% set line = now.line %}{% set state = now.state %}{% set tight = state in ("limit", "bridge", "cold", "shop", "disk", "decide", "line", "shared") %}
 {% macro speed_link(text) %}{% if can("/admin/config/speed", "GET") %}<a class="button small ghost" href="/admin/config/speed#f-line_mbps">{{ text }}</a>{% endif %}{% endmacro %}
 {% macro split(parts) %}<svg class="split" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true">{% set at = namespace(x=0) %}{% for band, name, part in parts %}<rect class="{{ band }}" x="{{ (at.x * 100) | round(2) }}" width="{{ (part * 100) | round(2) }}" height="4"/>{% set at.x = at.x + part %}{% endfor %}</svg><ul class="legend">{% for band, name, part in parts %}<li><span class="swatch {{ band }}"></span>{{ name }} <strong>{{ part | part }}</strong></li>{% endfor %}</ul>{% endmacro %}
 <section class="verdict{% if tight %} tight{% endif %}" aria-labelledby="verdict">
-  <h2 id="verdict">{% if state == "quiet" %}{{ _("Nothing is being downloaded") }}{% elif state == "measuring" %}{{ _("A few minutes more, to measure") }}{% elif state == "bridge" %}{{ _("The bridge has too much to do") }}{% elif state == "cold" %}{{ _("Too much is read at the shops") }}{% elif state == "shop" %}{{ _("{name} gives its games slowly", name=now.source) if now.source else _("A shop gives its games slowly") }}{% elif state == "disk" %}{{ _("The disk is too slow") }}{% elif state == "decide" %}{{ _("The bridge takes long to answer") }}{% elif state == "line" %}{{ _("Your connection is full") }}{% elif state == "shared" %}{{ _("{name}: the consoles share a network that is full", name=now.where) if now.where else _("The consoles share a network that is full") }}{% elif state == "console" %}{{ _("One console is slower than usual") }}{% elif state == "consoles" %}{{ _("As fast as the consoles can") }}{% else %}{{ _("Nothing holds the downloads back") }}{% endif %}</h2>
+  <h2 id="verdict">{% if state == "quiet" %}{{ _("Nothing is being downloaded") }}{% elif state == "measuring" %}{{ _("A few minutes more, to measure") }}{% elif state == "limit" %}{{ _("Your limits hold the downloads back") }}{% elif state == "bridge" %}{{ _("The bridge has too much to do") }}{% elif state == "cold" %}{{ _("Too much is read at the shops") }}{% elif state == "shop" %}{{ _("{name} gives its games slowly", name=now.source) if now.source else _("A shop gives its games slowly") }}{% elif state == "disk" %}{{ _("The disk is too slow") }}{% elif state == "decide" %}{{ _("The bridge takes long to answer") }}{% elif state == "line" %}{{ _("Your connection is full") }}{% elif state == "shared" %}{{ _("{name}: the consoles share a network that is full", name=now.where) if now.where else _("The consoles share a network that is full") }}{% elif state == "console" %}{{ _("One console is slower than usual") }}{% elif state == "consoles" %}{{ _("As fast as the consoles can") }}{% else %}{{ _("Nothing holds the downloads back") }}{% endif %}</h2>
   <p>{% if state == "quiet" %}{{ _("The next download will say how fast everything goes.") }}
   {% elif state == "measuring" %}{{ _("The verdict comes once the same thing was seen for four minutes out of five.") }}
+  {% elif state == "limit" %}{{ _("{part} of the time is spent waiting for them. Raise them if there is room.", part=whole.share("held") | part) }}
   {% elif state == "bridge" %}{{ _("Its processor is busy at {part}, and another request waits {time}. A faster processor is what helps here.", part=whole.load | part, time=(whole.asked.within(0.95) or 0) | milliseconds) }}
   {% elif state == "cold" %}{% set again = whole.again / whole.read if whole.read else 0 %}{{ _("{part} of what leaves has to be read there first, and the consoles wait for it.", part=([whole.read / whole.sent, 1] | min) | part) }} {% if not keeping %}{{ _("Kept here, a game is read there only once.") }}{% elif again >= 0.2 %}{{ _("{part} of it had been here, and made room: the kept games need more.", part=again | part) }}{% else %}{{ _("These games are kept as they arrive: the next consoles will not wait.") }}{% endif %}
 
@@ -21,7 +22,8 @@
   {% elif state == "consoles" %}{{ _("Each one goes at its usual speed: what its Wi-Fi and its memory card let it take.") }}
   {% else %}{{ _("No part of the way is in the way of another.") }}{% endif %}
   {% if now.since %}<span class="dim">{{ _("For {time} now.", time=lasted | duration) }}</span>{% endif %}</p>
-  {% if state in ("shop", "cold") and not keeping and can("/admin/config/cache", "GET") %}<p><a class="button small ghost" href="/admin/config/cache">{{ _("Keep the games of the shops here") }}</a></p>{% elif state == "cold" and whole.again >= whole.read * 0.2 and can("/admin/config/cache", "GET") %}<p><a class="button small ghost" href="/admin/config/cache#f-cache_gib">{{ _("Give the kept games more room") }}</a></p>{% elif (state == "line" or state == "shared" and not now.where) and speed_link("") | trim %}<p>{{ speed_link(_("Change this speed") if line else _("Say what your connection can send")) }}</p>{% endif %}
+  {% if shops_held %}<p>{{ _("Your limit for the shops is reached: more could be read there.") }}{% if can("/admin/config/limits", "GET") %} <a href="/admin/config/limits#f-limit_shops">{{ _("Change the limits") }}</a>{% endif %}</p>{% endif %}
+  {% if state in ("shop", "cold") and not keeping and can("/admin/config/cache", "GET") %}<p><a class="button small ghost" href="/admin/config/cache">{{ _("Keep the games of the shops here") }}</a></p>{% elif state == "cold" and whole.again >= whole.read * 0.2 and can("/admin/config/cache", "GET") %}<p><a class="button small ghost" href="/admin/config/cache#f-cache_gib">{{ _("Give the kept games more room") }}</a></p>{% elif (state == "line" or state == "shared" and not now.where) and speed_link("") | trim %}<p>{{ speed_link(_("Change this speed") if line else _("Say what your connection can send")) }}</p>{% elif state == "limit" and can("/admin/config/limits", "GET") %}<p><a class="button small ghost" href="/admin/config/limits">{{ _("Change the limits") }}</a></p>{% endif %}
 </section>
 
 <ol class="way{% if not now.sending %} still{% endif %}" aria-label="{{ _('The way of the games') }}">
@@ -41,7 +43,7 @@
 {% elif line and now.full_at %}<p class="muted">{{ _n("At their usual speed, {count} console fills your connection.", "At their usual speed, {count} consoles fill your connection.", now.full_at) }}</p>{% endif %}
 
 {% if whole.spent and whole.sent %}
-{% set parts = [("older", _("Waiting for a shop"), whole.share("shop")), ("same", _("Reading the disk"), whole.share("disk")), ("newest", _("The bridge itself"), whole.share("wait") + whole.share("decide")), ("unknown", _("Sending to the consoles"), whole.share("send"))] %}
+{% set parts = [("older", _("Waiting for a shop"), whole.share("shop")), ("same", _("Reading the disk"), whole.share("disk")), ("newest", _("The bridge itself"), whole.share("wait") + whole.share("decide")), ("late", _("Held back, for a limit or for the others"), whole.share("held")), ("unknown", _("Sending to the consoles"), whole.share("send"))] %}
 <h2>{{ _("Where the time of a download goes") }}</h2>
 {{ split(parts) }}
 {% endif %}
@@ -65,7 +67,7 @@
   <p class="dim small axis"><span>{{ past.bars[0].at | day }}{% if period == "day" %} {{ past.bars[0].at | hour }}{% endif %}</span><span>{{ _("now") }}</span></p>
 </div>
 <ul class="legend"><li><span class="swatch sent"></span>{{ _("sent") }}</li><li><span class="swatch tight"></span>{{ _("held back") }}</li><li><span class="swatch off"></span>{{ _("the bridge was off") }}</li></ul>
-{% set causes = {"bridge": _("the bridge"), "cold": _("reading at the shops"), "shop": _("a shop"), "disk": _("the disk"), "decide": _("the checks"), "line": _("your connection"), "shared": _("a shared network")} %}
+{% set causes = {"limit": _("your limits"), "bridge": _("the bridge"), "cold": _("reading at the shops"), "shop": _("a shop"), "disk": _("the disk"), "decide": _("the checks"), "line": _("your connection"), "shared": _("a shared network")} %}
 <p>{{ _("{size} sent, {rate}/s at most.", size=past.whole.sent | size, rate=past.whole.peak | size) }} {% if past.held %}{{ _("Held back by:") }} {% for cause, seconds in past.held %}{{ causes[cause] }} ({{ seconds | duration }}){% if not loop.last %}, {% endif %}{% endfor %}.{% else %}{{ _("Nothing held it back for long.") }}{% endif %}
 {% if past.errors or past.whole.cut %}<span class="dim">{{ _n("{count} download ended by the console", "{count} downloads ended by the consoles", past.whole.cut) }} · {{ _n("{count} error", "{count} errors", past.errors) }}</span>{% endif %}</p>
 
@@ -80,10 +82,11 @@
 <p class="muted">{{ _("The usual speed is the best a console keeps when nothing here is in its way: its Wi-Fi, its dock and its memory card together. What each one does is kept for 48 hours.") }}</p>
 {{ lists.bar(consoles, _("Console, account or network")) }}
 <div id="results">
+{% set whys = {"console": _("limit of a console"), "account": _("limit of its account"), "place": _("limit of its place"), "total": _("limit of the bridge"), "share": _("shares with the others")} %}
 {% if consoles.rows %}<div class="scroll"><table class="list">
   <thead><tr>{{ lists.th(consoles, "name") }}{{ lists.th(consoles, "now", "num") }}{{ lists.th(consoles, "usual", "num") }}{{ lists.th(consoles, "sent", "num") }}</tr></thead>
   <tbody>{% for c in consoles.rows %}
-  <tr><td class="lead">{% if can("/admin/devices/" ~ c.id) %}<a href="/admin/devices/{{ c.id }}">{{ c.name }}</a>{% else %}{{ c.name }}{% endif %} <span class="dim">{{ c.account }}</span></td><td class="num{{ '' if c.now else ' none' }}" data-label="{{ _('Now') }}">{% if c.now %}{{ c.now | size }}/s{% else %}–{% endif %}</td><td class="num{{ '' if c.usual else ' none' }}" data-label="{{ _('Usual speed') }}">{% if c.usual %}{{ c.usual | size }}/s{% else %}–{% endif %}</td><td class="num" data-label="{{ _('Sent in 24 hours') }}">{{ c.sent | size }}</td></tr>{% endfor %}
+  <tr><td class="lead">{% if can("/admin/devices/" ~ c.id) %}<a href="/admin/devices/{{ c.id }}">{{ c.name }}</a>{% else %}{{ c.name }}{% endif %} <span class="dim">{{ c.account }}</span></td><td class="num{{ '' if c.now else ' none' }}" data-label="{{ _('Now') }}">{% if c.now %}{{ c.now | size }}/s{% if c.held %} <span class="dim">{{ whys[c.held] }}</span>{% endif %}{% else %}–{% endif %}</td><td class="num{{ '' if c.usual else ' none' }}" data-label="{{ _('Usual speed') }}">{% if c.usual %}{{ c.usual | size }}/s{% else %}–{% endif %}</td><td class="num" data-label="{{ _('Sent in 24 hours') }}">{{ c.sent | size }}</td></tr>{% endfor %}
   </tbody></table></div>{{ lists.pager(consoles) }}
 {% elif consoles.narrowed %}{{ lists.nothing(consoles) }}
 {% else %}<p class="quiet"><span class="idle" aria-hidden="true"></span>{{ _("No paired console downloaded anything in the last 24 hours.") }}</p>{% endif %}

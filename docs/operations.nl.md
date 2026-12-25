@@ -758,6 +758,11 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   sommen, nooit een game of een volledig adres. De back-up bevat ze niet.
   Namen voor je netwerken, zoals *Club* voor `192.168.20.0/24`, staan in
   *Instellingen › Netwerken*.
+- De consoles die downloaden, delen de snelheid eerlijk, zonder enige
+  instelling, hoeveel verbindingen elk ook opent. *Instellingen › Limieten*
+  begrenst die voor allemaal, op bepaalde uren, voor een plaats, een account of
+  een console, en voor wat bij de shops wordt gelezen
+  ([meer](network.md#sharing-the-speed), in het Engels).
 - `lantern-bridge status` toont vanuit de container de voortgang van het hashen
   en de toestand van de bronnen: `docker exec bridge lantern-bridge status`.
 - *Diagnose* (beheerder) maakt een tekst om in een supportverzoek te plakken,

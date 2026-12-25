@@ -51,6 +51,7 @@ from lantern_bridge.notices import Notices
 from lantern_bridge.notify import Notifier
 from lantern_bridge.nup import NupError, NupInfo, is_nup, read_nup
 from lantern_bridge.outbox import Postman
+from lantern_bridge.pacing import Pacer
 from lantern_bridge.problems import FILE as PROBLEMS
 from lantern_bridge.problems import Watch
 from lantern_bridge.pulse import Pulse
@@ -251,6 +252,7 @@ class Runtime:
         self.cache: GameCache | None = None  # the shops' games kept here; set by the application, likewise
         self.keeper = keeping.Keeper(self, state_dir)  # which of them are read before anybody asks
         self.network: Network | None = None  # where the time of the downloads goes; likewise
+        self.pacer: Pacer | None = None  # how fast each console may take its games; likewise
         self.compressor: Compressor | None = None  # set by the application: it outlives a reload
         self.webhooks: Webhooks | None = None  # likewise
         self.mail: Mail | None = None  # likewise
