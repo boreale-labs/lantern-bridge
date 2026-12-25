@@ -1051,7 +1051,7 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
     await page.goto(`${BASE}/accounts`);
     await page.evaluate(() => { window.same = true; });
     assert.equal(await page.locator("#results tbody tr").count(), 25);
-    await page.getByRole("status").filter({ hasText: "1 to 25 of 32" }).first().waitFor();
+    await page.getByRole("status").filter({ hasText: "1 to 25 of 33" }).first().waitFor();
     await page.keyboard.press("/");
     await page.keyboard.type("travel", { delay: 90 }); // a console of guest07: the account is found by it
     await page.waitForURL(`${BASE}/accounts?q=travel`);
@@ -1082,7 +1082,7 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
     await page.waitForURL(/sort=-last/);
     await page.getByRole("link", { name: "Next" }).click();
     await page.waitForURL(/page=2/);
-    assert.equal(await page.locator("#results tbody tr").count(), 7);
+    assert.equal(await page.locator("#results tbody tr").count(), 8);
   });
 }
 
