@@ -172,6 +172,47 @@ Das Logo, das über die Seiten gewählt wurde, wird mit den Einstellungen gesich
   Sie die Bridge dort und prüfen Sie Bibliothek und Einstellungen. Eine
   Sicherung, die Sie nie wiederhergestellt haben, ist eine Vermutung.
 
+### Vollständige Kopie, mit Konten und Kopplungen
+
+Das Zip oben enthält weder die Konten noch die Kopplungen. Eine vollständige
+Kopie enthält alles, was sonst nichts zurückbringt, und alles, was laut diesem
+Leitfaden „nicht in der Sicherung“ ist: Konten, Kopplungen, Tokens, Nachrichten,
+Anfragen, Spielstände, Telemetrie, die versiegelten Geheimnisse mit ihrem
+Schlüssel. Nach einem Festplattenausfall kommt die Bridge auf einem anderen
+Rechner zurück, und keine Konsole wird neu gekoppelt.
+
+- **Erstellen Sie Ihren Wiederherstellungsschlüssel** unter *Einstellungen ›
+  Backup* oder mit `docker exec bridge lantern-bridge recovery-key`. Er wird nur
+  einmal angezeigt, und die Bridge behält nur seine öffentliche Hälfte. **Ohne
+  diesen Schlüssel kann niemand die Kopien lesen, auch Sie nicht:** Bewahren Sie
+  ihn in einem Passwortmanager oder auf Papier auf, nicht auf dem Rechner.
+- **Von da an schreibt der Zeitplan oben vollständige Kopien** mit dem Namen
+  `lantern-bridge-backup-YYYYMMDD-HHMMSS.age` (Format
+  [age](https://age-encryption.org/v1)). Jede wird in einem Arbeitsordner
+  wiederhergestellt, bevor sie behalten wird. Im Ordner liegt außerdem
+  `lantern-bridge-access.age`, das binnen einer Minute nach einer Änderung der
+  Zugänge neu geschrieben wird: Nehmen Sie es mit den Kopien mit.
+- **Proben Sie es ab und zu mit Ihrem Schlüssel:** *Wiederherstellung mit meinem
+  Schlüssel proben* auf derselben Seite oder
+  `lantern-bridge restore --check DATEI`. Dabei wird nichts geändert.
+- **Auf einem anderen Rechner:** Stoppen Sie zuerst die alte Bridge, legen Sie die
+  Kopie und `lantern-bridge-access.age` in den neuen Ordner `config`, dann:
+  ```sh
+  docker run --rm -it -v ./config:/config lantern-bridge restore /config/DATEI.age
+  ```
+  Es wird nach dem Schlüssel gefragt (`--key-file` liest ihn aus einer Datei). Die
+  Wiederherstellung weigert sich, solange die alte Bridge noch antwortet, und eine
+  Bridge, die später ihrem Zwilling begegnet, meldet es auf *Start* und in
+  `/healthz`.
+- **Danach:** Nichts, was noch hinausgehen sollte (E-Mails, Webhooks, geplante
+  Nachrichten), geht ein zweites Mal hinaus. Mit `lantern-bridge-access.age`
+  bleibt widerrufen, was seit der Kopie widerrufen wurde. Ohne diese Datei kann
+  die Bridge das nicht wissen: Sie schließt die alten Einladungen, und *Start*
+  bittet Sie, Konten, Konsolen und Tokens durchzusehen.
+- **Nicht enthalten:** die Spiele, `prod.keys`, das Zertifikat Ihres
+  Reverse-Proxys, die Umgebungsvariablen und was die Bridge wieder herunterlädt
+  oder neu misst.
+
 ## 3. Integrität des Index
 
 Der Index (`index.sqlite3`) enthält die Hashes; eine große Bibliothek neu zu

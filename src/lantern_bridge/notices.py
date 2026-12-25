@@ -17,7 +17,7 @@ E-mail is chosen subject by subject, at once (`MAIL`) or in a summary (`DIGEST`)
 hour the person gave, with what they have not seen in the list. Such a channel is a `Writer`: it gets the lines
 themselves, for a mailbox is no locked screen.
 
-`notices.sqlite3` (0600, `schema` 1 as its `user_version`, in no backup) holds the choices, the quiet hours, when the
+`notices.sqlite3` (0600, `schema` 1 as `user_version`, sealed in the copies) holds the choices, quiet hours, when the
 summaries leave and the lines of the last `KEEP_DAYS` days. A file of a newer schema is left alone and nobody is told
 anything.
 """

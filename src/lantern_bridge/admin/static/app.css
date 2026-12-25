@@ -403,6 +403,15 @@ table.dense td,table.dense th{padding:.45rem .7rem}
 .card h3{font:600 1rem var(--display);margin:1.4rem 0 .6rem}
 div.facts~h3{margin:1.4rem 0 .6rem}
 details+form.row{margin-top:.9rem}
+/* The complete copy: what it holds and when it was last put back, at a glance. */
+dl.copy{display:block;margin:1.1rem 0}
+dl.copy>div{display:grid;grid-template-columns:minmax(9rem,14rem) minmax(0,1fr);gap:.25rem 1rem;padding:.65rem 0;border-top:1px solid var(--line)}
+dl.copy dt{color:var(--dusk);font-weight:500}dl.copy dd{margin:0}
+dl.copy ul{display:flex;flex-wrap:wrap;gap:.35rem 1.2rem;list-style:none;margin:0;padding:0;font-weight:500}
+.copies details{border-top:1px solid var(--line);padding:.75rem 0}.copies details summary{cursor:pointer;font-weight:500}
+.setting+.size{margin:-.6rem 0 .9rem}
+.copies .row+details{margin-top:1.2rem}.copies details:last-child{padding-bottom:0}
+@media (max-width:34rem){dl.copy>div{grid-template-columns:1fr}}
 .card>h3:first-child,.card>ul:first-child{margin-top:0}
 .scroll+form{margin-top:1rem}
 .card[data-dirty]{overflow:visible}

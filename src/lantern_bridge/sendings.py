@@ -3,7 +3,7 @@
 """What is kept of a message sent to the consoles somebody chose (targeting.py): its filters, to say later how many of
 these consoles no longer answer them (effects.py), and what a sending that goes on needs to reach those that come later.
 
-``sendings.sqlite3`` (0600, ``schema`` 1, beside ``messages.sqlite3`` and like it out of the backup: a restoration must
+``sendings.sqlite3`` (0600, ``schema`` 1, beside ``messages.sqlite3``, in the sealed copy alone: a restoration must
 not write to people again) holds, for each sending:
 
 - its filters, and how recent the news of a console had to be;

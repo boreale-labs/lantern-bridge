@@ -24,6 +24,7 @@ from lantern_bridge.admin.outgoing import headline
 from lantern_bridge.admin.tokens import SOON
 from lantern_bridge.api.tokens import TokensOff
 from lantern_bridge.config import ShopSource
+from lantern_bridge.copies import when
 from lantern_bridge.game_requests import OPEN, gather
 
 if TYPE_CHECKING:
@@ -75,6 +76,30 @@ def _backup(runtime: Runtime, level: str, detail: str) -> Item:
     return Item(level, "The scheduled backup needs a look", detail=detail, href=href, link="Settings")
 
 
+def _twin(runtime: Runtime, level: str, detail: str) -> Item:
+    """Another bridge lives with this identity: which one is to be stopped, as far as anybody can say."""
+    twin = runtime.twins.twin if runtime.twins is not None else None
+    mine = runtime.archiver.record.restorations
+    note = "Stop one of them: both answer the consoles, each with its own accounts and messages."
+    if twin is not None and twin.restored < mine:
+        note = "It is the one from before the restoration: stop it."
+    elif twin is not None and twin.restored > mine:
+        note = "It was restored after this one: this one is probably the old one, to be stopped."
+    text = "Another bridge runs with the identity of this one"
+    return Item(level, text, note=note, detail=twin.address if twin is not None else detail)
+
+
+def _restored(runtime: Runtime) -> list[Item]:
+    """After a restoration without newer accesses, somebody has to look at who may come in, once."""
+    done = runtime.archiver.record.get("restored")
+    made = when(done, "made") if done is not None else None
+    if done is None or made is None or done.get("access") is not None or done.get("seen") is True:
+        return []
+    text = "This bridge comes from a copy: what was taken back after it may be open again"
+    note = "Look at the accounts, the consoles and the API tokens."
+    return [Item(WAIT, text, note=note, at=made, href="/admin/config/backup", link="Settings")]
+
+
 def _source(runtime: Runtime, name: str, level: str, detail: str) -> Item:
     source = next((s for s in runtime.config.sources if s.id == name), None)
     held = runtime.certificate(source) if isinstance(source, ShopSource) else None
@@ -123,6 +148,8 @@ def _asked(runtime: Runtime, check: health.Check) -> Item | None:
         return Item(level, text, href="/admin/config/cache", link="Settings")
     if kind == "backup":
         return _backup(runtime, level, detail)
+    if kind == "twin":
+        return _twin(runtime, level, detail)
     if kind == "atlas":
         text = "Atlas data is missing or old"
         at = runtime.atlas.fetched if runtime.atlas is not None else None
@@ -295,6 +322,7 @@ def collect(runtime: Runtime, pairings: Sequence[Pending], restart: bool, paired
         text = "No device is paired yet"
         items.append(Item(INFO, text, href="/admin/start", link="Setup guide", icon="consoles"))
     items += [item for _, item in checks(runtime)]
+    items += _restored(runtime)
     items += _missed(runtime)
     items += _hooks(runtime)
     items += _tokens(runtime)

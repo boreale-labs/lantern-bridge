@@ -59,6 +59,7 @@ WHY = {
     "content": "The service refuses this message.",
     "unsure": "The connection broke at the last moment: it may have left, so it is not sent twice.",
     "late": "It could not leave in time.",
+    "restored": "The bridge was put back from a backup: it may have left already.",
     "tries": "Every try failed.",
 }
 

@@ -291,7 +291,13 @@ def test_the_two_documents_name_the_same_topics() -> None:
 
 def test_a_backup_is_made_without_a_schedule_and_its_folder_is_not_told(tmp_path: Path) -> None:
     app = _open(tmp_path)
-    assert _do(app, "GET", "/backup") == {"schema": 1, "scheduled": False, "running": False, "kept": 0}
+    assert _do(app, "GET", "/backup") == {
+        "schema": 1,
+        "scheduled": False,
+        "running": False,
+        "complete": False,
+        "kept": 0,
+    }
     answer = _client(app).post(f"{BASE}/backup", headers=_bearer(app, "settings.write"))
     assert answer.status_code == 202 and answer.headers["Location"] == f"{BASE}/backup"
     said = _made(app)

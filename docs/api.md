@@ -303,7 +303,7 @@ curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/js
 | `app_backups` | `enabled`, `size_mib`, `kept`, `device_mib`, `account_mib`, `account_kept` |
 | `telemetry` | `enabled`, `sections`, `days`, `messages`, `history`, `history_days` |
 | `rankings` | `enabled`, `lists`, `accounts`, `without` |
-| `backup` | `enabled`, `every`, `hour`, `keep` |
+| `backup` | `enabled`, `every`, `hour`, `keep`, `app_backups` (whether a complete copy holds them) |
 
 - **Only what is given changes.** `null` empties `motd`, `provider` or `text`,
   and nothing else takes it. The bounds are those of the pages; one value that is
@@ -320,7 +320,8 @@ curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/js
   a line for it, with the name of the token. The same settings given again change
   nothing and leave no line.
 - **A backup** goes in the folder of the scheduled ones, with or without a
-  schedule, and is read back before it is kept. The answer is a `202`; `GET
+  schedule, and is read back before it is kept. It is a [complete copy](administration.md#complete-copy) when the
+  bridge has a recovery key (`complete`). The answer is a `202`; `GET
   /backup` says when it is done, and so does `backup` in
   [the stream](#follow-what-happens). It counts among the `keep` archives, and the
   oldest beyond that are deleted: there is one every ten minutes at most.

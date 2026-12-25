@@ -21,7 +21,7 @@ _RULES: tuple[tuple[re.Pattern[str], str, bool], ...] = tuple(
         (r"/admin/(logout|me(/.+)?|notifications(/.*)?)", "observer", False),
         # The owner's: the operators, and what takes the whole bridge out or puts one in.
         (r"/admin/operators(/.*)?", "owner", False),
-        (r"/admin/config/(export|import|transfer|backup(/schedule)?)", "owner", False),
+        (r"/admin/config/(export|import|transfer|backup(/.*)?)", "owner", False),
         # Who may reach the library and these pages: an admin reads it, only the owner changes it.
         (r"/admin/config/(access|two-factor)", "admin", True),
         (r"/admin/config/(access|two-factor)", "owner", False),
@@ -64,7 +64,7 @@ _CONFIRMED = tuple(
         r"/admin/me/passkeys/(start|remove)",
         r"/admin/me/feed(/renew)?",
         r"/admin/operators(/.*)?",
-        r"/admin/config/(access|two-factor|import|backup|undo)",
+        r"/admin/config/(access|two-factor|import|backup(/(key|key/new|copy|check))?|undo)",
         # The tokens of the API, and where the webhooks send
         r"/admin/config/api(/new)?",
         r"/admin/config/webhooks(/[^/]+/(edit|allow|secret))?",

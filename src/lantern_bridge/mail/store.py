@@ -3,7 +3,7 @@
 """What the e-mail keeps (``mail.sqlite3``): the addresses people confirmed, the codes of the links on their way, the
 messages to send, and what became of those of the last days.
 
-The file is for its owner only (0600) and in no backup. An address is optional, never in a log, and goes with its
+The file is for its owner only (0600), and in the sealed copy. An address is optional, never in a log, and goes with its
 account. A message waits here sealed, address and links included, and is erased once it left or was given up: what stays
 says which kind it was, for which account, when, and what became of it, never the address nor a word of it. A code is
 only kept as its hash. The file carries its schema number: one of a newer bridge is left alone, and there is no e-mail
