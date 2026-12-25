@@ -12,8 +12,9 @@ The bridge can call other programs (Home Assistant, n8n, a script of yours) when
 In *Settings › Webhooks*, **Add a webhook** takes a name, the address to call and the events. The page of the webhook then:
 
 - shows its **secret** once, to copy into the receiver. *Make a new secret* replaces it, and the old one still works for 24 hours;
+- says **how it does**: well, failing (since when, and why), paused or turned off, with how many calls were taken and lost over seven days;
 - **sends a test** (an event of type `webhook.test`), and says what the receiver answered;
-- lists **what was sent** over the last seven days, with the answer or the reason of a failure, and **sends again** what you choose;
+- lists **what was sent** over the last seven days, with the answer or the reason of a failure, how many tries were made and when the next one is. *Try now* does not wait for it, and *Send again* makes a call that is settled once more;
 - **pauses** it (what waits is given up, and nothing is kept for later), changes it, or deletes it.
 
 The whole address is not shown again, since it is often a secret: only its host is.
@@ -106,7 +107,7 @@ n8n lets a Code node use `crypto` only when its environment has `NODE_FUNCTION_A
 | `message` | `message.received`, `message.answered` | `account`, `to` (`message` or `announcement`) |
 | `task` | `task.finished`, `task.failed` | `task`, `source`, `title_id`, `to` |
 | `backup` | `backup.done`, `backup.failed` | nothing more |
-| `bridge` | `bridge.started`, `bridge.update_available`, `bridge.health_changed`, `bridge.settings_changed`, `bridge.signin_blocked`, `bridge.token_created`, `bridge.token_revoked` | `version`, `status` and `before`, or `token` (its name) |
+| `bridge` | `bridge.started`, `bridge.update_available`, `bridge.health_changed`, `bridge.settings_changed`, `bridge.signin_blocked`, `bridge.token_created`, `bridge.token_revoked`, `bridge.webhook_off` | `version`, `status` and `before`, `token` or `webhook` (its name) |
 
 Never in a call: a path, the address of a source, a secret, a pairing code, the text of a message, what a console says of itself (telemetry), or what a person downloads. The events of `request`, `pairing`, `device`, `account` and `message` name an account or a device. Nothing is written down for an event that no destination chose, unless [the API](api.md#follow-what-happens) is on, and an account that is deleted is taken out of the events still kept.
 
@@ -156,7 +157,23 @@ When a secret is replaced, the old one signs beside the new one for 24 hours.
 
 An answer from 200 to 299 within ten seconds is a success; what it says is not read. Anything else is a failure, and the call is made again after about 5 seconds, 5 minutes, 30 minutes, 2 hours, 5 hours and 10 hours (`Retry-After` is respected). The order is not promised.
 
-A destination that answers `410`, or that has taken nothing for five days, is turned off, and *Home* says so. At most four calls are made at once and one per destination, and a dead destination does not delay the others. At most 1,000 calls wait for one destination; beyond that the oldest are given up.
+The page of the webhook says why in plain words: nothing listens there, no answer in time, a certificate that expired, is for another name or comes from an unknown authority, a name that leads nowhere, or the error the receiver answered (its code only: what it says is never read, so it is never shown nor kept).
+
+A failure that lasts more than an hour, or more calls lost than taken over seven days (five lost at least), is said on *Home*, in the operators' feed of what needs attention and by the [API](api.md#follow-the-webhooks).
+
+### When the bridge turns one off
+
+| What happens | Why it is so |
+|---|---|
+| It answers `410` | At once: the receiver asks for no more calls. |
+| Nothing at all gets through for five days | A machine that is off for the weekend comes back by itself; an address that is dead does not. |
+| Over seven days, more calls were lost than taken, some on five different days at least, though others got through | It keeps failing. One bad day, however many calls it costs, does not count for more than a day. |
+
+A call is *lost* when its last try failed. The days without an event count for nothing: a webhook is never judged on the first try of a call after a long silence. Tests that fail are not counted among the lost calls.
+
+What waits is then given up. The journal has a line, the operators who chose to hear of problems are told, the notification address gets a text, and the other webhooks and the streams of the API get `bridge.webhook_off`. **Turn it back on**, on its page, sends a test at once; the webhook hears of what happens from then on, and nothing old is sent. What was lost before no longer counts.
+
+At most four calls are made at once and one per destination, and a dead destination does not delay the others. At most 1,000 calls wait for one destination; beyond that the oldest are given up.
 
 The events, the destinations and what was sent are kept in `api-events.sqlite3` (for the bridge's own user only, seven days or 100,000 events, not in the backup).
 

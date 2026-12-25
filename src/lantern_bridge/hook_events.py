@@ -46,6 +46,7 @@ FAMILIES: Mapping[str, tuple[str, ...]] = {
         "bridge.signin_blocked",
         "bridge.token_created",
         "bridge.token_revoked",
+        "bridge.webhook_off",
     ),
 }
 TYPES = frozenset(kind for kinds in FAMILIES.values() for kind in kinds)
@@ -79,6 +80,7 @@ _LINES: Mapping[str, tuple[str, Callable[[Line], Item]]] = {
     "signin_blocked": ("bridge.signin_blocked", lambda _line: {}),
     "token_created": ("bridge.token_created", lambda line: {"token": line.subject}),
     "token_revoked": ("bridge.token_revoked", lambda line: {"token": line.subject}),
+    "webhook_off": ("bridge.webhook_off", lambda line: {"webhook": line.subject}),
 }
 
 

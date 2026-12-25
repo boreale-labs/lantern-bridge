@@ -3542,7 +3542,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 sessions=len(admin.store.listing()),
                 failed=admin.runtime.backups is not None and bool(admin.runtime.backups.error),
                 webhooks=len(admin.runtime.webhooks.store.destinations()) if admin.runtime.webhooks is not None else 0,
-                stuck=bool(hooks.stuck(admin.runtime)),
+                stuck=any(hooks.troubled(admin.runtime)),
                 t=t,
                 n=counter(admin.lang(request)),
             ),

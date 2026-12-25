@@ -64,7 +64,7 @@ Give the bridge a broker (*Settings › Integrations*, or a `[mqtt]` table: `hos
 
 ## Webhooks
 
-In *Settings › Webhooks* the bridge calls Home Assistant, n8n or a script of yours when something happens: each one with its own events, its own secret, and the list of what was sent. [webhooks.md](webhooks.md) says how to add one, with ready recipes for both, what a call holds and how to check it.
+In *Settings › Webhooks* the bridge calls Home Assistant, n8n or a script of yours when something happens: each one with its own events, its own secret, and the list of what was sent. A failure that lasts shows on *Home* with its reason, and [one that is dead or keeps failing is turned off](webhooks.md#when-the-bridge-turns-one-off) by itself. [webhooks.md](webhooks.md) says how to add one, with ready recipes for both, what a call holds and how to check it.
 
 ## Notifications
 

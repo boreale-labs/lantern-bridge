@@ -18,7 +18,7 @@ from urllib.parse import urlencode
 
 from lantern.server.accounts import parse_time, utc
 
-from lantern_bridge import health
+from lantern_bridge import health, hook_health
 from lantern_bridge.admin import hooks
 from lantern_bridge.admin.outgoing import headline
 from lantern_bridge.admin.tokens import SOON
@@ -275,13 +275,25 @@ def _missed(runtime: Runtime) -> list[Item]:
     return items
 
 
+#: Those that wait for a decision; the others may still come back by themselves.
+_HOOKS = {
+    hook_health.OFF: "The webhook {name} was turned off",
+    hook_health.BLOCKED: "The webhook {name} cannot be called",
+}
+
+
 def _hooks(runtime: Runtime) -> list[Item]:
-    """The webhooks that wait for somebody: turned off by the bridge, or whose name leads to a machine of the house that
-    nobody allowed."""
+    """The webhooks that somebody is to look at."""
     items: list[Item] = []
-    for one, said in hooks.stuck(runtime):
-        text = "The webhook {name} was turned off" if one.off_because else "The webhook {name} cannot be called"
-        items.append(Item(WAIT, text, {"name": one.name}, note=said.text, href=f"{hooks.PATH}/{one.id}", link="Decide"))
+    for found in hooks.troubled(runtime):
+        for one, how in found:
+            said = hooks.standing(one, how)
+            text = _HOOKS.get(how.state, "The webhook {name} is failing")
+            link = "Decide" if how.state in _HOOKS else "See what was sent"
+            fields = {"name": one.name, "code": said.code} if said.code else {"name": one.name}
+            items.append(
+                Item(WAIT, text, fields, note=said.text, at=how.since, href=f"{hooks.PATH}/{one.id}", link=link)
+            )
     return items
 
 

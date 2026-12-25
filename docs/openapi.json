@@ -4011,6 +4011,409 @@
           }
         ]
       }
+    },
+    "/webhooks": {
+      "get": {
+        "summary": "The webhooks and how each one does",
+        "description": "Never the address one sends to, nor its secret: those are on the pages.\n\nRight: `settings.read`.",
+        "operationId": "list_webhooks",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The `next` of the page before. It lasts an hour.",
+              "title": "Cursor"
+            },
+            "description": "The `next` of the page before. It lasts an hour."
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How many lines a page holds: 100, and 500 at most.",
+              "title": "Page Size"
+            },
+            "description": "How many lines a page holds: 100, and 500 at most."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "settings.read"
+            ]
+          }
+        ]
+      }
+    },
+    "/webhooks/{webhook}": {
+      "get": {
+        "summary": "One webhook and how it does",
+        "description": "Right: `settings.read`.",
+        "operationId": "get_webhook",
+        "parameters": [
+          {
+            "name": "webhook",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Webhook"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Webhook"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "settings.read"
+            ]
+          }
+        ]
+      }
+    },
+    "/webhooks/{webhook}/deliveries": {
+      "get": {
+        "summary": "What was sent to a webhook, the latest first",
+        "description": "Kept for seven days. What a receiver answers is not read, so only its code is here.\n\nRight: `settings.read`.",
+        "operationId": "list_deliveries",
+        "parameters": [
+          {
+            "name": "webhook",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Webhook"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The `next` of the page before. It lasts an hour.",
+              "title": "Cursor"
+            },
+            "description": "The `next` of the page before. It lasts an hour."
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How many lines a page holds: 100, and 500 at most.",
+              "title": "Page Size"
+            },
+            "description": "How many lines a page holds: 100, and 500 at most."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "settings.read"
+            ]
+          }
+        ]
+      }
+    },
+    "/webhooks/{webhook}/test": {
+      "post": {
+        "summary": "Sends a trial",
+        "description": "An event of type `webhook.test`, before all that waits. `GET /webhooks/{webhook}/deliveries` says what became of it. One that is off is refused (409).\n\nRight: `settings.write`.",
+        "operationId": "test_webhook",
+        "parameters": [
+          {
+            "name": "webhook",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Webhook"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Webhook"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "settings.write"
+            ]
+          }
+        ]
+      }
+    },
+    "/webhooks/{webhook}/deliveries/{delivery}/again": {
+      "post": {
+        "summary": "Sends one call again now",
+        "description": "With the same `webhook-id`. One that is about to leave already, or a webhook that is off, is refused (409).\n\nRight: `settings.write`.",
+        "operationId": "send_again",
+        "parameters": [
+          {
+            "name": "webhook",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Webhook"
+            }
+          },
+          {
+            "name": "delivery",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Delivery"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Webhook"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "settings.write"
+            ]
+          }
+        ]
+      }
+    },
+    "/webhooks/{webhook}/pause": {
+      "post": {
+        "summary": "Pauses a webhook",
+        "description": "What waits to be sent is given up, and nothing is kept for later. One that is off already is left as it is.\n\nRight: `settings.write`.",
+        "operationId": "pause_webhook",
+        "parameters": [
+          {
+            "name": "webhook",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Webhook"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Webhook"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "settings.write"
+            ]
+          }
+        ]
+      }
+    },
+    "/webhooks/{webhook}/resume": {
+      "post": {
+        "summary": "Turns a webhook on again",
+        "description": "It hears of what happens from now on: nothing old is sent. One the bridge had turned off is sent a trial at once. One that is on already is left as it is.\n\nRight: `settings.write`.",
+        "operationId": "resume_webhook",
+        "parameters": [
+          {
+            "name": "webhook",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Webhook"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Webhook"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "settings.write"
+            ]
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -5391,6 +5794,153 @@
         ],
         "title": "Deleted",
         "description": "A file that is no longer on the disk."
+      },
+      "DeliveryLine": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "event": {
+            "type": "string",
+            "title": "Event",
+            "description": "The `webhook-id` of the call."
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "at": {
+            "type": "string",
+            "title": "At",
+            "description": "When it happened."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "done",
+              "failed",
+              "dropped"
+            ],
+            "title": "State",
+            "description": "`waiting`: to be sent, or sent again. `failed`: lost after the last try. `dropped`: given up because the webhook was turned off, or too many were waiting."
+          },
+          "tries": {
+            "type": "integer",
+            "title": "Tries"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last",
+            "description": "When it was last tried."
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next",
+            "description": "When it is tried again."
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "Why the last call was not taken: `status` (see `code`), `timeout`, `refused`, `connect`, `dns`, `tls`, `tls_expired`, `tls_name`, `tls_unknown`, `redirect`, `not_agreed`, `not_https`, `forbidden`, `itself`, `protocol` or `failed`. More may come."
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code",
+            "description": "The HTTP code of the last answer."
+          },
+          "ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ms",
+            "description": "How long the last call took."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "event",
+          "type",
+          "at",
+          "state",
+          "tries"
+        ],
+        "title": "DeliveryLine"
+      },
+      "DeliveryList": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "How many there are on all the pages."
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next",
+            "description": "Give it back as `cursor` for the next page; absent on the last one."
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryLine"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "DeliveryList"
       },
       "Device": {
         "properties": {
@@ -10783,6 +11333,293 @@
         ],
         "title": "Unfollowed",
         "description": "A repository that is no longer followed."
+      },
+      "Webhook": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "events": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Events",
+            "description": "The types it hears of."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "idle",
+              "failing",
+              "losing",
+              "blocked",
+              "paused",
+              "off"
+            ],
+            "title": "State",
+            "description": "`idle`: no call yet. `failing`: the last call was not taken. `losing`: some are taken, more are lost. `blocked`: it leads to an address of the network that nobody allowed. `paused`: by a person. `off`: by the bridge (`off_because`)."
+          },
+          "trouble": {
+            "type": "boolean",
+            "title": "Trouble",
+            "description": "Whether somebody is to look at it: a failure counts after an hour."
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since",
+            "description": "When it began to fail, or was turned off."
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "Why the last call was not taken: `status` (see `code`), `timeout`, `refused`, `connect`, `dns`, `tls`, `tls_expired`, `tls_name`, `tls_unknown`, `redirect`, `not_agreed`, `not_https`, `forbidden`, `itself`, `protocol` or `failed`. More may come."
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code",
+            "description": "The HTTP code of the last call that was not taken."
+          },
+          "off_because": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Off Because",
+            "description": "Why the bridge turned it off: `gone` (it answered 410), `failing` (nothing got through for five days) or `losing` (more calls lost than taken in seven days, on five of them at least)."
+          },
+          "taken": {
+            "type": "integer",
+            "title": "Taken",
+            "description": "Calls taken over seven days, or since it was last turned on or changed."
+          },
+          "lost": {
+            "type": "integer",
+            "title": "Lost",
+            "description": "Calls given up after their last try, over the same time."
+          },
+          "last_taken": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Taken",
+            "description": "When it last took a call."
+          },
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "events",
+          "state",
+          "trouble",
+          "taken",
+          "lost"
+        ],
+        "title": "Webhook",
+        "description": "A webhook, and how it does."
+      },
+      "WebhookLine": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "events": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Events",
+            "description": "The types it hears of."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "idle",
+              "failing",
+              "losing",
+              "blocked",
+              "paused",
+              "off"
+            ],
+            "title": "State",
+            "description": "`idle`: no call yet. `failing`: the last call was not taken. `losing`: some are taken, more are lost. `blocked`: it leads to an address of the network that nobody allowed. `paused`: by a person. `off`: by the bridge (`off_because`)."
+          },
+          "trouble": {
+            "type": "boolean",
+            "title": "Trouble",
+            "description": "Whether somebody is to look at it: a failure counts after an hour."
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since",
+            "description": "When it began to fail, or was turned off."
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "Why the last call was not taken: `status` (see `code`), `timeout`, `refused`, `connect`, `dns`, `tls`, `tls_expired`, `tls_name`, `tls_unknown`, `redirect`, `not_agreed`, `not_https`, `forbidden`, `itself`, `protocol` or `failed`. More may come."
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code",
+            "description": "The HTTP code of the last call that was not taken."
+          },
+          "off_because": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Off Because",
+            "description": "Why the bridge turned it off: `gone` (it answered 410), `failing` (nothing got through for five days) or `losing` (more calls lost than taken in seven days, on five of them at least)."
+          },
+          "taken": {
+            "type": "integer",
+            "title": "Taken",
+            "description": "Calls taken over seven days, or since it was last turned on or changed."
+          },
+          "lost": {
+            "type": "integer",
+            "title": "Lost",
+            "description": "Calls given up after their last try, over the same time."
+          },
+          "last_taken": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Taken",
+            "description": "When it last took a call."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "events",
+          "state",
+          "trouble",
+          "taken",
+          "lost"
+        ],
+        "title": "WebhookLine"
+      },
+      "WebhookList": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "How many there are on all the pages."
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next",
+            "description": "Give it back as `cursor` for the next page; absent on the last one."
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WebhookLine"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "WebhookList"
       }
     },
     "securitySchemes": {
