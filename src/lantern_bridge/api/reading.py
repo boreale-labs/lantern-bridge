@@ -234,7 +234,7 @@ class Shelves:
             self._refreshing.release()
 
 
-def _allows(runtime: Runtime, account: User | None) -> Callable[[str], bool]:
+def allows(runtime: Runtime, account: User | None) -> Callable[[str], bool]:
     """Whether this reader may see a title now: the catalogue may be a moment old, the age limit never is."""
     if account is None:
         return lambda _: True
@@ -385,7 +385,7 @@ def _add_library(routes: Routes, reader: Reader) -> None:
         inside = account is None
         if not inside and (source or state):
             raise ProblemError(403, "forbidden", "A member's token does not narrow by source nor by state.")
-        library, allowed = reader.shelves.now(), _allows(runtime, account)
+        library, allowed = reader.shelves.now(), allows(runtime, account)
         shelf = library.whole if inside else library.offered
         wanted = chooser(
             q=q,
@@ -412,7 +412,7 @@ def _add_library(routes: Routes, reader: Reader) -> None:
         library = reader.shelves.now()
         shelf = library.whole if account is None else library.offered
         title = shelf.by_id.get(title_id.upper())
-        if title is None or not _allows(runtime, account)(title.title_id):
+        if title is None or not allows(runtime, account)(title.title_id):
             raise not_found("No such title.")
         sheet = runtime.projection.title(title.title_id)
         about = {k: getattr(sheet, k) for k in ("publisher", "developer", "release", "languages", "summary")}
@@ -429,7 +429,7 @@ def _add_library(routes: Routes, reader: Reader) -> None:
         read only what came meanwhile.
         """
         account, library, start = account_of(request), reader.shelves.now(), moment(since, "since")
-        shelf, allowed = library.whole if account is None else library.offered, _allows(runtime, account)
+        shelf, allowed = library.whole if account is None else library.offered, allows(runtime, account)
         found = [c for c in shelf.arrivals if (start is None or c.at >= start) and allowed(c.title.title_id)]
         items, said = reader.cut(request, found, lambda c: c.key, cursor, page_size, since)
         return ArrivalList(

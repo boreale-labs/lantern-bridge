@@ -401,7 +401,7 @@ def add_routes(routes: Routes, runtime: Runtime, admin: Admin) -> None:
 
     # In the server's own loop, as the pages do (`Admin.change`).
 
-    @routes.add("PATCH", "/settings", "settings.write", SettingsChanged)
+    @routes.add("PATCH", "/settings", "settings.write", SettingsChanged, heavy=True)
     async def change_settings(request: Request, asked: SettingsChange) -> SettingsChanged:
         """Changes settings.
 
