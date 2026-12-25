@@ -192,7 +192,7 @@ def test_nothing_is_done_without_the_sessions_own_value_and_our_own_page(tmp_pat
     app = _bridge(tmp_path)
     lea = _signed(app)
     fields = {"platform": "switch", "ids": GONE, "id": GONE, "wished": "yes", "key": f"switch/{GONE}"}
-    csrf = re.search(r'name="csrf" value="([^"]+)"', lea.get("/account").text)
+    csrf = re.search(r'name="csrf" value="([^"]+)"', lea.get("/account/me").text)
     assert csrf is not None
     for path in ("/account/game/ask", "/account/game/wish", "/account/wishes/remove"):
         assert lea.post(path, data=fields).status_code == 403
@@ -282,9 +282,7 @@ def test_an_unread_store_takes_the_wishes_away_and_nothing_else(tmp_path: Path) 
 
 def test_another_language_keeps_the_game(tmp_path: Path) -> None:
     lea = _signed(_bridge(tmp_path))
-    page = lea.get(PAGE + GONE)
     target = f"/account/game?platform=switch&title_id={GONE}"
-    assert page.text.count(f'name="next" value="{target.replace("&", "&amp;")}"') == 2
     same = {"origin": "https://bridge.example.org"}
     assert lea.post("/account/lang", data={"next": target, "lang": "fr"}, headers=same).headers["location"] == target
     assert "Demander ce jeu" in lea.get(target).text

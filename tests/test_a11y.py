@@ -115,10 +115,13 @@ def test_the_menu_depends_on_the_role_and_marks_where_you_are(tmp_path: Path) ->
     assert [e.key for e in observer.bar] == ["home", "library", "activity"]
     assert [g.label for g in observer.groups] == ["", "Content", "Monitoring", "Bridge"]  # an empty group is not drawn
     owner = nav.build("owner", True, tr)
-    assert len(owner.entries) == 12 and [e.key for e in owner.bar] == ["home", "library", "messages", "consoles"]
+    assert len(owner.entries) == 11 and [e.key for e in owner.bar] == ["home", "library", "messages", "consoles"]
     health, off = owner.at("developer"), nav.build("owner", False, tr)
     assert health is not None and health.key == "health" and off.at("developer") is None
     assert "sources tasks" in owner.rest and "devices" not in owner.rest.split()  # the Menu button counts the rest
+    near = nav.build("owner", True, tr, far=False)  # nothing is kept where every source is a folder of the machine
+    assert owner.at("kept") is not None and near.at("kept") is None
+    assert [d["href"] for d in owner.deeds] and nav.build("observer", True, tr).deeds == ()
     client = _admin(_client(tmp_path, sources=True))
     page = client.get("/admin/config").text
     menu = page.split('<nav class="side"', 1)[1].split("</nav>", 1)[0]
@@ -132,7 +135,7 @@ def test_every_page_of_the_menu_opens_and_says_which_one_it_is(tmp_path: Path) -
     from lantern_bridge.admin import nav
 
     client = _admin(_client(tmp_path, sources=True))
-    for entry in nav.build("owner", False, str).entries:
+    for entry in nav.build("owner", False, str, far=False).entries:
         for tab in entry.tabs:
             page = client.get(tab.href)
             assert page.status_code == 200 and page.text.count("<h1") == 1, tab.href

@@ -111,6 +111,7 @@ from lantern_bridge.admin import (
     words,
 )
 from lantern_bridge.admin.auth import ROLES, AdminStore, Session
+from lantern_bridge.admin.find import find as find_everywhere
 from lantern_bridge.admin.i18n import COOKIE as LANG_COOKIE
 from lantern_bridge.admin.i18n import HTML_LANG, LANGUAGES, NAMES, counter, flag, marked, pick, translator
 from lantern_bridge.admin.listing import Column, Listing, arrange
@@ -259,6 +260,7 @@ _STATIC = {
     "theme.js": "text/javascript",
     "when.js": "text/javascript",
     "bridge.svg": "image/svg+xml",
+    "still.svg": "image/svg+xml",
     "icon-192.png": "image/png",
     "icon-512.png": "image/png",
     "night.webp": "image/webp",
@@ -751,7 +753,7 @@ class Admin:
         tr = translator(lang)
         html = self.env.get_template(template).render(
             session=session,
-            menu=nav.build(session.role if session else None, self.config.developer, tr),
+            menu=nav.build(session.role if session else None, self.config.developer, tr, far=bool(self.runtime.far)),
             can=(lambda path, method="GET": may(session.role, method, path)) if session else (lambda *_: False),
             version=build.label(),
             draft=SPEC_DRAFT,
@@ -2385,23 +2387,22 @@ def mount(app: FastAPI, admin: Admin) -> None:
         )
         return admin.page(request, "nup.html", session, active="library", files=files)
 
+    @router.get("/find")
+    async def find_all(request: Request) -> Response:
+        """What the search box finds beside the pages: games, accounts, consoles and settings (find.py)."""
+        session, _, refused = await authed(request)
+        if refused is not None or session is None:
+            return Response(status_code=401, headers=_HEADERS)
+        topics = [x for _, held in frame(request, session)["groups"] for x in held]
+        asked, t = request.query_params.get("q", ""), admin.tr(request)
+        groups = await asyncio.to_thread(find_everywhere, admin, session.role, asked, topics, t)
+        return Response(json.dumps(groups), media_type="application/json", headers=_HEADERS)
+
     @router.get("/library/{title_id}/image/{kind}")
     async def title_image(title_id: str, kind: str, request: Request) -> Response:
         """An image of a title's sheet."""
         _, _, refused = await authed(request)
         return refused if refused is not None else await admin.image(title_id, kind)
-
-    @router.get("/library/find")
-    async def library_find(request: Request) -> Response:
-        """The titles whose name or id holds the text: what the command box offers beside the pages."""
-        _, _, refused = await authed(request)
-        if refused is not None:
-            return Response(status_code=401, headers=_HEADERS)
-        catalog = admin.runtime.browser.catalog()
-        found = search(catalog, q=request.query_params.get("q", "")[:100], per_page=8)
-        icons = icons_of(t.title_id for t in found.titles)
-        rows = [{"id": t.title_id, "name": t.name, "icon": t.title_id in icons} for t in found.titles]
-        return Response(json.dumps(rows), media_type="application/json", headers=_HEADERS)
 
     @router.get("/library")
     async def library_page(request: Request) -> Response:
@@ -3130,6 +3131,11 @@ def mount(app: FastAPI, admin: Admin) -> None:
         def firmware(device: Device) -> tuple[Any, ...] | None:
             return version_key(sheet.version) if (sheet := sheets.get(device.id)) is not None else None
 
+        def made(device: Device) -> list[str]:
+            """The model and the systems a console says it has: the search reads them."""
+            sheet = sheets.get(device.id)
+            return [v for v in (sheet.model, sheet.version, sheet.custom) if v] if sheet is not None else []
+
         listed: Listing[Device] = arrange(
             accounts.devices() if accounts else [],
             asked,
@@ -3143,12 +3149,13 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 "used": Column(t("Last used"), last_used, down=True),
             },
             default="account",
-            text=lambda d: f"{d.device} {d.user}",
+            text=lambda d: " ".join((d.device, d.user, *made(d))),
             kinds=[
                 ("online", t("Online"), lambda d: d.id in here),
                 ("late", t("Outdated games"), lambda d: bool(late(d))),
                 ("used", t("Used this week"), lambda d: used_since(d, 7)),
                 ("quiet", t("Not used for 30 days"), lambda d: not used_since(d, 30)),
+                ("silent", t("Shares nothing"), lambda d: d.id not in sheets),
                 ("suspended", t("Suspended"), lambda d: d.suspended),
             ],
         )
@@ -3598,6 +3605,19 @@ def mount(app: FastAPI, admin: Admin) -> None:
             error=error or broken,
         )
 
+    @router.post("/config/telemetry/erase")
+    async def telemetry_erase(request: Request) -> Response:
+        """Everything the consoles sent, once telemetry is off: on, they would send it again."""
+        session, _, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        records = admin.lantern.telemetry
+        if records is None or admin.config.telemetry.enabled:
+            return redirect("/config/telemetry", request)
+        count = telemetry.erase_all(records)
+        log.info("the telemetry of the consoles was erased by %s (%d entries)", _log_safe(session.name), count)
+        return redirect("/config/telemetry?m=telemetry_erased", request)
+
     def ranked_accounts() -> int | None:
         """How many accounts agreed to be counted in the rankings; None while nobody is asked."""
         records = admin.lantern.telemetry
@@ -3647,8 +3667,11 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 ],
             }
         elif key == "telemetry":
-            kept = admin.kept_histories()
+            kept, records = admin.kept_histories(), admin.lantern.telemetry
             extra = {
+                "usable": records is not None,
+                # turned off, what was sent before is still there for its owners, and can be erased for all
+                "left": records is not None and not file.telemetry.enabled and bool(records.entries()),
                 "erases": settings,
                 "history_spans": console_history.MONTHS,
                 "histories_kept": (len(kept), sum(kept)),
@@ -6427,57 +6450,6 @@ def mount(app: FastAPI, admin: Admin) -> None:
         return redirect(f"/accounts/{name}?m=app_backups_erased", request)
 
     # -- what the consoles say of themselves --------------------------------------------
-
-    @router.get("/telemetry")
-    async def telemetry_get(request: Request) -> Response:
-        session, _, refused = await authed(request)
-        if refused is not None or session is None:
-            return refused or redirect("/login", request)
-        return await apart(partial(telemetry_page, request, session))
-
-    def telemetry_page(request: Request, session: Session) -> Response:
-        records, plan, t = admin.lantern.telemetry, admin.config.telemetry, admin.tr(request)
-        done = _DONE.get(request.query_params.get("m", ""))
-        return admin.page(
-            request,
-            "telemetry.html",
-            session,
-            active="telemetry",
-            usable=records is not None,
-            on=plan.enabled,
-            plan=plan,
-            months=console_history.MONTHS.get(plan.history_days),
-            words=telemetry.SECTION_NAMES,
-            list=arrange(
-                told(),
-                request.query_params,
-                "/admin/telemetry",
-                {
-                    "name": Column(t("Console"), lambda s: (s.user.casefold(), (s.device or "").casefold())),
-                    "model": Column(t("Model"), lambda s: s.model),
-                    "firmware": Column(t("Firmware"), lambda s: version_key(s.version)),
-                    "games": Column(t("Games"), lambda s: s.installed, down=True),
-                    "received": Column(t("Received"), lambda s: parse_time(s.received), down=True),
-                },
-                default="name",
-                text=lambda s: " ".join(v for v in (s.user, s.device, s.model, s.version, s.custom) if v),
-            ),
-            kept=len(records.entries()) if records is not None and not plan.enabled else 0,
-            message=admin.tr(request)(done) if done else None,
-        )
-
-    @router.post("/telemetry/erase")
-    async def telemetry_erase(request: Request) -> Response:
-        """Everything, once telemetry is off: on, the consoles would send it again."""
-        session, _, refused = await authed(request)
-        if refused is not None or session is None:
-            return refused or redirect("/login", request)
-        records = admin.lantern.telemetry
-        if records is None or admin.config.telemetry.enabled:
-            return redirect("/telemetry", request)
-        count = telemetry.erase_all(records)
-        log.info("the telemetry of the consoles was erased by %s (%d entries)", _log_safe(session.name), count)
-        return redirect("/telemetry?m=telemetry_erased", request)
 
     # -- the consoles as a whole ----------------------------------------------------------
 

@@ -84,7 +84,7 @@ PAGES = (
     "/accounts",
     "/devices",
     "/devices?page=2",
-    "/telemetry",
+    "/find?q=console",
     "/statistics",
     "/statistics/games",
     "/statistics/play",

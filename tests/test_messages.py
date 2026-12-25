@@ -41,7 +41,11 @@ def _say(client: TestClient, body: str) -> Any:
     """A message from the account's own page, as its form sends it."""
     page = client.get("/account/messages").text
     client_id = re.search(r'name="client_id" value="([^"]+)"', page)
-    form = {"csrf": _csrf(page), "client_id": client_id.group(1) if client_id else "", "body": body}
+    form = {
+        "csrf": _csrf(client.get("/account/me").text),
+        "client_id": client_id.group(1) if client_id else "",
+        "body": body,
+    }
     return client.post("/account/messages", data=form)
 
 

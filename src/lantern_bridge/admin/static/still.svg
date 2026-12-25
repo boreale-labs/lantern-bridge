@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 72"><!-- the bridge when nothing crosses it: a mask, whose opacities are the planes of the landscape -->
+<path opacity=".22" d="M0 46 22 27l12 9 20-22 17 17 13-9 22 20 14-11 24 15h16v4H0z"/>
+<circle opacity=".7" cx="121" cy="13" r="6"/>
+<path fill="none" stroke="#000" stroke-width="3" stroke-linecap="round" d="M38 48c14-27 70-27 84 0"/>
+<path fill="none" stroke="#000" stroke-width="1.2" opacity=".6" d="M52 34v14M66 29v19M80 28v20M94 29v19M108 34v14"/>
+<rect x="22" y="47" width="116" height="3.4" rx="1.7"/>
+<path fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" opacity=".3" d="M46 57h68M60 63h40M72 69h16"/>
+</svg>

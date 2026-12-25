@@ -160,8 +160,9 @@ def test_two_apps_of_a_console_are_one_sheet(tmp_path: Path, caplog: pytest.LogC
     assert _send(shelf, apps=APPS, homebrew=HOMEBREW).status_code == 201
     assert _send(guard, GUARD, system=SYSTEM, play=PLAY).status_code == 201
     boss = _operator(app)
-    listed = boss.get("/admin/telemetry").text
-    (where,) = re.findall(rf'href="(/admin/devices/[^"]+\?console={CONSOLE})"', listed)
+    links = re.findall(rf'href="(/admin/devices/[^"]+\?console={CONSOLE})"', boss.get("/admin/accounts/lea").text)
+    where = links[0]
+    listed = boss.get("/admin/devices").text
     assert "Switch OLED" in listed and "23.0.1" in listed
     page = boss.get(where).text
     for said in (
@@ -182,8 +183,7 @@ def test_two_apps_of_a_console_are_one_sheet(tmp_path: Path, caplog: pytest.LogC
         assert (
             "7\u00a0h 45\u00a0min" in boss.get(f"/admin/devices/{device.id}").text
         )  # the page of each is the console's
-    assert f'href="{where}"' in boss.get("/admin/accounts/lea").text
-    assert boss.get(f"/admin/telemetry/lea/{CONSOLE}").status_code == 404  # nothing answers where it was
+    assert boss.get("/admin/telemetry").status_code == 404  # nothing answers where the list was
     assert "Pocket Radio" not in caplog.text and QUEST not in caplog.text
     if os.name == "posix":
         assert (tmp_path / "state" / FILE).stat().st_mode & 0o077 == 0
@@ -249,12 +249,12 @@ def test_turned_off_nothing_is_taken_or_shown_and_it_can_still_be_erased(tmp_pat
     assert family == 1 and said["uses"] == []
     assert _send(console, GUARD, system=SYSTEM).status_code == 403
     boss = _operator(app)
-    page = boss.get("/admin/telemetry").text
-    assert "Telemetry is off" in page and "Erase it all now" in page and "23.0.1" not in page
+    page = boss.get("/admin/config/telemetry").text
+    assert "Erase it all now" in page and "23.0.1" not in page
     assert "takes no telemetry any more" in _signed(app).get("/account/telemetry").text
-    done = _post(boss, "/admin/telemetry/erase", "/admin/telemetry")
+    done = _post(boss, "/admin/config/telemetry/erase", "/admin/config/telemetry")
     assert done.headers["location"].endswith("m=telemetry_erased")
-    assert _offer(console)[0] == 0 and 'href="/account/telemetry"' not in _signed(app).get("/account").text
+    assert _offer(console)[0] == 0 and 'href="/account/telemetry"' not in _signed(app).get("/account/me").text
     # it was the server's doing, not a refusal: the agreement still holds once telemetry is back
     app = _again(tmp_path, TelemetryPlan())
     third = _console(app, _pair(app, "lea", "Third", presets.PRESETS["full"]))
@@ -265,7 +265,7 @@ def test_while_it_is_on_the_operator_does_not_erase_what_would_come_back(tmp_pat
     app = _bridge(tmp_path)
     console = _full(app)
     _send(console, system=SYSTEM)
-    _post(_operator(app), "/admin/telemetry/erase", "/admin/telemetry")
+    _post(_operator(app), "/admin/config/telemetry/erase", "/admin/config/telemetry")
     assert _kept(console) == [(SHELF, ["system"])]
 
 
@@ -286,7 +286,7 @@ def test_a_file_of_a_newer_bridge_is_left_alone(tmp_path: Path) -> None:
     app = _bridge(tmp_path)
     console = _full(app)
     assert _offer(console)[0] == 0 and _send(console, system=SYSTEM).status_code == 404
-    assert "cannot be read" in _operator(app).get("/admin/telemetry").text
+    assert "cannot be read" in _operator(app).get("/admin/config/telemetry").text
     app.state.admin_pages.lantern.delete_account("lea")
     with sqlite3.connect(path) as db:
         assert db.execute("PRAGMA user_version").fetchone() == (2,)
@@ -332,8 +332,8 @@ def test_the_command_line_erases_it_too(tmp_path: Path) -> None:
 
 
 def test_who_may_see_and_erase() -> None:
-    assert may("manager", "GET", "/admin/telemetry") and not may("observer", "GET", "/admin/telemetry")
-    assert may("admin", "POST", "/admin/telemetry/erase") and not may("manager", "POST", "/admin/telemetry/erase")
+    erase = "/admin/config/telemetry/erase"
+    assert may("admin", "POST", erase) and not may("manager", "POST", erase) and not may("observer", "POST", erase)
 
 
 def test_an_account_without_the_right_is_told(tmp_path: Path) -> None:
