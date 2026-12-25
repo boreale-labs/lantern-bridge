@@ -584,6 +584,25 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   sich wann welches Spiel gewünscht hat, und die Antwort. Wird ein Konto
   gelöscht, werden seine Wünsche gelöscht. Die Sicherung enthält keine davon.
 
+### Merkliste und auf einer Website ausgewählte Spiele
+
+- **Die Merkliste.** Jede Person hat eine Liste von Spielen, die sie sich
+  merken möchte: *Meine Merkliste* unter `/account`. Eine Konsole, die ihre
+  Merkliste mit diesem Server synchronisiert, zeigt dieselbe Liste. In der
+  Verwaltung sehen Sie sie nicht.
+- **Von einer Website kommend.** Eine Website, die Spiele zeigt, kann auf
+  eines davon auf Ihrem Server verlinken, unter
+  `/.well-known/lantern-title?platform=switch&title_id=0100ABCD00010000`. Die
+  Person meldet sich an und findet das Spiel: ob Ihr Server es hat, eine
+  Schaltfläche, um es sich zu wünschen, und eine für ihre Merkliste. Das
+  Öffnen des Links ändert nichts, und die Website erfährt nichts. Ein Spiel
+  über der Altersgrenze eines Kontos sieht aus wie eines, das Sie nicht haben.
+- **Ausschalten.** Der Link antwortet nur, solange die eigenen Seiten der
+  Konten eingeschaltet sind.
+- **Löschen und Sicherung.** Die Merklisten und das, was jede Konsole als
+  installiert meldet, liegen in `sync.sqlite3`. Wird ein Konto gelöscht,
+  werden seine Einträge gelöscht. Die Sicherung enthält nichts davon.
+
 ### App-Sicherungen
 
 - **Was das ist.** Eine App auf der Konsole (ein Homebrew, das Lantern

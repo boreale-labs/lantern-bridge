@@ -70,6 +70,7 @@ from lantern_bridge import (
     folders,
     health,
     keeping,
+    links,
     notice_pages,
     outbox,
     passkeys,
@@ -210,6 +211,7 @@ _REFUSALS: dict[str | int, tuple[str, str]] = {
         "The administration pages do not answer to this name. Use the server's usual address, or add this name to "
         "admin_hosts in the settings file.",
     ),
+    400: ("This link does not work", "Its address is not complete, or was changed. Nothing was done."),
     404: ("This page does not exist", "The address may be wrong, or what it showed is gone."),
     405: ("This page does not open this way", "It only answers a button of another page. Start again from the home."),
     503: ("These pages are off for now", "The person who runs the server finds why in its logs."),
@@ -844,11 +846,14 @@ class Admin:
         )
         return self.alone(html, status)
 
-    def onward(self, request: Request, target: str) -> HTMLResponse:
+    def onward(
+        self, request: Request, target: str, title: str = "Sign in", referrer: str = "no-referrer"
+    ) -> HTMLResponse:
         """A page that leads on by itself, for where a redirect would lose a strict cookie."""
         lang = self.lang(request)
+        t = translator(lang)
         html = self.env.get_template("onward.html").render(
-            lang=HTML_LANG[lang], name=self.config.name, target=target, _=translator(lang)
+            lang=HTML_LANG[lang], name=self.config.name, target=target, title=t(title), referrer=referrer, _=t
         )
         return self.alone(html)
 
@@ -880,6 +885,42 @@ class Admin:
             lang=HTML_LANG[lang], name=self.config.name, ways=[(href, t(label)) for href, label in ways], _=t
         )
         return self.alone(html)
+
+    def title_link(self, request: Request) -> Response:
+        """Where a web site's link to a game leads (spec § 24.1). It does nothing and looks nothing up: whoever has no
+        session is told the same whatever the game. The visit comes from another site, so the strict cookie is not in
+        it: this page of our own leads on, and the cookie goes with that."""
+        if self.space is None or not self.config.account_pages.enabled or self.space.people.locked is not None:
+            raise HTTPException(404)
+        asked = links.read_title(request.url.query)
+        if asked is None:
+            return self.refusal(request, 400)
+        return self.onward(request, f"{links.PAGE}?{links.title_query(*asked)}", "The game you chose", "same-origin")
+
+    async def image(self, title_id: str, kind: str) -> Response:
+        """An image of a title's sheet (icon, banner or shot-N), read from what the library serves."""
+        projection = self.runtime.projection
+        sheet = projection.title(title_id.upper())
+        shots = sheet.screenshots or [] if sheet is not None else []
+        picked = None
+        if sheet is not None and kind in ("icon", "banner"):
+            picked = sheet.icon if kind == "icon" else sheet.banner
+        elif sheet is not None and kind.startswith("shot-") and kind[5:].isdigit() and int(kind[5:]) < len(shots):
+            picked = shots[int(kind[5:])]
+        ref = projection.library.media(picked.url.rsplit("/", 1)[-1]) if picked is not None else None
+        data = ref.data if ref is not None else None
+        if ref is not None and data is None and ref.path and ref.size <= (4 << 20):  # an Atlas image, kept in a file
+            try:
+                data = await asyncio.to_thread(Path(ref.path).read_bytes)
+            except OSError:
+                data = None
+        if ref is None or data is None:
+            return Response("No such image.", 404, headers=_HEADERS)
+        return Response(
+            data,
+            media_type=ref.content_type,
+            headers={**_HEADERS, "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff"},
+        )
 
     def passkey_endpoints(self, request: Request) -> Response:
         """Where a password manager sends a person who adds or looks after their passkeys: the page that changes a
@@ -1114,7 +1155,7 @@ class Admin:
 
     def client(self, request: Request) -> str:
         """The address of the client: behind a trusted proxy, the one it forwards."""
-        return netguard.client_address(self.peer(request), request.headers.get("x-forwarded-for"), self.proxies)
+        return netguard.client_address(self.peer(request), request.headers.getlist("x-forwarded-for"), self.proxies)
 
     def secure(self, request: Request) -> bool:
         """Whether the browser speaks HTTPS (itself, or through a trusted proxy that ends it)."""
@@ -2303,31 +2344,9 @@ def mount(app: FastAPI, admin: Admin) -> None:
 
     @router.get("/library/{title_id}/image/{kind}")
     async def title_image(title_id: str, kind: str, request: Request) -> Response:
-        """An image of a title's sheet (icon, banner or shot-N), read from what the library serves."""
+        """An image of a title's sheet."""
         _, _, refused = await authed(request)
-        if refused is not None:
-            return refused
-        sheet = admin.runtime.projection.title(title_id.upper())
-        shots = sheet.screenshots or [] if sheet is not None else []
-        picked = None
-        if sheet is not None and kind in ("icon", "banner"):
-            picked = sheet.icon if kind == "icon" else sheet.banner
-        elif sheet is not None and kind.startswith("shot-") and kind[5:].isdigit() and int(kind[5:]) < len(shots):
-            picked = shots[int(kind[5:])]
-        ref = admin.runtime.projection.library.media(picked.url.rsplit("/", 1)[-1]) if picked is not None else None
-        data = ref.data if ref is not None else None
-        if ref is not None and data is None and ref.path and ref.size <= (4 << 20):  # an Atlas image, kept in a file
-            try:
-                data = await asyncio.to_thread(Path(ref.path).read_bytes)
-            except OSError:
-                data = None
-        if ref is None or data is None:
-            return Response("No such image.", 404, headers=_HEADERS)
-        return Response(
-            data,
-            media_type=ref.content_type,
-            headers={**_HEADERS, "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff"},
-        )
+        return refused if refused is not None else await admin.image(title_id, kind)
 
     @router.get("/library/find")
     async def library_find(request: Request) -> Response:

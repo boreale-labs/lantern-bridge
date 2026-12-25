@@ -1154,11 +1154,31 @@ for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "no
       await new Promise((resolve) => setTimeout(resolve, asked.interval * 1000));
       const token = await (await fetch(new URL(asked.poll, origin))).json();
       assert.deepEqual(token.scopes, ["library"]);
-      for (const path of ["", "/activity", "/messages", "/app-backups", "/telemetry", "/security", "/pair", "/status"]) {
+      for (const path of ["", "/activity", "/wishes", "/requests", "/messages", "/app-backups", "/telemetry", "/security", "/pair", "/status"]) {
         await own.goto(`${origin}/account${path}`);
         assert.notEqual(await own.evaluate(() => getComputedStyle(document.querySelector(".pages-nav")).zIndex), "auto", "the pages' tabs stand over the landscape");
         assert.ok(await noSideScroll(own), `/account${path} scrolls sideways`);
       }
+      // a game chosen on another site: the visit has no session, the page of our own that leads on has it
+      const link = `${origin}/.well-known/lantern-title?platform=switch&title_id=0100ABCD000F0000`;
+      const site = "https://games.example.org/";
+      await context.route(site, (route) => route.fulfill({ contentType: "text/html", body: `<a href="${link.replace("&", "&amp;")}">Moss</a>` }));
+      await own.goto(site);
+      const visit = own.waitForRequest((request) => request.url() === link);
+      await own.getByRole("link").click();
+      assert.ok(!((await (await visit).allHeaders()).cookie ?? "").includes("lb_account="), "the strict cookie stays out of a visit from another site");
+      await own.waitForURL(/\/account\/game\?platform=switch&title_id=0100ABCD000F0000$/);
+      const wish = own.getByRole("button", { name: "Add to my wishes" });
+      assert.ok(await wish.isDisabled(), "a click begun on the page before does nothing");
+      await own.waitForFunction(() => !document.querySelector("[data-wait]").disabled);
+      assert.ok(await noSideScroll(own), "the page of a game scrolls sideways");
+      await wish.click();
+      await landed(own, /m=wish_added/);
+      await own.getByRole("button", { name: "Remove from my wishes" }).waitFor();
+      await own.goto(`${origin}/account/wishes`);
+      await own.getByRole("button", { name: /^Remove .* from my wishes$/ }).click();
+      await landed(own, /\/account\/wishes\?m=wish_removed/);
+      await own.getByText("You have no wish yet.").waitFor();
       await own.goto(`${origin}/account/notifications`);
       await own.getByRole("link", { name: "Confirm it again" }).click(); // its e-mails stopped: the page says so, and where to go
       await own.locator("section[aria-labelledby='mail']").getByText(name === "mia" ? "This address refused a message" : "was reported as spam").waitFor();
