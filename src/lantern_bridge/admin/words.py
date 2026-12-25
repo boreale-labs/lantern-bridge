@@ -18,7 +18,7 @@ from jinja2.runtime import Context
 from lantern.server.accounts import parse_time
 from markupsafe import Markup, escape
 
-from lantern_bridge import neighbours
+from lantern_bridge import mirroring, neighbours
 from lantern_bridge.admin.presets import PRESETS
 from lantern_bridge.hook_store import OFF
 from lantern_bridge.sources import lantern
@@ -195,6 +195,9 @@ _SETTLED = {
     lantern.NO_LONGER: "This server does not let the bridge in any more.",
     lantern.FROZEN: "The account this bridge has on this server is suspended.",
     lantern.NO_LIBRARY: "The account this bridge has on this server may not see its library.",
+    lantern.NO_MIRRORS: "This server takes no mirror: it is not a bridge, or it is too old for that.",
+    mirroring.SAID_CLOCK: "The clock of this machine and the one of the server differ: set them right.",
+    mirroring.SAID_NEWER: "This server is more recent than this bridge: update this bridge to be its mirror.",
     neighbours.REFUSED: "The code was refused over there, or it is too old: ask again.",
     neighbours.NOT_KEPT: "The connection could not be written: see the logs.",
     neighbours.CERTIFICATE: "The certificate of this server is not accepted: decide on it, then connect again.",
@@ -237,6 +240,10 @@ EVENTS = {
     "paired": "Device paired",
     "pairing_refused": "Pairing refused",
     "revoked": "Device revoked",
+    "mirror_accepted": "Mirror accepted",
+    "mirror_paused": "Mirror paused",
+    "mirror_refused": "Mirror refused",
+    "mirror_removed": "Mirror forgotten",
     "maintenance_planned": "Maintenance planned",
     "maintenance_changed": "Maintenance changed",
     "maintenance_started": "Maintenance started",
@@ -383,6 +390,10 @@ FAMILIES = (
             "started",
             "update",
             "settings",
+            "mirror_accepted",
+            "mirror_paused",
+            "mirror_refused",
+            "mirror_removed",
             "maintenance_planned",
             "maintenance_changed",
             "maintenance_started",
