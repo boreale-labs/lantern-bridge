@@ -1682,5 +1682,16 @@
  "Updates to install": "Atualizações a instalar",
  "What the apps of your consoles keep here": "O que os apps dos seus consoles guardam aqui",
  "What you are told of, and where": "O que é avisado a você, e onde",
- "What your consoles share, and how to stop it": "O que os seus consoles compartilham, e como parar"
+ "What your consoles share, and how to stop it": "O que os seus consoles compartilham, e como parar",
+ "You follow it. What is new for it is on My notifications.": "Você está seguindo. As novidades estão em Minhas notificações.",
+ "You no longer follow it.": "Você não segue mais.",
+ "There is something new for a game you follow.": "Há novidades de um jogo que você segue.",
+ "There is something new for {count} games you follow.": "Há novidades de {count} jogos que você segue.",
+ "What you follow, and wished games that arrive": "O que você segue, e os jogos desejados que chegam",
+ "You follow {count} things already: stop following some first.": "Você já segue {count} jogos e séries: deixe de seguir alguns primeiro.",
+ "Nothing here has this name. For a game that is not here yet, add it to your wishes: you are told when it arrives.": "Nada aqui tem esse nome. Se um jogo ainda não está aqui, adicione-o aos seus desejos: você recebe um aviso quando ele chegar.",
+ "Nothing here has this name.": "Nada aqui tem esse nome.",
+ "You are told nothing for now: no place is chosen for what you follow.": "Por enquanto você não recebe avisos: nenhum lugar foi escolhido para o que você segue.",
+ "You follow nothing yet.": "Você ainda não segue nada.",
+ "This game, once it is here": "Este jogo, quando ele chegar"
 }

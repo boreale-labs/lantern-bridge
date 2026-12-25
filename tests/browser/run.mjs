@@ -143,7 +143,7 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
 
   await test(`${label}: a console's page has its landscape, its lists and its access, within the width`, size, async (page) => {
     await page.goto(`${BASE}/devices`);
-    await page.locator("table.fleet tbody tr", { hasNotText: "not shared" }).first().locator("a[href^='/admin/devices/']").first().click();
+    await page.locator("table.fleet tbody tr", { hasText: "The console of the big living room" }).first().locator("a[href^='/admin/devices/']").first().click();
     await page.waitForURL(/\/admin\/devices\/[^/]+$/);
     const where = page.url().split("?")[0];
     assert.equal(await page.locator(".shore svg:visible").count(), 1, "one drawing of the landscape at a time");
@@ -1185,7 +1185,7 @@ for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "no
       await new Promise((resolve) => setTimeout(resolve, asked.interval * 1000));
       const token = await (await fetch(new URL(asked.poll, origin))).json();
       assert.deepEqual(token.scopes, ["library"]);
-      for (const path of ["", "/games", "/games?q=harbor", "/me", "/activity", "/wishes", "/requests", "/messages", "/app-backups", "/telemetry", "/security", "/pair", "/status"]) {
+      for (const path of ["", "/games", "/games?q=harbor", "/me", "/activity", "/wishes", "/follows", "/requests", "/messages", "/app-backups", "/telemetry", "/security", "/pair", "/status"]) {
         await own.goto(`${origin}/account${path}`);
         assert.notEqual(await own.evaluate(() => getComputedStyle(document.querySelector("main")).position), "static", "the page stands over the landscape");
         assert.equal(await own.locator("nav a[aria-current]:visible").first().count(), 1, `/account${path}: the place one is in is marked`);
@@ -1211,6 +1211,17 @@ for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "no
       await own.getByRole("button", { name: /^Remove .* from my wishes$/ }).click();
       await landed(own, /\/account\/wishes\?m=wish_removed/);
       await own.getByText("You have no wish yet.").waitFor();
+      // a game is followed from its page, and left from the page of what one follows
+      await own.goto(`${origin}/account/game?platform=switch&title_id=0100ABCD000F0000`);
+      const bell = own.locator("form.follow button").first();
+      assert.equal(await bell.getAttribute("aria-pressed"), "false");
+      await own.waitForFunction(() => !document.querySelector("form.follow [data-wait]").disabled);
+      await bell.click();
+      await own.locator("form.follow button[aria-pressed=true]").first().waitFor();
+      await own.goto(`${origin}/account/follows`);
+      assert.ok(await noSideScroll(own), "the page of what one follows scrolls sideways");
+      await own.getByRole("button", { name: /^Stop following / }).first().click();
+      await own.getByText("You follow nothing yet.").waitFor();
       await own.goto(`${origin}/account/notifications`);
       await own.getByRole("link", { name: "Confirm it again" }).click(); // its e-mails stopped: the page says so, and where to go
       await own.locator("section[aria-labelledby='mail']").getByText(name === "mia" ? "This address refused a message" : "was reported as spam").waitFor();

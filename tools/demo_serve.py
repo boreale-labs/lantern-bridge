@@ -44,10 +44,13 @@ from lantern_bridge import composer, targeting
 from lantern_bridge.account.diary import Content
 from lantern_bridge.admin import presets
 from lantern_bridge.app import make_app
+from lantern_bridge.atlas import Atlas
 from lantern_bridge.config import MBPS, Config, FolderSource, LimitsPlan, TelemetryPlan
+from lantern_bridge.follows import Follow
 from lantern_bridge.history import Delta
 from lantern_bridge.messages import Desk
 from lantern_bridge.network import _PUT, ALL, Minute, Span, Times, Usual
+from lantern_bridge.notice_events import reader_of
 from lantern_bridge.sendings import Sending, mark_of
 from lantern_bridge.sources.sheets import Picture, Sheet
 from lantern_bridge.traffic import Client
@@ -104,6 +107,7 @@ def build(root: Path):  # type: ignore[no-untyped-def]
     while app.state.runtime.cycle(batch=50):
         pass
     covers(app)
+    series(app, root / "state")
     people(app)
     activity(app)
     if "DEMO_NETWORK" in os.environ:
@@ -125,6 +129,34 @@ def covers(app) -> None:  # type: ignore[no-untyped-def]
         projection._pictures["games", file.name] = Image(url=url, width=480, height=640, sha256=ref.sha256)
         sheets[title] = Sheet(title, icon=Picture(file.name, 480, 640))
     projection.refresh()
+
+
+def series(app, state: Path) -> None:  # type: ignore[no-untyped-def]
+    """The series of some of the games, as the copy of Atlas would give them; made up too."""
+    games = {
+        f"0100ABCD{number:04X}0000": {"name": name, "series": [["Q900000001", "Tidelands"]]}
+        for name, number, *_ in GAMES[:3]
+    }
+    copy = state / "atlas.json"
+    copy.write_text(json.dumps({"schema": 1, "fetched": time.time(), "atlas": {"schema": 1, "games": games}}), "utf-8")
+    runtime = app.state.runtime
+    runtime.atlas = runtime.projection.atlas = Atlas(copy)
+
+
+def followed(app) -> None:  # type: ignore[no-untyped-def]
+    """What two people follow, and what came for it."""
+    notices, now = app.state.notices, time.time()
+    (first, name), (second, other) = ((f"0100ABCD{number:04X}0000", name) for name, number, *_ in GAMES[2:4])
+    for person in ("noah", "mia"):
+        who = reader_of(app.state.accounts.user(person))
+        for what, ident, label in (
+            ("game", first, name),
+            ("game", second, other),
+            ("series", "Q900000001", "Tidelands"),
+        ):
+            notices.wait_for(who, Follow(what, ident, label, now), 200)
+        facts = {"games": f"{first}\n{second}", "came": f"{first} base\n{second} update"}
+        notices.tell("followed", facts, to=who, key="demo", count=2)
 
 
 def people(app) -> None:  # type: ignore[no-untyped-def]
@@ -190,6 +222,7 @@ def people(app) -> None:  # type: ignore[no-untyped-def]
     message_views(app)
     rich_message(app)
     wished(app)
+    followed(app)
 
 
 def wished(app) -> None:  # type: ignore[no-untyped-def]

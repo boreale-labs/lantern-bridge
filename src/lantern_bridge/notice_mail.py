@@ -15,10 +15,12 @@ never a path, an address nor the words of an error. Of the rest, a message says 
 from __future__ import annotations
 
 from collections.abc import Callable
+from functools import partial
 from typing import TYPE_CHECKING
 
 from lantern.server.accounts import User
 
+from lantern_bridge.follows import named
 from lantern_bridge.mail import Mail
 from lantern_bridge.mail.store import ALERT, DAY, NOTICE, WEEK, Mailbox, Person, operator_person
 from lantern_bridge.mail.texts import moment
@@ -29,7 +31,7 @@ if TYPE_CHECKING:
     from lantern_bridge.alerts import Alerts, Told
 
 #: What an account may have there; an operator, all that they may be told of.
-SUBJECTS = ("message", "request_answered", "games")
+SUBJECTS = ("message", "request_answered", "followed", "games")
 #: Games named under one sentence.
 NAMED = 12
 
@@ -92,8 +94,8 @@ class MailChannel:
             if many <= 0:
                 continue
             said = words(who, key, {"count": str(many)}, count)
-            games = dict.fromkeys(i for x in mine for i in x.facts.get("games", "").split("\n") if i)
-            names = [name for i in games if (name := self.game(user, i))]
+            facts = {k: "\n".join(x.facts[k] for x in mine if x.facts.get(k)) for k in ("games", "came")}
+            names = named(facts, partial(self.game, user), self.mail.translate(box.lang))
             more = ["…"] if len(names) > NAMED else []
             items.append((said.body, ", ".join(names[:NAMED] + more)))
             page = said.page

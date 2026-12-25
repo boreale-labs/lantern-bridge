@@ -26,7 +26,7 @@ from datetime import UTC, datetime
 from functools import partial
 from importlib import resources
 from typing import Any
-from urllib.parse import quote, unquote
+from urllib.parse import quote, unquote, urlencode
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response, StreamingResponse
@@ -69,6 +69,7 @@ from lantern_bridge.config import TELEMETRY_SECTIONS, parse_mailbox
 from lantern_bridge.feeds import routes as feeds
 from lantern_bridge.feeds.store import LIBRARY, Feed, FeedError, FeedsOff
 from lantern_bridge.fleet import KEEP_DAYS
+from lantern_bridge.follows import GAME, MOST, SERIES, Follow, game_id, matching
 from lantern_bridge.game_requests import OPEN
 from lantern_bridge.mail import FAILS as MAIL_FAILS
 from lantern_bridge.mail import RESET
@@ -125,6 +126,8 @@ KINDS = {
 }
 #: What a feed of the library may tell of, as the page says it.
 FEED_PARTS = {"base": "Games", "update": "Updates", "dlc": "DLC"}
+#: What a search among what to follow shows.
+FOUND, FOUND_SERIES = 20, 8
 PARTS = {"base": "Game", "update": "Update", "dlc": "DLC", "homebrew": "Homebrew"}
 _DONE = {
     "renamed": "Device changed.",
@@ -144,6 +147,8 @@ _DONE = {
     "request_made": "The request is sent. Its answer will be on the page of your requests.",
     "wish_added": "The game is in your wishes.",
     "wish_removed": "The game is no longer in your wishes.",
+    "followed": "You follow it. What is new for it is on My notifications.",
+    "unfollowed": "You no longer follow it.",
     "request_removed": "The request is removed from your page.",
     "telemetry_unchosen": "Stopped: nobody chooses you by what this console shares any more.",
     "downloads_stopped": "Stopped: this server no longer reads what this console downloaded.",
@@ -341,6 +346,7 @@ class Space:
             for key, on in (
                 ("games", self.browses(user)),
                 ("wishes", self.wants(user)),
+                ("follows", self.watches(user)),
                 ("requests", self.asks(user)),
                 ("messages", unread is not None),
                 ("activity", True),
@@ -384,6 +390,57 @@ class Space:
         store = self.accounts.sync
         return store is not None and ("sync.write" in user.scopes or bool(wish_list.wishes(store, user.name)))
 
+    def may_follow(self, user: User) -> bool:
+        return self.notices.usable and user.state == "active" and "library" in user.scopes
+
+    def watches(self, user: User) -> bool:
+        """Whether the pages speak of what a person follows: this account may follow something, or does."""
+        return self.may_follow(user) or bool(self.notices.store.follows(reader_of(user)))
+
+    def followed(self, user: User) -> set[tuple[str, str]]:
+        return {(f.what, f.id) for f in self.notices.store.follows(reader_of(user))}
+
+    def seen_by(self, user: User) -> Callable[[str], bool]:
+        """Whether a game of the library may be shown among what to follow: as in the notices, the strictest age limit
+        among the account and its consoles holds."""
+        cap, hides = self.accounts.strictest_cap(user), self.admin.events.hides
+        return lambda title_id: not hides(cap, title_id)
+
+    def to_follow(self, user: User, text: str) -> dict[str, Any]:
+        """The games of the library and the series this search finds, each with whether they follow it already."""
+        titles, seen, on = self.runtime.browser.catalog().titles, self.seen_by(user), self.followed(user)
+        found = [i for i in matching(text, ((t.title_id, t.name) for t in titles.values())) if seen(i)]
+        series = self.admin.events.shelf.series()
+        listed = matching(text, ((s.id, s.name) for s in series.values()))
+        atlas = self.runtime.atlas
+        for i in found[:FOUND] if atlas is not None else ():  # and those of the games it finds
+            listed += [ident for ident, _ in atlas.series(i)] if atlas is not None else []
+        kinds = []
+        for one in (series[i] for i in dict.fromkeys(listed) if i in series):
+            if games := sum(seen(i) for i in one.games):
+                kinds.append({"id": one.id, "name": one.name, "games": games, "on": (SERIES, one.id) in on})
+        return {
+            "games": [{"id": i, "name": titles[i].name, "on": (GAME, i) in on} for i in found[:FOUND]],
+            "series": kinds[:FOUND_SERIES],
+            "more": len(found) > FOUND or len(kinds) > FOUND_SERIES,
+        }
+
+    def following(self, user: User) -> list[dict[str, Any]]:
+        """What they follow, the latest first. A game their age limit hides is shown as one that is not here."""
+        titles, seen = self.runtime.browser.catalog().titles, self.seen_by(user)
+        series, out = self.admin.events.shelf.series(), []
+        for f in self.notices.store.follows(reader_of(user)):
+            if f.what == SERIES:
+                one = series.get(f.id)
+                games = sum(seen(i) for i in one.games) if one is not None else 0
+                out.append({"follow": f, "name": one.name if one is not None and games else f.label, "games": games})
+                continue
+            here = f.id in titles and seen(f.id)
+            name = titles[f.id].name if here else self.runtime.atlas_name(f.id) or f.label
+            link = links.title_query("switch", (f.id,))
+            out.append({"follow": f, "name": name, "here": here, "link": link})
+        return out
+
     def here_for(self, user: User, title_id: str) -> TitleInfo | None:
         """A game of the library, as this account may see it. None for one that is not there and for one its age limit
         hides: nothing on a page tells the two apart (spec § 24.1)."""
@@ -403,6 +460,7 @@ class Space:
         return {
             "wish": may and self.accounts.sync is not None and "sync.write" in user.scopes,
             "ask": may and self.runtime.asks is not None and "requests" in user.scopes,
+            "follow": may and self.may_follow(user),
         }
 
     def chosen(self, user: User, platform: str, ids: Sequence[str]) -> list[dict[str, Any]]:
@@ -412,8 +470,17 @@ class Space:
         wished = {w.title_id for w in wish_list.wishes(store, account) if w.platform == platform} if store else set()
         asked = {r.title_id for r in self.asked(account) if r.platform == platform and r.status == OPEN}
         can = self.can(user, platform)
+        followed, atlas = self.followed(user), self.runtime.atlas
+
+        def follows(title_id: str) -> dict[str, Any]:
+            known = atlas.series(title_id) if atlas is not None and platform == "switch" else []
+            return {
+                "followed": (GAME, title_id) in followed,
+                "series": [{"id": i, "name": name, "on": (SERIES, i) in followed} for i, name in known],
+            }
+
         if platform == "switch" and (found := [t for i in ids if (t := self.here_for(user, i)) is not None]):
-            atlas, on = self.runtime.projection.atlas, self.on(user)
+            facts, on = self.runtime.projection.atlas, self.on(user)
             return [
                 {
                     "id": t.title_id,
@@ -422,20 +489,21 @@ class Space:
                     "sheet": (sheet := self.runtime.projection.title(t.title_id)),
                     "icon": sheet is not None and sheet.icon is not None,
                     "shots": len(sheet.screenshots or []) if sheet is not None else 0,
-                    "players": atlas.player_count(t.title_id) if atlas is not None else None,
+                    "players": facts.player_count(t.title_id) if facts is not None else None,
                     "on": on.get(t.title_id, []),
                     "parts": [PARTS[k] for k in PARTS if k in t.types],
                     "size": sum(f.size for f in t.files if f.served),
                     "wished": t.title_id in wished,
                     "asked": False,
                     "can": {**can, "ask": False},
+                    **follows(t.title_id),
                 }
                 for t in found
             ]
         names = {i: self.runtime.atlas_name(i) for i in ids} if platform == "switch" else {}
         one = next((i for i in ids if i in asked), None) or next((i for i in ids if i in wished), None)
         one = one or next((i for i in ids if names.get(i)), ids[0])
-        said: dict[str, Any] = {"title": None, "icon": False, "parts": [], "size": 0}
+        said: dict[str, Any] = {"title": None, "icon": False, "parts": [], "size": 0, **follows(one)}
         return [{"id": one, "name": names.get(one), "wished": one in wished, "asked": one in asked, "can": can, **said}]
 
     def asked(self, name: str) -> list[StoredRequest]:
@@ -1401,7 +1469,10 @@ def mount(app: FastAPI, space: Space) -> None:
             link = links.title_query(w.platform, [w.title_id]) if links.valid(w.platform, w.title_id) else None
             rows.append({"wish": w, "name": known or w.name or w.title_id, "here": title is not None, "link": link})
         on = store is not None
-        return space.page(request, "wishes.html", who, active="wishes", rows=rows, on=on, number=number, last=last)
+        browses = space.browses(who[1])
+        return space.page(
+            request, "wishes.html", who, active="wishes", rows=rows, on=on, number=number, last=last, browses=browses
+        )
 
     @router.post("/wishes/remove")
     async def unwish(request: Request) -> Response:
@@ -1414,6 +1485,97 @@ def mount(app: FastAPI, space: Space) -> None:
             caller = Account(scopes=frozenset(who[1].scopes), name=who[1].name)
             wish_list.change(space.lantern, caller, key, None, wished=False)
         return redirect("/wishes?m=wish_removed#content")
+
+    # -- what they follow (follows.py) -------------------------------------------------------------
+
+    @router.post("/game/follow")
+    async def follow_game(request: Request) -> Response:
+        """A game, or its series, from the page of the game."""
+        said = await acting(request)
+        if isinstance(said, Response):
+            return said
+        who, fields, page = said
+        listed = space.chosen(who[1], *page) if page else []
+        on, what, ident = pressed(fields)
+        names = {(GAME, g["id"]): g["name"] or g["id"] for g in listed}
+        names |= {(SERIES, s["id"]): s["name"] for g in listed for s in g["series"]}
+        if page is None or (what, ident) not in names or not listed[0]["can"]["follow"]:
+            return old_form(request)
+        if problem := follow(request, who[1], Follow(what, ident, names[what, ident], time.time()), on):
+            return await game_page(request, who, page, *problem)
+        return back(page, "followed" if on else "unfollowed")
+
+    def pressed(fields: dict[str, str]) -> tuple[bool, str, str]:
+        """What a button says: to follow it or not, the kind and the id. Never a switch, for the page may be old."""
+        do, what, ident = [*fields.get("do", "").split(":", 2), "", ""][:3]
+        return do == "yes", what, ident
+
+    def follow(request: Request, user: User, one: Follow, on: bool) -> tuple[int, str] | None:
+        """Follows it, or no longer does; what went wrong, if something did."""
+        t = admin.tr(request)
+        try:
+            if not on:
+                space.notices.store.unfollow(reader_of(user), one.what, one.id)
+            elif not space.notices.wait_for(reader_of(user), one, MOST):
+                return 409, t("You follow {count} things already: stop following some first.", count=MOST)
+        except sqlite3.Error:
+            return 503, t("This could not be saved: the disk of the server does not take it.")
+        return None
+
+    def follows_page(
+        request: Request, who: tuple[PersonSession, User], text: str, status: int = 200, error: str | None = None
+    ) -> Response:
+        user, notices = who[1], space.notices
+        text = " ".join(text.split())[:100]
+        may = space.may_follow(user)
+        places = {
+            channel for (key, channel), on in notices.choices(reader_of(user)).items() if key == "followed" and on
+        }
+        return space.page(
+            request,
+            "follows.html",
+            who,
+            status,
+            query=urlencode({"q": text}) if text else "",
+            wishlist=space.wants(user),
+            active="follows",
+            rows=space.following(user),
+            may=may,
+            q=text,
+            found=space.to_follow(user, text) if may and text else None,
+            placed=bool(places),
+            atlas=space.runtime.atlas is not None,
+            error=error,
+        )
+
+    @router.get("/follows")
+    async def follows_home(request: Request) -> Response:
+        who, _, refused = await authed(request)
+        if who is None:
+            return refused or redirect("/login")
+        return follows_page(request, who, request.query_params.get("q", ""))
+
+    @router.post("/follows")
+    async def change_follows(request: Request) -> Response:
+        who, fields, refused = await authed(request)
+        if refused is not None or who is None:
+            return refused or redirect("/login")
+        on, what, ident = pressed(fields)
+        text, name = fields.get("q", "")[:100], None
+        if on:  # the name, and whether they may know of it, are never the form's to say
+            seen = space.seen_by(who[1])
+            title = space.runtime.browser.catalog().titles.get(ident) if what == GAME and game_id(ident) else None
+            one = space.admin.events.shelf.series().get(ident) if what == SERIES else None
+            if title is not None and seen(ident):
+                name = title.name
+            elif one is not None and any(seen(i) for i in one.games):
+                name = one.name
+            if name is None or not space.may_follow(who[1]):
+                return old_form(request)
+        if problem := follow(request, who[1], Follow(what, ident, name or "", time.time()), on):
+            return follows_page(request, who, text, *problem)
+        asked = f"q={quote(text, safe='')}&" if text else ""
+        return redirect(f"/follows?{asked}m={'followed' if on else 'unfollowed'}#content")
 
     # -- the feeds --------------------------------------------------------------------------------
 

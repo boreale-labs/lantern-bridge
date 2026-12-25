@@ -1475,3 +1475,9 @@ table.keeps progress.mini{margin-inline-start:auto}
 .picked h1{font-size:clamp(1.6rem,1.2rem + 1.6vw,2.3rem);overflow-wrap:anywhere}
 .tale{max-width:68ch;line-height:1.65;white-space:pre-line}
 .facts-list{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.4rem 1.5rem;margin:1.2rem 0}.facts-list dt{color:var(--mist)}.facts-list dd{margin:0}
+/* what a person follows: a button that is on says so by its check as well as by its colour */
+.bell{display:inline-flex;align-items:center;justify-content:center;gap:.45rem}.bell .i{flex:none;margin:0}
+button.ghost.bell[aria-pressed="true"]{border-color:var(--aurora);background:color-mix(in srgb,var(--aurora) 16%,transparent);color:var(--snow)}
+.picked .follow{margin-top:.3rem}.picked .follow .deeds{margin-top:.5rem}.picked .follow button{min-width:0;white-space:normal;text-align:start}
+.toolbar.search-follow{max-width:46rem;margin:1.2rem 0}
+@media (max-width:40rem){.picked .follow{width:100%}.picked .follow .deeds{flex-direction:column}.picked .follow button{width:100%;text-align:center}}

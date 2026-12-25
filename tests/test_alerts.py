@@ -515,11 +515,11 @@ def test_the_strictest_age_limit_of_a_person_holds_for_their_notifications(tmp_p
 
     events.hides = hides
     app.state.runtime.cycle(batch=50)
-    app.state.runtime.new_games = ["0100ABCD00020000"]
+    app.state.runtime.came = {"0100ABCD00020000": True}
     events.games()
     assert asked == [None] and len(app.state.notices.store.lines(who)) == 1
     accounts.update_device(device.id, rating_cap=RatingCap(age=7))
-    app.state.runtime.new_games = ["0100ABCD00020000"]
+    app.state.runtime.came = {"0100ABCD00020000": True}
     events.games()
     assert asked[-1] == RatingCap(age=7) and len(app.state.notices.store.lines(who)) == 1
     assert events.game(accounts.user("lea"), "0100ABCD00020000") is None
