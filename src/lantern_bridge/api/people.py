@@ -276,7 +276,7 @@ def _add_accounts(routes: Routes, reader: Reader, admin: Admin, accounts: Bridge
             same = user.state == state if state is not None else wanted[name] == user.scopes
             lines[name] = (
                 "protected"
-                if not people.may_change(user, ROLE)
+                if not people.may_change(user, ROLE) or people.copied(runtime, name)
                 else "refused"
                 if state is None and not wanted[name]
                 else "unchanged"

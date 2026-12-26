@@ -169,6 +169,8 @@ url = "https://games.example.org/"
 
 **Whose bridge it is.** `friend = true`, or *This bridge is somebody else's* on the page: its games are shown to nobody until you choose who, and it is neither a mirror nor a standby. What your bridge gives to others is chosen on the same page. See [Linked bridges](linked-bridges.md).
 
+**The other bridge of the same person.** `companion = true`, or *When this bridge is down* on its page: this bridge names that one to its consoles, which can then add it without typing anything, and the accounts of one can be copied to the other. See [Linked bridges](linked-bridges.md#when-your-bridge-is-down-go-on-with-the-other-one).
+
 **When it moves.** A bridge whose settings give its address (*Settings › E-mail*, or `public_url` of OpenID Connect) says it to those that read it. The page then offers *Use this address*; the token is sent there only once you accept and the same server answered. An address changed in the file by hand needs a new connection, since a token only goes to the address that gave it.
 
 **As its mirror.** *Serve its files as a mirror*, on its card, or `mirror = "https://…"` in the file: this bridge then gives its consoles what they ask for the most, once somebody accepted it there. See [Mirrors](mirrors.md).

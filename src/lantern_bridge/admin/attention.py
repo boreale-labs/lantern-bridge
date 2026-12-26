@@ -364,6 +364,30 @@ def standby_items(runtime: Runtime) -> list[Item]:
     return found
 
 
+def bridge_items(runtime: Runtime) -> list[Item]:
+    """The accounts copied between two bridges: what waits for somebody, on either side."""
+    found: list[Item] = []
+    page = partial(Item, WAIT, href="/admin/bridges", private=True)
+    if (kept := runtime.copied) is not None:
+        for one in kept.waiting()[:EACH]:
+            found.append(page("{name} asks to copy its accounts here", {"name": one.name}, link="Decide"))
+        if (main := kept.main) is not None:
+            if kept.silent:
+                note = "Its consoles that know this bridge go on here."
+                found.append(page("{name} is silent", {"name": main.name}, note=note, at=main.at, link="Look at it"))
+            if main.clashes:
+                text = "Accounts of the main bridge that have the name of one here: {count}"
+                found.append(page(text, {"count": len(main.clashes)}, link="Decide"))
+    for there in list(runtime.companions.places.values()) if runtime.companions is not None else []:
+        at = partial(page, href=f"/admin/bridges/from/{there.source.id}", link="Look at it")
+        named = {"name": there.name or there.source.id}
+        if there.error or there.state in ("refused", "itself", "superseded"):
+            found.append(at("The accounts of this bridge are not copied to {name}", named))
+        elif there.unnamed and there.state == "on":
+            found.append(at("The consoles cannot be told of {name}", named))
+    return found
+
+
 def _hooks(runtime: Runtime) -> list[Item]:
     """The webhooks that somebody is to look at."""
     items: list[Item] = []
@@ -429,6 +453,7 @@ def collect(runtime: Runtime, pairings: Sequence[Pending], restart: bool, paired
     items += _missed(runtime)
     items += _mirrors(runtime)
     items += standby_items(runtime)
+    items += bridge_items(runtime)
     items += _hooks(runtime)
     items += _tokens(runtime)
     if restart:

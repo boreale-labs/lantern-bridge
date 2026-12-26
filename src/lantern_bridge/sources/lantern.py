@@ -95,6 +95,9 @@ MIRROR = "/api/link/v1/mirror"
 LEFT = "/api/link/v1/copy"
 #: Where a bridge says which games it would like of another one (see `lantern_bridge.asking`).
 ASK = "/api/link/v1/ask"
+#: Where a bridge says who its accounts are, and asks for an invitation for one of its consoles (see
+#: `lantern_bridge.companions`).
+ACCOUNTS, INVITATION = "/api/link/v1/accounts", "/api/link/v1/invitation"
 #: Bytes of a copy in one request: a line that breaks loses no more.
 PIECE = 4 << 20
 #: Sent with each request for a file: the uid of the bridge that reads.
@@ -143,6 +146,7 @@ SILENT = "nothing was heard of this bridge for 30 days: its games are set aside 
 NO_MIRRORS = "the server is not a bridge that takes mirrors"
 NO_COPIES = "the server is not a bridge that keeps copies"
 NO_ASKING = "the server is not a bridge that can be asked for games"
+NO_ACCOUNTS = "the server is not a bridge that takes the accounts of another one"
 #: Nobody was cut off: the bridge waits for a person to connect it.
 WAITS = (NOT_LINKED, OTHER_ADDRESS, OTHER_SERVER)
 #: What only a person can settle, said as it is by the pages, which translate it.
@@ -626,6 +630,16 @@ class LanternShop(SheetShop):
     def ask(self, document: JSONObject) -> Any:
         """Says which games are asked of this server, and what became of each. `NotThere`: it cannot be asked."""
         return self._say(ASK, document, NO_ASKING)
+
+    # -- the accounts of this bridge, copied there -----------------------------------------------------------
+
+    def copy_accounts(self, document: JSONObject) -> Any:
+        """Says who the accounts of this bridge are, and the answer. `NotThere`: it takes none."""
+        return self._say(ACCOUNTS, document, NO_ACCOUNTS)
+
+    def invite(self, document: JSONObject) -> Any:
+        """An invitation there for one console of this bridge. `NotThere`: it gives none for this one."""
+        return self._say(INVITATION, document, NO_ACCOUNTS)
 
     # -- the copies of this bridge that it keeps -------------------------------------------------------------
 

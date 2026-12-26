@@ -31,6 +31,7 @@ from lantern_bridge.actions import Refused
 from lantern_bridge.admin import neighbour, presets
 from lantern_bridge.catalog import named
 from lantern_bridge.config import Config, ConfigError, LanternSource
+from lantern_bridge.copied import ONE_ALREADY
 from lantern_bridge.game_requests import OPEN
 from lantern_bridge.shares import (
     EVERYTHING,
@@ -54,6 +55,7 @@ if TYPE_CHECKING:
     from lantern_bridge.admin import Admin
     from lantern_bridge.admin.auth import Session
     from lantern_bridge.catalog import TitleInfo
+    from lantern_bridge.copied import Main
     from lantern_bridge.runtime import Runtime, SourceState
 
 log = logging.getLogger("lantern_bridge.admin")
@@ -77,6 +79,13 @@ DONE = {
     "bridge_tied": "Saved: both directions are on this page.",
     "bridge_invited": "A new invitation is ready.",
     "bridge_cut": "The link is cut.",
+    "bridge_home": "Saved. The other bridge now asks somebody there to accept.",
+    "bridge_home_off": "Saved: the accounts are copied there no more.",
+    "copied_accept": "Accepted: the accounts come within a minute.",
+    "copied_refuse": "Refused: nothing is copied.",
+    "copied_stop": "Nothing is copied any more. The accounts that came stay, and are changed here.",
+    "copied_forget": "Forgotten: that bridge may ask again.",
+    "copied_same": "Saved: this account now follows the main bridge.",
 }
 
 #: Days an invitation for a bridge is good for, and how many a search shows and a list has on a page.
@@ -139,6 +148,39 @@ class Tower:
     name: str
     lit: bool
     state: str
+
+
+@dataclass(frozen=True, slots=True)
+class Guests:
+    """The accounts of the main bridge here (`lantern_bridge.copied`), and the bridges that would be it."""
+
+    main: Main | None
+    silent: bool
+    asking: list[Main]
+    refused: list[Main]
+    here: int  # the accounts in step with it
+    clashes: list[tuple[str, bool]]  # those in the way, and whether they may be said to be the same person
+    gone: list[str]  # those deleted over there, and frozen here
+
+    def __bool__(self) -> bool:
+        return self.main is not None or bool(self.asking) or bool(self.refused)
+
+
+def guests(runtime: Runtime, accounts: BridgeAccounts) -> Guests | None:
+    kept = runtime.copied
+    if kept is None:
+        return None
+    main = kept.main
+    frozen = {user.name for user in accounts.users() if user.state != "active"} if main is not None else set[str]()
+    return Guests(
+        main,
+        kept.silent,
+        kept.waiting(),
+        kept.refused(),
+        sum(1 for name in list(main.accounts) if kept.holds(name)) if main is not None else 0,
+        [(name, kept.mergeable(name)) for name in main.clashes] if main is not None else [],
+        [name for name in main.gone if name in frozen] if main is not None else [],
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -225,9 +267,11 @@ def linked(runtime: Runtime, accounts: BridgeAccounts) -> list[Linked]:
     return sorted(found, key=lambda x: (x.friend, finding.plain(x.name), x.path))
 
 
-def scene(links: Sequence[Linked]) -> tuple[Tower | None, Tower | None]:
+def scene(links: Sequence[Linked], guests: Guests | None = None) -> tuple[Tower | None, Tower | None]:
     """The two bridges of the drawing: the first ones, one on each shore, whatever their number."""
     shown = [Tower(one.name, one.state == "on", one.state) for one in links[:2]]
+    if not shown and guests is not None and guests.main is not None:
+        shown = [Tower(guests.main.name, not guests.silent, "down" if guests.silent else "on")]
     return (shown[0] if shown else None, shown[1] if len(shown) > 1 else None)
 
 
@@ -311,7 +355,7 @@ def routes(
         t, runtime, accounts = admin.tr(request), admin.runtime, people_here()
         links = linked(runtime, accounts)
         _count(runtime, links, {user.name: user for user in accounts.users()} if links else {})
-        locked = runtime.shares.locked is not None
+        locked, held = runtime.shares.locked is not None, guests(runtime, accounts)
         return admin.page(
             request,
             "_bridges.html" if request.query_params.get("fragment") else "bridges.html",
@@ -319,7 +363,8 @@ def routes(
             status=status,
             active="bridges",
             links=links,
-            towers=scene(links),
+            towers=scene(links, held),
+            guests=held,
             message=message(request),
             error=t(error or LOCKED) if error or locked else None,
         )
@@ -379,6 +424,7 @@ def routes(
             user=users.get(share.account) if share is not None else None,
             ours=ours,
             offered=[x.id for x in runtime.config.sources if not isinstance(x, LanternSource)],
+            going=runtime.companions.places.get(source.id) if source is not None and runtime.companions else None,
             untied=[x for x in others if x.source is not None and x.share is None],
             invitation=invitation,
             until=until.timestamp() if until is not None else None,
@@ -573,6 +619,72 @@ def routes(
         "readers": ("from", show, "bridge_readers", "#persons"),
     }
 
+    @router.post("/bridges/from/{key}/companion")
+    async def bridge_companion(key: str, request: Request) -> Response:
+        """Says whether the consoles of this bridge may go on with another one: its accounts are then copied there."""
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        on = fields.get("on") == "yes"
+
+        def edit(config: Config) -> str | None:
+            if on and admin.runtime.copied is not None and admin.runtime.copied.main is not None:
+                return ONE_ALREADY
+            for n, source in enumerate(config.sources):
+                if source.id == key and isinstance(source, LanternSource) and not source.friend:
+                    config.sources[n] = dataclasses.replace(source, companion=on)
+                    return None
+            return NO_LINK
+
+        try:
+            await admin.change(edit, session, "whether the consoles may go on with a bridge")
+        except (ConfigError, OSError) as error:
+            text = str(error) if isinstance(error, ConfigError) else NOT_WRITTEN
+            return await asyncio.to_thread(shown, request, session, ("from", key), 400, text)
+        word = "bridge_home" if on else "bridge_home_off"
+        return redirect(f"/bridges/from/{quote(key)}?m={word}#going-on", request)
+
+    @router.post("/bridges/copied/{device}/{deed}")
+    async def copied_deed(device: str, deed: str, request: Request) -> Response:
+        """Accepts a bridge that would have its accounts copied here, refuses it, forgets it, or says that an account
+        in the way is the same person."""
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+
+        def act() -> str | None:
+            runtime = admin.runtime
+            kept, name = runtime.copied, fields.get("account", "")
+            if kept is None:
+                return None
+            if deed == "same":
+                if kept.main is None or kept.main.device != device or not kept.same(name):
+                    return None
+                runtime.history.event("accounts_joined", name, kept.main.name, actor=session.name)
+                return "copied_same"
+            stopped = deed == "refuse" and kept.main is not None and kept.main.device == device
+            found = {"accept": kept.accept, "refuse": kept.refuse, "forget": kept.forget}[deed](device)
+            if found is None:
+                return None
+            word = "stop" if stopped else deed
+            kind = {"accept": "accounts_accepted", "refuse": "accounts_refused", "stop": "accounts_stopped"}.get(word)
+            if kind is not None:
+                runtime.history.event(kind, found.account, found.name, actor=session.name)
+            return f"copied_{word}"
+
+        if deed not in ("accept", "refuse", "forget", "same"):
+            return await asyncio.to_thread(index, request, session, 404, NO_LINK)
+        try:
+            word = await asyncio.to_thread(act)
+        except Refused as error:
+            return await asyncio.to_thread(index, request, session, 409, error.text)
+        except OSError as error:
+            log.error("the copied accounts could not be written: %s", error)
+            return await asyncio.to_thread(index, request, session, 500, NOT_WRITTEN)
+        if word is None:
+            return await asyncio.to_thread(index, request, session, 404, NO_LINK)
+        return redirect(f"/bridges?m={word}", request)
+
     @router.post("/bridges/from/{key}/whose")
     async def bridge_whose(key: str, request: Request) -> Response:
         """Says whether a bridge is somebody else's: its games are then shown to whoever is chosen."""
@@ -584,7 +696,9 @@ def routes(
         def edit(config: Config) -> str | None:
             for n, source in enumerate(config.sources):
                 if source.id == key and isinstance(source, LanternSource):
-                    config.sources[n] = dataclasses.replace(source, friend=friend)
+                    config.sources[n] = dataclasses.replace(
+                        source, friend=friend, companion=source.companion and not friend
+                    )
                     return None
             return NO_LINK
 

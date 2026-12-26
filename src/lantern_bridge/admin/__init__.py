@@ -1168,6 +1168,7 @@ class Admin:
         put("tasks", failed or busy, "bad" if failed else "info")
         put("mirrors", len(runtime.mirrors.waiting()) if runtime.mirrors is not None else 0, "wait")
         put("standby", len(attention.standby_items(runtime)), "wait")
+        put("bridges", len(attention.bridge_items(runtime)), "wait")
         put("requests", waiting_requests(runtime), "info")
         put("messages", runtime.messages.waiting() if runtime.messages is not None else 0, "wait")
         put("messages-outbox", len(runtime.messages.outbox.missed()) if runtime.messages is not None else 0, "wait")
@@ -5201,6 +5202,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             "held": account_values(user),
             "last": max((at for d in devices if (at := last_used(d)) is not None), default=None),
             "editable": not presets.holds_more_than(user.scopes, session.role),
+            "copied": admin.runtime.copied.holds(name) if admin.runtime.copied is not None else None,
             "cared": admin.runtime.family.care(user),
         }
         if tab == "consoles":
@@ -5333,7 +5335,10 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return Response("No such account.", 404, headers=_HEADERS)
         if state not in ("active", "frozen"):
             return Response("Choose active or frozen.", 400, headers=_HEADERS)
-        people.set_accounts_state(admin.lantern, admin.runtime, [account], state, actor=session.name)
+        try:
+            people.set_accounts_state(admin.lantern, admin.runtime, [account], state, actor=session.name)
+        except actions.Refused as error:
+            return account_view(request, session, account, status=409, error=admin.tr(request)(error.text))
         return redirect(f"/accounts/{account}/access?m=account_changed", request)
 
     @router.post("/accounts/{account}/access")
@@ -5504,7 +5509,9 @@ def mount(app: FastAPI, admin: Admin) -> None:
         return [
             {"name": u.name, "ticked": presets.preset_of(u.scopes) != "guest"}
             for u in (accounts.users() if accounts is not None else [])
-            if scope not in u.scopes and not presets.holds_more_than(u.scopes, session.role)
+            if scope not in u.scopes
+            and not presets.holds_more_than(u.scopes, session.role)
+            and not people.copied(admin.runtime, u.name)
         ]
 
     def composing(request: Request, form: dict[str, str] | None) -> dict[str, Any]:

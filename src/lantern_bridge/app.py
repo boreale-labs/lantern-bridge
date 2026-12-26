@@ -56,9 +56,11 @@ from lantern_bridge.api.tokens import FILE as TOKENS_FILE
 from lantern_bridge.api.tokens import TokenStore
 from lantern_bridge.app_backups import FOLDER as BACKUPS_FOLDER
 from lantern_bridge.app_backups import BridgeAppBackups, limits_of, open_app_backups
+from lantern_bridge.companions import Companions
 from lantern_bridge.compress import Compressor
 from lantern_bridge.config import Config, save
 from lantern_bridge.connections import MAIL, METRICS, MQTT, NTFY, SIGNIN, Connections
+from lantern_bridge.copied import Copied
 from lantern_bridge.delivery import Delivery
 from lantern_bridge.deposits import Deposits
 from lantern_bridge.downloads import Downloads
@@ -166,6 +168,8 @@ def make_app(
     deposits = Deposits(state_dir)  # shared: who was heard of is not asked again
     standins = StandIns(state_dir, deposits, host=host, port=port, json_logs=json_logs)  # shared: they go on
     deposits.raised = standins.raised
+    copied = Copied(state_dir)  # shared: who the main bridge is
+    companions = Companions(copied)  # shared: the consoles are told the same through a settings reload
     neighbours = Links(state_dir, Sealer(state_dir))  # shared: a server being asked to let the bridge in goes on
     shares = Shares(state_dir)  # shared: what is given to other bridges, and who sees what they give
     family = Family(state_dir)  # shared: who looks after whose account
@@ -208,6 +212,8 @@ def make_app(
         standby,
         deposits,
         standins,
+        copied,
+        companions,
         addresses,
     )
     shell = Reloadable(
@@ -383,9 +389,9 @@ class _Server(LanternApp):
             self.moved(over)
         return recorded
 
-    def handshake(self, account: Account, languages: Sequence[str] = ()) -> JSONObject:
+    def handshake(self, account: Account, languages: Sequence[str] = (), address: str | None = None) -> JSONObject:
         """`pages`: what a web site may link to (spec § 24), the same for every caller."""
-        doc = super().handshake(account, languages)
+        doc = super().handshake(account, languages, address)
         if self.runtime.config.account_pages.enabled and not self.pages_locked:
             doc["pages"] = [*links.pages(self.runtime.config)]
         return doc
@@ -480,6 +486,8 @@ def _build(
         Standby,
         Deposits,
         StandIns,
+        Copied,
+        Companions,
         bytes,
     ],
     shell: Reloadable,
@@ -488,7 +496,8 @@ def _build(
     and the accounts' sessions, the recent log, the compression jobs, the webhooks, the notices with their
     devices, the e-mail, the kept games, the measurements of the network, the turns of the consoles, the waiting
     line, the other Lantern servers, what the API counted, the maintenance, how each connection goes, the mirrors,
-    the copies left here and elsewhere with the bridges started from them, the addresses of the files, what was seen
+    the copies left here and elsewhere with the bridges started from them, the accounts copied here and
+    elsewhere, the addresses of the files, what was seen
     of the shops' certificates, and of another bridge of the same identity."""
     (
         store,
@@ -516,6 +525,8 @@ def _build(
         standby,
         deposits,
         standins,
+        copied,
+        companions,
         addresses,
     ) = shared
     library = BridgeLibrary(base="/api/lantern", cache=cache, addresses=addresses)
@@ -631,6 +642,7 @@ def _build(
         offline_settings=passes.settings_of(config.offline),
         offline_mirrors=mirrors.takers,
         offline_away=lambda: () if runtime.listed else None,  # a source that does not answer keeps its games
+        companions=companions,
     )
     lantern.pickups_on = config.pickups.enabled
     _wire_sights(runtime, lantern, accounts, accounts.sights)
@@ -639,7 +651,12 @@ def _build(
     app.state.standby, app.state.deposits, app.state.standins = standby, deposits, standins
     runtime.standby, runtime.deposits, runtime.standins = standby, deposits, standins
     deposits.device = mirrors.device
-    accounts.others = {"standby": deposits.ids, "mirror": mirrors.ids}  # a machine that is both is a mirror first
+    runtime.copied, runtime.companions, accounts.copied = copied, companions, copied
+    accounts.others = {
+        "companion": copied.ids,
+        "standby": deposits.ids,
+        "mirror": mirrors.ids,
+    }  # a machine that is both is a mirror first
     lantern.pages_locked = people.locked is not None
     if messages is None and accounts.messages is not None:
         accounts.messages.untarget()  # nobody is chosen any more while they are off, and the SDK does not see them
@@ -657,7 +674,7 @@ def _build(
     include_files(app, lantern, sender, listed=lambda: runtime.listed)
     include_mirror(app, mirroring, sender)
     include(app, lantern)
-    channel.mount(app, lantern, runtime, mirrors, deposits)
+    channel.mount(app, lantern, runtime, mirrors=mirrors, deposits=deposits, copied=copied)
 
     def identify(token: str) -> Paired | None:
         device = accounts.device_of(token)
@@ -861,6 +878,8 @@ def _build(
     keeper.mirrored = mirrors.any
     mirroring.configure(runtime.roles())
     standby.configure(runtime)
+    copied.configure(runtime, lantern, accounts)
+    companions.configure(runtime, accounts)
     deposits.floor, standins.config = config.low_disk_mb << 20, config
     keeper.tell, keeper.consoles = runtime.history.event, lambda: len(accounts.consoles())
     keeper.turn()
