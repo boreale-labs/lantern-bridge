@@ -366,6 +366,7 @@ class Runtime:
         self.postman: Postman | None = None  # sends what the administrators wrote once its time comes
         self.tidy: list[Callable[[], None]] = []
         self.listed = False  # whether the library was filled once: until then, it says nothing of what is here
+        self.unread = False  # served before its library is filled: its lists would be empty, and are to be asked again
         self.stats = Stats(sources={source.id: SourceState() for source in config.sources})
         #: Set by the application: a service that is on and whose file cannot be used -> that file.
         self.unusable: dict[str, str] = {}
@@ -1113,6 +1114,7 @@ class Runtime:
             if before is not None and before.listed:
                 self._take_over(before)
             elif any(isinstance(shop, SheetShop) for shop in self.shops.values()):
+                self.unread = True
                 return  # the age ratings are in the sheets of these sources: no game is shown before they are asked
             began = time.monotonic()
             self._start_dates()
@@ -1121,6 +1123,7 @@ class Runtime:
             log.info("the library has %d files of %d games, from the index", apps, titles)
             log.debug("the library was filled from the index in %.2f s", time.monotonic() - began)
         except Exception:  # the first pass fills it, as it would have
+            self.unread = True
             log.exception("the library could not be filled from the index; waiting for the first pass")
 
     def _take_over(self, before: Runtime) -> None:
