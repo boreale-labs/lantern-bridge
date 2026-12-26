@@ -14,7 +14,7 @@ import asyncio
 import logging
 import time
 from collections.abc import AsyncIterator, Callable, Generator
-from functools import lru_cache, partial
+from functools import lru_cache
 from math import ceil
 
 from anyio import CapacityLimiter, to_thread
@@ -58,7 +58,8 @@ class _Disk:
     Going to a thread and back costs as much as reading a piece: none is asked to say that there is nothing left."""
 
     def __init__(self, body: FileBody, threads: CapacityLimiter) -> None:
-        self._pieces, self._left, self._threads = iter(body), body.length, threads
+        self._pieces, self.length, self._threads = iter(body), body.length, threads
+        self._left = self.length
         self.disk = self.shop = 0.0
 
     def _next(self) -> bytes | None:
@@ -108,11 +109,11 @@ class _Answer(StreamingResponse):
 
 
 async def _timed(
-    sending: Sending | _Disk, flow: Flow, turn: Turn, took: Callable[[int], object] | None = None
+    sending: Sending | _Disk, flow: Flow, turn: Turn, took: Callable[[int], bool] | None = None
 ) -> AsyncIterator[bytes]:
     """The bytes as they come, each when its turn comes. What happens between two of them is their way out. `took`: told
-    how many left."""
-    pieces, begun = aiter(sending), False
+    how many left, and says whether the others may."""
+    pieces, begun, left = aiter(sending), False, sending.length
     while True:
         asked, disk, shop = time.perf_counter(), sending.disk, sending.shop
         try:
@@ -141,9 +142,12 @@ async def _timed(
             leaves = time.perf_counter()
             yield data if size == len(data) else data[at : at + size]
             flow.gave(size, time.perf_counter() - leaves)
-            if took is not None:
-                took(size)
             at += size
+            left -= size
+            if took is not None and not took(size) and left > 0:
+                flow.failed("refused")
+                log.info("a file stopped on the way: the bridge that took it may not go on")
+                raise UpstreamError("the link was cut, or this bridge had all it may take in the month")
 
 
 async def _from(first: bytes, rest: AsyncIterator[bytes]) -> AsyncIterator[bytes]:
@@ -163,11 +167,11 @@ class Sender:
         pacer: Pacer,
         source_of: Callable[[str], str],
         line: Line | None = None,
-        gave: Callable[[str, int], object] | None = None,
+        meter: Callable[[str], Callable[[int], bool] | None] | None = None,
     ) -> None:
         """`source_of`: the source a file of this machine belongs to, by its path. `line`: the waiting line, for the
-        files it was asked about. `gave`: told of the bytes a linked bridge takes, by its account."""
-        self.cache, self.network, self.pacer, self.line, self.gave = cache, network, pacer, line, gave
+        files it was asked about. `meter`: what counts the bytes a linked bridge takes, by its account, and ends it."""
+        self.cache, self.network, self.pacer, self.line, self.meter = cache, network, pacer, line, meter
         self.owner = lru_cache(maxsize=4096)(source_of)  # asked for each piece of a file, of which a console takes many
         self.threads = CapacityLimiter(READS)
 
@@ -242,7 +246,7 @@ class Sender:
                 self.line.begin(ticket, flow, body.start, body.length)
             place = self.network.names.of(network_of(client))
             turn = self.pacer.turn(machine, account, place, body.length, behind=behind)
-            count = partial(self.gave, account) if behind and self.gave is not None else None
+            count = self.meter(account) if behind and self.meter is not None else None
             if remote is None:
                 if asks and body.length >= TAKES and (sha256 := digest_sha256(answer.headers.get("Repr-Digest"))):
                     self.cache.asked(sha256, machine)
@@ -266,7 +270,7 @@ class Sender:
         flow: Flow,
         turn: Turn,
         over: Callable[[], None],
-        took: Callable[[int], object] | None,
+        took: Callable[[int], bool] | None,
     ) -> Response:
         remote, pieces = sending.remote, _timed(sending, flow, turn, took)
         try:  # the first bytes before the headers: a shop that does not answer can still be said

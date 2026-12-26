@@ -431,12 +431,28 @@ class _Server(LanternApp):
     def h_grant(self, request: ServerRequest, account: Account, args: Sequence[str]) -> ServerResponse:
         """Whoever asks for a grant takes the game, from here or from a mirror: it counts the same. A linked bridge has
         its games from here alone, where what it takes is counted."""
-        if self.runtime.shares.of(account.name) is not None:
-            raise not_found("The files are given here.")
+        self._to_consoles_alone(account)
         answer = super().h_grant(request, account, args)
         if account.device is not None and self.runtime.cache is not None:
             self.runtime.cache.asked(args[0], f"device:{account.device}")
         return answer
+
+    def _to_consoles_alone(self, account: Account) -> None:
+        """With a pass, as with a grant, a linked bridge would have its games from a mirror, which counts nothing."""
+        if self.runtime.shares.of(account.name) is not None:
+            raise not_found("The files are given here.")
+
+    def h_offline(self, request: ServerRequest, account: Account, args: Sequence[str]) -> ServerResponse:
+        self._to_consoles_alone(account)
+        return super().h_offline(request, account, args)
+
+    def h_offline_files(self, request: ServerRequest, account: Account, args: Sequence[str]) -> ServerResponse:
+        self._to_consoles_alone(account)
+        return super().h_offline_files(request, account, args)
+
+    def h_offline_card(self, request: ServerRequest, account: Account, args: Sequence[str]) -> ServerResponse:
+        self._to_consoles_alone(account)
+        return super().h_offline_card(request, account, args)
 
     def h_offline_withdrawn(self, request: ServerRequest, account: Account, args: Sequence[str]) -> ServerResponse:
         """The mirrors ask for it every minute: the page says when each last did."""
@@ -670,7 +686,7 @@ def _build(
         runtime.announcer = Announcer(lantern, config.announce_port)
     if lantern.desk is not None:
         _tell_of_pairings(lantern.desk, webhooks)
-    sender = Sender(cache, network=network, pacer=pacer, source_of=runtime.source_of, line=line, gave=shares.took)
+    sender = Sender(cache, network=network, pacer=pacer, source_of=runtime.source_of, line=line, meter=shares.meter)
     include_files(app, lantern, sender, listed=lambda: runtime.listed)
     include_mirror(app, mirroring, sender)
     include(app, lantern)

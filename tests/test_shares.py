@@ -4,9 +4,12 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import json
 import os
 import time
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
@@ -36,12 +39,14 @@ from lantern_bridge.shares import (
     named,
 )
 from lantern_bridge.sources.lantern import SILENT, read_neighbour
+from lantern_bridge.sources.tinfoil import UpstreamError
 from neighbourhood import Bridge, Net, net, sha
 
 __all__ = ["net"]
 
 TIDE, MOSS, LAMP = "0100CCCC00000000", "0100ABCD00010000", "0100ABCD00030000"
 LINK = "neighbour"
+WIDE = 48 << 20
 
 
 def give(bridge: Bridge, what: str, account: str = LINK, **choice: Any) -> None:
@@ -451,6 +456,68 @@ def test_what_a_bridge_takes_is_counted_and_limited(net: Net, tmp_path: Path, gi
     kept.keep(replace(kept.given()[0], monthly_gib=0))
     near.look()
     assert shop.spent_until is None and near.take("Moss Town").status_code == 200
+
+
+def taken_whole(bridge: Bridge, name: str, who: dict[str, str], on_piece: Callable[[], object] = lambda: None) -> int:
+    """How much of a game leaves for who asks for all of it in one request; `on_piece`: called at each that does."""
+    app = next(a for a in bridge.runtime.projection.library.apps() if a.name == name)
+    scope = {
+        "type": "http", "http_version": "1.1", "method": "GET", "scheme": "https", "path": app.file,
+        "raw_path": app.file.encode(), "query_string": b"", "root_path": "", "client": ("192.0.2.9", 5000),
+        "server": (bridge.name, 443), "headers": [(b"host", bridge.name.encode()), *(
+            (k.lower().encode(), v.encode()) for k, v in who.items())],
+    }  # fmt: skip
+    left = 0
+
+    async def receive() -> dict[str, Any]:
+        await asyncio.sleep(60)
+        return {"type": "http.disconnect"}
+
+    async def send(message: Any) -> None:
+        nonlocal left
+        if size := len(message.get("body", b"")):
+            left += size
+            on_piece()
+
+    async def ask_it() -> None:
+        with contextlib.suppress(UpstreamError, ExceptionGroup):  # the answer stops short
+            await bridge.app(scope, receive, send)
+
+    asyncio.run(ask_it())
+    return left
+
+
+@pytest.fixture
+def wide(giver: Bridge) -> dict[str, str]:
+    """A link to a bridge that gives a game of 48 MiB; what the other one shows."""
+    (giver.games / "Wide Bay [0100ABCD000D0000][v0].nsp").write_bytes(b"w" * WIDE)
+    giver.runtime.cycle()
+    give(giver, EVERYTHING)
+    giver.accounts.add_token("link-token", LINK, "Their bridge", ["library"])
+    return {"Authorization": "Bearer link-token"}
+
+
+def test_a_download_that_goes_on_ends_when_the_link_is_cut(giver: Bridge, wide: dict[str, str]) -> None:
+    assert taken_whole(giver, "Wide Bay", wide) == WIDE
+    cut: list[int] = []
+
+    def on_piece() -> None:
+        if not cut:
+            cut.append(1)
+            giver.accounts.delete_user(LINK)
+
+    assert taken_whole(giver, "Wide Bay", wide, on_piece) < WIDE // 4
+
+
+def test_a_download_that_goes_on_ends_with_the_month(giver: Bridge, wide: dict[str, str]) -> None:
+    kept = giver.runtime.shares
+    kept.keep(replace(kept.given()[0], monthly_gib=1))
+    kept.took(LINK, (1 << 30) - (4 << 20))
+    left = taken_whole(giver, "Wide Bay", wide)
+    assert 4 << 20 <= left < WIDE // 2 and kept.spent(LINK) is not None
+    assert taken_whole(giver, "Wide Bay", wide) < 4096  # the refusal
+    # a console here is no link: nothing ends it
+    assert taken_whole(giver, "Wide Bay", player(giver, "lea")) == WIDE
 
 
 def test_a_console_is_not_counted_nor_a_copy_for_a_mirror(giver: Bridge) -> None:
