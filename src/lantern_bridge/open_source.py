@@ -3,7 +3,8 @@
 """A homebrew source in the open format Bivouac publishes, and anybody can: what its files say, and how they are read.
 
 A source is a folder of JSON files on any host that serves `https`. `source.json` says who publishes it and names the
-rest: a list for each console, a sheet for each homebrew, the translations. The format is described in Bivouac's
+rest: a list for each console, a sheet for each homebrew, the translations, and where the pictures are: a folder of its
+own, or the `https` address of another host that keeps them. The format is described in Bivouac's
 `docs/source.md`; this module reads its version 1. Nothing here keeps or serves anything (`homebrew_sources.py` does).
 
 What comes from a source is a stranger's: each field is taken when it is of its own type, form and length, and left out
@@ -198,11 +199,16 @@ class Source:
     languages: tuple[str, ...]
     texts: str | None
     sheet_texts: str | None  # the texts of every homebrew of a console in one file, when the source groups them
-    pictures: str
+    pictures: str  # where the pictures' paths start: a folder from `source.json`, or an `https` address
     moved: str | None  # where its publisher says it went: offered to the operator, never followed alone
 
     def sheet(self, app: str) -> str:
         return self.sheets.replace("{id}", app)
+
+    @property
+    def elsewhere(self) -> bool:
+        """Whether its pictures are on a host of their own, named by a whole address."""
+        return self.pictures.startswith("https://")
 
     def translated(self, language: str, file: str) -> str | None:
         """The path of a file's translations, None when the source has none in this language."""
@@ -220,6 +226,17 @@ class Source:
     def count(self) -> int:
         """How many homebrew it has for the consoles this server serves."""
         return sum(one.count for one in self.lists if one.console in CONSOLES)
+
+
+def _pictures(value: object) -> str:
+    """Where the paths of the pictures start: a folder counted from `source.json`, its own when nothing is said, or the
+    `https` address of a folder when the source keeps its pictures on another host."""
+    if not isinstance(value, str):
+        return ""
+    if re.fullmatch(r"(?:\.\./){0,8}(?:[\w.-]+/)*", value):
+        return value
+    elsewhere = len(value) <= 200 and value.endswith("/") and "?" not in value and "#" not in value
+    return value if elsewhere and secure(value) is not None else ""
 
 
 def source(raw: bytes) -> Source:
@@ -255,7 +272,6 @@ def source(raw: bytes) -> Source:
         sheet_texts = None
     spoken = said.get("languages")
     languages = [one for one in spoken[:100] if _match(_LANGUAGE, one)] if isinstance(spoken, list) else []
-    pictures = said.get("pictures")
     return Source(
         id=ident,
         name=name,
@@ -269,9 +285,7 @@ def source(raw: bytes) -> Source:
         languages=tuple(languages),
         texts=texts,
         sheet_texts=sheet_texts,
-        pictures=pictures
-        if isinstance(pictures, str) and re.fullmatch(r"(?:\.\./){0,8}(?:[\w.-]+/)*", pictures)
-        else "",
+        pictures=_pictures(said.get("pictures")),
         moved=secure(said.get("moved")),
     )
 
