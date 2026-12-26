@@ -115,6 +115,7 @@ The conformance suite of the specification runs in CI against the bridge, over f
 ## Documentation
 
 - [Sources](docs/sources.md): each kind of source, and how a file is identified.
+- [Several bridges](docs/several-bridges.md): which link for what, what goes on when a machine is off, behind a home router, over Tailscale, moving a bridge.
 - [Mirrors](docs/mirrors.md): other machines that keep copies of the most wanted games, and give them to the consoles, also while the bridge is down.
 - [Linked bridges](docs/linked-bridges.md): share games between bridges, choose what each one sees, how much it may take, who sees what it gives, and let your consoles go on with your other one when this one is down.
 - [Standby](docs/standby.md): another bridge that keeps sealed copies of yours, and takes over when you ask.

@@ -1,6 +1,6 @@
 # Mirrors: other machines that give your games
 
-Back to the [README](../README.md). A mirror is a machine that keeps copies of what your consoles ask for the most, and gives them in the place of your bridge: at a friend's, at a club, on a rented server with a fast line. One mirror serves many consoles. Your bridge goes on giving everything itself, so a console that finds no mirror loses nothing. And when your bridge is down, the mirrors [go on without it](#while-your-bridge-is-down).
+Back to the [README](../README.md). A mirror is a machine that keeps copies of what your consoles ask for the most, and gives them in the place of your bridge: at a friend's, at a club, on a rented server with a fast line. One mirror serves many consoles. Your bridge goes on giving everything itself, so a console that finds no mirror loses nothing. And when your bridge is down, the mirrors [go on without it](#while-your-bridge-is-down). [Several bridges](several-bridges.md) says which link is for what, and what each machine needs on its network.
 
 - [How it works](#how-it-works)
 - [With another bridge](#with-another-bridge)

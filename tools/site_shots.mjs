@@ -27,7 +27,7 @@ const OUT = "site/assets/shots";
 const GAP = 12;  // around them, less than what is between two cards; a fourth value is the one below and a fifth the one above, where something is closer
 
 // `path`: the page, of the administration or, when it begins with a slash, of a person's own (noah's). For each cut, the window's width, the element the picture starts at (none: the top of the page) and
-// the one it ends with, whole; `link`: the picture is of the page this link of `path` leads to; `open`: what is pressed first; its height is theirs, so it changes with the language, and the site reads it in the file.
+// the one it ends with, whole; `link`: the picture is of the page this link of `path` leads to; `open`: what is pressed first; its height is theirs, so it changes with the language, and the site reads it in the file. `more`: taken from a library that has other bridges (MORE), which the others do not.
 const SHOTS = {
   library: { path: "library", wide: [1280, null, ".shelf li:nth-child(6)"], phone: [390, ".shelf", ".shelf li:nth-child(4)"] },
   player: { path: "/account/games", wide: [700, null, ".covers li:nth-child(8)"], phone: [390, ".covers", ".covers li:nth-child(6)"] },
@@ -35,7 +35,12 @@ const SHOTS = {
   sent: { path: "/account/sent", wide: [700, ".sends > li", ".sends > li:nth-child(2)"], phone: [390, ".sends > li", ".sends > li:nth-child(2)"] },
   invitation: { path: "invitations", link: "a[href^='/admin/invitations/i_']", wide: [700, ".give", ".give .qr"], phone: [390, ".give li", ".give code.code", 6] },
   messages: { path: "messages/sent", wide: [700, "#whole > *", "#whole .legend"], phone: [390, "#whole > *", "#whole .msg-buttons"] },
+  mirrors: { more: true, path: "mirrors", wide: [700, ".sources > .mirror", ".sources > .mirror .deeds"], phone: [390, ".sources > .mirror h2", ".sources > .mirror .standing"] },
+  going_on: { more: true, path: "bridges/to/holiday-home", wide: [700, "#going-on", "#going-on", 0, -2], phone: [390, "#going-on", "#going-on", 0, -2] },
+  standby: { more: true, path: "standby", wide: [700, ".across", ".across"], phone: [390, ".across", ".across"] },
 };
+// What tools/demo_serve.py adds for the pictures with `more`: mirrors, linked bridges, a standby that keeps copies.
+const MORE = { DEMO_BRIDGES: "1", DEMO_MIRRORS: "1", DEMO_STANDBY: "copies", DEMO_NETWORK: "quiet" };
 const ADDRESS = "games.example.org";  // the server's, where a page says it
 
 const wanted = (flag, all) => {
@@ -69,11 +74,11 @@ function webp(png, file) {
   if (done.status !== 0) throw new Error(`${file}: not written`);
 }
 
-async function take(language, port) {
+async function take(language, port, more, names) {
   const admin = `http://127.0.0.1:${port}/admin`;
   const server = spawn(PYTHON, ["tools/demo_serve.py", String(port)], {
     stdio: ["ignore", "pipe", "inherit"],
-    env: { ...process.env, DEMO_LANGUAGE: language, DEMO_PICTURES: work },
+    env: { ...process.env, DEMO_LANGUAGE: language, DEMO_PICTURES: work, ...(more ? MORE : {}) },
   });
   try {
     await new Promise((resolve, reject) => {
@@ -124,7 +129,7 @@ async function take(language, port) {
       }
       await context.close();
     }
-    console.log(`site_shots: ${language}`);
+    console.log(`site_shots: ${language}: ${names.join(", ")}`);
   } finally {
     server.kill();
   }
@@ -132,7 +137,10 @@ async function take(language, port) {
 
 try {
   await pictures();
-  const queue = languages.map((language, at) => [language, PORT + at]);
+  const queue = languages
+    .flatMap((language) => [false, true].map((more) => [language, more, names.filter((name) => Boolean(SHOTS[name].more) === more)]))
+    .filter(([, , some]) => some.length)
+    .map(([language, more, some], at) => [language, PORT + at, more, some]);
   await Promise.all(Array.from({ length: Number(process.env.JOBS || "3") }, async () => {
     for (let next = queue.shift(); next; next = queue.shift()) await take(...next);
   }));
