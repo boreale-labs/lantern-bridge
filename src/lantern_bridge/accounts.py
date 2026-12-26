@@ -38,6 +38,7 @@ from lantern_bridge.family import Family
 from lantern_bridge.feeds.store import FILE as FEEDS_FILE
 from lantern_bridge.feeds.store import FeedStore
 from lantern_bridge.game_requests import GameRequests
+from lantern_bridge.history import History
 from lantern_bridge.kept_lists import KeptLists, open_lists
 from lantern_bridge.line import Line, Store
 from lantern_bridge.mail import Mail
@@ -99,6 +100,7 @@ class BridgeAccounts(SqliteAccounts):
         self.offline: SqliteOffline | None = None  # the passes of their consoles; the SDK follows the accounts itself
         self.notices, self.push = notices, push  # what they chose to be told of, and on which devices; likewise
         self.webhooks: Webhooks | None = None  # told of the accounts and devices, whoever changes them
+        self.history: History | None = None  # told which devices are bridges, before they are gone
         self.network: Network | None = None  # what it measured of a device goes with it
         self.line: Line | Store | None = None  # likewise its place; a terminal only has the file
         self.mail: Mail | None = None  # keeps their addresses, and tells them they are deleted
@@ -130,6 +132,7 @@ class BridgeAccounts(SqliteAccounts):
 
     def delete_user(self, name: str) -> None:
         user, paired = self.user(name), [d.id for d in self.devices(name)]
+        self.note_bridges()
         super().delete_user(name)
         for device_id in paired:
             if self.network is not None:
@@ -240,6 +243,13 @@ class BridgeAccounts(SqliteAccounts):
         kinds = ((d.id, "bridge" if d.user in links else others.get(d.id)) for d in devices)
         return {id_: kind for id_, kind in kinds if kind is not None}
 
+    def note_bridges(self) -> None:
+        """Writes down which devices are the bridges this one gives to: the statistics tell them from the consoles once
+        their link is cut too."""
+        if self.history is not None and self.sights is not None:
+            given = self.sights.shares.given()
+            self.history.link([device.id for share in given for device in self.devices(share.account)])
+
     def strictest_cap(self, user: User) -> RatingCap | None:
         """The strictest age limit there is on this person: the account's, or one put on any of their consoles. For
         what is read away from a console, a feed or a token of the API: it does not say which one it stands for, so it
@@ -280,6 +290,7 @@ class BridgeAccounts(SqliteAccounts):
 
     def revoke(self, device_id: str) -> bool:
         known = self.device(device_id) if self.webhooks is not None else None
+        self.note_bridges()
         done = super().revoke(device_id)
         if done and self.network is not None:
             self.network.forget(device_id)
@@ -310,6 +321,7 @@ class BridgeAccounts(SqliteAccounts):
 
     def listen(self, runtime: Runtime) -> None:
         """Hears of the bytes each device was sent. The rest of the activity is noted by the SDK."""
+        self.history = runtime.history
         runtime.traffic.ended = lambda transfer: self._sent(runtime, transfer)
         if self.network is not None:
             self.network.heard = self._took

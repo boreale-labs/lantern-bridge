@@ -122,6 +122,7 @@ class History:
                 CREATE TABLE IF NOT EXISTS events (ts REAL, kind TEXT, subject TEXT, detail TEXT,
                     actor TEXT NOT NULL DEFAULT '');
                 CREATE INDEX IF NOT EXISTS events_ts ON events (ts);
+                CREATE TABLE IF NOT EXISTS linked (key TEXT PRIMARY KEY) WITHOUT ROWID;
                 """
             )
             db.execute(f"PRAGMA user_version = {SCHEMA}")
@@ -140,6 +141,7 @@ class History:
         cutoff = today(time.time() - KEEP_DAYS * 86400)
         with self._lock, self._db:
             self._db.execute("DELETE FROM days WHERE day < ?", (cutoff,))
+            self._db.execute("DELETE FROM linked WHERE key NOT IN (SELECT key FROM days)")
             for kind, most in _MOST:
                 self._db.execute(
                     f"DELETE FROM machines WHERE {kind} AND key NOT IN "  # noqa: S608  (one of the two constants)
@@ -220,6 +222,25 @@ class History:
                 (first, last),
             ).fetchall()
         return [(str(key), int(sent)) for key, sent in rows]
+
+    def link(self, devices: Iterable[str]) -> None:
+        """These paired devices are other bridges, not consoles. It is kept as long as what they took: once a link is
+        cut, nothing else says it."""
+        if self._db is None:
+            return
+        try:
+            if new := {f"device:{id_}" for id_ in devices} - self.linked():
+                with self._lock, self._db:
+                    self._db.executemany("INSERT OR IGNORE INTO linked (key) VALUES (?)", [(key,) for key in new])
+        except sqlite3.Error as error:
+            log.warning("the linked bridges could not be noted: %s", error)
+
+    def linked(self) -> set[str]:
+        """The keys of the devices that are bridges, or were."""
+        if self._db is None:
+            return set()
+        with self._lock:
+            return {str(key) for (key,) in self._db.execute("SELECT key FROM linked")}
 
     def machine(self, key: str) -> tuple[Seen | None, list[Day]]:
         """What is kept of one machine: itself, and its days, oldest first."""

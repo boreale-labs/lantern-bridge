@@ -70,7 +70,7 @@ class Who:
     total: int
     half: int  # how many of them took half of it
     unpaired: int  # bytes for machines without a pairing
-    bridges: int  # and for the bridges linked with this one, which are no consoles
+    bridges: int  # and for the bridges linked with this one, or that were: they are no consoles
 
 
 @dataclass(frozen=True, slots=True)
@@ -165,8 +165,12 @@ def _who(view: fleet.View, runtime: Runtime, named: Callable[[str], tuple[str, s
         return None
     rows = runtime.history.takers(first.isoformat(), view.last.isoformat())
     paired = [(key.removeprefix("device:"), sent) for key, sent in rows if key.startswith("device:")]
-    given = runtime.shares.accounts()
-    consoles = [(id_, sent) for id_, sent in paired if (known := named(id_)) is None or known[1] not in given]
+    given, linked = runtime.shares.accounts(), runtime.history.linked()
+    consoles = [
+        (id_, sent)
+        for id_, sent in paired
+        if f"device:{id_}" not in linked and ((known := named(id_)) is None or known[1] not in given)
+    ]
     total, half, run = sum(sent for _, sent in consoles), 0, 0
     while run * 2 < total:
         run, half = run + consoles[half][1], half + 1

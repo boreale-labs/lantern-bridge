@@ -869,6 +869,7 @@ def _build(
     line.frozen, line.came = lambda: keeper.active, lantern.turn_came
     line.configure(config.queue)
     runtime.tidy.append(shares.note_volumes)
+    runtime.tidy.append(accounts.note_bridges)
     lookout.config = config
     runtime.projection.slowed = pacer.shops.slowed
     if runtime.notifier is not None:
