@@ -167,8 +167,14 @@ def test_an_account_of_the_same_name_is_left_alone(pair: Pair) -> None:
     assert [c.name for c in pair.companions.companions("mia", "")] == ["Bridge cabin"]
 
 
+def made(bridge: Bridge, name: str, created: str) -> None:
+    """An account, made at that time."""
+    bridge.accounts.create_user(name, ("library",))
+    bridge.accounts._db.execute("UPDATE users SET created = ? WHERE name = ?", (created, name))
+
+
 def test_a_deleted_account_is_frozen_and_kept(pair: Pair) -> None:
-    pair.home.accounts.create_user("mia", ("library",))
+    made(pair.home, "mia", "2026-01-01T00:00:00Z")
     pair.accept()
     pair.home.accounts.delete_user("mia")
     pair.turn()
@@ -176,7 +182,7 @@ def test_a_deleted_account_is_frozen_and_kept(pair: Pair) -> None:
     assert main is not None
     assert pair.cabin.accounts.user("mia").state == "frozen"
     assert main.gone == ["mia"]
-    pair.home.accounts.create_user("mia", ("library",))
+    made(pair.home, "mia", "2026-01-01T00:00:00Z")  # the same one, brought back
     pair.turn()
     assert pair.cabin.accounts.user("mia").state == "active"
     pair.home.accounts.delete_user("mia")
@@ -184,12 +190,6 @@ def test_a_deleted_account_is_frozen_and_kept(pair: Pair) -> None:
     mia = pair.cabin.accounts.user("mia")
     people.delete_account(pair.cabin.lantern, pair.cabin.runtime, mia, role="admin")  # somebody decided
     assert main.accounts == {}
-
-
-def made(bridge: Bridge, name: str, created: str) -> None:
-    """An account, made at that time."""
-    bridge.accounts.create_user(name, ("library",))
-    bridge.accounts._db.execute("UPDATE users SET created = ? WHERE name = ?", (created, name))
 
 
 @pytest.mark.parametrize("seen", [True, False], ids=["seen deleted", "between two words"])
