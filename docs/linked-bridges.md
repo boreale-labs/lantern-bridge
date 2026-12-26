@@ -112,7 +112,7 @@ From then on:
 - **A console you suspend on the other bridge itself** stays suspended there, whatever changes on the main one.
 - *Stop copying*, on the other bridge, or *Stop*, on the main one, ends it. The accounts that came stay, and so do the consoles that were added.
 
-**What goes over**: the names of the accounts, their rights and their limits, and which of the consoles that know both were revoked or limited. No password, no token, no saved game, no message. Each console has its own key and its own access on each bridge.
+**What goes over**: the names of the accounts, when each was made, their rights and their limits, and which of the consoles that know both were revoked or limited. No password, no token, no saved game, no message. Each console has its own key and its own access on each bridge.
 
 The consoles are told of the other bridge only when they can check that it is the right one: its address answers with the identity it has as a source, behind a certificate everybody trusts, or behind the key you pinned. The page says what is missing.
 
