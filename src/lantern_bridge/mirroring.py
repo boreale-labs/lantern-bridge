@@ -141,7 +141,7 @@ class Right:
 
     given: bool
     size: int | None = None  # of the file, by the grant
-    source: str = ""  # the origin whose pass it is: only what that one wants here is given on it
+    source: str = ""  # the origin that signed it: only what that one wants here is given on it
     why: str = ""  # it is refused, for the logs alone: what is answered is the same
 
 
@@ -183,7 +183,8 @@ class Mirroring:
     def __init__(self, state_dir: Path, cache: GameCache) -> None:
         self.path, self.cache = state_dir / FILE, cache
         self._lock = threading.RLock()
-        self._keys: Mapping[str, bytes] = {}  # uid -> the key of its grants, of those whose files may be given
+        #: origin -> its uid and the key of its grants, of those whose files may be given
+        self._keys: Mapping[str, tuple[str, bytes]] = {}
         self._origins: dict[str, Origin] = {}
         self._document: dict[str, Any] = {}
         #: Why the file cannot be used (then nothing is mirrored), or None.
@@ -263,13 +264,13 @@ class Mirroring:
 
     def _learn(self) -> None:
         self._keys = {
-            o.uid: key
+            o.source: (o.uid, key)
             for o in self._origins.values()
             if o.state in ("on", "paused") and (key := grant_key(o.key)) is not None
         }
         posts: dict[str, Post] = {}
         for o in self._origins.values():
-            role, key = o.role, self._keys.get(o.uid)
+            role, (_, key) = o.role, self._keys.get(o.source, ("", b""))
             # one that is paused goes on for who was sent here already, and takes nobody else
             if o.state == "on" and key and role and in_safety(role.url) and in_safety(role.shop.url):
                 posts[o.source] = Post(o.uid, key, base_of(role.url), role.spki)
@@ -293,9 +294,10 @@ class Mirroring:
         the origin signed for this very file, not over yet; or a pass it signed for the device that signs this request,
         with the proof that the file is in its list, and nothing of it withdrawn. Raises `NonceCacheFull`."""
         if grant := request.header("Lantern-Grant"):
-            found = read_grant(grant, self._keys)
-            if found is not None and found.sha256 == sha256:
-                return Right(True, size=found.size)
+            for source, (uid, key) in self._keys.items():
+                found = read_grant(grant, {uid: key})
+                if found is not None and found.sha256 == sha256:
+                    return Right(True, size=found.size, source=source)
         if request.header(HEADERS[0]) is None:
             return Right(False, why="grant")
         source, why = self.holdings.why_not(request, sha256, BASE)

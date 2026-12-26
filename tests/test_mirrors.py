@@ -5,6 +5,7 @@ named to the consoles of the other."""
 
 from __future__ import annotations
 
+import base64
 import json
 import logging
 import time
@@ -15,6 +16,7 @@ from typing import Any
 
 import httpx
 import pytest
+from lantern import ed25519
 from lantern.grants import make_grant
 from lantern.http import Headers
 from lantern.server import ServerRequest
@@ -171,6 +173,22 @@ def test_a_file_is_given_for_its_own_grant_and_nothing_else(pair: Pair) -> None:
     assert pair.ask(unknown, grant).status_code == 404
     assert pair.ask(pair.zoe, good, method="POST").status_code == 405
     assert pair.far.client.get(BLOBS + "../../etc/passwd", headers={"Lantern-Grant": good}).status_code == 404
+
+
+@pytest.mark.parametrize("claimed", ["1" * 32, None], ids=["its own name", "the name of the other"])
+def test_a_server_gives_no_right_on_the_files_of_another(pair: Pair, claimed: str | None) -> None:
+    """This machine may be the mirror of two servers, that are not the same person's."""
+    pair.home.take("Zoe")
+    pair.accept()
+    pair.full(pair.zoe)
+    seed, uid = b"y" * 32, claimed or pair.home.lantern.uid
+    key = base64.b64encode(ed25519.public_key(seed)).decode()
+    with pair.mirroring._lock:
+        pair.mirroring._origins["other"] = Origin("other", uid=uid, key=key, state="on")
+        pair.mirroring._learn()
+    grant = make_grant(seed, uid, sha(pair.zoe), len(pair.zoe), int(time.time()) + 60)
+    assert pair.ask(pair.zoe, grant).status_code in (403, 404)
+    assert pair.ask(pair.zoe, pair.grant(pair.zoe)["grant"]).status_code == 200
 
 
 def test_who_tries_without_a_grant_again_and_again_waits(pair: Pair) -> None:
