@@ -56,6 +56,31 @@ def test_what_is_not_known_is_skipped_and_what_is_wrong_is_left_out() -> None:
     assert said.count() == 3 and said.home is None and said.moved is None and said.pictures == "../../"
 
 
+def test_the_texts_of_a_console_have_a_path_only_when_the_source_groups_them() -> None:
+    said = open_source.source(
+        _entry(languages=["fr"], texts="text/{language}/{file}", sheet_texts="text/{language}/sheets-{console}.json")
+    )
+    assert said.sheets_translated("fr", "switch") == "text/fr/sheets-switch.json"
+    assert said.sheets_translated("de", "switch") is None
+    assert said.translated("fr", "apps-switch.json") == "text/fr/apps-switch.json"
+    assert open_source.source(_entry(languages=["fr"], texts="text/{language}/{file}")).sheet_texts is None
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "text/{language}/sheets.json",
+        "text/sheets-{console}.json",
+        "../{language}/{console}.json",
+        "/{language}/{console}",
+        3,
+    ],
+)
+def test_a_path_of_grouped_texts_that_is_not_one_is_as_if_the_source_did_not_group_them(path: object) -> None:
+    said = open_source.source(_entry(languages=["fr"], texts="text/{language}/{file}", sheet_texts=path))
+    assert said.sheet_texts is None and said.sheets_translated("fr", "switch") is None
+
+
 @pytest.mark.parametrize("path", ["/a", "../a", "a/../b", "a//b", "C:/a", "a\\b", "", "a\x00b", "a?b", None, 3])
 def test_a_path_that_leaves_its_folder_is_none(path: object) -> None:
     assert open_source.inner(path) is None

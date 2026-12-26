@@ -58,6 +58,7 @@ class Host:
         self.pages: dict[str, bytes] = {}
         self.sheets: dict[str, dict[str, Any]] = {}
         self.texts: dict[str, dict[str, str]] = {}  # language -> English -> its translation
+        self.grouped = False  # the texts of the homebrew of a console in one file (`sheet_texts`), not one each
         self.asked: Counter[str] = Counter()
         self.places: dict[str, list[str]] = {}
         self.more: dict[str, Any] = {}  # other fields of source.json
@@ -121,7 +122,8 @@ class Host:
                 rows.setdefault(file["console"], []).append({k: v for k, v in line.items() if v is not None})
             for language, known in self.texts.items():
                 texts = {"schema": 1, "texts": known}
-                self.pages[f"{self.base}text/{language}/app/{sheet['id']}.json"] = dump(texts)
+                if not self.grouped:
+                    self.pages[f"{self.base}text/{language}/app/{sheet['id']}.json"] = dump(texts)
         lists = []
         for console, found in rows.items():
             raw = dump({"schema": 1, "console": console, "apps": found})
@@ -132,6 +134,10 @@ class Host:
             for language, known in self.texts.items():
                 said = {one["id"]: known[one["summary"]] for one in found if one["summary"] in known}
                 self.pages[f"{self.base}text/{language}/{name}"] = dump({"schema": 1, "summaries": said})
+                if self.grouped:
+                    self.pages[f"{self.base}text/{language}/sheets-{console}.json"] = dump(
+                        {"schema": 1, "texts": known}
+                    )
         entry = {
             "schema": 1,
             "id": self.ident,
@@ -142,6 +148,7 @@ class Host:
             "lists": lists,
             "sheets": "app/{id}.json",
             **({"languages": sorted(self.texts), "texts": "text/{language}/{file}"} if self.texts else {}),
+            **({"sheet_texts": "text/{language}/sheets-{console}.json"} if self.texts and self.grouped else {}),
             **self.more,
         }
         self.pages[self.url] = dump(entry)

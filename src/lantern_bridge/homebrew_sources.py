@@ -22,6 +22,7 @@ choices are elsewhere, in `homebrew-choices.json`: they are the operator's, and 
 from __future__ import annotations
 
 import contextlib
+import glob
 import hashlib
 import json
 import logging
@@ -346,6 +347,8 @@ class HomebrewSources:
         self.readings: dict[str, Reading] = {}
         self.served: dict[str, dict[str, Served]] = {}  # source -> homebrew -> what is served of it
         self._failed: dict[str, float] = {}  # addresses that did not answer, until when
+        #: The texts of a console's homebrew, read once: (source, language, console) -> (mark of its list, texts).
+        self._spoken: dict[tuple[str, str, str], tuple[str, dict[str, str]]] = {}
         self._lock = threading.RLock()
         self._small = threading.Lock()  # one small file is read at a time
         self._wake = threading.Event()
@@ -455,6 +458,18 @@ class HomebrewSources:
         shelf.keep("source.json", data)
         with self._lock:
             shelf.take(said, lists)
+        if said.sheet_texts is not None:
+            self._ungroup(shelf, said)
+
+    @staticmethod
+    def _ungroup(shelf: Shelf, said: Source) -> None:
+        """A source that groups the texts of its homebrew leaves no file for each of them here: only the summaries
+        of its lists keep that name."""
+        lists = {f"text-{spoken}-list-{one.console}-" for spoken in said.languages for one in said.lists}
+        with contextlib.suppress(OSError):
+            for old in shelf.folder.glob("text-*.json"):
+                if old.name[:-21] not in lists or not _MARKED.fullmatch(old.name[-21:]):
+                    old.unlink(missing_ok=True)
 
     def sheet(self, shelf: Shelf, ident: str, *, fetch: bool = True) -> Sheet:
         """The sheet of a homebrew: the copy kept when its `rev` still holds, else read now."""
@@ -491,7 +506,8 @@ class HomebrewSources:
 
     def texts(self, shelf: Shelf, what: str, language: str) -> dict[str, str]:
         """The translations of a list (`list-<console>`) or of a sheet (its id) for who reads `language`; {} for the
-        English, which is also what stands for a translation that is not there."""
+        English, which is also what stands for a translation that is not there. A source that does not answer leaves
+        the last ones it gave."""
         if shelf.source is None:
             return {}
         out: dict[str, str] = {}
@@ -499,35 +515,79 @@ class HomebrewSources:
             if what.startswith("list-"):
                 ref = next((one for one in shelf.source.lists if f"list-{one.console}" == what), None)
                 file, mark, part = (ref.file, (ref.sha256 or "")[:16], "summaries") if ref is not None else ("", "", "")
-            else:
+            elif shelf.source.sheet_texts is not None:
+                out |= self._sheet_texts(shelf, what, spoken)
+                continue
+            else:  # a source that has a file for each homebrew
                 row = shelf.row(what)
                 file, mark, part = shelf.source.sheet(what), row.rev if row is not None else "", "texts"
             path = shelf.source.translated(spoken, file) if file and mark else None
             if path is not None:
-                out |= open_source.translations(self._text(shelf, f"text-{spoken}-{what}-", mark, path), part)
+                out |= open_source.translations(self._text(shelf, f"text-{spoken}-{what}-", mark, path)[0], part)
         return out
 
-    def _text(self, shelf: Shelf, start: str, mark: str, path: str) -> bytes:
+    def _sheet_texts(self, shelf: Shelf, ident: str, spoken: str) -> dict[str, str]:
+        """The texts of a homebrew at a source that groups them: the file of its first console, read once and kept
+        as long as the `sha256` of that console's list does not move. Never the file of the homebrew alone."""
+        source, found = shelf.source, shelf.rows.get(ident, {})
+        if source is None:
+            return {}
+        for console in CONSOLES:
+            ref = next((one for one in source.lists if one.console == console), None) if console in found else None
+            path = source.sheets_translated(spoken, console) if ref is not None and ref.sha256 else None
+            if ref is None or ref.sha256 is None or path is None:
+                continue
+            key, mark = (shelf.key, spoken, console), ref.sha256[:16]
+            kept = self._spoken.get(key)
+            if kept is not None and kept[0] == mark:
+                return kept[1]
+            raw, asked = self._text(shelf, f"texts-{spoken}-{console}-", mark, path)
+            said = open_source.translations(raw, "texts")
+            if asked:
+                self._spoken[key] = (mark, said)
+            return said
+        return {}
+
+    def _text(self, shelf: Shelf, start: str, mark: str, path: str) -> tuple[bytes, bool]:
+        """A file of translations, kept under its mark, and whether it is the one of that mark: when the source does
+        not give it, the one kept before stands for it."""
         name = f"{start}{mark}.json"
         with contextlib.suppress(OSError):
-            return (shelf.folder / name).read_bytes()
+            return (shelf.folder / name).read_bytes(), True
         address = shelf.address(path)
         if self._failed.get(address, 0) > self.clock():
-            return b""
+            return self._last(shelf, start), False
         with self._small:
             with contextlib.suppress(OSError):
-                return (shelf.folder / name).read_bytes()
+                return (shelf.folder / name).read_bytes(), True
             try:
                 data = self.fetcher.get(address, open_source.MAX_TEXTS, own=shelf.own).data
-                with contextlib.suppress(OSError):
-                    for old in shelf.folder.glob(f"{start}*.json"):
-                        if re.fullmatch(re.escape(start) + r"[0-9a-f]{16}\.json", old.name):
-                            old.unlink()
-                shelf.keep(name, data)
             except (SourceError, OSError):
                 self._failed[address] = self.clock() + PAUSE
-                return b""
-        return data
+                return self._last(shelf, start), False
+            try:
+                for old in self._marked(shelf, start):
+                    old.unlink(missing_ok=True)
+                shelf.keep(name, data)
+            except OSError:  # it could not be kept: not asked for again at every page
+                self._failed[address] = self.clock() + PAUSE
+        return data, True
+
+    @staticmethod
+    def _marked(shelf: Shelf, start: str) -> list[Path]:
+        """The files kept under that start, whatever their mark, oldest first."""
+        found = []
+        with contextlib.suppress(OSError):
+            for one in shelf.folder.glob(f"{glob.escape(start)}*.json"):
+                if one.name.startswith(start) and _MARKED.fullmatch(one.name[len(start) :]):
+                    found.append((one.stat().st_mtime_ns, one))
+        return [one for _, one in sorted(found)]
+
+    def _last(self, shelf: Shelf, start: str) -> bytes:
+        for one in reversed(self._marked(shelf, start)):
+            with contextlib.suppress(OSError):
+                return one.read_bytes()
+        return b""
 
     # -- the pictures --
 
@@ -892,6 +952,7 @@ class HomebrewSources:
                 for served in self.served[one].values():
                     served.next = 0.0
         self._failed.clear()
+        self._spoken.clear()
         self.wake()
 
     def close(self) -> None:
@@ -1011,6 +1072,7 @@ class HomebrewSources:
 
 
 _PICTURE = re.compile(r"[0-9a-f]{64}\.(?:png|jpg|gif|webp)")
+_MARKED = re.compile(r"[0-9a-f]{16}\.json")  # the end of the name of a file of translations: its mark
 
 
 def _made[T](kind: type[T], row: object, **fixed: Any) -> T:

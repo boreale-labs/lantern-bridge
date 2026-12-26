@@ -197,6 +197,7 @@ class Source:
     sheets: str
     languages: tuple[str, ...]
     texts: str | None
+    sheet_texts: str | None  # the texts of every homebrew of a console in one file, when the source groups them
     pictures: str
     moved: str | None  # where its publisher says it went: offered to the operator, never followed alone
 
@@ -208,6 +209,13 @@ class Source:
         if self.texts is None or language not in self.languages:
             return None
         return self.texts.replace("{language}", language).replace("{file}", file)
+
+    def sheets_translated(self, language: str, console: str) -> str | None:
+        """The path of the texts of all the homebrew of a console, None when the source has none in this language or
+        does not group them: their path is then `translated()` of each homebrew's own file."""
+        if self.sheet_texts is None or language not in self.languages:
+            return None
+        return self.sheet_texts.replace("{language}", language).replace("{console}", console)
 
     def count(self) -> int:
         """How many homebrew it has for the consoles this server serves."""
@@ -237,6 +245,14 @@ def source(raw: bytes) -> Source:
         or inner(texts.replace("{language}", "en").replace("{file}", "x")) is None
     ):
         texts = None
+    sheet_texts = said.get("sheet_texts")
+    if (
+        not isinstance(sheet_texts, str)
+        or "{console}" not in sheet_texts
+        or "{language}" not in sheet_texts
+        or inner(sheet_texts.replace("{language}", "en").replace("{console}", "x")) is None
+    ):
+        sheet_texts = None
     spoken = said.get("languages")
     languages = [one for one in spoken[:100] if _match(_LANGUAGE, one)] if isinstance(spoken, list) else []
     pictures = said.get("pictures")
@@ -252,6 +268,7 @@ def source(raw: bytes) -> Source:
         sheets=sheets,
         languages=tuple(languages),
         texts=texts,
+        sheet_texts=sheet_texts,
         pictures=pictures
         if isinstance(pictures, str) and re.fullmatch(r"(?:\.\./){0,8}(?:[\w.-]+/)*", pictures)
         else "",
