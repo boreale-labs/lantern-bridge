@@ -26,7 +26,7 @@ import logging
 import os
 import threading
 import time
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime
 from pathlib import Path
@@ -324,6 +324,18 @@ class Shares:
             one = account, month_of(time.time())
             with self._meter:
                 self._taken[one] = self._taken.get(one, 0) + count
+
+    def meter(self, account: str) -> Callable[[int], bool] | None:
+        """Counts what a file being sent to a bridge takes, and says after each piece whether it may go on: not once
+        its link is cut, nor once it had its month. None for whoever is no linked bridge."""
+        if account not in self._shares:
+            return None
+
+        def count(size: int) -> bool:
+            self.took(account, size)
+            return account in self._shares and self.spent(account) is None
+
+        return count
 
     def volume(self, account: str) -> Volume:
         now, share = time.time(), self._shares.get(account)

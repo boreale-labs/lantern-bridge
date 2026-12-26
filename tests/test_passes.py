@@ -17,6 +17,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 from lantern.client import LanternClient
+from lantern.errors import NotFound
 from lantern.http import Headers
 from lantern.offline import KeptPermit
 from lantern.server import ServerRequest
@@ -32,8 +33,10 @@ from lantern_bridge.dated import Dated
 from lantern_bridge.mirroring import BASE, BLOBS, CHUNKS, Mirroring
 from lantern_bridge.mirrors import NO_LIST, Mirror, Mirrors
 from lantern_bridge.network import Names
+from lantern_bridge.shares import EVERYTHING
 from neighbourhood import Net, net, sha
 from test_mirrors import AT, Pair, listen, pair, until
+from test_shares import give
 
 __all__ = ["net", "pair"]
 
@@ -176,6 +179,17 @@ def test_a_console_revoked_before_the_outage_has_nothing_and_one_revoked_during_
     assert other.ask(pair.zoe).status_code == 200  # what the settings say: until its pass ends, or the bridge is back
     pair.net.off.clear()
     assert other.ask(pair.zoe).status_code == 403
+
+
+def test_a_linked_bridge_gets_no_pass_and_a_mirror_still_hears_what_was_withdrawn(pair: Pair, console: Console) -> None:
+    """What a linked bridge takes is counted here, and limited: a mirror would count nothing."""
+    give(pair.home, EVERYTHING, "pals")
+    give(pair.home, EVERYTHING, "mirrors")  # the mirror is a linked bridge too
+    theirs = Console(pair, "Theirs", "pals")
+    with pytest.raises(NotFound):
+        theirs.client.permit(None)
+    listen(pair)
+    assert console.visit().files
 
 
 @pytest.mark.usefixtures("often")

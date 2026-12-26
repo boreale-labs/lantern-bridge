@@ -56,7 +56,7 @@ Once the volume is reached:
 - it still sees your games;
 - its own page says when it may download again. It still gives the games it kept.
 
-What a [mirror](mirrors.md) copies for you is not counted, and is never stopped by the limit.
+What a [mirror](mirrors.md) copies for you is not counted, and is never stopped by the limit. A linked bridge takes its games from yours alone, never from your mirrors: they serve your consoles.
 
 ## Yours, or somebody else's
 
@@ -143,7 +143,7 @@ Its games stay listed, marked as not available for now, and those [kept on your 
 
 *Cut the link*, at the end of its page, ends both directions:
 
-- the other bridge is let in no more, at once: its account, its pairing and its invitation are deleted;
+- the other bridge is let in no more, at once: its account, its pairing and its invitation are deleted, and a download it has under way stops;
 - its games leave your library, and the copies kept on your disk are erased within a day;
 - what the consoles have downloaded stays on them, here and over there.
 
