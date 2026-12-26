@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -245,6 +246,10 @@ def test_a_hostile_list_changes_nothing_of_the_others(trio: Trio) -> None:
     trio.net.instead = lie
     trio.home.shop("pal")._forget()
     trio.home.look()
+    until = time.monotonic() + 60
+    while "pal" in trio.home.runtime._reading and time.monotonic() < until:  # a pass waits a few seconds for a server
+        time.sleep(0.05)
+    trio.home.runtime.cycle()
     assert trio.home.error("pal") is None
     trio.net.instead = lambda _request: None
     trio.cabin.look()
