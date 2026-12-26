@@ -56,6 +56,37 @@ def test_what_is_not_known_is_skipped_and_what_is_wrong_is_left_out() -> None:
     assert said.count() == 3 and said.home is None and said.moved is None and said.pictures == "../../"
 
 
+@pytest.mark.parametrize(
+    "place", ["", "../../", "pictures/", "https://pictures.example.org/", "https://example.org/a/"]
+)
+def test_the_pictures_are_in_a_folder_of_the_source_or_at_an_https_address(place: str) -> None:
+    said = open_source.source(_entry(pictures=place))
+    assert said.pictures == place and said.elsewhere == place.startswith("https://")
+
+
+@pytest.mark.parametrize(
+    "place",
+    [
+        7,
+        "/pictures/",
+        "pictures",
+        "http://pictures.example.org/",
+        "//pictures.example.org/",
+        "https://pictures.example.org",
+        "https://pictures.example.org/a",
+        "https://someone@pictures.example.org/",
+        "https://pictures.example.org/?a=1/",
+        "https://pictures.example.org/#a/",
+        "https://pictures.example.org/a b/",
+        "https://pictures.example.org/" + "a" * 200 + "/",
+        "ftp://pictures.example.org/",
+    ],
+)
+def test_a_place_for_the_pictures_that_is_not_one_is_as_if_nothing_was_said(place: object) -> None:
+    said = open_source.source(_entry(pictures=place))
+    assert said.pictures == "" and not said.elsewhere
+
+
 def test_the_texts_of_a_console_have_a_path_only_when_the_source_groups_them() -> None:
     said = open_source.source(
         _entry(languages=["fr"], texts="text/{language}/{file}", sheet_texts="text/{language}/sheets-{console}.json")

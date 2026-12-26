@@ -16,7 +16,7 @@ import httpx
 import pytest
 from lantern.models import Homebrew
 
-from homebrew_host import PNG, SOURCE, Clock, Host, nro, only, packed, served
+from homebrew_host import HOUSE, PNG, SOURCE, Clock, Host, nro, only, packed, served
 from lantern_bridge.config import BIVOUAC, Config, ConfigError, HomebrewSource, parse_text
 from lantern_bridge.homebrew_packages import Unservable, pack
 from lantern_bridge.homebrew_sources import COMING, FAILED, FOLLOWED, HELD, NONE, OFFERED, Choices
@@ -654,6 +654,80 @@ def test_a_picture_is_kept_and_served_from_here_when_it_is_one(tmp_path: Path) -
     [entry] = _entries(library).values()
     assert entry.icon is not None and entry.icon.url.startswith("/api/lantern/v1/media/") and not entry.screenshots
     assert host.asked[f"{host.base}p/lamp.png"] == 1
+
+
+LAMP = {"icon": {"file": "pictures/paper-lamp/icon.png"}, "shots": [{"file": "pictures/paper-lamp/1.png"}]}
+
+
+def _moved(host: Host, place: str) -> None:
+    host.more["pictures"] = place
+    host.publish()
+
+
+def test_pictures_kept_on_another_host_are_read_there(tmp_path: Path) -> None:
+    host = _host("paper-lamp", pictures=LAMP)
+    _moved(host, "https://pictures.example.org/")
+    host.pages |= {
+        "https://pictures.example.org/pictures/paper-lamp/icon.png": PNG,
+        "https://pictures.example.org/pictures/paper-lamp/1.png": PNG + b"1",
+    }
+    service, library = served(tmp_path, host)
+    service.pass_()
+    shelf = only(service)
+    assert shelf.picture_address("a b/~c.png") == "https://pictures.example.org/a%20b/~c.png"
+    assert service.shown(shelf, "paper-lamp") is not None
+    service.choose(KEY, "paper-lamp")
+    service.pass_()
+    assert service.shown(shelf, "paper-lamp", 0) is not None
+    [entry] = _entries(library).values()
+    assert entry.icon is not None and entry.icon.url.startswith("/api/lantern/v1/media/")
+    assert entry.screenshots is not None and len(entry.screenshots) == 1
+    assert host.asked["https://pictures.example.org/pictures/paper-lamp/icon.png"] == 1
+    assert not any(address.startswith(f"{host.base}pictures/") for address in host.asked)
+
+
+@pytest.mark.parametrize("place", ["", "../", "kept/"])
+def test_pictures_in_a_folder_of_the_source_are_read_as_before(tmp_path: Path, place: str) -> None:
+    host = Host("https://homebrew.example.org/api/1/source.json")
+    host.app("paper-lamp", pictures=LAMP)
+    _moved(host, place)
+    address = str(httpx.URL(host.base).join(place + "pictures/paper-lamp/icon.png"))
+    host.pages[address] = PNG
+    service, _ = served(tmp_path, host)
+    service.pass_()
+    assert service.shown(only(service), "paper-lamp") is not None and host.asked[address] == 1
+
+
+def test_a_source_that_moves_its_pictures_keeps_those_already_here(tmp_path: Path) -> None:
+    host, clock = _host("paper-lamp", pictures=LAMP), Clock()
+    host.pages[f"{host.base}pictures/paper-lamp/icon.png"] = PNG
+    service, _ = served(tmp_path, host, clock=clock)
+    service.pass_()
+    first = service.shown(only(service), "paper-lamp")
+    del host.pages[f"{host.base}pictures/paper-lamp/icon.png"]
+    _moved(host, "https://pictures.example.org/")
+    host.pages["https://pictures.example.org/pictures/paper-lamp/icon.png"] = PNG
+    clock.now += 86400
+    service.pass_()
+    again = service.shown(only(service), "paper-lamp")
+    assert first is not None and again is not None and again.path == first.path
+    assert "https://pictures.example.org/pictures/paper-lamp/icon.png" not in host.asked
+    clock.now += 40 * 86400  # the copy is old: it is asked again, where the pictures are now
+    assert service.shown(only(service), "paper-lamp") is not None
+    assert host.asked["https://pictures.example.org/pictures/paper-lamp/icon.png"] == 1
+
+
+def test_pictures_on_another_host_are_never_on_a_machine_of_the_house(tmp_path: Path) -> None:
+    host = _host("paper-lamp", pictures=LAMP)
+    _moved(host, "https://pictures.example.org/")
+    host.places |= {"homebrew.example.org": [HOUSE], "pictures.example.org": [HOUSE]}
+    host.pages["https://pictures.example.org/pictures/paper-lamp/icon.png"] = PNG
+    service, _ = served(tmp_path, host, HomebrewSource(host.url, local=True))
+    service.pass_()
+    shelf = only(service)
+    assert shelf.source is not None and shelf.source.elsewhere
+    assert service.shown(shelf, "paper-lamp") is None
+    assert "https://pictures.example.org/pictures/paper-lamp/icon.png" not in host.asked
 
 
 def test_a_source_that_left_the_settings_leaves_the_disk(tmp_path: Path) -> None:

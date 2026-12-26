@@ -272,6 +272,14 @@ class Shelf:
     def address(self, path: str) -> str:
         return str(httpx.URL(self.config.url).join(quote(path, safe="/~")))
 
+    def picture_address(self, path: str) -> str:
+        """Where a picture is: under the folder the source names, or on the host it keeps its pictures on."""
+        if self.source is None:
+            return self.address(path)
+        if self.source.elsewhere:
+            return str(httpx.URL(self.source.pictures).join(quote(path, safe="/~")))
+        return self.address(self.source.pictures + path)
+
     def load(self) -> None:
         """What an earlier reading left. A list that does not agree with `source.json` is left out: it is read again."""
         try:
@@ -598,7 +606,7 @@ class HomebrewSources:
         if there is not None and not there.is_file():
             there = None
         fresh = there is not None and kept is not None and self.clock() - float(kept[1]) < PICTURES_FOR
-        address = shelf.address((shelf.source.pictures if shelf.source is not None else "") + path)
+        address = shelf.picture_address(path)
         if fetch and not fresh and self._failed.get(address, 0) <= self.clock():
             try:
                 data = self.fetcher.get(address, open_source.MAX_PICTURE, own=shelf.own).data
