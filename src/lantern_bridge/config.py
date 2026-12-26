@@ -152,6 +152,8 @@ class LanternSource(ShopSource):
     #: Whether it is somebody else's bridge. Its games come after all the others, are seen by whoever was chosen
     #: (`lantern_bridge.shares`), and are told of nowhere outside: no feed, no web site, no webhook.
     friend: bool = False
+    #: The accounts of this bridge are copied there, and its consoles may go on with it (see `companions`).
+    companion: bool = False
 
 
 Source = FolderSource | TinfoilSource | OwnfoilSource | AerofoilSource | RommSource | LanternSource
@@ -1355,6 +1357,8 @@ def _source_table(source: Source) -> dict[str, Any]:
         table["copies"] = source.copies
     if isinstance(source, LanternSource) and source.friend:
         table["friend"] = True
+    if isinstance(source, LanternSource) and source.companion:
+        table["companion"] = True
     if isinstance(source, AerofoilSource) and source.index_key_file is not None:
         table["index_key_file"] = source.index_key_file
     if isinstance(source, AerofoilSource) and source.logins:
@@ -1844,12 +1848,24 @@ def _parse(data: dict[str, Any]) -> Config:
                 raise ConfigError(f"source {sid!r}: `friend` must be true or false")
             if friend and (mirror is not None or copies is not None):
                 raise ConfigError(f"source {sid!r}: a friend's bridge has no mirror here, and no copy of this one")
+            companion = raw.get("companion", False)
+            if not isinstance(companion, bool):
+                raise ConfigError(f"source {sid!r}: `companion` must be true or false")
+            if friend and companion:
+                raise ConfigError(f"source {sid!r}: the accounts of this bridge are not copied to a friend's")
             sources.append(
                 LanternSource(
-                    id=sid, url=url, pin_spki=pin, refuse_spki=refuse, mirror=mirror, copies=copies, friend=friend
+                    id=sid,
+                    url=url,
+                    pin_spki=pin,
+                    refuse_spki=refuse,
+                    mirror=mirror,
+                    copies=copies,
+                    friend=friend,
+                    companion=companion,
                 )
             )
-            own = {"id", "kind", "url", "pin_spki", "refuse_spki", "mirror", "copies", "friend"}
+            own = {"id", "kind", "url", "pin_spki", "refuse_spki", "mirror", "copies", "friend", "companion"}
         elif kind in ("tinfoil", "ownfoil", "aerofoil"):
             user, env = raw.get("user"), raw.get("password_env")
             for key, value in (("user", user), ("password_env", env)):

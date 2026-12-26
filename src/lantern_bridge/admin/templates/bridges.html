@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Linked bridges") }}{% endblock %}
-{% block action %}{% if links %}<a class="button" href="/admin/bridges/new">{{ icon("plus", 18) }}{{ _("Link a bridge") }}</a>{% endif %}{% endblock %}
+{% block action %}{% if links or guests %}<a class="button" href="/admin/bridges/new">{{ icon("plus", 18) }}{{ _("Link a bridge") }}</a>{% endif %}{% endblock %}
 {% block body %}
 <p class="lede">{{ _("Your other bridges, and those of people you know. You choose what each one sees of your library, and who sees its games here.") }}</p>
 {% set small = true %}{% include "_place.html" %}

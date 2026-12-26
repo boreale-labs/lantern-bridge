@@ -115,6 +115,7 @@ DOCUMENTS = (
     SHARES,
     FAMILY,
     "deposits.json",
+    "copied.json",
     SECRETS,
 )
 #: The saves of the AeroFoil source, and what the consoles' apps keep here: files that do not change once written, named

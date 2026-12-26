@@ -1,0 +1,30 @@
+{# The accounts of the main bridge copied here, and the bridges that ask for it (`Guests`, admin/bridges.py). #}
+{% macro deed(device, to, text, look="ghost small", ask="", account="") %}<form method="post" action="/admin/bridges/copied/{{ device }}/{{ to }}"><input type="hidden" name="csrf" value="{{ session.csrf }}">{% if account %}<input type="hidden" name="account" value="{{ account }}">{% endif %}<button class="{{ look }}"{% if ask %} data-confirm="{{ ask }}"{% endif %}{% if account %} aria-label="{{ text }}, {{ account }}"{% endif %}>{{ text }}</button></form>{% endmacro %}
+{% for one in guests.asking %}
+<section class="card asks">
+  <h2>{{ _("{name} asks to copy its accounts here", name=one.name) }}</h2>
+  <p>{{ _("Accept it if that bridge is yours too: the consoles of your people can then go on with this one when it is down. It makes its accounts here, with the same rights and the same age limits, and changes them from there. It never gives the right to administer.") }}</p>
+  <dl class="standing"><div><dt>{{ _("Comes in as") }}</dt><dd>{{ one.account }}</dd></div>{% if one.address %}<div><dt>{{ _("Address") }}</dt><dd><code>{{ one.address }}</code></dd></div>{% endif %}<div><dt>{{ _("Accounts") }}</dt><dd>{{ one.count | number }}</dd></div></dl>
+  <div class="deeds">{% if not guests.main %}{{ deed(one.device, "accept", _("Accept"), "small") }}{% endif %}{{ deed(one.device, "refuse", _("Refuse")) }}</div>
+  {% if guests.main %}<p class="note plain">{{ _("The accounts of another bridge are copied here: stop that first.") }}</p>{% endif %}
+</section>
+{% endfor %}
+{% if guests.main %}{% set main = guests.main %}
+<section class="card" aria-labelledby="main-bridge"><h2 id="main-bridge">{{ _("Main bridge: {name}", name=main.name) }}</h2>
+  <p>{{ _("Its accounts are copied here, so that its consoles can go on with this bridge when it is down.") }}</p>
+  <dl class="standing"><div><dt>{{ _("Accounts") }}</dt><dd>{{ guests.here | number }}</dd></div><div><dt>{{ _("Consoles that know both") }}</dt><dd>{{ main.consoles | length | number }}</dd></div><div><dt>{{ _("Last heard of") }}</dt><dd>{% if main.at %}{{ main.at | when }}{% else %}{{ _("not since this bridge started") }}{% endif %}</dd></div></dl>
+  {% if guests.silent %}<p class="note">{{ _("It is silent. Nothing changes here: its consoles go on with this bridge, and the accounts wait for it.") }}</p>{% endif %}
+  {% if guests.clashes %}<h3>{{ _("The same name, here and there") }}</h3>
+  <p>{{ _("These accounts were here before. They are left as they are until you say that it is the same person: from then on, the rights and the age limit are those of the main bridge.") }}</p>
+  <ul class="berth" role="list">{% for name, may_join in guests.clashes %}<li><span class="avatar" aria-hidden="true">{{ name[:1] | upper }}</span><span class="name">{{ name }}{% if not may_join %} <span class="dim small">{{ _("written another way here, or used by a linked bridge: it stays apart") }}</span>{% endif %}</span>{% if may_join %}{{ deed(main.device, "same", _("Same person"), account=name) }}{% endif %}</li>{% endfor %}</ul>{% endif %}
+  {% if guests.gone %}<h3>{{ _("Deleted on the main bridge") }}</h3>
+  <p>{{ _("These accounts are frozen here. They may hold backups and messages: delete them, or thaw them to keep them.") }}</p>
+  <ul class="berth" role="list">{% for name in guests.gone %}<li><span class="avatar" aria-hidden="true">{{ name[:1] | upper }}</span><span class="name"><a href="/admin/accounts/{{ name }}/access#state">{{ name }}</a></span></li>{% endfor %}</ul>{% endif %}
+  <div class="deeds">{{ deed(main.device, "refuse", _("Stop copying"), ask=_("Stop copying the accounts of {name}? Those that came stay, and are changed here from now on.", name=main.name)) }}</div>
+</section>
+{% endif %}
+{% for one in guests.refused %}
+<section class="card"><p>{{ _("The accounts of {name} are not copied here.", name=one.name) }}</p>
+  <div class="deeds">{% if not guests.main %}{{ deed(one.device, "accept", _("Accept")) }}{% endif %}{{ deed(one.device, "forget", _("Forget")) }}</div>
+</section>
+{% endfor %}

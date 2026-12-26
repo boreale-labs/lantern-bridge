@@ -177,6 +177,11 @@ def _account(args: argparse.Namespace, accounts: Any, state: Path) -> int:
         from lantern_bridge.account.store import PeopleStore
 
         return reset_second(PeopleStore(state / "people.json"), accounts.user(args.name), args.name, state)
+    from lantern_bridge.copied import Copied
+
+    if (main := Copied(state).holds(args.name)) is not None:
+        print(f"lantern-bridge: {args.name} is an account of {main}: it is changed there", file=sys.stderr)
+        return 1
     if args.action in ("freeze", "unfreeze"):
         new = "frozen" if args.action == "freeze" else "active"
         accounts.update_user(args.name, state=new)

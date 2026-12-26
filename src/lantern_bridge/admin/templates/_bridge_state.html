@@ -8,3 +8,4 @@
 {% else %}<p class="reading {{ 'ok' if one.devices else 'wait' }}">{{ icon("ok" if one.devices else "wait", 18) }}<span>{% if one.devices %}{% if one.heard %}{{ _h("Linked. It last came {when}.", when=one.heard | when) }}{% else %}{{ _("Linked. It did not come to read yet.") }}{% endif %}{% else %}{{ _("Nobody used the invitation yet.") }}{% endif %}</span></p>{% endif %}
 {% if one.volume_until %}<p class="reading wait">{{ icon("clock", 18) }}<span>{{ _h("{name} took all it may this month. Its downloads go on: {when}.", name=one.name, when=one.volume_until | due) }} <a href="#volume">{{ _("Change the limit") }}</a></span></p>{% endif %}
 {% if one.spent_until %}<p class="reading wait">{{ icon("clock", 18) }}<span>{{ _h("{name} gave you all it gives in a month. Next downloads from it: {when}. The games kept here are still given.", name=one.name, when=one.spent_until | due) }}</span></p>{% endif %}
+{% if going %}{% include "_going_on.html" %}{% endif %}

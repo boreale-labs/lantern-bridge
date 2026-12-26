@@ -105,6 +105,8 @@ from lantern_bridge.upstream import AeroSaves, BridgeLibrary, Cheats, Ledger, Lo
 from lantern_bridge.webhooks import Webhooks
 
 if TYPE_CHECKING:  # it reads the accounts, which know the runtime
+    from lantern_bridge.companions import Companions
+    from lantern_bridge.copied import Copied
     from lantern_bridge.deposits import Deposits
     from lantern_bridge.group_mail import GroupMail
     from lantern_bridge.maintenance import Keeper as Maintenances
@@ -338,6 +340,8 @@ class Runtime:
         self.mirrors: Mirrors | None = None  # the machines the consoles are sent to; set by the application, likewise
         self.mirroring: Mirroring | None = None  # the bridges this one is a mirror of; likewise
         self.standby: Standby | None = None  # where this one leaves its copies; likewise
+        self.copied: Copied | None = None  # the accounts of the main bridge, here; likewise
+        self.companions: Companions | None = None  # those of this one, elsewhere; likewise
         self.deposits: Deposits | None = None  # the bridges that leave theirs here; likewise
         self.standins: StandIns | None = None  # those that run here in the place of another; likewise
         self.hashing = False  # files of the folders are being hashed now
@@ -1283,6 +1287,10 @@ class Runtime:
             # it only waits and asks: it ends with the process, and is not waited for
             threading.Thread(
                 target=self.twins.run, args=(self._stop,), name="lantern-bridge-twins", daemon=True
+            ).start()
+        if self.companions is not None:
+            threading.Thread(
+                target=self.companions.run, args=(self._stop,), name="lantern-bridge-companions", daemon=True
             ).start()
         if self.updates is not None:
             self._updates_thread = threading.Thread(

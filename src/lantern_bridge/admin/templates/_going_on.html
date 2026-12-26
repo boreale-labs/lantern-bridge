@@ -1,0 +1,13 @@
+{# How the accounts of this bridge stand on another one of ours (`going`: `companions.Place`). #}
+{% from "_icons.html" import icon %}
+{% macro line(level, text) %}<p class="reading {{ level }}">{{ icon("ok" if level == "ok" else "clock" if level == "info" else "warn", 18) }}<span>{{ text }}</span></p>{% endmacro %}
+{% if going.error %}{{ line("wait", _("The accounts could not be copied there. It is tried again every minute.")) }}
+{% elif not going.state %}{{ line("info", _("The accounts are about to be copied there.")) }}
+{% elif going.state == "waiting" %}{{ line("wait", _("Now accept on {name}: open Linked bridges there.", name=one.name)) }}
+{% elif going.state == "refused" %}{{ line("wait", _("{name} refused the accounts. It is changed there, in Linked bridges.", name=one.name)) }}
+{% elif going.state == "itself" %}{{ line("wait", _("{name} copies its own accounts to another bridge: only one of the two can be the main one.", name=one.name)) }}
+{% elif going.state == "superseded" %}{{ line("wait", _("{name} follows this bridge on another machine: this one is the old one.", name=one.name)) }}
+{% elif going.state == "on" %}{% if going.named %}{{ line("ok", _n("{count} account can go on with it.", "{count} accounts can go on with it.", going.placed | length)) }}
+{% elif going.unnamed == "plain" %}{{ line("wait", _("The accounts are there, but the consoles are not told: they need an https address. Change the address of this source.")) }}
+{% else %}{{ line("wait", _("The accounts are there, but the consoles are not told: they cannot check its certificate. Pin its key, or give it a certificate everybody trusts.")) }}{% endif %}
+{% if going.clashes %}{{ line("wait", _n("{count} account has the name of another one there: say on {name} whether it is the same person.", "{count} accounts have the name of another one there: say on {name} whether they are the same people.", going.clashes | length, name=one.name)) }}{% endif %}{% endif %}

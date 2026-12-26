@@ -8,6 +8,7 @@ Back to the [README](../README.md). Two bridges can each have the games of the o
 - [Yours, or somebody else's](#yours-or-somebody-elses)
 - [Who sees what is received](#who-sees-what-is-received)
 - [Ask a friend for a game](#ask-a-friend-for-a-game)
+- [When your bridge is down, go on with the other one](#when-your-bridge-is-down-go-on-with-the-other-one)
 - [What never goes out](#what-never-goes-out)
 - [When a bridge is off](#when-a-bridge-is-off)
 - [Cut a link](#cut-a-link)
@@ -93,9 +94,43 @@ Your people ask for games as before, and their requests stay on your bridge. In 
 
 A game you have from a bridge cannot be passed on to another one: the page says so on the line of the request.
 
+## When your bridge is down, go on with the other one
+
+Your consoles can go on with another bridge **of yours**: the one in the holiday house when the one at home is off, for example. Nobody types a second code, and each person keeps the same account, with the same rights and the same age limit.
+
+1. **On your main bridge**, open the page of the other one in *Linked bridges*, then *When this bridge is down › Let the consoles go on there*. It has to be a source of yours, with an https address.
+2. **On the other bridge**, open *Linked bridges*: *(your main bridge) asks to copy its accounts here*. Accept. Nothing is copied before.
+3. **On each console**, the app asks once whether to add the other bridge as well. This needs an app that knows how to ask, as Pulka does from its next version on.
+
+From then on:
+
+- **An account is changed on the main bridge**, and follows on the other one within a minute: its rights, its age limit, and whether it is frozen. Over there, its page says so and offers no form. The right to administer is never copied.
+- **A console you revoke, suspend or limit on the main bridge** is revoked, suspended or limited on the other one as well. When the other one is off, this is done as soon as it is back.
+- **An account that has the same name on both sides is left alone.** The other bridge lists it: *Same person* makes it follow the main bridge.
+- **An account deleted on the main bridge is frozen on the other one, not erased.** The page lists it there, for you to delete or to thaw.
+- *Stop copying*, on the other bridge, or *Stop*, on the main one, ends it. The accounts that came stay, and so do the consoles that were added.
+
+**What goes over**: the names of the accounts, their rights and their limits, and which of the consoles that know both were revoked or limited. No password, no token, no saved game, no message. Each console has its own key and its own access on each bridge.
+
+The consoles are told of the other bridge only when they can check that it is the right one: its address answers with the identity it has as a source, behind a certificate everybody trusts, or behind the key you pinned. The page says what is missing.
+
+There is one main bridge at a time, and no chain: a bridge that copies its accounts elsewhere cannot receive those of another one. The accounts the other bridge had of its own are not sent to the main one.
+
+In the settings file, it is one line on the main bridge:
+
+```toml
+[[sources]]
+id = "holidays"
+kind = "lantern"
+url = "https://holidays.example.org/"
+companion = true    # one of yours: the consoles may go on there, and the accounts are copied there
+```
+
+To have the *same* bridge come back on another machine, with everything it holds, see the [standby](standby.md).
+
 ## What never goes out
 
-- **The other bridge sees one device, yours**: the games asked for, when, and how much was sent. It is told neither who the people are nor what consoles they have.
+- **The other bridge sees one device, yours**: the games asked for, when, and how much was sent. It is told neither who the people are nor what consoles they have, unless you [let the consoles go on there](#when-your-bridge-is-down-go-on-with-the-other-one), which is for a bridge of yours.
 - **It sees your games and nothing else**: no homebrew, account, backup or message. A request goes to it only when an administrator [asks it](#ask-a-friend-for-a-game), without the people behind it.
 - **A game goes through one bridge, never two.** What you have from a bridge is never given to another one, whatever you choose. To have the games of a third bridge, link with it.
 - **The games of others are told nowhere**: not in the feed of new games, on a web site that asks what you have, in a message to a chat or a webhook, nor in the lists of games a [public bridge](sources.md#another-lantern-server-as-a-source) shows. A public bridge reads no other bridge at all.
@@ -115,5 +150,7 @@ Its games stay listed, marked as not available for now, and those [kept on your 
 The other bridge can do the same on its side, or take back your access: its games then leave your library by themselves.
 
 ## Files
+
+The accounts copied from a main bridge, and the consoles that came from it, are named in `copied.json`, in the state directory of the bridge that has the copies.
 
 What you share, what each bridge took in the last two months, what you asked of each, and who sees what is in `shares.json`, in the state directory. The [complete copy](operations.md#complete-copy-with-the-accounts-and-the-pairings) holds it, with the accounts it is about; the zip holds neither. When this file cannot be read, or was written by a newer version, the bridge leaves it as it is and closes what it governs: linked bridges see nothing, and the games of others are shown to nobody. The logs and the pages say so.

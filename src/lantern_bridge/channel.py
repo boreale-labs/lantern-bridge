@@ -14,6 +14,10 @@ hold (`mirrors`): the same request signed the same way, by a paired device alone
 bridge leaves its sealed copies: a ``POST`` says how it is and hears whether another took its place, a ``PUT`` brings a
 piece of a copy, and a ``GET`` gives one back to the device that left it (`deposits`). ``POST /api/link/v1/ask`` is for
 a bridge that was given an account here (`shares`) and no other: the games it would like (`asking`).
+
+``POST /api/link/v1/accounts`` is where the main bridge of an owner says who its accounts are, once somebody here
+accepted it, and hears of which consoles this one wants to know what became; ``POST /api/link/v1/invitation`` gives it
+an invitation for one of its consoles (`copied`).
 """
 
 from __future__ import annotations
@@ -38,12 +42,16 @@ from lantern.server.library import Account
 from starlette.concurrency import run_in_threadpool
 
 from lantern_bridge import __version__, asking
+from lantern_bridge.copied import MAX_SAID as MAX_PEOPLE
+from lantern_bridge.copied import Copied
 from lantern_bridge.deposits import ACCESS, COPY, Deposits, is_hash
 from lantern_bridge.mirrors import Mirrors
 from lantern_bridge.sources.lantern import (
+    ACCOUNTS,
     ASK,
     CHANNEL,
     CHANNEL_SCHEMA,
+    INVITATION,
     LEFT,
     MIRROR,
     PIECE,
@@ -70,7 +78,9 @@ def address_of(config: Config) -> str | None:
 MAX_SAID = 1 << 20
 
 
-def mount(app: FastAPI, lantern: LanternApp, runtime: Runtime, mirrors: Mirrors, deposits: Deposits) -> None:
+def mount(
+    app: FastAPI, lantern: LanternApp, runtime: Runtime, *, mirrors: Mirrors, deposits: Deposits, copied: Copied
+) -> None:
     def caller(request: ServerRequest) -> tuple[Account, Callable[[str, str], bool]]:
         """Who asks, and what they may not see: what an age limit hides is not named here either."""
         account = lantern.account(request)
@@ -228,6 +238,46 @@ def mount(app: FastAPI, lantern: LanternApp, runtime: Runtime, mirrors: Mirrors,
             return to_response(converted)
         return to_response(await run_in_threadpool(reported, converted))
 
+    def people(request: ServerRequest, invites: bool) -> ServerResponse:
+        """The main bridge says who its accounts are, or asks for an invitation."""
+        what = "No account is copied here."
+        try:
+            device = mirrors.device(caller(request)[0].device or "")
+            if device is None or device.suspended:
+                raise not_found(what)
+            try:
+                document = load_json(request.body, limit=MAX_PEOPLE, where="the accounts of a bridge")
+                if invites:
+                    said = copied.invite(device, document)
+                else:
+                    said = copied.note(device, document, uid=lantern.uid, name=runtime.config.name)
+            except (LanternError, ValueError) as error:
+                raise ProblemError(400, "bad_request", "This is not what a bridge says.") from error
+            if said is None:
+                raise (
+                    not_found(what) if invites else ProblemError(400, "bad_request", "This is not what a bridge says.")
+                )
+        except ProblemError as error:
+            return problem_response(request, error)
+        except OSError as error:
+            log.error("the copied accounts could not be written: %s", error.strerror or type(error).__name__)
+            return problem_response(request, ProblemError(503, "unavailable", headers={"Retry-After": "600"}))
+        response = json_response(request, said, 201 if invites else 200)
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    async def named(request: Request) -> Response:
+        converted = await to_request(request, MAX_PEOPLE)
+        if isinstance(converted, ServerResponse):
+            return to_response(converted)
+        return to_response(await run_in_threadpool(people, converted, False))
+
+    async def invited(request: Request) -> Response:
+        converted = await to_request(request, lantern.body_limit)
+        if isinstance(converted, ServerResponse):
+            return to_response(converted)
+        return to_response(await run_in_threadpool(people, converted, True))
+
     async def copy(request: Request) -> Response:
         converted = await to_request(request, PIECE)
         if isinstance(converted, ServerResponse):
@@ -236,6 +286,8 @@ def mount(app: FastAPI, lantern: LanternApp, runtime: Runtime, mirrors: Mirrors,
 
     app.add_api_route(LEFT, report, methods=["POST"], include_in_schema=False)
     app.add_api_route(LEFT + "/{sha256}", copy, methods=["GET", "PUT"], include_in_schema=False)
+    app.add_api_route(ACCOUNTS, named, methods=["POST"], include_in_schema=False)
+    app.add_api_route(INVITATION, invited, methods=["POST"], include_in_schema=False)
     app.add_api_route(ASK, ask, methods=["POST"], include_in_schema=False)
     app.add_api_route(CHANNEL, channel, methods=["GET"], include_in_schema=False)
     app.add_api_route(MIRROR, mirror, methods=["POST"], include_in_schema=False)

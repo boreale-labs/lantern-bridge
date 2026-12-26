@@ -40,6 +40,7 @@ HELD = "This account holds a scope that only an administrator may change."
 NO_PLACE = "This console is not in the line any more."
 NO_MOVE = "Its turn came, or it cannot go before the others."
 FAMILY_NOT_WRITTEN = "The bridge could not keep it: its logs say why."
+COPIED = "This account is the one of the main bridge: it is changed there, and follows here."
 NOT_WRITTEN = "The file of the waiting line cannot be written."
 
 
@@ -53,6 +54,16 @@ def may_change(user: User, role: str) -> bool:
 def _guard(user: User, role: str) -> None:
     if not may_change(user, role):
         raise Refused("protected", HELD)
+
+
+def copied(runtime: Runtime, name: str) -> bool:
+    """Whether this account is the one of the main bridge, and changes there alone (`lantern_bridge.copied`)."""
+    return runtime.copied is not None and runtime.copied.holds(name) is not None
+
+
+def _ours(runtime: Runtime, name: str) -> None:
+    if copied(runtime, name):
+        raise Refused("copied", COPIED)
 
 
 def last_used(runtime: Runtime, device: Device) -> datetime | None:
@@ -224,6 +235,7 @@ def change_account(
     from lantern_bridge.admin import presets
 
     _guard(user, role)
+    _ours(runtime, user.name)
     wanted = user.scopes if scopes is None else ordered_scopes(scopes)
     if not wanted:
         raise Refused("empty", "Tick at least one right.")
@@ -244,13 +256,15 @@ def set_accounts_state(
     lantern: LanternApp, runtime: Runtime, names: Collection[str], state: str, *, actor: str = "", detail: str = ""
 ) -> list[str]:
     """Freezes these accounts (`frozen`) or thaws them (`active`); those that changed. `detail`: what the journal says
-    of it instead of the state."""
+    of it instead of the state. One that comes from the main bridge is left out; Refused `copied` when it is alone."""
     accounts, wanted = lantern.accounts, set(names)
     done: list[str] = []
     if accounts is None:
         return done
+    if len(wanted) == 1:
+        _ours(runtime, *wanted)
     for user in accounts.users():
-        if user.name not in wanted:
+        if user.name not in wanted or copied(runtime, user.name):
             continue
         # one its family paused is frozen already: from now on, only an operator thaws it
         if user.state == state and not (state != "active" and runtime.family.paused_by(user)):
@@ -274,6 +288,8 @@ def why_not_looked_after(runtime: Runtime, user: User) -> str:
     """Why nobody may look after this account, in a fixed text; empty when somebody may."""
     if runtime.shares.of(user.name) is not None:
         return "This account is that of a linked bridge."
+    if copied(runtime, user.name):
+        return COPIED
     if not may_change(user, "manager"):  # who looks after it would act on the rights of an administrator
         return HELD
     if runtime.family.children(user):
@@ -319,6 +335,7 @@ def delete_account(lantern: LanternApp, runtime: Runtime, user: User, *, role: s
     """Deletes an account and all that is kept of it; waits for its requests under way. Refused `protected` or
     `gone`. Its login of an AeroFoil is a setting: `Admin.drop_login` comes after."""
     _guard(user, role)
+    _ours(runtime, user.name)
     try:
         lantern.delete_account(user.name)
     except AccountError as error:

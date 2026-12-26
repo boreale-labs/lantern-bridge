@@ -95,9 +95,17 @@
   </details>
 </section>
 {% endif %}
+{% if source and not source.friend %}
+<section class="card" id="going-on" aria-labelledby="going-on-title"><h2 id="going-on-title">{{ _("When this bridge is down") }}</h2>
+  <p>{{ _("The consoles can go on with {name}. Its people keep their account there, with the same rights and the same age limit, and what you change here follows there.", name=one.name) }}</p>
+  <p class="muted">{{ _("Each console asks its player once. No password and no access is copied.") }}</p>
+  <form method="post" action="/admin/bridges/from/{{ source.id }}/companion">{{ csrf() }}<input type="hidden" name="on" value="{{ "no" if source.companion else "yes" }}">
+    {% if source.companion %}<button class="ghost" data-confirm="{{ _('Stop copying the accounts to {name}? Its people keep what they have there, and changes made here no longer follow.', name=one.name) }}">{{ _("Stop") }}</button>{% else %}<button>{{ _("Let the consoles go on there") }}</button>{% endif %}</form>
+</section>
+{% endif %}
 <section class="between" aria-labelledby="between"><h2 id="between">{{ _("Between you two") }}</h2>
 <ul class="truths" role="list">
-  {% if source %}<li>{{ icon("consoles", 22) }}<p><strong>{{ _("{name} sees one device, “{here}”", name=one.name, here=name) }}</strong><span>{{ _("The games asked for, when, and how much was sent. Neither the people here nor their consoles.") }}</span></p></li>{% endif %}
+  {% if source and not source.companion %}<li>{{ icon("consoles", 22) }}<p><strong>{{ _("{name} sees one device, “{here}”", name=one.name, here=name) }}</strong><span>{{ _("The games asked for, when, and how much was sent. Neither the people here nor their consoles.") }}</span></p></li>{% endif %}
   {% if share %}<li>{{ icon("key", 22) }}<p><strong>{{ _("{name} sees your games, and nothing else", name=one.name) }}</strong><span>{{ _("No homebrew, no account, no backup, no message.") }}</span></p></li>{% endif %}
   <li>{{ icon("library", 22) }}<p><strong>{{ _("Nothing goes further") }}</strong><span>{{ _("A bridge does not pass on what it has from another one.") }}</span></p></li>
 </ul>

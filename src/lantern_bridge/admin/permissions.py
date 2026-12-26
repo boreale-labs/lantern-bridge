@@ -83,6 +83,8 @@ _CONFIRMED = tuple(
         r"/admin/accounts/[^/]+/(access|delete|two-factor)",
         # Which machine gives the games of a bridge
         r"/admin/standby/(leave/[^/]+|held/[^/]+/accept|back|open)",
+        # A bridge that makes accounts here from now on
+        r"/admin/bridges/copied/[^/]+/accept",
     )
 )
 

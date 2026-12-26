@@ -33,6 +33,7 @@ from lantern_bridge.account.store import PeopleStore
 from lantern_bridge.api.tokens import FILE, TokenStore
 from lantern_bridge.app_backups import BridgeAppBackups, open_app_backups
 from lantern_bridge.config import ConfigError, load
+from lantern_bridge.copied import Copied
 from lantern_bridge.family import Family
 from lantern_bridge.feeds.store import FILE as FEEDS_FILE
 from lantern_bridge.feeds.store import FeedStore
@@ -102,6 +103,7 @@ class BridgeAccounts(SqliteAccounts):
         self.line: Line | Store | None = None  # likewise its place; a terminal only has the file
         self.mail: Mail | None = None  # keeps their addresses, and tells them they are deleted
         self.sights: Sights | None = None  # what each of them sees of the library, beside its age limit
+        self.copied: Copied | None = None  # those that the main bridge has here
         self.others: dict[str, Callable[[], Iterable[str]]] = {}  # the devices that are no console, by what they are
         self.paired: Callable[[Device], None] | None = None  # told of each new device, by the notices
         self._files: dict[str, tuple[str, str, tuple[Content, ...]]] = {}  # file id -> title id, part, versions
@@ -139,6 +141,8 @@ class BridgeAccounts(SqliteAccounts):
         if self.mail is not None and user is not None:
             self.mail.farewell(user)
         self.people.remove(name)
+        if self.copied is not None:
+            self.copied.deleted(name)
         self._unshare(name)
         self._family(lambda: self.family.forget(name), "who looked after a deleted account is still written")
         try:
@@ -230,7 +234,7 @@ class BridgeAccounts(SqliteAccounts):
 
     def machines(self, devices: Iterable[Device]) -> dict[str, str]:
         """Which of these devices are no console, and what each is: "bridge" (this one shares its games with it),
-        "mirror", or "standby" (it leaves its copies here)."""
+        "mirror", "standby" (it leaves its copies here) or "companion" (its accounts are copied here)."""
         links = {share.account for share in self.sights.shares.given()} if self.sights is not None else set[str]()
         others = {id_: kind for kind, ids in self.others.items() for id_ in ids()}
         kinds = ((d.id, "bridge" if d.user in links else others.get(d.id)) for d in devices)
