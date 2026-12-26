@@ -531,6 +531,115 @@ def test_a_text_is_read_once_in_the_language_asked_and_english_stands_for_it(tmp
     assert service.apps(only(service), "de")[0].summary == "What paper-lamp does"
 
 
+def _french(host: Host, **texts: str) -> None:
+    host.texts = {"fr": {"What paper-lamp does": "Ce que fait la lampe", **texts}}
+    host.publish()
+
+
+def test_the_texts_of_a_console_s_homebrew_are_read_once_for_all_of_them(tmp_path: Path) -> None:
+    host = _host()
+    host.grouped = True
+    _french(host, Light="Lumière")
+    service, _ = served(tmp_path, host)
+    service.pass_()
+    shelf = only(service)
+    for ident in ("paper-lamp", "tide-clock", "paper-lamp"):
+        assert service.texts(shelf, ident, "fr-CA")["Light"] == "Lumière"
+    assert service.texts(shelf, "paper-lamp", "de") == {}
+    assert host.asked[f"{host.base}text/fr/sheets-switch.json"] == 1
+    assert not [address for address in host.asked if "/text/fr/app/" in address]
+    again, _ = served(tmp_path, host)  # the copy on the disk serves the next start
+    assert again.texts(only(again), "tide-clock", "fr")["Light"] == "Lumière"
+    assert host.asked[f"{host.base}text/fr/sheets-switch.json"] == 1
+
+
+def test_a_source_that_does_not_group_its_texts_is_read_homebrew_by_homebrew(tmp_path: Path) -> None:
+    host = _host()
+    _french(host, Light="Lumière")
+    host.pages[f"{host.base}text/fr/sheets-switch.json"] = b'{"schema": 1, "texts": {"Light": "never asked"}}'
+    service, _ = served(tmp_path, host)
+    service.pass_()
+    shelf = only(service)
+    for _ in range(2):
+        assert service.texts(shelf, "paper-lamp", "fr")["Light"] == "Lumière"
+    assert host.asked[f"{host.base}text/fr/app/paper-lamp.json"] == 1
+    assert f"{host.base}text/fr/sheets-switch.json" not in host.asked
+
+
+def test_a_source_that_starts_grouping_its_texts_leaves_no_file_for_each_homebrew(tmp_path: Path) -> None:
+    host, clock = _host(), Clock()
+    _french(host, Light="Lumière")
+    service, _ = served(tmp_path, host, clock=clock)
+    service.pass_()
+    shelf = only(service)
+    assert service.apps(shelf, "fr")[0].summary == "Ce que fait la lampe"
+    assert service.texts(shelf, "paper-lamp", "fr") and service.texts(shelf, "tide-clock", "fr")
+    assert len(list(shelf.folder.glob("text-fr-*.json"))) == 3
+    host.grouped = True
+    _french(host, Light="Lueur")
+    clock.now += 86_400
+    service.pass_()
+    assert service.texts(shelf, "paper-lamp", "fr")["Light"] == "Lueur"
+    kept = sorted(one.name.rsplit("-", 1)[0] for one in shelf.folder.glob("text*.json"))
+    assert kept == ["text-fr-list-switch", "texts-fr-switch"]
+    assert service.apps(shelf, "fr")[0].summary == "Ce que fait la lampe"
+
+
+def test_a_source_that_does_not_answer_leaves_the_last_texts_it_gave(tmp_path: Path) -> None:
+    host, clock = _host(), Clock()
+    host.grouped = True
+    _french(host, Light="Lumière")
+    service, _ = served(tmp_path, host, clock=clock)
+    service.pass_()
+    shelf = only(service)
+    assert service.texts(shelf, "paper-lamp", "fr")["Light"] == "Lumière"
+    assert service.apps(shelf, "fr")[0].summary == "Ce que fait la lampe"
+    host.app("reed-flute")  # the list moves, and so do the marks of its texts
+    _french(host, Light="Lueur")
+    clock.now += 86_400
+    service.pass_()
+    texts = [address for address in host.pages if "/text/" in address]
+    host.answer = lambda request, address: httpx.Response(503) if address in texts else None
+    for _ in range(3):
+        assert service.texts(shelf, "paper-lamp", "fr")["Light"] == "Lumière"
+        assert service.apps(shelf, "fr")[0].summary == "Ce que fait la lampe"
+    assert [host.asked[address] for address in texts] == [2, 2]  # not asked for again at every page
+    host.answer = lambda request, address: None
+    clock.now += 601
+    assert service.texts(shelf, "paper-lamp", "fr")["Light"] == "Lueur"
+    assert service.texts(shelf, "reed-flute", "fr")["Light"] == "Lueur"
+    assert len(list(shelf.folder.glob("texts-fr-switch-*.json"))) == 1
+
+
+def test_a_file_of_texts_too_big_or_broken_is_english(tmp_path: Path) -> None:
+    host = _host()
+    host.grouped = True
+    _french(host)
+    address = f"{host.base}text/fr/sheets-switch.json"
+    host.pages[address] = b'{"schema": 1, "texts": {"Light": "' + b"x" * (4 << 20) + b'"}}'
+    service, _ = served(tmp_path, host)
+    service.pass_()
+    shelf = only(service)
+    assert service.texts(shelf, "paper-lamp", "fr") == {}
+    assert not list(shelf.folder.glob("texts-*.json"))
+    host.pages[address] = b'{"schema": 2, "texts": {"Light": "Lueur"}}'
+    service.recheck()
+    assert service.texts(shelf, "paper-lamp", "fr") == {}
+
+
+def test_a_homebrew_of_two_consoles_reads_the_texts_of_its_first(tmp_path: Path) -> None:
+    host = Host()
+    sheet = host.app("paper-lamp")
+    host.app("paper-lamp", console="switch2", files=sheet["files"])
+    host.grouped = True
+    _french(host, Light="Lumière")
+    service, _ = served(tmp_path, host)
+    service.pass_()
+    assert service.texts(only(service), "paper-lamp", "fr")["Light"] == "Lumière"
+    assert host.asked[f"{host.base}text/fr/sheets-switch.json"] == 1
+    assert f"{host.base}text/fr/sheets-switch2.json" not in host.asked
+
+
 def test_a_picture_is_kept_and_served_from_here_when_it_is_one(tmp_path: Path) -> None:
     host = _host(
         "paper-lamp", pictures={"icon": {"file": "p/lamp.png"}, "shots": [{"file": "p/1.png"}, {"file": "p/2.png"}]}
