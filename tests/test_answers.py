@@ -211,6 +211,54 @@ def test_a_linked_bridge_is_no_console(tmp_path: Path) -> None:
     assert "Sent to linked bridges: 9" in page and "Bridge of Lou" not in page
 
 
+@pytest.mark.parametrize("cut", ["account", "device"])
+def test_a_bridge_is_no_console_once_its_link_is_cut(tmp_path: Path, cut: str) -> None:
+    app = _bridge(tmp_path)
+    _full(app)
+    accounts, runtime = app.state.accounts, app.state.runtime
+    accounts.create_user("lou", ["library"])
+    accounts.issue("lou", "Bridge of Lou", ["library"])
+    runtime.shares.keep(Share("lou", "Lou"))
+    (bridge,), (console,) = accounts.devices("lou"), accounts.devices("lea")
+    _console_took(app, f"device:{bridge.id}", 1, 9 * GB)
+    _console_took(app, f"device:{console.id}", 1, 2 * GB)
+    if cut == "account":
+        accounts.delete_user("lou")
+    else:  # it is let in again with another invitation
+        accounts.revoke(bridge.id)
+    accounts.revoke(console.id)
+    who = _answer(app, _view(days="7")).who
+    assert who is not None and (who.count, who.total, who.bridges) == (1, 2 * GB, 9 * GB)
+    assert [(one.id, one.sent) for one in who.takers] == [("", 2 * GB)], "a console that is gone still counts"
+    app.state.runtime.history.close()
+    kept = History(tmp_path / "state" / "activity.sqlite3")
+    assert kept.linked() == {f"device:{bridge.id}"}, "and after a restart"
+    kept.close()
+
+
+def test_a_bridge_cut_by_the_command_line_was_noted_before(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    accounts, runtime = app.state.accounts, app.state.runtime
+    accounts.create_user("lou", ["library"])
+    accounts.issue("lou", "Bridge of Lou", ["library"])
+    runtime.shares.keep(Share("lou", "Lou"))
+    (bridge,) = accounts.devices("lou")
+    for tidy in runtime.tidy:
+        tidy()
+    assert runtime.history.linked() == {f"device:{bridge.id}"}
+
+
+def test_a_bridge_is_forgotten_with_the_last_day_it_took_something(tmp_path: Path) -> None:
+    kept = History(tmp_path / "activity.sqlite3")
+    kept.add([Delta("device:d_old", "", "", "", 0.0, 0.0, 1, GB, 0)], "2020-01-01")
+    kept.add([Delta("device:d_new", "", "", "", 0.0, 0.0, 1, GB, 0)])
+    kept.link(["d_old", "d_new"])
+    kept.close()
+    kept = History(tmp_path / "activity.sqlite3")
+    assert kept.linked() == {"device:d_new"}
+    kept.close()
+
+
 def test_the_busiest_hours_are_those_of_the_clock_of_the_server(tmp_path: Path) -> None:
     app = _bridge(tmp_path)
     for back in range(1, 15):
