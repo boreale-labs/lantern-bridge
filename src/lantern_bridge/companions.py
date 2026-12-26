@@ -129,7 +129,7 @@ class Companions:
             scopes: list[JSONValue] = [s for s in user.scopes if s in RIGHTS]
             if not scopes or runtime.shares.of(user.name) is not None:  # nobody plays with it
                 continue
-            row: JSONObject = {"name": user.name, "scopes": scopes, "state": user.state}
+            row: JSONObject = {"name": user.name, "scopes": scopes, "state": user.state, "created": user.created}
             if user.rating_cap is not None:
                 row["rating_cap"] = user.rating_cap.to_json()
             rows.append(row)

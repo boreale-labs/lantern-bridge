@@ -108,6 +108,8 @@ From then on:
 - **A console you revoke, suspend or limit on the main bridge** is revoked, suspended or limited on the other one as well. When the other one is off, this is done as soon as it is back.
 - **An account that has the same name on both sides is left alone.** The other bridge lists it: *Same person* makes it follow the main bridge.
 - **An account deleted on the main bridge is frozen on the other one, not erased.** The page lists it there, for you to delete or to thaw.
+- **An account made again under the name of a deleted one is another account.** The old one stays frozen on the other bridge, with its games in progress and its messages, until you say *Same person* or delete it.
+- **A console you suspend on the other bridge itself** stays suspended there, whatever changes on the main one.
 - *Stop copying*, on the other bridge, or *Stop*, on the main one, ends it. The accounts that came stay, and so do the consoles that were added.
 
 **What goes over**: the names of the accounts, their rights and their limits, and which of the consoles that know both were revoked or limited. No password, no token, no saved game, no message. Each console has its own key and its own access on each bridge.
