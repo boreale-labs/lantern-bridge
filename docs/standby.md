@@ -82,6 +82,8 @@ If the old machine gives up on the way, or is not heard of for half an hour, the
 
 They hold sealed files. Without your recovery key they read nothing in them, not even the names of your players. They see the name and the address of your bridge, the size of the copies and their hour.
 
+Nor can they put a bridge of their own in the place of yours: when you [come back](#coming-back), your machine takes a copy only when it holds a secret that your bridge and its stand-in alone know. Otherwise the page says that it is the copy of another bridge, and nothing changes.
+
 **Whoever has the recovery key and a copy has your whole bridge**: every account, every message, the secrets of the sources. Give the key to nobody you would not give the machine to. The simplest is to type it yourself, on their page, the day it is needed.
 
 *Refuse* erases the copies that are there. Accepting, taking a place and coming back are for the owner of a bridge only; the administrators read the page.

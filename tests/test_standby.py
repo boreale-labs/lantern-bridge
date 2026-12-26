@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import base64
 import contextlib
 import gc
 import json
@@ -18,14 +19,14 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from lantern_bridge import age, complete, deposits, nearby, standby, standin, twins
+from lantern_bridge import age, complete, deposits, nearby, sealing, standby, standin, twins
 from lantern_bridge.app import make_app
 from lantern_bridge.config import BackupPlan, Config, LanternSource, RommSource, load, save
 from lantern_bridge.deposits import Deposit, Deposits
 from lantern_bridge.sources.lantern import LEFT, LanternShop
 from lantern_bridge.standby import LEAVING, SUPERSEDED, Standby
 from lantern_bridge.standin import StandIn, StandIns
-from neighbourhood import Bridge, Net, net  # noqa: F401  (a fixture)
+from neighbourhood import Bridge, Net, net, sha  # noqa: F401  (a fixture)
 from test_account_pages import _console, _pair
 from test_age import KEY
 from test_app_backups import _ids, _seal, _send
@@ -472,6 +473,34 @@ def test_without_a_last_copy_the_latest_will_do(duo: Duo) -> None:
     mine.take_latest()
     duo.turn(mine)
     assert mine.ready is not None
+
+
+@pytest.mark.parametrize("kind", ["copy", "access"])
+def test_a_copy_the_bridge_did_not_make_does_not_come_back(duo: Duo, tmp_path: Path, kind: str) -> None:
+    """Who keeps the copies knows the public key they are sealed for, and could seal one of its own."""
+    duo.accept()
+    shut(duo.home.app)
+    _, old = _returns(duo)
+    config = load(duo.state / "config.toml")
+    theirs = tmp_path / "theirs"
+    made = make_app(config, theirs, run=False)
+    made.state.accounts.create_user("intruder", ["library", "admin"])
+    shut(made)
+    (theirs / sealing.FILE).write_bytes(base64.b64encode(b"k" * 32))
+    save(theirs / "config.toml", config)
+    folder, at = duo.deposits.folder / duo.deposit.device, int(time.time()) + 60
+    if kind == "copy":
+        complete.make(theirs, theirs / "config.toml", folder / "made", PUBLIC, now=at)
+    else:
+        complete.write_access(theirs, theirs / "config.toml", folder, PUBLIC, now=at)
+        (folder / complete.ACCESS).rename(folder / "made")
+    (folder / "made").rename(folder / f"{kind}-{at}-{sha((folder / 'made').read_bytes())}.age")
+    mine = old.state.standby
+    assert mine.come_back(KEY) is None
+    mine.take_latest()
+    duo.turn(mine)
+    assert (mine.ready, mine.failed) == (None, standby.OTHER_BRIDGE)
+    assert mine.closed is not None
 
 
 def test_one_that_gives_up_lets_the_other_open_again(duo: Duo) -> None:
