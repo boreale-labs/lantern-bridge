@@ -1,6 +1,6 @@
 # Linked bridges: share games between bridges
 
-Back to the [README](../README.md). Two bridges can each have the games of the other in their own library: yours at home and yours in the holiday house, or yours and that of somebody you know. *Linked bridges*, in the menu, says for each one what goes over there, what comes from there, and who sees it.
+Back to the [README](../README.md). Two bridges can each have the games of the other in their own library: yours at home and yours in the holiday house, or yours and that of somebody you know. *Linked bridges*, in the menu, says for each one what goes over there, what comes from there, and who sees it. [Several bridges](several-bridges.md) says which link is for what, and what each machine needs on its network.
 
 - [Link two bridges](#link-two-bridges)
 - [What a bridge sees of yours](#what-a-bridge-sees-of-yours)

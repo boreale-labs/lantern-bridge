@@ -1,6 +1,6 @@
 # Standby: another bridge that takes over from yours
 
-Back to the [README](../README.md). Two linked bridges can stand in for each other. Yours leaves a sealed copy of itself with the other; the day your machine breaks, the other one starts your bridge again on its own machine. The accounts, the consoles, the messages and the settings are those of the last copy: nobody pairs anything again.
+Back to the [README](../README.md). Two linked bridges can stand in for each other. Yours leaves a sealed copy of itself with the other; the day your machine breaks, the other one starts your bridge again on its own machine. The accounts, the consoles, the messages and the settings are those of the last copy: nobody pairs anything again. [Several bridges](several-bridges.md) says which link is for what, and what each machine needs on its network.
 
 Nothing takes over by itself. A bridge that is only slow, or being updated, would otherwise run twice, and each would go its own way. A person decides, with the [recovery key](operations.md#complete-copy-with-the-accounts-and-the-pairings).
 
