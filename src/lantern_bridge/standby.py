@@ -560,6 +560,9 @@ class Standby:
             runtime = self.runtime
             if runtime is None or described.uid != runtime.config.uid:
                 raise BackupError(OTHER_BRIDGE)
+            for path, kind in ((copy, complete.COMPLETE), (access, complete.ACCESSES)):
+                if path is not None and not complete.ours(path, coming.private, self.state_dir, kind):
+                    raise BackupError(OTHER_BRIDGE)
             complete.check(copy, self.state_dir, coming.private)
         except BackupError as error:
             self.failed = WRONG_KEY if isinstance(error, complete.OtherKey) else str(error)

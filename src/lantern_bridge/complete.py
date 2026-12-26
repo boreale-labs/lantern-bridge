@@ -29,6 +29,7 @@ import base64
 import binascii
 import contextlib
 import hashlib
+import hmac
 import json
 import logging
 import os
@@ -468,6 +469,15 @@ def settings_in(path: Path, private: str) -> tuple[Copy, Config]:
             return copy, parse_text(archive.read(CONFIG).decode("utf-8"))
         except (ConfigError, KeyError, UnicodeDecodeError) as error:
             raise BackupError(f"the settings in the copy are not valid: {error}") from error
+
+
+def ours(path: Path, private: str, state_dir: Path, kind: str = COMPLETE) -> bool:
+    """Whether a copy that was in the hands of somebody else was made by this bridge, or by the one that stood in for
+    it. Anybody seals a file for a public key; only these two hold the key of the sealed secrets, which is in each."""
+    mine = _seal_key(state_dir)
+    with _opened(path, private, None, kind) as (archive, _):
+        its = archive.read(KEY) if KEY in archive.namelist() else None
+    return mine is not None and its is not None and hmac.compare_digest(mine.strip(), its.strip())
 
 
 def _take_out(archive: zipfile.ZipFile, stage: Path, folders: bool) -> None:
