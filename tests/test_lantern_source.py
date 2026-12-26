@@ -191,6 +191,22 @@ def test_only_what_changed_is_asked(two: Two, net: Net) -> None:
     assert CHANNEL not in net.paths()  # nothing changed: the other bridge is asked no more than that
 
 
+@pytest.mark.parametrize("status", [400, 410])
+def test_a_mark_the_server_does_not_know_any_more_is_asked_again(two: Two, net: Net, status: int) -> None:
+    """A bridge that started again, or whose place another one took, never gave the mark: it says so with a 400."""
+    near, far = two
+    far.put("Dune Moss", MOSS)
+    far.runtime.cycle()
+    code = {400: "bad_request", 410: "gone"}[status]
+    net.instead = lambda request: (
+        httpx.Response(status, json={"schema": 1, "status": status, "code": code}, request=request)
+        if "since=" in str(request.url)
+        else None
+    )
+    near.look()
+    assert near.error("far") is None and near.names() == ["Calm Tide", "Dune Moss"]
+
+
 def test_the_sheet_of_the_other_bridge_only_fills_what_is_missing(two: Two) -> None:
     near, far = two
     far.runtime.projection.sheets["folder"] = {

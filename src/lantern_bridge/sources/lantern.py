@@ -46,6 +46,7 @@ from lantern.client.httpx_transport import HttpxTransport
 from lantern.client.transport import Response
 from lantern.errors import (
     AccountFrozen,
+    BadRequest,
     Forbidden,
     Gone,
     InMaintenance,
@@ -404,7 +405,7 @@ class LanternShop(SheetShop):
             if not whole and self._apps is not None:
                 try:
                     changes = api.changes(self._since, platform=PLATFORM)
-                except Gone:
+                except (Gone, BadRequest):  # too old, or given before the server started again
                     whole = moved = True
                 else:
                     moved = bool(changes.added or changes.removed)
@@ -525,7 +526,7 @@ class LanternShop(SheetShop):
             if known is not None and self._sheets_since is not None:
                 try:
                     known = self._follow_sheets(api, known, self._sheets_since)
-                except Gone:
+                except (Gone, BadRequest):
                     known = None
             if known is None:
                 known = {}
