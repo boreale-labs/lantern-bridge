@@ -186,6 +186,35 @@ def test_a_deleted_account_is_frozen_and_kept(pair: Pair) -> None:
     assert main.accounts == {}
 
 
+def made(bridge: Bridge, name: str, created: str) -> None:
+    """An account, made at that time."""
+    bridge.accounts.create_user(name, ("library",))
+    bridge.accounts._db.execute("UPDATE users SET created = ? WHERE name = ?", (created, name))
+
+
+@pytest.mark.parametrize("seen", [True, False], ids=["seen deleted", "between two words"])
+def test_an_account_made_again_under_a_name_waits_for_somebody_to_say_who_it_is(pair: Pair, seen: bool) -> None:
+    made(pair.home, "mia", "2026-01-01T00:00:00Z")
+    pair.accept()
+    pair.home.accounts.delete_user("mia")
+    if seen:
+        pair.turn()
+    made(pair.home, "mia", "2026-02-01T00:00:00Z")
+    pair.turn()
+    main = pair.copied.main
+    assert main is not None
+    assert pair.cabin.accounts.user("mia").state == "frozen"  # what it holds is somebody else's
+    assert (main.clashes, main.gone) == (["mia"], [])
+    assert pair.companions.companions("mia", "") == []
+    pair.turn()
+    assert pair.cabin.accounts.user("mia").state == "frozen"
+    assert Copied(pair.cabin.runtime.state_dir).main.since == {"mia": "2026-01-01T00:00:00Z"}  # type: ignore[union-attr]
+    assert pair.copied.same("mia")
+    pair.turn()
+    assert (pair.cabin.accounts.user("mia").state, main.clashes) == ("active", [])
+    assert main.since == {"mia": "2026-02-01T00:00:00Z"}
+
+
 def test_the_state_comes_back_after_a_restart(pair: Pair) -> None:
     pair.home.accounts.create_user("mia", ("library",))
     pair.accept()
@@ -284,6 +313,28 @@ def test_a_console_goes_on_there(pair: Pair) -> None:
     for bridge in (pair.home, pair.cabin):
         for path in bridge.runtime.state_dir.glob("*.json"):
             assert asked.code not in path.read_text(encoding="utf-8")
+
+
+def test_a_console_suspended_there_stays_so_when_something_else_changes(pair: Pair) -> None:
+    console = pair.console("mia")
+    pair.accept()
+    code = console.companion_invitation(told(console)[0].uid).code
+    paired(pair.net, pair.cabin, code, "Handheld", ("library", "saves"))
+    device = pair.home.accounts.devices("mia")[0]
+
+    def there() -> Any:
+        return pair.cabin.accounts.devices("mia")[0]
+
+    pair.companions.turn()
+    pair.cabin.accounts.update_device(there().id, suspended=True)
+    pair.home.accounts.update_device(device.id, rating_cap=CHILD)
+    pair.companions.turn()
+    assert (there().suspended, there().rating_cap) == (True, CHILD)
+    pair.home.accounts.update_device(device.id, suspended=True)
+    pair.companions.turn()
+    pair.home.accounts.update_device(device.id, suspended=False)
+    pair.companions.turn()
+    assert not there().suspended
 
 
 def test_what_is_done_to_a_console_is_done_there_too(pair: Pair) -> None:

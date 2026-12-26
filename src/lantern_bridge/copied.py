@@ -15,7 +15,8 @@ suspended or limited, is done here at the next word.
 
 **Nothing is merged nor erased by itself.** An account of the same name that was here before is left alone, and listed
 (`clashes`), until somebody says that it is the same person. One that is deleted over there is frozen here, and stays
-until somebody deletes it: it may hold saves and messages.
+until somebody deletes it: it may hold saves and messages. One that is made again over there under that name is another
+account (`since`), listed like the others.
 """
 
 from __future__ import annotations
@@ -69,7 +70,7 @@ RIGHTS = frozenset(SCOPES) - {"admin"}
 ONE_ALREADY = "The accounts of another bridge are copied here: stop that first."
 ITSELF = "This bridge copies its own accounts to another one: it cannot take those of a third."
 HERE, GONE = "here", "gone"
-_KEPT = ("device", "uid", "name", "account", "state", "added", "number", "address", "accounts", "consoles")
+_KEPT = ("device", "uid", "name", "account", "state", "added", "number", "address", "accounts", "since", "consoles")
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,6 +81,7 @@ class Person:
     scopes: tuple[str, ...]
     frozen: bool
     cap: RatingCap | None
+    created: str = ""  # over there; empty when it does not say
 
 
 @dataclass(eq=False, slots=True)
@@ -95,6 +97,8 @@ class Main:
     number: int = 0  # how many restorations it comes from: a higher one took its place
     address: str = ""  # where its people reach it, when it says so
     accounts: dict[str, str] = field(default_factory=dict)  # those copied here, and whether they are over there still
+    #: When each of them was made over there: one made again under its name is somebody else, until a person says so.
+    since: dict[str, str] = field(default_factory=dict)
     #: The consoles invited in its name: the invitation -> the console `there`, and what was last done of it (`told`).
     consoles: dict[str, dict[str, str]] = field(default_factory=dict)
     extra: dict[str, Any] = field(default_factory=dict)
@@ -111,7 +115,7 @@ class Main:
     @property
     def gone(self) -> list[str]:
         """The accounts that were deleted over there, and stay here."""
-        return sorted(name for name, state in self.accounts.items() if state == GONE)
+        return sorted(name for name, state in self.accounts.items() if state == GONE and name not in self.clashes)
 
     def row(self) -> dict[str, Any]:
         return {**self.extra, **{k: getattr(self, k) for k in _KEPT}}
@@ -139,6 +143,15 @@ def cap_of(value: object) -> RatingCap | None:
         raise ValueError("an age limit cannot be read") from error
 
 
+def _readable(word: JSONObject) -> bool:
+    """Whether the age limit in what is said of a console is one this version can read."""
+    try:
+        cap_of(word.get("rating_cap"))
+    except ValueError:
+        return False
+    return True
+
+
 def read_said(document: object) -> Said | None:
     """The word of a bridge; None when it is not one this version understands. A single account that cannot be read
     makes the whole unreadable: to leave it out would freeze it here."""
@@ -162,9 +175,10 @@ def read_said(document: object) -> Said | None:
             if not isinstance(row["name"], str) or not ACCOUNT_NAME.match(row["name"]) or not isinstance(scopes, list):
                 return None
             rights = ordered_scopes([s for s in scopes if s in RIGHTS])
-            found.append(
-                Person(row["name"], tuple(rights), row.get("state") != "active", cap_of(row.get("rating_cap")))
-            )
+            created = row.get("created")
+            created = created[:40] if isinstance(created, str) and created.isprintable() else ""
+            cap = cap_of(row.get("rating_cap"))
+            found.append(Person(row["name"], tuple(rights), row.get("state") != "active", cap, created))
     except (KeyError, TypeError, ValueError):
         return None
     if len({p.name.lower() for p in found}) != len(found):
@@ -225,6 +239,8 @@ class Copied:
             one.added = float(added) if isinstance(added, (int, float)) else 0.0
             if isinstance(names, dict):
                 one.accounts = {str(k): GONE if v == GONE else HERE for k, v in names.items()}
+            if isinstance(since := row.get("since"), dict):
+                one.since = {str(k): str(v) for k, v in since.items() if k in one.accounts}
             if isinstance(consoles, dict):
                 one.consoles = {
                     str(k): {str(x): str(y) for x, y in v.items()}
@@ -319,12 +335,12 @@ class Copied:
             one = self._found.get(device_id)
             if one is None:
                 return None
-            before = one.state, one.accounts, one.consoles
-            one.state, one.accounts, one.consoles, one.clashes = "refused", {}, {}, []
+            before = one.state, one.accounts, one.since, one.consoles
+            one.state, one.accounts, one.since, one.consoles, one.clashes = "refused", {}, {}, {}, []
             try:
                 self._save()
             except OSError:
-                one.state, one.accounts, one.consoles = before
+                one.state, one.accounts, one.since, one.consoles = before
                 raise
             return one
 
@@ -344,11 +360,13 @@ class Copied:
             main = self.main
             if main is None or name not in main.clashes or not self._mergeable(name):
                 return False
+            before = dict(main.accounts), dict(main.since)
             main.accounts[name] = HERE
+            main.since.pop(name, None)  # when it was made is learnt again at the next word
             try:
                 self._save()
             except OSError:
-                del main.accounts[name]
+                main.accounts, main.since = before
                 raise
             main.clashes.remove(name)
             return True
@@ -359,6 +377,7 @@ class Copied:
             touched = [m for m in self._found.values() if name in m.accounts]
             for one in touched:
                 del one.accounts[name]
+                one.since.pop(name, None)
             if touched:
                 self._try_to_save()
 
@@ -443,8 +462,12 @@ class Copied:
         for person in named:
             if not person.scopes:  # it only administers over there
                 continue
-            left.discard(person.name)
             user = here.get(person.name)
+            made = one.since.get(person.name)
+            if user is not None and made and person.created and made != person.created:
+                clashes.append(person.name)  # it was deleted and made again: ours is frozen, like one that is gone
+                continue
+            left.discard(person.name)
             if person.name not in one.accounts and person.name.lower() in lower:
                 clashes.append(person.name)
                 continue
@@ -454,10 +477,13 @@ class Copied:
                 log.warning("an account of %s could not be copied: %s", one.name, error.detail)
                 continue
             one.accounts[person.name] = HERE
+            if person.created:
+                one.since[person.name] = person.created
         for name in left:
             user = here.get(name)
             if user is None:
                 del one.accounts[name]
+                one.since.pop(name, None)
                 continue
             if one.accounts[name] == HERE:
                 one.accounts[name] = GONE
@@ -509,25 +535,40 @@ class Copied:
                     del one.consoles[ident]
             elif (word := said.get(there)) is not None:
                 told = json.dumps(word, sort_keys=True)
-                if told != console.get("told"):
-                    self._limit(accounts, runtime, one, devices, word)
+                if told != (before := console.get("told")):
+                    self._limit(accounts, runtime, one, devices, word, before=json.loads(before) if before else {})
                     console["told"] = told
 
     def _limit(
-        self, accounts: BridgeAccounts, runtime: Runtime, one: Main, devices: Iterable[Device], word: JSONObject
+        self,
+        accounts: BridgeAccounts,
+        runtime: Runtime,
+        one: Main,
+        devices: Iterable[Device],
+        word: JSONObject,
+        *,
+        before: JSONObject,
     ) -> None:
-        scopes, held = word.get("scopes"), word.get("suspended") is True
-        try:
-            cap = cap_of(word.get("rating_cap"))
-        except ValueError:
+        """Limits the consoles as the main bridge says. One that was suspended here by somebody stays so: only what the
+        word `before` held back is let go."""
+
+        def left(device: Device, said: JSONObject) -> tuple[str, ...]:
+            scopes = said.get("scopes")
+            return tuple(s for s in device.scopes if not isinstance(scopes, list) or s in scopes)
+
+        def holds(device: Device, said: JSONObject) -> bool:
+            return said.get("suspended") is True or not left(device, said) or not _readable(said)
+
+        if not _readable(word):
             log.warning("the age limit of a console of %s cannot be read: it is held back", one.name)
-            cap, held = None, True
         for device in devices:
-            kept = tuple(s for s in device.scopes if not isinstance(scopes, list) or s in scopes)
+            held, kept = holds(device, word), left(device, word)
+            cap = cap_of(word.get("rating_cap")) if _readable(word) else device.rating_cap
             if kept and (kept != device.scopes or cap != device.rating_cap):
                 accounts.update_device(device.id, scopes=kept, rating_cap=cap)
                 runtime.history.event("device_changed", device.user, device.device[:64], actor=one.name)
-            people.suspend_devices(self.lantern, runtime, [device.id], held or not kept, actor=one.name)
+            if held or holds(device, before):
+                people.suspend_devices(self.lantern, runtime, [device.id], held, actor=one.name)
 
     # -- an invitation for one of its consoles -------------------------------------------------------------------
 
