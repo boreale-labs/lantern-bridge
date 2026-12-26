@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import dataclasses
 import logging
-import secrets
 import time
 from collections.abc import Callable, Collection, Iterable, Sequence
 from datetime import UTC, date, datetime
@@ -101,7 +100,7 @@ from lantern_bridge.push import DeviceStore, Push
 from lantern_bridge.reload import Reloadable
 from lantern_bridge.runtime import Runtime
 from lantern_bridge.sealing import Sealer
-from lantern_bridge.sending import Sender, include_files, include_mirror
+from lantern_bridge.sending import FILLING, Sender, include_files, include_mirror
 from lantern_bridge.sendings import Follower, stop_all
 from lantern_bridge.shares import Shares
 from lantern_bridge.sight import Sight, Sights
@@ -183,7 +182,9 @@ def make_app(
     mail = Mail(state_dir)  # shared likewise
     mail.translate = translator  # a message speaks the language of its person
     keeper = Keeper(state_dir)  # shared: a maintenance, and the downloads it lets end, go on through a settings reload
-    addresses = secrets.token_bytes(32)  # shared: so do the addresses of the files
+    # shared, and the same after a restart: a console goes on with its download, and with the list it reads page by page
+    sealer = Sealer(state_dir)
+    addresses, marks = sealer.derive("addresses of the files"), sealer.derive("marks of the lists")
     lookout = twins.Lookout(config)  # shared: a change of settings makes no new bridge
     limits = Limits()  # shared: a token that changes the settings is not counted anew
     kept = (
@@ -215,6 +216,7 @@ def make_app(
         copied,
         companions,
         addresses,
+        marks,
     )
     shell = Reloadable(
         lambda cfg, shell: _build(cfg, state_dir, path, kept, shell),
@@ -316,6 +318,26 @@ class _Server(LanternApp):
         self.told: Callable[[Sequence[StoredRequest]], None] | None = None  # of the answers, by the notices
         self.asked: Callable[[str, str | None], None] | None = None  # who asks for a game, and in which languages
         self.moved: Callable[[Sequence[NewEvent]], None] | None = None  # of the games sent, likewise
+
+    def route(self, request: ServerRequest) -> ServerResponse:
+        """An empty list, said before the first reading ends, would empty the shelf of who reads it: later, instead."""
+        early = self.runtime.unread and not self.runtime.listed  # looked at first: it may be filled meanwhile
+        if not early or request.path.removeprefix(f"{self.base}/v1/").split("/")[0] not in (
+            "apps",
+            "titles",
+            "sections",
+        ):
+            return super().route(request)
+        try:
+            answer = super().route(request)
+        except ProblemError as error:  # who may not read is told so
+            if error.status != 404:
+                raise
+        else:
+            if answer.status not in (200, 304):
+                return answer
+        later = {"Retry-After": str(FILLING)}
+        raise ProblemError(503, "unavailable", "The library is being read again; ask again.", headers=later)
 
     def caps(self, account: Account) -> Callable[[str, str], bool]:
         """What the SDK hides for their age, and the games whose age no source could tell yet. What `view` hides comes
@@ -505,6 +527,7 @@ def _build(
         Copied,
         Companions,
         bytes,
+        bytes,
     ],
     shell: Reloadable,
 ) -> FastAPI:
@@ -513,7 +536,7 @@ def _build(
     devices, the e-mail, the kept games, the measurements of the network, the turns of the consoles, the waiting
     line, the other Lantern servers, what the API counted, the maintenance, how each connection goes, the mirrors,
     the copies left here and elsewhere with the bridges started from them, the accounts copied here and
-    elsewhere, the addresses of the files, what was seen
+    elsewhere, the addresses of the files and the secret of the marks, what was seen
     of the shops' certificates, and of another bridge of the same identity."""
     (
         store,
@@ -544,6 +567,7 @@ def _build(
         copied,
         companions,
         addresses,
+        marks,
     ) = shared
     library = BridgeLibrary(base="/api/lantern", cache=cache, addresses=addresses)
     runtime = Runtime(
@@ -652,6 +676,7 @@ def _build(
         pace=pacer.told,
         queue=line if config.queue.mode != "off" else None,
         maintenance=keeper.door,
+        secret=marks,
         grant_seed=seed,
         sources=mirrors.sources if seed is not None else None,
         offline=accounts.offline,

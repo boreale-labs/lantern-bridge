@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import hmac
 import logging
 import os
 import secrets
@@ -95,6 +96,16 @@ class Sealer:
         cipher.update(about.encode())
         body, tag = cipher.encrypt_and_digest(text.encode())
         return _VERSION + base64.b64encode(nonce + tag + body).decode()
+
+    def derive(self, about: str) -> bytes:
+        """32 bytes that only this key gives for `about`, the same after a restart. A key that cannot be used gives some
+        that last as long as the process."""
+        try:
+            key = self._load(make=True)
+        except SealError as error:
+            log.error("%s: what is made from it lasts until the bridge stops", error)
+            key = None
+        return hmac.digest(key or secrets.token_bytes(_KEY), f"derive:{about}".encode(), "sha256")
 
     def open(self, sealed: str, about: str) -> str | None:
         """What was sealed; None when this key, or these words, do not open it. The caller then refuses: a secret
