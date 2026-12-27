@@ -1009,6 +1009,24 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   di supporto, senza password, token o percorsi a meno che tu non spunti la
   casella. Leggilo prima di condividerlo.
 
+### Quando le console aspettano
+
+La [coda](queue.md) (in inglese) non richiede impostazioni, e non c'è finché il
+bridge ha posto. Quando ti dicono che aspettano molto:
+
+- Guarda prima *Attività › Rete*. Se è uno shop o il disco a frenare i download,
+  non è la coda da cambiare.
+- Indica in *Impostazioni › Velocità e disco* quanto può inviare la tua
+  connessione (`line_mbps`): il bridge sa meglio quando far aspettare.
+- *Impostazioni › Coda* dice quante console serve insieme. Una velocità minima
+  più bassa ne fa entrare di più, ognuna più lenta; un turno più corto fa
+  avanzare la coda quando alcuni download sono molto grandi.
+- A chi non può aspettare, dai un pass rapido da *Attività › Coda*.
+- Una [manutenzione](administration.md) congela la coda: nessuno perde il posto.
+- In Home Assistant, la prossima versione dell'integrazione Boréale conta le
+  console in coda, una volta che le hai dato l'indirizzo del bridge e un token.
+  Non ne nomina nessuna.
+
 ### Notifiche su un telefono o un computer
 
 - **Dove.** *Le mie notifiche*, sotto il tuo nome nell'amministrazione, e la

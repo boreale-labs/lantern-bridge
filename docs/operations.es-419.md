@@ -1011,6 +1011,25 @@ fuente, su primera lectura y su primera vinculación. Después:
   soporte, sin contraseñas, tokens ni rutas a menos que marques la casilla.
   Léelo antes de compartirlo.
 
+### Cuando hay consolas esperando
+
+La [fila de espera](queue.md) (en inglés) no necesita ningún ajuste, y no la hay
+mientras al puente le quede lugar. Cuando te digan que esperan mucho:
+
+- Mira primero *Actividad › Red*. Si es una tienda o el disco lo que frena las
+  descargas, no es la fila lo que hay que cambiar.
+- Indica en *Ajustes › Velocidad y disco* lo que puede enviar tu conexión
+  (`line_mbps`): así el puente sabe mejor cuándo hacer esperar.
+- *Ajustes › Fila de espera* dice a cuántas consolas atiende a la vez. Una
+  velocidad mínima más baja deja entrar más, cada una más despacio; un turno más
+  corto hace avanzar la fila cuando algunas descargas son muy grandes.
+- A quien no pueda esperar, dale un pase rápido desde *Actividad › Fila de
+  espera*.
+- Un [mantenimiento](administration.md) congela la fila: nadie pierde su lugar.
+- En Home Assistant, la próxima versión de la integración Boréale cuenta las
+  consolas en espera, una vez que le das la dirección del puente y un token. No
+  nombra ninguna.
+
 ### Notificaciones en un teléfono o una computadora
 
 - **Dónde.** *Mis notificaciones*, bajo tu nombre en la administración, y la

@@ -1016,6 +1016,25 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   zonder wachtwoord, token of pad, tenzij je het vakje aanvinkt. Lees hem
   voordat je hem deelt.
 
+### Als consoles wachten
+
+De [wachtrij](queue.md) (in het Engels) vraagt geen instelling, en er is er geen
+zolang de bridge ruimte heeft. Als iemand zegt lang te wachten:
+
+- Kijk eerst bij *Activiteit › Netwerk*. Remt een winkel of de schijf de
+  downloads, dan hoef je niet aan de wachtrij te draaien.
+- Vul bij *Instellingen › Snelheid en schijf* in wat je verbinding kan versturen
+  (`line_mbps`): de bridge weet dan beter wanneer consoles moeten wachten.
+- *Instellingen › Wachtrij* zegt hoeveel consoles hij tegelijk bedient. Een
+  lagere minimumsnelheid laat er meer binnen, elk trager; een kortere beurt laat
+  de rij sneller opschuiven als sommige downloads heel groot zijn.
+- Wie niet kan wachten, geef je een fastpass bij *Activiteit › Wachtrij*.
+- Een [onderhoudsbeurt](administration.md) bevriest de rij: niemand verliest
+  zijn plaats.
+- In Home Assistant telt de volgende versie van de Boréale-integratie de
+  wachtende consoles, zodra je het adres van de bridge en een token opgeeft. Ze
+  noemt er geen.
+
 ### Meldingen op een telefoon of computer
 
 - **Waar.** *Mijn meldingen*, onder je naam in het beheer, en het tabblad

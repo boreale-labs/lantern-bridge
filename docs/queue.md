@@ -80,4 +80,6 @@ With `fixed`, the line is open whenever more consoles come than `consoles`, what
 
 A console is told its own place, its own wait and the passes its account has left: never who else waits. The places are in `line.sqlite3`, in the state folder, only while there is a line, with who always goes first or last and the passes of the week. Revoking a console or deleting an account erases what is there of it. A [complete copy](operations.md) holds the file, and a bridge started from it begins with nobody waiting.
 
+In Home Assistant, the next version of the Boréale integration counts the consoles that wait and those that download, with the bridge's address and a token that may see how the bridge is. It reads `GET /queue`, which names nobody.
+
 It is made for large groups: with 2,000 consoles waiting, each is told its place in about 4 ms, and the line takes about half a percent of a processor core (`tools/fleet_bench.py --waiting 2000`).

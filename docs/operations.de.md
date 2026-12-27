@@ -1060,6 +1060,28 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   Supportanfrage, ohne Passwort, Token oder Pfad, sofern Sie nicht das
   Kästchen ankreuzen. Lesen Sie ihn, bevor Sie ihn weitergeben.
 
+### Wenn Konsolen warten
+
+Die [Warteschlange](queue.md) (auf Englisch) braucht keine Einstellung, und es
+gibt keine, solange die Bridge Platz hat. Wenn jemand sagt, es dauere lange:
+
+- Sieh zuerst unter *Aktivität › Netzwerk* nach. Bremst ein Shop oder die
+  Festplatte die Downloads, ist nicht die Warteschlange zu ändern.
+- Trage unter *Einstellungen › Geschwindigkeit und Speicherplatz* ein, was deine
+  Leitung senden kann (`line_mbps`): Dann weiß die Bridge besser, wann Konsolen
+  warten sollen.
+- *Einstellungen › Warteschlange* sagt, wie viele Konsolen sie gleichzeitig
+  bedient. Eine niedrigere Mindestgeschwindigkeit lässt mehr hinein, jede
+  langsamer; ein kürzerer Durchgang bringt die Schlange schneller voran, wenn
+  manche Downloads sehr groß sind.
+- Wer nicht warten kann, bekommt unter *Aktivität › Warteschlange* einen Fast
+  Pass.
+- Eine [Wartung](administration.md) friert die Schlange ein: Niemand verliert
+  seinen Platz.
+- In Home Assistant zählt die nächste Version der Boréale-Integration die
+  wartenden Konsolen, sobald sie die Adresse der Bridge und ein Token hat. Sie
+  nennt keine.
+
 ### Benachrichtigungen auf einem Telefon oder Computer
 
 - **Wo.** *Meine Benachrichtigungen* unter Ihrem Namen in der Verwaltung und der
