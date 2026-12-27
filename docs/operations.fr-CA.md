@@ -1044,6 +1044,26 @@ source, sa première lecture et son premier jumelage. Ensuite :
   soutien, sans mot de passe, jeton ni chemin, à moins que vous ne cochiez la
   case. Relisez-le avant de le transmettre.
 
+### Quand des consoles attendent
+
+La [file d'attente](queue.md) (en anglais) ne demande aucun réglage, et il n'y
+en a pas tant que le pont a de la place. Quand on vous dit attendre longtemps :
+
+- Regardez d'abord *Activité › Réseau*. Si une boutique ou le disque freine les
+  téléchargements, ce n'est pas la file qu'il faut changer.
+- Indiquez dans *Réglages › Vitesse et disque* ce que votre connexion peut
+  envoyer (`line_mbps`) : le pont sait alors mieux quand faire attendre.
+- *Réglages › File d'attente* dit combien de consoles il sert à la fois. Une
+  vitesse minimale plus basse en laisse entrer davantage, chacune plus
+  lentement ; un tour plus court fait avancer la file quand certains
+  téléchargements sont très gros.
+- Pour quelqu'un qui ne peut pas attendre, donnez un fast pass depuis
+  *Activité › File d'attente*.
+- Une [maintenance](administration.md) gèle la file : personne ne perd sa place.
+- Dans Home Assistant, la prochaine version de l'intégration Boréale compte les
+  consoles en attente, une fois donnés l'adresse du pont et un jeton. Elle n'en
+  nomme aucune.
+
 ### Notifications sur un téléphone ou un ordinateur
 
 - **Où.** *Mes notifications*, sous votre nom dans l'administration, et l'onglet

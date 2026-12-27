@@ -947,6 +947,24 @@ and its first pairing. Then:
   request, with no password, token or path unless you tick the box. Read it
   before you share it.
 
+### When consoles wait
+
+The [waiting line](queue.md) needs no setting, and there is none as long as the
+bridge has room. When people say they wait long:
+
+- Look at *Activity › Network* first. If a shop or the disk holds the downloads
+  back, the line is not what to change.
+- Say in *Settings › Speed and disk* what your connection can send
+  (`line_mbps`): the bridge is then surer of when to make consoles wait.
+- *Settings › Waiting line* says how many consoles it serves at once. A lower
+  least speed lets more in, each slower; a shorter turn moves the line faster
+  when some downloads are very large.
+- For somebody who cannot wait, give a fast pass from *Activity › Waiting line*.
+- A [maintenance](administration.md) freezes the line: nobody loses a place.
+- In Home Assistant, the next version of the Boréale integration counts the
+  consoles that wait, once you give it the bridge's address and a token. It
+  names none.
+
 ### Notifications on a phone or a computer
 
 - **Where.** *My notifications*, under your name in the administration, and the
