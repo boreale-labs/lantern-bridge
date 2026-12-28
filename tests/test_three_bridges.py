@@ -110,7 +110,7 @@ def _said(bridge: Bridge, names: dict[str, str]) -> list[tuple[str, int, str]]:
         text = path + "\n" + answer.content.decode("latin-1")
         for key, name in names.items():
             text = text.replace(name, f"<{key}>")
-        text = re.sub(r'"(cursor|next|since|state|time|now|id|instance)":"[^"]*"', "", text)
+        text = re.sub(r'"(cursor|next|since|state|time|now|id|instance|last_used)":"[^"]*"', "", text)
         found.append((text.partition("\n")[0], answer.status_code, text.partition("\n")[2]))
     return found
 
