@@ -2,7 +2,9 @@
 # each night, against the limits of tools/bench-budget.json (a scan, the
 # hashing, the catalog, a search and the memory over their limit fail the run).
 # The figures stay with the run (the artifact `bench`, 90 days) and in its
-# summary. Not part of `all green`: a slow runner must not block a pull
+# summary. The fake library lives in memory (/dev/shm): hashing tiny files
+# flushes the index once a file, and the disk of a shared runner made those
+# flushes swing from run to run by more than the code did. Not part of `all green`: a slow runner must not block a pull
 # request. A pull request that changes the bench or its budget runs a small
 # library (2 000 titles) to check that the script still works, with no limits.
 # A second job, `fleet`, does the same for the network side: how much the bridge
@@ -60,6 +62,8 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           TITLES: ${{ inputs.titles }}
+          # Where bench.py makes its temporary folder: memory, not the disk
+          TMPDIR: /dev/shm
         run: |
           set -o pipefail
           args=(--batch 10000 --json "$RUNNER_TEMP/bench.json")
