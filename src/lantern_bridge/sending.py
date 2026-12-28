@@ -43,6 +43,9 @@ ACCOUNT = "lantern_bridge.account"
 #: Pieces of files decided or read at once. They have threads of their own, so that a page or a small answer never waits
 #: behind them.
 READS = 40
+#: Bytes of a folder's file read at once. A console that reads slower than the disk holds about two of these per
+#: connection: with 1 MiB, the SDK's size, 2 000 consoles held 1.6 GB on some runs.
+PIECE = 512 * 1024
 #: Seconds after which a file is asked for again, while the library is being filled: at the start, or after a change of
 #: the settings.
 FILLING = 3
@@ -250,6 +253,7 @@ class Sender:
             if remote is None:
                 if asks and body.length >= TAKES and (sha256 := digest_sha256(answer.headers.get("Repr-Digest"))):
                     self.cache.asked(sha256, machine)
+                body.chunk = PIECE
                 read = _Disk(body, self.threads)
                 response = _Answer(read, _timed(read, flow, turn, count), answer, flow, turn, over=over)
                 return response
