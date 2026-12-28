@@ -432,7 +432,9 @@ def _serve(args: argparse.Namespace) -> int:
     from lantern_bridge import nearby
     from lantern_bridge.app import make_app
     from lantern_bridge.dated import Dated
+    from lantern_bridge.heap import keep_heap_small
 
+    keep_heap_small()  # before the threads that send the files
     running: list[uvicorn.Server] = []
 
     def stop() -> None:
