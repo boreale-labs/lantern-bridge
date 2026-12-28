@@ -179,7 +179,7 @@ def test_a_link_cut_during_a_download_ends_it_and_the_others_go_on(trio: Trio) -
 
 
 def test_a_wrong_piece_goes_no_further(trio: Trio) -> None:
-    """What `pal` damaged is asked again by `home`, and never kept nor given as the game."""
+    """A piece that `pal` damages once is asked again by whoever takes it, and never kept nor given as the game."""
     wide = b"".join(bytes([n]) * BLOCK for n in range(9))
     (trio.pal.games / "Wide Bay [0100ABCD000D0000][v0].nsp").write_bytes(wide)
     trio.pal.runtime.cycle()
@@ -188,7 +188,7 @@ def test_a_wrong_piece_goes_no_further(trio: Trio) -> None:
 
     def spoil(request: httpx.Request) -> httpx.Response | None:
         asked = request.headers.get("range", "")
-        if request.url.host != "pal" or "/files/" not in request.url.path or len(spoiled) >= 2:
+        if request.url.host != "pal" or "/files/" not in request.url.path or spoiled:
             return None
         if not (found := re.fullmatch(r"bytes=(4194304)-(\d+)", asked)):
             return None
@@ -203,8 +203,9 @@ def test_a_wrong_piece_goes_no_further(trio: Trio) -> None:
     trio.net.instead = spoil
     let(trio.home, "pal", everyone=True)
     let(trio.cabin, "pal", everyone=True)
-    assert trio.home.take("Wide Bay").content == wide and spoiled
-    assert trio.cabin.take("Wide Bay").content == wide
+    for bridge in (trio.home, trio.cabin):
+        spoiled.clear()
+        assert bridge.take("Wide Bay").content == wide and spoiled
 
 
 def test_a_hostile_list_changes_nothing_of_the_others(trio: Trio) -> None:
