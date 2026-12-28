@@ -9,24 +9,38 @@ import struct
 from pathlib import Path
 
 import pytest
+from lantern.server import MemoryLibrary
+from lantern.uid import new_uid
 
+from lantern_bridge.config import Config, FolderSource
 from lantern_bridge.hashing import scan_packages
-from lantern_bridge.nup import MAX_PACKAGES, MAX_TOC, NupError, read_nup
+from lantern_bridge.nup import MAX_PACKAGES, MAX_TOC, NupError, NupInfo, identity_of, read_nup
+from lantern_bridge.runtime import Runtime
 
 
 def make_nup(
-    packages: list[tuple[int, int, int]], *, name: str = "Test Game", version: str = "1.0.0", flags: int = 0
+    packages: list[tuple[int, int, int]],
+    *,
+    name: str = "Test Game",
+    version: str = "1.0.0",
+    flags: int = 0,
+    update: str | None = None,
 ) -> bytes:
-    """A minimal valid NUP: packages as (title_id, kind, version); the first (or the base) holds the metadata."""
+    """A minimal valid NUP: packages as (title_id, kind, version); the first (or the base) holds the metadata.
+    `update` is the display version an update gives of itself."""
     toc_len = 0x30 + 0x40 * len(packages)
     blob = b"".join(
         struct.pack("<HHI", t, 0, len(v)) + v
         for t, v in ((0x0005, name.encode()), (0x0004, version.encode()), (0x0006, b"Acme"))
     )
     blob_offset = (0x80 + toc_len + 15) // 16 * 16
+    theirs = b"" if update is None else struct.pack("<HHI", 0x0004, 0, len(update)) + update.encode()
     records = b""
     for n, (title_id, kind, ver) in enumerate(packages):
         has_meta = n == 0 or kind == 0
+        at, size = (blob_offset, len(blob)) if has_meta else (0, 0)
+        if kind == 1 and theirs:
+            at, size = blob_offset + len(blob), len(theirs)
         records += struct.pack(
             "<QIIIIBBHIQI20s",
             title_id,
@@ -38,12 +52,12 @@ def make_nup(
             0,
             0,
             0,
-            blob_offset if has_meta else 0,
-            len(blob) if has_meta else 0,
+            at,
+            size,
             b"",
         )
     toc = struct.pack("<4sIQQQQQ", b"TOC\x01", len(packages), 0, 0, 0, 0, 0) + records
-    file_size = blob_offset + len(blob)
+    file_size = blob_offset + len(blob) + len(theirs)
     head = struct.pack(
         "<4sHHQQ32sQQII16s32s",
         b"NUP\x01",
@@ -59,7 +73,7 @@ def make_nup(
         b"\0" * 16,
         b"\0" * 32,
     )
-    return head + toc + b"\0" * (blob_offset - 0x80 - len(toc)) + blob
+    return head + toc + b"\0" * (blob_offset - 0x80 - len(toc)) + blob + theirs
 
 
 def test_a_switch_2_game_is_read_from_its_header(tmp_path: Path) -> None:
@@ -216,3 +230,70 @@ def test_a_split_nup_with_a_missing_part_waits(tmp_path: Path) -> None:
     assert [e.path for e in scan_packages(tmp_path, None, nups)] == []
     assert [n[0] for n in nups] == ["Game.nup.001"]
     assert identify_row(tmp_path, "Game.nup.001", 0, 0) is None
+
+
+def test_a_nup_without_a_title_is_named_after_its_file_without_the_marks(tmp_path: Path) -> None:
+    file = tmp_path / "g.nup"
+    file.write_bytes(make_nup([(0x0400AAAA00000000, 0, 0)], name=""))
+    info = read_nup(file)
+    assert identity_of(info, "Sky Garden [0400AAAA00000000][v0]").name == "Sky Garden"
+    assert identity_of(info, "Sky Garden [0400AAAA00000000][v0].nup").name == "Sky Garden"  # a split one's stem
+    assert identity_of(info, "[0400AAAA00000000]").name == "0400AAAA00000000"
+
+
+@pytest.mark.parametrize(("said", "shown"), [("V65536", None), ("v131072", None), ("2", "2"), ("1.0.1", "1.0.1")])
+def test_an_internal_number_is_not_a_version(tmp_path: Path, said: str, shown: str | None) -> None:
+    file = tmp_path / "g.nup"
+    file.write_bytes(make_nup([(0x0400AAAA00000000, 0, 0)], version=said))
+    assert identity_of(read_nup(file)).version_name == shown
+
+
+def test_a_merged_update_gives_the_version_shown_not_the_version_compared(tmp_path: Path) -> None:
+    file = tmp_path / "g.nup"
+    held = [(0x0400AAAA00000000, 0, 0), (0x0400AAAA00000800, 1, 0x10000), (0x0400AAAA00000800, 1, 0x30000)]
+    file.write_bytes(make_nup(held, update="3.2.0"))
+    info = read_nup(file)
+    found = identity_of(info)
+    assert (found.version_code, found.version_name) == (0, "3.2.0")
+    assert NupInfo.from_record(info.record()) == info
+
+
+def test_a_merged_update_that_says_no_version_does_not_leave_the_games_own(tmp_path: Path) -> None:
+    file = tmp_path / "g.nup"
+    file.write_bytes(make_nup([(0x0400AAAA00000000, 0, 0), (0x0400AAAA00000800, 1, 0x10000)]))
+    assert identity_of(read_nup(file)).version_name is None
+
+
+def test_the_catalogue_counts_a_merged_update_as_held(tmp_path: Path) -> None:
+    games = tmp_path / "games"
+    games.mkdir()
+    (games / "g.nup").write_bytes(
+        make_nup([(0x0400AAAA00000000, 0, 0), (0x0400AAAA00000800, 1, 0x30000)], update="3.2.0")
+    )
+    bridge = Runtime(
+        Config(uid=new_uid(), sources=[FolderSource("disk", games)], atlas=False), tmp_path / "state", MemoryLibrary()
+    )
+    bridge.cycle()
+    title = bridge.browser.catalog().titles["0400AAAA00000000"]
+    assert (title.latest, title.latest_name, title.files[0].version) == (0x30000, "3.2.0", 0)
+
+
+def test_the_name_states_the_version_when_no_update_in_the_file_does(tmp_path: Path) -> None:
+    file = tmp_path / "g.nup"
+    file.write_bytes(make_nup([(0x0400AAAA00000000, 0, 0)]))
+    assert identity_of(read_nup(file), "Sky Garden (v1.2.1 & DLC) [v0]").version_name == "1.2.1"
+    assert identity_of(read_nup(file), "Sky Garden [v0]").version_name == "1.0.0"
+    file.write_bytes(make_nup([(0x0400AAAA00000000, 0, 0), (0x0400AAAA00000800, 1, 0x10000)], update="1.3.0"))
+    assert identity_of(read_nup(file), "Sky Garden (v1.2.1)").version_name == "1.3.0"
+
+
+def test_a_file_the_library_refuses_is_not_said_to_be_served_by_a_copy(tmp_path: Path) -> None:
+    games = tmp_path / "games"
+    games.mkdir()
+    (games / "g.nup").write_bytes(make_nup([(0x0400AAAA00000001, 0, 0)]))  # an id the protocol does not take yet
+    bridge = Runtime(
+        Config(uid=new_uid(), sources=[FolderSource("disk", games)], atlas=False), tmp_path / "state", MemoryLibrary()
+    )
+    bridge.cycle()
+    [file] = bridge.browser.catalog().titles["0400AAAA00000001"].files
+    assert (file.served, file.refused) == (False, True)

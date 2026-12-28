@@ -325,6 +325,7 @@
  "File": "文件",
  "Served": "已提供",
  "a copy serves it": "由副本提供",
+ "no: it was refused, the logs say why": "否：已被拒绝，原因见日志",
  "Cheats": "金手指",
  "Build": "构建",
  "A bridge to your own library": "通往你自己媒体库的桥梁",

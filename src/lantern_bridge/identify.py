@@ -73,6 +73,11 @@ class Identity:
         return {"base": 0, "update": 1}.get(self.type, 2)
 
 
+def clean_name(stem: str) -> str:
+    """A file name without its ``[title id]``, ``[v65536]`` and other bracketed marks."""
+    return _TAGS.sub("", stem).strip()
+
+
 def identify(path: str) -> Identity | None:
     """What the name says, or None when it does not say enough.
 
@@ -89,7 +94,7 @@ def identify(path: str) -> Identity | None:
         return None
     app_id = found.group(1).upper()
     version = _VERSION.search(stem)
-    return build(app_id, int(version.group(1)) if version else 0, _TAGS.sub("", stem).strip(), fmt)
+    return build(app_id, int(version.group(1)) if version else 0, clean_name(stem), fmt)
 
 
 def build(app_id: str, version_code: int, name: str, fmt: str) -> Identity:
@@ -119,7 +124,7 @@ def name_parts(path: str) -> tuple[str, str, int | None, str] | None:
     version = _VERSION.search(stem)
     return (
         found.group(1).upper() if found else "",
-        _TAGS.sub("", stem).strip(),
+        clean_name(stem),
         int(version.group(1)) if version else None,
         fmt,
     )

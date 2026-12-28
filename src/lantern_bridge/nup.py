@@ -16,11 +16,11 @@ import io
 import re
 import struct
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, BinaryIO
 
-from lantern_bridge.identify import SWITCH_2, VERSION_NAME_MAX, Identity, console_of
+from lantern_bridge.identify import SWITCH_2, VERSION_NAME_MAX, Identity, clean_name, console_of
 from lantern_bridge.package import ReadAt
 
 #: The largest table of contents read. A dump of a big game holds some tens of thousands of files (a few MiB).
@@ -35,7 +35,7 @@ _SUPERBLOCK = struct.Struct("<4sHHQQ32sQQII16s32s")  # 0x80 bytes
 _TOC_HEAD = struct.Struct("<4sIQQQQQ")  # 0x30 bytes
 _PACKAGE = struct.Struct("<QIIIIBBHIQI20s")  # 0x40 bytes
 _TLV = struct.Struct("<HHI")
-#: The most bytes read of one NUP: its superblock, its table, and the meta blocks of its first package and its base.
+#: The most bytes read of one NUP: its superblock, its table, and two meta blocks (the one that names it, its update).
 MAX_READ = _SUPERBLOCK.size + MAX_TOC + 2 * MAX_META
 _KINDS = {0: "base", 1: "update", 2: "addon"}
 _NAME, _DISPLAY_VERSION, _PUBLISHER = 0x0005, 0x0004, 0x0006
@@ -46,6 +46,7 @@ _NAME, _DISPLAY_VERSION, _PUBLISHER = 0x0005, 0x0004, 0x0006
 FIRST_PART = ".nup.001"
 _PART = re.compile(r"(?<=\.nup)\.\d{3}$", re.IGNORECASE)
 _READ = 1024 * 1024
+_PACKED = re.compile(r"\.nup$", re.IGNORECASE)  # what the stem of a split one (``name.nup.001``) still ends with
 
 
 def is_nup(path: str) -> bool:
@@ -173,6 +174,8 @@ class NupInfo:
     name: str = ""
     display_version: str = ""
     publisher: str = ""
+    #: The display version of the newest update the file holds merged into its base ("" when it does not say).
+    update_display_version: str = ""
 
     @property
     def title_id(self) -> str:
@@ -181,6 +184,32 @@ class NupInfo:
             if package.kind == "base":
                 return package.title_id
         return self.packages[0].title_id
+
+    @property
+    def update(self) -> NupPackage | None:
+        """The newest update of the base the file holds, None without a base or without an update of it."""
+        base = next((p for p in self.packages if p.kind == "base"), None)
+        if base is None:
+            return None
+        mine = int(base.title_id, 16) & _BASE_MASK
+        held = [p for p in self.packages if p.kind == "update" and int(p.title_id, 16) & _BASE_MASK == mine]
+        return max(held, key=lambda p: p.version, default=None)
+
+    @property
+    def version_read(self) -> str:
+        """The version a person reads for what the file holds: its merged update's when there is one (the base's would
+        be out of date), and nothing for a bare internal number (``V65536``)."""
+        text = self.update_display_version if self.update is not None else self.display_version
+        number = _INTERNAL.fullmatch(text)
+        return "" if number is not None and int(number[1]) >= _FIRST_UPDATE else text
+
+    def version_shown(self, file_name: str) -> str:
+        """`version_read`, or the version the file name states (``(v1.2.1 & DLC)``) when the file holds no update
+        that says its own: the base's would be the one the game came out with. Shown only, never compared."""
+        stated = _STATED.search(file_name)
+        if stated is not None and not (self.update is not None and self.version_read):
+            return stated[1]
+        return self.version_read
 
     @property
     def switch2(self) -> bool:
@@ -194,6 +223,7 @@ class NupInfo:
             "name": self.name,
             "display_version": self.display_version,
             "publisher": self.publisher,
+            "update_display_version": self.update_display_version,
         }
 
     @classmethod
@@ -205,6 +235,7 @@ class NupInfo:
                 for title_id, kind, version, standalone in raw["packages"]
             )
             texts = [str(raw[key]) for key in ("name", "display_version", "publisher")]
+            texts.append(str(raw.get("update_display_version", "")))  # absent from a record that predates it
         except (KeyError, TypeError, ValueError):
             return None
         return cls(packages, *texts) if packages and all(p.kind in _KINDS.values() for p in packages) else None
@@ -255,8 +286,8 @@ def read_nup(path: Path) -> NupInfo:
 
 
 def read_source(source: ReadAt) -> NupInfo:
-    """What a NUP says, wherever it is: its packages (title id, kind, version) and the name, version and publisher of
-    its base. At most `MAX_READ` bytes of it are asked for.
+    """What a NUP says, wherever it is: its packages (title id, kind, version), the name, version and publisher of
+    its base, and the version of the update merged into it. At most `MAX_READ` bytes of it are asked for.
 
     Raises `NupError` for anything that is not a valid v1 container; the table of contents is verified against
     its SHA-256 before any of it is used.
@@ -285,8 +316,7 @@ def read_source(source: ReadAt) -> NupInfo:
     if toc_magic != b"TOC\x01" or toc_count != count:
         raise NupError("bad table of contents")
     packages: list[NupPackage] = []
-    meta: dict[int, bytes] = {}
-    picked = False  # the metadata is the base's, else the first package's
+    metas: list[tuple[int, int]] = []  # where each package's meta block is
     for n in range(count):
         (title_id, _, _, _, version, kind, pflags, _, _, meta_offset, meta_size, _) = _PACKAGE.unpack_from(
             toc, _TOC_HEAD.size + n * _PACKAGE.size
@@ -294,14 +324,18 @@ def read_source(source: ReadAt) -> NupInfo:
         if kind not in _KINDS:
             raise NupError("unknown package kind")
         packages.append(NupPackage(f"{title_id:016X}", _KINDS[kind], version, bool(pflags & 1)))
-        if (kind == 0 and not picked) or n == 0:
-            meta = _meta(source, meta_offset, meta_size)
-            picked = picked or kind == 0
-    return NupInfo(
-        tuple(packages),
+        metas.append((meta_offset, meta_size))
+    info = NupInfo(tuple(packages))
+    named = next((n for n, p in enumerate(packages) if p.kind == "base"), 0)  # the base's, else the first's
+    meta = _meta(source, *metas[named])
+    update = info.update
+    merged = _meta(source, *metas[packages.index(update)]) if update is not None else {}
+    return replace(
+        info,
         name=_text(meta.get(_NAME, b"")),
         display_version=_text(meta.get(_DISPLAY_VERSION, b"")),
         publisher=_text(meta.get(_PUBLISHER, b"")),
+        update_display_version=_text(merged.get(_DISPLAY_VERSION, b"")),
     )
 
 
@@ -310,6 +344,10 @@ REQUIRES = "sd-launcher"
 #: At most this many versions in `includes` (SPEC.md § 6.1).
 INCLUDES_MAX = 16
 _BASE_MASK = ~0xFFF
+#: An NCM version goes up by this with each update: a "display version" that is such a number is not one.
+_FIRST_UPDATE = 0x10000
+_INTERNAL = re.compile(r"[Vv]?(\d+)")
+_STATED = re.compile(r"[(\[][Vv](\d{1,4}(?:\.\d{1,4}){1,3})\b")
 
 
 def _app_id(package: NupPackage) -> str:
@@ -343,9 +381,9 @@ def identity_of(info: NupInfo, name_fallback: str = "") -> Identity:
         title_id=title_id,
         type=kind,
         version_code=primary.version,
-        name=info.name or name_fallback or app_id,
+        name=info.name or clean_name(_PACKED.sub("", name_fallback)) or app_id,
         format="nup",
-        version_name=info.display_version[:VERSION_NAME_MAX] or None,
+        version_name=info.version_shown(name_fallback)[:VERSION_NAME_MAX] or None,
         requires=(REQUIRES,),
         includes=tuple(held[:INCLUDES_MAX]),
     )
