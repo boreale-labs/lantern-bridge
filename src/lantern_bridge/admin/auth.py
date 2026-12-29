@@ -348,6 +348,46 @@ class AdminStore(Keyring[str]):
                 return "The current password is not right."
             return self.set_password(name, password, keep)
 
+    # -- the operator's own player account (`own_player`) ------------------------
+
+    def tied(self, name: str) -> tuple[str, str] | None:
+        """The player account (its name, when it was made) this operator tied to theirs, or None."""
+        found = self._entry(name)
+        account = found.get("account") if found is not None else None
+        if not isinstance(account, dict) or not account.get("name"):
+            return None
+        return str(account["name"]), str(account.get("created", ""))
+
+    def tied_by(self, account: str, created: str) -> str | None:
+        """The operator this account is tied to, or None."""
+        wanted = (account, created)
+        return next((str(e["name"]) for e in self._entries(self._read()) if self.tied(str(e["name"])) == wanted), None)
+
+    def tie(self, name: str, account: str, created: str) -> str | None:
+        """Ties this player account to the operator; the error to show, or None when it is done."""
+        with self._lock:
+            if self.tied_by(account, created) not in (None, name):
+                return "This account is already tied to another operator."
+            with self._editing(name) as entry:
+                if entry is None:
+                    return "No such operator."
+                entry["account"] = {"name": account, "created": created}
+            return None
+
+    def untie(self, name: str) -> None:
+        with self._editing(name) as entry:
+            if entry is not None:
+                entry.pop("account", None)
+
+    def untie_account(self, account: str, created: str, *, but: str = "") -> str | None:
+        """Takes this account from the operator it is tied to, unless that is `but`; who it was."""
+        with self._lock:
+            holder = self.tied_by(account, created)
+            if holder is None or holder == but:
+                return None
+            self.untie(holder)
+            return holder
+
     def remove(self, name: str) -> str | None:
         with self._lock:
             data = self._read()

@@ -221,6 +221,17 @@ The first account, made with the setup code, is the owner. *Operators* (the owne
 
 A role is checked on the server for every request, not only hidden in the menu, and a page that nothing names needs an administrator. Changing a role, setting a password or removing an operator acts on the sessions already open, at once. Everybody changes their own password from *My account* (a link in the footer), which ends their other sessions; too many wrong guesses of the current password are slowed down like a wrong sign-in. An owner who lost the password runs `lantern-bridge operator reset <name>` on the machine that runs the bridge (it asks for the new password twice, without showing it, or reads one line on the standard input; `lantern-bridge operator list` lists the operators). The last owner cannot be demoted or removed.
 
+### An operator who also plays
+
+The person who runs the server usually has games and consoles too. On *My account*, an operator ties **their own** player account to theirs, then goes from one set of pages to the other without signing in again: *My games and consoles* under their name, and *Administration* at the top of the account's pages.
+
+- *Create my player account* makes one with every right of a player (a manager or above, who may create any account).
+- *Use an account I already have* asks to sign in to it, the whole way (password and code, passkey or single sign-on), in the same browser. A session opened before the asking proves nothing.
+- The switch goes **from the administration to the account**. The other way asks for the operator as always: an account never opens `/admin/` by itself.
+- An account that has a password, a second factor, a passkey or a single sign-on of its own still asks for it before a change that opens doors.
+- *Untie*, on either side, ends it, as do removing the operator or the account, and a new first-access link made by somebody else. Signing out of the administration ends the account's session it opened.
+- One account to one operator. Operators who come from a proxy or a single sign-on have nothing that stays on the bridge to tie to: they sign in to their account as anyone does.
+
 ## Two-factor sign-in
 
 After the password, a six-digit code from an authenticator app or a password manager (TOTP, RFC 6238: SHA-1, six digits, 30 seconds, what every app reads). It is the same for an operator (*My account*) and for the holder of an account (*Security*, on their own pages): scan the QR code, or open its address in an app of the same device, type the first code, and keep the ten recovery codes, shown once. A code serves once, and so does a recovery code. Turning it on ends the person's other sessions.
@@ -321,7 +332,7 @@ An account sees in *Games* exactly what its consoles see: nothing its age limit 
 
 They approve a device for themselves: its QR code leads to *Sign in with my account*, the page shows the device's code and the server's key to compare, and only the rights the account holds can be given (never `admin`, which an operator approves). *I run this server* on the same page keeps the operator's way. *Close their pages* closes the pages to that account; its devices stay paired.
 
-- An account never opens `/admin/`: its sessions (24 hours, 2 hours idle), cookies, form tokens and sign-in limits are its own.
+- An account never opens `/admin/` (an [operator who also plays](#an-operator-who-also-plays) goes there with their own operator session): its sessions (24 hours, 2 hours idle), cookies, form tokens and sign-in limits are its own.
 - The pages answer wherever the library does, over HTTPS; `http://` only from the machine itself. Serve a certificate browsers accept: [the operating guide](operations.md#the-accounts-own-pages) says how. After a browser's warning, nobody should type a password: use an invitation code, or approve the device yourself.
 - With [e-mail](mail.md) set, a person may give an address on their *Security* page. It is optional, only they see it, and it lets them choose a new password by themselves when they forget theirs.
 - With OpenID Connect, register `<public_url>/account/login/oidc/callback` as well at the provider. The person is linked by the provider's own identifier when they use the link, so a name given again to somebody else does not open the account.

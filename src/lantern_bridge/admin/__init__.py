@@ -77,6 +77,7 @@ from lantern_bridge import (
     nearby,
     notice_pages,
     outbox,
+    own_player,
     passkeys,
     people,
     play_time,
@@ -125,6 +126,7 @@ from lantern_bridge.admin import (
     wishes,
     words,
 )
+from lantern_bridge.admin import auth as admin_auth
 from lantern_bridge.admin.auth import ROLES, AdminStore, Session
 from lantern_bridge.admin.find import find as find_everywhere
 from lantern_bridge.admin.i18n import COOKIE as LANG_COOKIE
@@ -318,6 +320,8 @@ _AHEAD = {"start": "/start", "password": "/me"}
 BAD_KEY = "This is not a recovery key, or a letter of it is wrong."
 _NOT_KEPT = "This could not be saved: the disk of the server does not take it."
 _DONE = {
+    "player_tied": "Your player account is ready.",
+    "player_untied": "Your player account is no longer tied to yours.",
     "work_begun": "The server is in maintenance.",
     "work_planned": "The maintenance is planned.",
     "work_changed": "The maintenance is changed.",
@@ -828,6 +832,10 @@ class Admin:
             draft=SPEC_DRAFT,
             name=self.config.name,
             developer=self.config.developer,
+            playing=session is not None
+            and session.source == "local"
+            and own_player.reachable(self, request)
+            and own_player.account_of(self, session.name) is not None,
             reload_error=getattr(self.reloader, "error", None),
             untold=self.events.notices.store.unseen(self.events.operator(session)) if session else 0,
             mark=partial(nav.total, self.badges(session.role) if session else {}),
@@ -1797,6 +1805,11 @@ def mount(app: FastAPI, admin: Admin) -> None:
     mount_second(router, side)
     mount_passkeys(router, side)
 
+    def switched_back(sid: str) -> None:
+        """Ends the account's sessions opened by switching from the administration session called `sid`."""
+        if admin.space is not None:
+            admin.space.people.close_from(sid)
+
     @router.get("/sessions")
     async def sessions_page(request: Request) -> Response:
         """The open sessions of the administration pages, with a way to end them."""
@@ -1819,6 +1832,9 @@ def mount(app: FastAPI, admin: Admin) -> None:
         session, _, refused = await authed(request)
         if refused is not None or session is None:
             return refused or redirect("/login", request)
+        for row in admin.store.listing(request.cookies.get(_COOKIE)):
+            if not row["current"]:
+                switched_back(row["id"])
         ended = admin.store.revoke_others(request.cookies.get(_COOKIE))
         if ended:
             log.info("%d other administration session(s) ended from the pages", ended)
@@ -1832,6 +1848,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return refused or redirect("/login", request)
         if not admin.store.revoke(sid):
             return Response("No such session.", 404, headers=_HEADERS)
+        switched_back(sid)
         admin.runtime.history.event("session_ended", detail="1 session", actor=session.name)
         log.info("an administration session was ended from the pages")
         # Ending your own is signing out: the cookie no longer opens anything, so the next page is the sign-in.
@@ -1913,6 +1930,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
         problem = admin.store.set_password(name, fields.get("password", ""), keep)
         if problem is not None:
             return operators_page(request, session, 400, error=admin.tr(request)(problem), typed={**fields, "of": name})
+        if admin.space is not None and name != session.name:
+            admin.space.people.close_of_operator(name)
         log.info("the password of operator %s was set by the owner", name)
         admin.runtime.history.event("password_changed", name, actor=session.name)
         return redirect("/operators?m=password_changed", request)
@@ -1965,6 +1984,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             own["mailbox"] = mail.mailbox(who)
             with contextlib.suppress(sqlite3.Error):
                 own["awaited"] = mail.store.awaited(who, "code", time.time())
+        own["player"] = own_player.shown(admin, request, session)
         shown = {"error": error, "message": message, "feeds_on": admin.config.feeds.enabled, **own}
         return admin.page(request, "me.html", session, status=status, active="", **shown)
 
@@ -2097,6 +2117,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         session, _, refused = await authed(request)
         if refused is not None or session is None:
             return refused or redirect("/login", request)
+        switched_back(admin_auth.short(request.cookies.get(_COOKIE, "")))
         admin.store.logout(request.cookies.get(_COOKIE))
         if session.source != "local" and admin.sign_in is not None and admin.sign_in.logout_url:
             # the provider's own sign-out; without one, the sign-in page does not sign the person straight back in
@@ -5242,6 +5263,13 @@ def mount(app: FastAPI, admin: Admin) -> None:
         )
 
     family_page.routes(router, admin, authed=authed, redirect=redirect, view=account_view)
+    own_player.routes(
+        router,
+        admin,
+        authed=authed,
+        redirect=redirect,
+        view=lambda request, session, status, error: me_page(request, session, status, error),  # noqa: PLW0108
+    )
 
     def described(fields: dict[str, str], role: str) -> tuple[tuple[str, ...], Any, str | None]:
         """The scopes and the rating cap a form asks for, and the fixed text of what is wrong with it."""
@@ -5382,6 +5410,10 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 error = t("Too many tries: wait {wait} s.", wait=f"{wait:.0f}")
                 return account_view(request, session, account, status=429, error=error)
         code = space.people.make_link(user)
+        # a new way in may be for somebody else: whoever had tied this account to theirs no longer switches to it
+        mine = session.name if session.source == "local" else ""
+        if holder := admin.store.untie_account(user.name, user.created, but=mine):
+            space.people.close_of_operator(holder)
         log.info("a first-access link was made for account %s", _log_safe(account))
         admin.runtime.history.event("account_changed", account, "own pages: first-access link", actor=session.name)
         if mail is not None and to is not None:

@@ -74,6 +74,8 @@ _CONFIRMED = tuple(
         r"/admin/me/passkeys/(start|remove)",
         r"/admin/me/feed(/renew)?",
         r"/admin/me/email",
+        # One's own player account: a way into an account's pages
+        r"/admin/me/player/(create|link)",
         r"/admin/operators(/.*)?",
         r"/admin/config/(access|two-factor|import|backup(/(key|key/new|copy|check))?|undo)",
         # The tokens of the API, and where the webhooks send
