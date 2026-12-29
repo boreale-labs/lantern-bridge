@@ -137,6 +137,25 @@ def read_again(runtime: Runtime, source: str | None = None, *, actor: str = "") 
     runtime.history.event("read_again", source or "", actor=actor)
 
 
+def read_atlas(runtime: Runtime, *, actor: str = "") -> None:
+    """Reads Atlas's files again now, whole."""
+    if runtime.atlas is None or _asked(runtime, "atlas"):
+        return
+    runtime.atlas.ask()
+    log.info("a new reading of Atlas was asked for")
+    runtime.history.event("read_again", "Atlas", actor=actor)
+
+
+def renew_atlas_images(runtime: Runtime, *, actor: str = "") -> None:
+    """Takes Atlas's covers and artworks again; those there are stay until the new ones come."""
+    if runtime.atlas_images is None or _asked(runtime, "atlas images"):
+        return
+    runtime.atlas_images.renew()
+    runtime.wake()
+    log.info("Atlas's images are to be taken again")
+    runtime.history.event("read_again", "Atlas images", actor=actor)
+
+
 def check_homebrew(runtime: Runtime, repo: str | None = None, *, actor: str = "") -> None:
     """Asks GitHub again for the last release of a repository; without one, of all, and reads the sources again."""
     if runtime.releases is None or _asked(runtime, f"homebrew {repo or ''}"):

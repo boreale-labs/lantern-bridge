@@ -2335,5 +2335,13 @@
  "Its consoles that know this bridge go on here.": "Os consoles dela que conhecem esta ponte continuam aqui.",
  "The consoles cannot be told of {name}": "Os consoles não podem conhecer {name}",
  "{name} asks to copy its accounts here": "{name} pede para copiar as contas dela para cá",
- "Stop copying the accounts to {name}? Its people keep what they have there, and changes made here no longer follow.": "Parar de copiar as contas para {name}? Sua gente mantém o que tem lá, e as alterações feitas aqui deixam de valer."
+ "Stop copying the accounts to {name}? Its people keep what they have there, and changes made here no longer follow.": "Parar de copiar as contas para {name}? Sua gente mantém o que tem lá, e as alterações feitas aqui deixam de valer.",
+ "Take the covers and artworks again": "Obter novamente as capas e ilustrações",
+ "Reading now…": "Lendo…",
+ "The reading you asked for did not get everything. The copy that was there is kept.": "A leitura que você pediu não obteve tudo. A cópia que existia foi mantida.",
+ "The reading you asked for brought new data.": "A leitura que você pediu trouxe dados novos.",
+ "The reading you asked for found nothing new.": "A leitura que você pediu não encontrou nada de novo.",
+ "Still to take again: {count}": "Ainda falta obter novamente: {count}",
+ "Atlas is being read again. What was here stays until the new data is read.": "O Atlas está sendo lido de novo. O que havia continua até os novos dados serem lidos.",
+ "The covers and artworks are being taken again. Each stays until its new copy is here.": "As capas e ilustrações estão sendo obtidas novamente. Cada uma continua até chegar a nova cópia."
 }

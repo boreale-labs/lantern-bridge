@@ -71,7 +71,7 @@ quebrar, ou a partir de um clone do repositório (veja o README).
   anúncio (`announce`), a verificação de atualizações (`update_check`) e o Atlas
   (`atlas`) são configuráveis. O Atlas vem ligado por padrão e faz um `GET`
   diário para `raw.githubusercontent.com`; defina `atlas = false` se a ponte não
-  puder contatar nada fora das suas fontes.
+  puder contatar nada fora das suas fontes. *Configurações › Jogos › Fichas dos jogos* lê o arquivo de novo na hora.
   A ponte também lê uma vez por dia a lista de homebrew do Bivouac: *Desativar*
   em *Homebrew* interrompe isso.
 

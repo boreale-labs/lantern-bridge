@@ -72,7 +72,7 @@
       {% if k and k.igdb_rating is not none %}<dt>{{ _("IGDB rating") }}</dt><dd>{{ k.igdb_rating }} / 100</dd>{% endif %}
       {% if k and k.rating is not none %}<dt>{{ _("Steam reviews") }}</dt><dd>{{ k.rating | percent }} {{ _("positive") }}</dd>{% endif %}
       {% if g.stores %}<dt>{{ _("Also sold on") }}</dt><dd>{{ g.stores | join(", ") }}</dd>{% endif %}
-      {% if t.console %}<dt>{{ _("Console") }}</dt><dd>{{ "Switch 2" if t.console == "switch2" else "Switch 1" }}</dd>{% endif %}
+      {% if t.console %}<dt>{{ _("Console") }}</dt><dd>{% for c in t.consoles if c %}{{ "Switch 2" if c == "switch2" else "Switch 1" }}{% if not loop.last %}, {% endif %}{% endfor %}</dd>{% endif %}
     </dl>
     {% if g.atlas %}<p><a href="{{ g.atlas }}">{{ _("Its sheet on Atlas") }}</a></p>{% endif %}
     </section>{% endif %}

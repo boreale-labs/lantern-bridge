@@ -124,7 +124,7 @@ class Shelves:
             titles,
             {k: plain(t.name) for k, t in titles.items()},
             sorted({g for t in titles.values() for g in t.genres}),
-            tuple(c for c in CONSOLES if any(t.console == c for t in titles.values())),
+            tuple(c for c in CONSOLES if any(c in t.consoles for t in titles.values())),
         )
 
     def new(self, user: User) -> dict[str, New]:
@@ -160,7 +160,7 @@ class Shelves:
         def keep(t: TitleInfo) -> bool:
             if asked.genre and asked.genre not in t.genres:
                 return False
-            if asked.console in CONSOLES and t.console != asked.console:
+            if asked.console in CONSOLES and asked.console not in t.consoles:
                 return False
             if asked.only == "new" and t.title_id not in new:
                 return False

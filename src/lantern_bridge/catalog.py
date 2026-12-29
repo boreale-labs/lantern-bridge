@@ -87,8 +87,16 @@ class TitleInfo:
         )
 
     @property
+    def consoles(self) -> tuple[str, ...]:
+        """The consoles its game files are for: both when the library holds a game and its Switch 2 Edition, which
+        share a title id (SPEC.md Annex A.1)."""
+        held = {console_of(f.app_id) for f in self.files if f.type == "base"} or {console_of(self.title_id)}
+        return tuple(c for c in CONSOLES if c in held)
+
+    @property
     def console(self) -> str | None:
-        return console_of(self.title_id)
+        """One console for it, where one value is said: Switch 2 when a file of the game is for it."""
+        return SWITCH_2 if SWITCH_2 in self.consoles else console_of(self.title_id)
 
     @property
     def types(self) -> set[str]:
@@ -249,7 +257,7 @@ class Catalog:
 
     def consoles(self) -> dict[str, int]:
         """How many titles each console has."""
-        return {c: sum(1 for t in self.titles.values() if t.console == c) for c in CONSOLES}
+        return {c: sum(1 for t in self.titles.values() if c in t.consoles) for c in CONSOLES}
 
     def genres(self) -> list[str]:
         """Every genre a title of the library has, in alphabetical order."""
@@ -413,7 +421,7 @@ def chooser(
             return False
         if genre and genre not in title.genres:
             return False
-        if console in CONSOLES and title.console != console:
+        if console in CONSOLES and console not in title.consoles:
             return False
         if state == "pending" and not title.pending:
             return False

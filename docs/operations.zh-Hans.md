@@ -58,7 +58,7 @@
 - **不用的功能保持关闭。** 指标（`metrics = false`）、广播（`announce`）、更新检查
   （`update_check`）和 Atlas（`atlas`）均可配置。Atlas 默认开启，每天向
   `raw.githubusercontent.com` 发送一次 `GET` 请求；如果网桥不得联系你的来源以外的
-  任何地方，请设置 `atlas = false`。
+  任何地方，请设置 `atlas = false`。在 *设置 › 游戏 › 游戏详情* 中可以立即重新读取。
   网桥每天还会读取一次 Bivouac 的 homebrew 列表：在*Homebrew*中点击*关闭*即可停止。
 
 ### Docker 之后的服务广播

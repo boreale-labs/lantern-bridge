@@ -56,7 +56,7 @@
   <tbody>
   {% for t in found.titles %}
   <tr><td class="tick"><input type="checkbox" name="pick" data-pick value="{{ t.title_id }}" aria-label="{{ _('Select {name}', name=t.name) }}"></td>
-    <td class="lead"><a href="/admin/library/{{ t.title_id }}">{{ t.name }}</a> <code class="id">{{ t.title_id }}</code>{% if t.console %} <span class="badge">{{ "Switch 2" if t.console == "switch2" else "Switch 1" }}</span>{% endif %}</td>
+    <td class="lead"><a href="/admin/library/{{ t.title_id }}">{{ t.name }}</a> <code class="id">{{ t.title_id }}</code>{% for c in t.consoles if c %} <span class="badge">{{ "Switch 2" if c == "switch2" else "Switch 1" }}</span>{% endfor %}</td>
     <td>{% if t.count("base") %}<span class="badge">{{ _("game") }}</span> {% endif %}{% if t.count("update") %}<span class="badge">{{ _n("{count} update", "{count} updates", t.count("update")) }}</span> {% endif %}{% if t.count("dlc") %}<span class="badge">{{ t.count("dlc") }} DLC</span> {% endif %}{% if cheats.get(t.title_id) %}<span class="badge">{{ _n("{count} cheat", "{count} cheats", cheats[t.title_id]) }}</span>{% endif %}</td>
     <td class="{{ '' if t.latest or t.latest_name else 'none' }}">{{ version_of(t.latest, t.latest_name) or "–" }}{% if t.update_exists %} <span class="badge" title="{{ _('Newest version known') }}: {{ version_of(t.known.version) or _('first version') }}">{{ _("update out") }}</span>{% endif %}</td>
     <td class="num">{{ t.size | size }}</td><td class="dim">{{ t.sources | join(", ") }}</td>
@@ -79,7 +79,7 @@
         {% if t.count("update") %}<span class="badge">{{ _n("{count} update", "{count} updates", t.count("update")) }}</span>{% endif %}
         {% if t.count("dlc") %}<span class="badge">{{ t.count("dlc") }} DLC</span>{% endif %}
         {% if cheats.get(t.title_id) %}<span class="badge">{{ _n("{count} cheat", "{count} cheats", cheats[t.title_id]) }}</span>{% endif %}
-        {% if t.console and consoles.switch1 and consoles.switch2 %}<span class="badge">{{ "Switch 2" if t.console == "switch2" else "Switch 1" }}</span>{% endif %}
+        {% if consoles.switch1 and consoles.switch2 %}{% for c in t.consoles if c %}<span class="badge">{{ "Switch 2" if c == "switch2" else "Switch 1" }}</span>{% endfor %}{% endif %}
         {% for g in t.genres[:2] %}<span class="badge genre">{{ g | genre }}</span>{% endfor %}
         {% if t.title_id in flagged %}<span class="badge wait">{{ _("to check") }}</span>{% endif %}
         {% if t.pending %}<span class="badge wait">{{ _n("{count} file waiting", "{count} files waiting", t.pending) }}</span>{% endif %}

@@ -333,6 +333,8 @@ _DONE = {
     "email_removed": "Your address is erased.",
     "copy_key": "The recovery key is set. The first complete copy is being made.",
     "copy_now": "A complete copy is being made.",
+    "atlas_asked": "Atlas is being read again. What was here stays until the new data is read.",
+    "atlas_images_asked": "The covers and artworks are being taken again. Each stays until its new copy is here.",
     "copy_opens": "The last copy was restored in a scratch folder with your key: all of it is there.",
     "second_off": "Two-factor sign-in is off.",
     "second_reset": "Two-factor sign-in is reset: they sign in with their password alone, and are told so.",
@@ -474,6 +476,7 @@ _FOLLOWED = (
     "/admin/",
     "/admin/activity",
     "/admin/connections",
+    "/admin/config/atlas",
     "/admin/activity/traffic",
     "/admin/activity/network",
     "/admin/activity/queue",
@@ -4317,6 +4320,14 @@ def mount(app: FastAPI, admin: Admin) -> None:
             session, _, refused = await authed(request)
             if refused is None and key == "networks":  # it reads three months of measurements
                 return await run_in_threadpool(topic_page, request, session, key)
+            if refused is None and key == "atlas" and request.query_params.get("fragment"):
+                return admin.page(
+                    request,
+                    "_atlas_state.html",
+                    session,
+                    atlas_info=admin.runtime.atlas,
+                    images_info=admin.runtime.atlas_images,
+                )
             return refused if refused is not None else topic_page(request, session, key)
 
         if key not in settings.EDITS or key == "backup":  # its form is /config/backup/schedule
@@ -4438,6 +4449,22 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return redirect(f"/connections?tried={key}", request)
         error = t("The trial did not go through: {why}", why=words.why(why, t) or t(why))
         return await asyncio.to_thread(connections_view, request, session, 502, error)
+
+    @router.post("/config/atlas/read")
+    async def config_atlas_read(request: Request) -> Response:
+        session, _, refused = await authed(request)
+        if refused is not None:
+            return refused
+        actions.read_atlas(admin.runtime, actor=session.name if session is not None else "")
+        return redirect("/config/atlas?m=atlas_asked", request)
+
+    @router.post("/config/atlas/images")
+    async def config_atlas_images(request: Request) -> Response:
+        session, _, refused = await authed(request)
+        if refused is not None:
+            return refused
+        actions.renew_atlas_images(admin.runtime, actor=session.name if session is not None else "")
+        return redirect("/config/atlas?m=atlas_images_asked", request)
 
     @router.post("/config/mail/test")
     async def config_mail_test(request: Request) -> Response:

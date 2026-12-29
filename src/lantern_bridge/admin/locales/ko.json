@@ -5055,5 +5055,15 @@
  "You play too? Tie your player account to this one, and switch between the two without signing in again.": "게임도 하시나요? 플레이어 계정을 연결하면 다시 로그인하지 않고 전환할 수 있습니다.",
  "Your games, consoles and requests are on the account {name}. You switch to it without signing in again.": "게임, 콘솔, 요청은 {name} 계정에 있습니다. 다시 로그인하지 않고 전환합니다.",
  "Your player account is no longer tied to yours.": "플레이어 계정의 연결이 해제되었습니다.",
- "Your player account is ready.": "플레이어 계정이 준비되었습니다."
+ "Your player account is ready.": "플레이어 계정이 준비되었습니다.",
+ "What the bridge keeps of Atlas": "Bridge가 보관 중인 Atlas 데이터",
+ "Read Atlas again now": "지금 Atlas 다시 읽기",
+ "Take the covers and artworks again": "표지와 아트워크 다시 가져오기",
+ "Reading now…": "읽는 중…",
+ "The reading you asked for did not get everything. The copy that was there is kept.": "요청한 읽기에서 모두 가져오지는 못했습니다. 기존 사본은 유지됩니다.",
+ "The reading you asked for brought new data.": "요청한 읽기에서 새 데이터를 가져왔습니다.",
+ "The reading you asked for found nothing new.": "요청한 읽기에서 새로운 것이 없었습니다.",
+ "Still to take again: {count}": "다시 가져올 남은 수: {count}",
+ "Atlas is being read again. What was here stays until the new data is read.": "Atlas를 다시 읽는 중입니다. 새 데이터를 읽을 때까지 기존 데이터는 유지됩니다.",
+ "The covers and artworks are being taken again. Each stays until its new copy is here.": "표지와 아트워크를 다시 가져오는 중입니다. 새 사본이 올 때까지 각각 유지됩니다."
 }

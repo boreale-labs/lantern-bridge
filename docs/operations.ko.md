@@ -66,7 +66,7 @@ README에서 설명하며, 이 페이지에서는 예상치 못한 일 없이 �
   방송(`announce`), 업데이트 확인(`update_check`), Atlas(`atlas`)는 설정할 수
   있습니다. Atlas는 기본적으로 켜져 있으며 하루에 한 번
   `raw.githubusercontent.com`에 `GET` 요청을 보냅니다. 브리지가 소스 외에는 어디에도
-  접속하면 안 되는 경우 `atlas = false`로 설정하세요.
+  접속하면 안 되는 경우 `atlas = false`로 설정하세요. *설정 › 게임 › 게임 정보*에서 바로 다시 읽을 수 있습니다.
   브리지는 Bivouac의 홈브류 목록도 하루 한 번 읽습니다. *Homebrew*의 *끄기*로 멈출 수 있습니다.
 
 ### Docker 환경에서의 알림 방송

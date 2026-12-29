@@ -787,16 +787,14 @@ class Projection:
                 ("art", known.art, any(self._awaited(source, sheet.banner) for source, sheet in sheets)),
             ):
                 key = (kind, image_id or "")
-                if not image_id or given or key in self._atlas_pictures:
+                if not image_id or given or (key in self._atlas_pictures and not images.due(kind, image_id)):
                     continue
                 stored = images.get(kind, image_id)
+                # not held, or to be taken again
+                if taken < limit and images.due(kind, image_id) and (fresh := images.fetch(kind, image_id)) is not None:
+                    stored, taken = fresh, taken + 1
                 if stored is None:
-                    if taken >= limit or not images.due(kind, image_id):
-                        continue
-                    stored = images.fetch(kind, image_id)
-                    if stored is None:
-                        continue
-                    taken += 1
+                    continue
                 ref = FileRef(str(stored.path), stored.size, stored.sha256, TYPES[stored.extension])
                 try:
                     name = self.library.add_media(ref, stored.extension)
