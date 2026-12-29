@@ -487,6 +487,10 @@ class Atlas:
         entry = built[key] = _entry(raw)
         return entry
 
+    def has_own(self, title_id: str) -> bool:
+        """Whether the file has an entry under this very id, not one borrowed from the game it is an edition of."""
+        return title_id.upper() in self._state[0]
+
     def _raw(self, games: dict[str, dict[str, Any]], key: str) -> dict[str, Any] | None:
         """What the file says of a game; a regional edition has the sheet of the game it is an edition of."""
         raw = games.get(key)

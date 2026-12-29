@@ -29,7 +29,7 @@ from lantern_bridge.ages import Ages
 from lantern_bridge.atlas import Atlas, Entry, genres_of
 from lantern_bridge.atlas_images import AtlasImages
 from lantern_bridge.game_cache import READS, Remote
-from lantern_bridge.identify import Identity
+from lantern_bridge.identify import Identity, edition_title
 from lantern_bridge.nup import is_first_part, part_files, read_parts
 from lantern_bridge.rows import identify_row
 from lantern_bridge.shop_images import TYPES, ShopImages
@@ -132,6 +132,8 @@ class Projection:
         self.far: dict[str, tuple[Identity, Remote]] = {}  # hash -> what is served from a shop, or a slow folder
         self._hashes: dict[str, str] = {}  # the name of each file the library gives -> its SHA-256
         self._shown: dict[str, tuple[Row, Identity]] = {}  # app id -> the row that serves it
+        self._upgrades: dict[str, str] = {}  # title id -> the app id of its Switch 2 Edition, when one is served
+        self._upgraded: set[str] = set()  # those of them with no other game file than the edition
         self._refused: dict[str, tuple[Row, Identity]] = {}  # what the library refused, so that it is said once
         self._titles: dict[str, Title] = {}
         self.edition = 0  # one more each time what the library offers, or says of a title, changes
@@ -244,6 +246,32 @@ class Projection:
             app: identity.title_id for app, (row, identity) in list(self._shown.items()) if row.source in self.linked
         }
 
+    def sheet_id(self, title_id: str) -> str:
+        """The id Atlas is asked about for this title: its Switch 2 Edition's when the library holds no other game
+        file of it and Atlas has a sheet for the edition itself, else the title's own."""
+        edition = self._upgrades.get(title_id) if title_id in self._upgraded else None
+        return edition if edition is not None and self.atlas is not None and self.atlas.has_own(edition) else title_id
+
+    def beside(self, title_id: str) -> tuple[str, str | None] | None:
+        """The name and day of the Switch 2 Edition held beside the game, when Atlas has a sheet for it."""
+        edition = None if title_id in self._upgraded else self._upgrades.get(title_id)
+        if edition is None or self.atlas is None or not self.atlas.has_own(edition):
+            return None
+        entry = self.atlas.get(edition)
+        return (entry.name, entry.release) if entry is not None else None
+
+    def _editions(self) -> None:
+        upgrades: dict[str, str] = {}
+        games: set[str] = set()
+        for _, identity in self._shown.values():
+            if identity.type != "base":
+                continue
+            if edition_title(identity.app_id) is None:
+                games.add(identity.title_id)
+            else:
+                upgrades[identity.title_id] = identity.app_id
+        self._upgrades, self._upgraded = upgrades, upgrades.keys() - games
+
     def title(self, title_id: str) -> Title | None:
         """The sheet the library gives a title now."""
         return self._titles.get(title_id)
@@ -320,6 +348,15 @@ class Projection:
                 if app.title_id in titles:
                     journal.record("added", app.id, app.platform)
                     self.library._changed(LibraryChange("apps", app.platform, app.title_id))
+
+    def _named(self, identity: Identity) -> Identity:
+        """A Switch 2 Edition's program goes by the edition's own name when Atlas has its sheet: its file is often
+        named as the Switch game is."""
+        app_id = identity.app_id
+        if edition_title(app_id) is None or self.atlas is None or not self.atlas.has_own(app_id):
+            return identity
+        entry = self.atlas.get(app_id)
+        return replace(identity, name=entry.name) if entry is not None else identity
 
     def _rank(self, row: Row) -> tuple[int, int, str]:
         far = 3 if row.source in self.friends else 2 if row.source not in self.roots else int(row.source in self.slow)
@@ -407,6 +444,8 @@ class Projection:
         offered: dict[str, set[str]] = {}
         for row in self.index.hashed():
             identity = identify_row(self.roots.get(row.source), row.path, row.size, row.mtime_ns, shop=row.source)
+            if identity is not None:
+                identity = self._named(identity)
             ref = self._file(row, row.sha256) if row.sha256 is not None else None
             if row.sha256 is not None and identity is not None and ref is not None:
                 groups.setdefault(row.sha256, []).append((row, identity, ref))
@@ -577,7 +616,8 @@ class Projection:
         knows (players, Qid) is added. The provenance (``source:<id>``, ``atlas``, ``filename``) stays here, in
         the state of the bridge: the sheet Lantern serves does not carry it."""
         found = [(f"source:{source}", source, sheet) for source, sheet in self._sheets_of(title_id)]
-        known = self.atlas.get(title_id) if self.atlas is not None else None
+        asked = self.sheet_id(title_id)
+        known = self.atlas.get(asked) if self.atlas is not None else None
         origin: dict[str, str] = {}
 
         def pick[T](field: str, *levels: tuple[str, T | None]) -> T | None:
@@ -591,7 +631,7 @@ class Projection:
             "name",
             *((label, sheet.name) for label, _, sheet in found),
             ("atlas", known.name if known else None),
-            ("titledb", self.atlas.title_name(title_id) if self.atlas is not None else None),
+            ("titledb", self.atlas.title_name(asked) if self.atlas is not None else None),
             ("filename", name),
         )
         genres = pick(
@@ -605,7 +645,7 @@ class Projection:
             ("atlas", _tags(known.tags) if known else None),
         )
         players = _players(known)
-        most = self.atlas.player_count(title_id) if self.atlas is not None else None
+        most = self.atlas.player_count(asked) or self.atlas.player_count(title_id) if self.atlas is not None else None
         if most is not None and players is None:
             players = Players(min=1, max=most, online=None)  # titledb knows how many play at once, not how
         elif most is not None and most > 1 and players is not None and players.max is None:
@@ -635,7 +675,10 @@ class Projection:
         languages = pick(
             "languages",
             *((label, list(sheet.languages)) for label, _, sheet in found),
-            ("atlas", list(self.atlas.languages(title_id) or ()) if self.atlas is not None else None),
+            (
+                "atlas",
+                list(self.atlas.languages(asked) or self.atlas.languages(title_id)) if self.atlas is not None else None,
+            ),
         )
         title = Title(
             platform="switch",
@@ -778,7 +821,7 @@ class Projection:
             return 0
         wanted = {identity.title_id for _, identity in self._shown.values()}
         for title_id in sorted(wanted):
-            known = self.atlas.get(title_id)
+            known = self.atlas.get(self.sheet_id(title_id))
             if known is None:
                 continue
             sheets = self._sheets_of(title_id)
@@ -833,6 +876,7 @@ class Projection:
         """One title sheet for each title id an app belongs to (SPEC.md § 7.1): the base game names it. Whether a sheet
         changed."""
         changed = False
+        self._editions()
         wanted: dict[str, str] = {}
         for _, identity in sorted(self._shown.values(), key=lambda v: v[1].priority, reverse=True):
             wanted[identity.title_id] = identity.name  # the base comes last, and wins

@@ -572,7 +572,9 @@ class Space:
                     "sheet": (sheet := self.runtime.projection.title(t.title_id)),
                     "icon": sheet is not None and sheet.icon is not None,
                     "shots": len(sheet.screenshots or []) if sheet is not None else 0,
-                    "players": facts.player_count(t.title_id) if facts is not None else None,
+                    "players": facts.player_count(self.runtime.projection.sheet_id(t.title_id))
+                    if facts is not None
+                    else None,
                     "wished": t.title_id in wished,
                     "asked": False,
                     "can": {**can, "ask": False},
@@ -609,7 +611,8 @@ class Space:
             close = atlas.similar(t.title_id) if atlas is not None else ()
             popular = atlas.popularity(t.title_id) if atlas is not None else None
             out[t.title_id] = {
-                "known": atlas.get(t.title_id) if atlas is not None else None,
+                "known": atlas.get(runtime.projection.sheet_id(t.title_id)) if atlas is not None else None,
+                "edition": runtime.projection.beside(t.title_id) if "switch2" in t.consoles else None,
                 "trend": popular[1] if popular is not None and popular[1] >= title_page.TRENDING else None,
                 "stores": atlas.stores(t.title_id) if atlas is not None else (),
                 "alike": title_page.alike(close, shelf, (t.title_id, *near)),
