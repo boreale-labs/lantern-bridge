@@ -336,7 +336,8 @@ def build(index: SqliteIndex, projection: Projection) -> Catalog:
         sheet = projection.title(title_id)
         title.name = (sheet.name if sheet is not None and sheet.name else None) or bases.get(title_id) or title.name
         title.genres = list(sheet.genres or []) if sheet is not None else []
-        title.known = projection.atlas.latest(title_id) if projection.atlas is not None else None
+        atlas = projection.atlas
+        title.known = atlas.latest(projection.sheet_id(title_id)) if atlas is not None else None
         title.files.sort(key=lambda f: (TYPES.index(f.type), f.version, f.source, f.path))
     return Catalog(titles)
 
