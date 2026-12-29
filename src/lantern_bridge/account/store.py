@@ -72,9 +72,14 @@ class PersonSession:
     csrf: str
     expires: float
     seen: float
-    source: str  # "password", "passkey" or "sso"
+    source: str  # "password", "passkey", "sso", or "operator" (the switch from the administration, `own_player`)
     #: When this person last proved who they are, for the changes that ask it again.
     gate: Gate = field(default_factory=Gate, repr=False)
+    #: When it was opened, by the monotonic clock: a tie asked later is not proven by it.
+    opened: float = field(default_factory=time.monotonic)
+    #: For an `operator` one: who switched, and the administration session it came from.
+    operator: str = ""
+    by: str = ""
 
 
 def _digest(code: str) -> str:
@@ -350,20 +355,47 @@ class PeopleStore(Keyring[User]):
                 held.stamp = entry["stamp"]
             return True
 
-    def open(self, user: User, source: str) -> str:
-        """A session for this account; the value of its cookie."""
+    def open(self, user: User, source: str, *, operator: str = "", by: str = "") -> str:
+        """A session for this account; the value of its cookie. `operator` and `by`: for one an operator opens from
+        the administration."""
         token, now = secrets.token_urlsafe(32), time.monotonic()
         with self._lock:
-            entry = self._of(self._entries(self._read()), user)
+            data = self._read()
+            entries = self._entries(data)
+            entry = self._of(entries, user)
+            if entry is None and source == "operator":  # an account with no way in of its own yet: kept from now on
+                entries = [e for e in entries if e["name"] != user.name]
+                entry = {"name": user.name, "created": user.created, "stamp": secrets.token_hex(8)}
+                self._write(data, [*entries, entry])
             stamp = str(entry.get("stamp", "")) if entry is not None else ""
             self._sessions = {t: s for t, s in self._sessions.items() if self._alive(s, now)}
             own = sorted((s.seen, t) for t, s in self._sessions.items() if s.name == user.name)
             for _, old in own[: max(0, len(own) - MAX_SESSIONS + 1)]:
                 del self._sessions[old]
-            self._sessions[token] = PersonSession(
+            session = PersonSession(
                 user.name, user.created, stamp, secrets.token_urlsafe(24), now + SESSION_SECONDS, now, source
             )
+            session.operator, session.by = operator, by
+            if source == "operator" and self._proves_more(user, entry):
+                session.gate.checked = float("-inf")  # the administration's sign-in is not the account's own proof
+            self._sessions[token] = session
         return token
+
+    def _proves_more(self, user: User, entry: dict[str, Any] | None) -> bool:
+        """Whether the account has something of its own to ask before a change that opens doors."""
+        if entry is None:
+            return False
+        return bool(entry.get("hash") or entry.get("sso") or self.second(user).on or self.passkeys(user))
+
+    def close_from(self, by: str) -> None:
+        """Ends the sessions that were opened from this administration session."""
+        with self._lock:
+            self._sessions = {t: s for t, s in self._sessions.items() if not s.by or s.by != by}
+
+    def close_of_operator(self, operator: str) -> None:
+        """Ends the sessions this operator opened by switching."""
+        with self._lock:
+            self._sessions = {t: s for t, s in self._sessions.items() if s.operator != operator}
 
     @staticmethod
     def _alive(session: PersonSession, now: float) -> bool:

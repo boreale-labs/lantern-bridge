@@ -45,6 +45,7 @@
 </nav>
 <div class="mebox" id="me" role="dialog" aria-label="{{ _('My account') }}" popover>
   <p class="who">{{ session.name }}<small>{{ roles[session.role] if session.role in roles else session.role }}</small></p>
+  {% if playing %}<form method="post" action="/admin/me/player/open"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="switch">{{ icon("consoles") }}{{ _("My games and consoles") }}</button></form>{% endif %}
   <a href="/admin/me">{{ icon("key") }}{{ _("My account") }}</a>
   <a href="/admin/notifications">{{ icon("bell") }}{{ _("My notifications") }}{% if untold %}<span class="dot info">{{ untold }}</span>{% endif %}</a>
   <form method="post" action="/admin/theme">

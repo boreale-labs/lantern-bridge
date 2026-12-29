@@ -804,9 +804,9 @@ div.level{flex-wrap:wrap}.level>label{flex:1 1 9rem;min-width:0;display:flex;gap
 :root[data-theme="light"] .mebox{box-shadow:0 18px 40px -16px rgb(15 27 48 / .35)}
 .mebox .who{margin:0;padding:.4rem .6rem .6rem}
 .mebox form{margin:0}
-.mebox>a,.mebox .signout,.mebox .langmenu summary{display:flex;align-items:center;justify-content:flex-start;gap:.7rem;width:100%;min-height:44px;padding:.4rem .6rem;border:0;border-radius:10px;background:none;color:var(--snow);font:500 .95rem var(--body);text-decoration:none}
-.mebox>a:hover,.mebox .signout:hover,.mebox .langmenu summary:hover{background:var(--hover);box-shadow:none}
-.mebox .signout .i{margin:0}
+.mebox>a,.mebox .signout,.mebox .switch,.mebox .langmenu summary{display:flex;align-items:center;justify-content:flex-start;gap:.7rem;width:100%;min-height:44px;padding:.4rem .6rem;border:0;border-radius:10px;background:none;color:var(--snow);font:500 .95rem var(--body);text-decoration:none}
+.mebox>a:hover,.mebox .signout:hover,.mebox .switch:hover,.mebox .langmenu summary:hover{background:var(--hover);box-shadow:none}
+.mebox .signout .i,.mebox .switch .i{margin:0}
 .modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.25rem;margin:.4rem 0!important;padding:.25rem;border:1px solid var(--line);border-radius:12px}
 .modes button{display:grid;justify-items:center;gap:.2rem;min-height:52px;padding:.35rem .2rem;border:0;border-radius:9px;background:none;color:var(--mist);font:500 .8rem/1.2 var(--body)}
 .modes button .i{margin:0}
@@ -1717,7 +1717,7 @@ button.ghost.bell[aria-pressed="true"]{border-color:var(--aurora);background:col
 .firsts li:first-child::before{border-color:var(--aurora);color:var(--aurora)}
 .source .rare{margin-top:.3rem}.source .rare .deeds{padding:.3rem 0 .4rem}
 .own .and{margin:.3rem 0 0}.own .and:empty{display:none}
-.top .seek{flex:none;width:44px;min-height:44px;margin-inline-start:.25rem;padding:0;border:0;border-radius:50%;background:none;color:var(--snow)}.top .seek:hover{background:var(--hover);box-shadow:none}.top .seek .i{margin:0}.signed .top .bar:has(.seek){flex-wrap:nowrap}
+.top .seek{flex:none;width:44px;min-height:44px;margin-inline-start:.25rem;padding:0;border:0;border-radius:50%;background:none;color:var(--snow)}.top .seek:hover{background:var(--hover);box-shadow:none}.top .seek .i{margin:0}.signed .top .bar:has(.seek){flex-wrap:nowrap}.top .tap.switch{flex:none;display:flex;align-items:center;justify-content:center;gap:.4rem;min-width:44px;min-height:44px;padding:0 .7rem;border:1px solid var(--line);border-radius:999px;color:var(--snow);font:500 .9rem var(--body);text-decoration:none}@media (max-width:74rem){.top .tap.switch{padding:0;border:0}.top .tap.switch span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}.top .tap.switch:hover{background:var(--hover)}.top .tap.switch .i{margin:0}
 /* -- the homebrew sources: a square icon, the risks before anything else, then the level ------------------------------ */
 .cover.brew{aspect-ratio:1;border-radius:22%}.cover.brew.big{width:min(9rem,30vw)}.cover.brew:has(img){background-image:none}
 .cover.brew:has(img[hidden]){background-image:linear-gradient(155deg,hsl(var(--h) 85% 55% / .85),hsl(var(--h2) 70% 30% / .9) 70%)}

@@ -7,6 +7,7 @@
   {% for x in places.mine %}<li>{{ icon(x.icon) }}<div class="said"><p class="name"><a href="{{ x.href }}">{{ x.label }}</a><span class="what">{{ x.what }}</span></p>{% if x.key == "notifications" and untold %}<span class="how"><span class="dot info">{{ untold }}</span></span>{% endif %}</div>{{ icon("next", 18) }}</li>
   {% endfor %}
 </ul>
+{% if tied_to and administration %}<p><a class="button ghost" href="/admin/">{{ icon("health") }}{{ _("Open the administration") }}</a></p>{% endif %}
 <h2>{{ _("These pages") }}</h2>
 <div class="card looks">
   <form method="post" action="/account/theme">
