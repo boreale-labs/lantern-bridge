@@ -133,7 +133,7 @@ from lantern_bridge.admin.i18n import COOKIE as LANG_COOKIE
 from lantern_bridge.admin.i18n import HTML_LANG, LANGUAGES, NAMES, counter, flag, marked, pick, translator
 from lantern_bridge.admin.listing import Column, Listing, arrange
 from lantern_bridge.admin.opening import Load
-from lantern_bridge.admin.permissions import confirmed, may
+from lantern_bridge.admin.permissions import confirmed, holds, may
 from lantern_bridge.admin.settings import ENV_NAME
 from lantern_bridge.admin.watching import requests as waiting_requests
 from lantern_bridge.api import BASE as API_BASE
@@ -4871,7 +4871,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
         on_sources, topic = fields.get("back") == "sources", settings.TOPICS.get(fields.get("back", ""))
         try:
             before = admin.previous_path
-            if session.role != "owner" and before.exists() and _owners(load(before)) != _owners(admin.file()):
+            keeps = holds(session.role, "access.manage")
+            if not keeps and before.exists() and _owners(load(before)) != _owners(admin.file()):
                 raise ConfigError("The last change is one that only the owner may take back.")
             done = admin.undo()
         except (ConfigError, OSError) as error:
