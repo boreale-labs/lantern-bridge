@@ -20,6 +20,7 @@ from lantern.homebrew import packages_of
 from lantern.server.accounts import parse_time
 
 from lantern_bridge.history import History
+from lantern_bridge.identify import edition_title
 from lantern_bridge.library import Projection
 
 LATEST = 50  # the last versions to come, of any game
@@ -46,6 +47,8 @@ def game_of(app_id: str) -> str | None:
     """The title a game or its update belongs to; None for an add-on, or for what is not an application's id."""
     if not _APP.fullmatch(app_id):
         return None
+    if (game := edition_title(app_id)) is not None:
+        return game
     low = int(app_id, 16) & 0x1FFF
     return f"{int(app_id, 16) - low:016X}" if low in (0, 0x800) else None
 

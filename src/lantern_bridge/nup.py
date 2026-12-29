@@ -20,7 +20,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, BinaryIO
 
-from lantern_bridge.identify import SWITCH_2, VERSION_NAME_MAX, Identity, clean_name, console_of
+from lantern_bridge.identify import SWITCH_2, VERSION_NAME_MAX, Identity, clean_name, console_of, edition_title
 from lantern_bridge.package import ReadAt
 
 #: The largest table of contents read. A dump of a big game holds some tens of thousands of files (a few MiB).
@@ -378,7 +378,7 @@ def identity_of(info: NupInfo, name_fallback: str = "") -> Identity:
     app_id = _app_id(primary)
     value = int(app_id, 16)
     kind = {"base": "base", "update": "update"}.get(primary.kind, "dlc")
-    title_id = {"base": app_id, "update": f"{value & _BASE_MASK:016X}"}.get(
+    title_id = {"base": edition_title(app_id) or app_id, "update": f"{value & _BASE_MASK:016X}"}.get(
         primary.kind, f"{(value & _BASE_MASK) - 0x1000:016X}"
     )
     held: list[tuple[str, int]] = []
