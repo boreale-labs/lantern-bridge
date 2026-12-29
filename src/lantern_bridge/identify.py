@@ -13,6 +13,8 @@ import re
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
+from lantern.profiles import switch_ids
+
 from lantern_bridge.split import logical
 
 _FORMATS = frozenset({"nsp", "nsz", "xci", "xcz"})
@@ -21,6 +23,7 @@ _VERSION = re.compile(r"\[v(\d{1,10})\]")
 _TAGS = re.compile(r"\s*\[[^\]]*\]|\s*\([^)]*\)")
 
 
+_APP_ID = re.compile(r"[0-9A-F]{16}")
 #: Switch 1 application ids start with 01, Switch 2 ones with 04 (Mario Kart World is 0400C3F00006E000).
 #: A Switch 2 Edition of a Switch 1 game may keep its 01 id: the id says what the package is, not what it
 #: runs best on.
@@ -30,6 +33,15 @@ SWITCH_1, SWITCH_2 = "switch1", "switch2"
 def console_of(title_id: str) -> str | None:
     """`switch1` or `switch2` from the title id, None for a prefix the bridge does not know."""
     return {"01": SWITCH_1, "04": SWITCH_2}.get(title_id[:2])
+
+
+def edition_title(app_id: str) -> str | None:
+    """The title id of the Switch game a Switch 2 Edition's program (`04…001`) is listed under (SPEC.md Annex
+    A.1), None for any other id. The program is a `base`, and the edition shares the sheet of its game."""
+    if not _APP_ID.fullmatch(app_id):
+        return None
+    title_id, kind = switch_ids(app_id)
+    return title_id if kind == "base" and title_id != app_id else None
 
 
 #: The longest `version_name` a sheet allows.
@@ -100,7 +112,9 @@ def identify(path: str) -> Identity | None:
 def build(app_id: str, version_code: int, name: str, fmt: str) -> Identity:
     """The identity of an application id (16 hex digits, upper case): its type and title id follow from the id."""
     low = int(app_id, 16) & 0xFFF
-    if low == 0x000:
+    if (game := edition_title(app_id)) is not None:
+        kind, title_id = "base", game
+    elif low == 0x000:
         kind, title_id = "base", app_id
     elif low == 0x800:
         kind, title_id = "update", app_id[:13] + "000"

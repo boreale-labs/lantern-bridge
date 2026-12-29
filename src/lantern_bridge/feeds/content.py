@@ -36,6 +36,7 @@ from lantern_bridge.admin.words import duration, number
 from lantern_bridge.feeds.atom import Entry
 from lantern_bridge.feeds.store import LIBRARY, MAINTENANCE, Feed
 from lantern_bridge.game_requests import DECLINED, OPEN
+from lantern_bridge.identify import edition_title
 from lantern_bridge.mail.texts import moment
 from lantern_bridge.maintenance import Kept, MaintenanceOff
 from lantern_bridge.problems import Problem
@@ -176,6 +177,8 @@ def title_of(app_id: str) -> str:
         number = int(app_id, 16)
     except ValueError:
         return app_id
+    if (game := edition_title(app_id)) is not None:
+        return game
     if number & 0x1000:  # a DLC: its ids follow those of the game
         number -= 0x1000
     return f"{number & ~0xFFF:016X}"

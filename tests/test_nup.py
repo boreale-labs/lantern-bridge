@@ -290,12 +290,12 @@ def test_the_name_states_the_version_when_no_update_in_the_file_does(tmp_path: P
 def test_a_file_the_library_refuses_is_not_said_to_be_served_by_a_copy(tmp_path: Path) -> None:
     games = tmp_path / "games"
     games.mkdir()
-    (games / "g.nup").write_bytes(make_nup([(0x0400AAAA00000001, 0, 0)]))  # an id the protocol does not take yet
+    (games / "g.nup").write_bytes(make_nup([(0x0400AAAA00001000, 0, 0)]))  # not the id of a base
     bridge = Runtime(
         Config(uid=new_uid(), sources=[FolderSource("disk", games)], atlas=False), tmp_path / "state", MemoryLibrary()
     )
     bridge.cycle()
-    [file] = bridge.browser.catalog().titles["0400AAAA00000001"].files
+    [file] = bridge.browser.catalog().titles["0400AAAA00001000"].files
     assert (file.served, file.refused) == (False, True)
 
 

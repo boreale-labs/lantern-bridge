@@ -26,6 +26,7 @@ from lantern_bridge.account.diary import Line
 from lantern_bridge.arrivals import game_of
 from lantern_bridge.catalog import FileInfo, TitleInfo
 from lantern_bridge.history import History
+from lantern_bridge.identify import edition_title
 from lantern_bridge.telemetry import Item, Sheet
 
 #: Consoles shown at once, and those that unfold after them; beyond, they are only counted.
@@ -162,6 +163,9 @@ def offer(title: TitleInfo, apps: Iterable[App], history: History) -> Offer:
     """`title`: the game as the account may see it. `apps`: those of the library."""
     known = {a.id: a for a in apps if a.title_id == title.title_id}
     newest = {kind: _newest(f for f in title.files if f.type == kind) for kind in KINDS}
+    # A game and its Switch 2 Edition are two bases of one title: a console takes one, counted as the game.
+    games = {k: f for k, f in newest["base"].items() if edition_title(k) is None}
+    newest["base"] = games or newest["base"]
     base = max((f.version for f in newest["base"].values()), default=-1)
     newest["update"] = {k: f for k, f in newest["update"].items() if f.version > base}
     parts, files = list[Part](), list[FileInfo]()

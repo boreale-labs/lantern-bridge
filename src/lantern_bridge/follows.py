@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from lantern_bridge.feeds.content import title_of
+from lantern_bridge.identify import edition_title
 
 if TYPE_CHECKING:
     from lantern_bridge.runtime import Runtime
@@ -41,7 +42,7 @@ class Follow:
 def part_of(app_id: str, first: bool) -> tuple[str, str] | None:
     """The game something that came belongs to, and what it is. None for a DLC that only has a newer version."""
     title, low = title_of(app_id), int(app_id, 16) & 0x1FFF
-    if low == 0:
+    if low == 0 or edition_title(app_id) is not None:
         return title, BASE if first else UPDATE
     if low == 0x800:
         return title, UPDATE
