@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import time
 from pathlib import Path
@@ -188,3 +189,25 @@ def test_with_the_setting_off_igdb_is_never_called(tmp_path: Path) -> None:
     runtime.projection.atlas_images = None
     assert runtime.projection.fetch_atlas_images() == 0
     assert runtime.projection.title(QUEST).icon is None
+
+
+def test_images_taken_again_stay_until_the_new_copy_is_here(tmp_path: Path) -> None:
+    client = _with_images(tmp_path, [])
+    runtime = client.app.state.runtime  # type: ignore[attr-defined]
+    runtime.cycle(batch=5)
+    first = runtime.projection.title(QUEST).icon
+    images = runtime.atlas_images
+    images._client = _images(tmp_path, status=500)._client  # IGDB is out of reach
+    images.renew()
+    assert images.stale == 1
+    runtime.cycle(batch=5)
+    assert runtime.projection.title(QUEST).icon == first and images.stale == 1
+    assert images.get("cover", "co1mxf") is not None
+    images._client = _images(tmp_path, body=jpeg(264, 374, 7))._client  # and back, with another picture
+    images.renew()
+    old = images.get("cover", "co1mxf")
+    runtime.cycle(batch=5)
+    sheet = runtime.projection.title(QUEST)
+    assert images.stale == 0 and sheet.icon != first and not old.path.exists()
+    served = client.get(f"/admin/library/{QUEST}/image/icon")
+    assert served.status_code == 200 and hashlib.sha256(served.content).hexdigest() == sheet.icon.sha256

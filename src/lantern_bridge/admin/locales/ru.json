@@ -5154,5 +5154,15 @@
  "You play too? Tie your player account to this one, and switch between the two without signing in again.": "Вы тоже играете? Свяжите свою учётную запись игрока с этой и переключайтесь между ними без повторного входа.",
  "Your games, consoles and requests are on the account {name}. You switch to it without signing in again.": "Ваши игры, консоли и запросы находятся в учётной записи {name}. Вы переходите в неё без повторного входа.",
  "Your player account is no longer tied to yours.": "Ваша учётная запись игрока больше не связана с вашей.",
- "Your player account is ready.": "Ваша учётная запись игрока готова."
+ "Your player account is ready.": "Ваша учётная запись игрока готова.",
+ "What the bridge keeps of Atlas": "Что Bridge хранит из Atlas",
+ "Read Atlas again now": "Прочитать Atlas заново",
+ "Take the covers and artworks again": "Загрузить обложки и иллюстрации заново",
+ "Reading now…": "Идёт чтение…",
+ "The reading you asked for did not get everything. The copy that was there is kept.": "Запрошенное чтение получило не всё. Прежняя копия сохранена.",
+ "The reading you asked for brought new data.": "Запрошенное чтение принесло новые данные.",
+ "The reading you asked for found nothing new.": "Запрошенное чтение не нашло ничего нового.",
+ "Still to take again: {count}": "Осталось загрузить заново: {count}",
+ "Atlas is being read again. What was here stays until the new data is read.": "Atlas читается заново. Прежние данные остаются, пока не прочитаны новые.",
+ "The covers and artworks are being taken again. Each stays until its new copy is here.": "Обложки и иллюстрации загружаются заново. Каждая остаётся, пока не получена новая копия."
 }

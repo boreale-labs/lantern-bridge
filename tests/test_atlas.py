@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import threading
 from pathlib import Path
 
 import httpx
@@ -284,3 +285,58 @@ def test_a_sheet_is_merged_field_by_field_and_says_where_each_field_comes_from(t
     runtime.projection._titles.clear()
     runtime.projection._refresh_titles()
     assert runtime.projection.provenance[QUEST] == {"name": "filename"}
+
+
+def test_a_reading_asked_for_takes_the_files_whole_and_from_github_first(tmp_path: Path) -> None:
+    seen: list[httpx.Request] = []
+    atlas = Atlas(tmp_path / "atlas.json", client=httpx.Client(transport=_transport(seen=seen)))
+    atlas.refresh()
+    del seen[:]
+    atlas.refresh(anew=True)
+    assert str(seen[0].url) == FALLBACK_URL  # jsDelivr may hold a branch for hours
+    assert all("if-none-match" not in request.headers for request in seen)
+    assert atlas.source == FALLBACK_URL and len(atlas) == 2
+
+
+def test_a_reading_asked_for_that_fails_keeps_what_was_there(tmp_path: Path) -> None:
+    atlas = _atlas(tmp_path, _transport())
+    atlas.refresh()
+    copy = atlas.cache.read_bytes()
+    atlas._client = httpx.Client(transport=_transport(status=500))
+    assert atlas.refresh(anew=True) is False
+    assert len(atlas) == 2 and atlas.cache.read_bytes() == copy
+    assert next(kind for kind, _ in atlas.errors) == "games"
+
+
+def test_the_background_loop_answers_a_reading_asked_for(tmp_path: Path) -> None:
+    atlas = _atlas(tmp_path, _transport())
+    atlas.refresh()
+    stop, told = threading.Event(), threading.Event()
+    atlas.ask()
+    assert atlas._wanted > atlas._done
+    thread = threading.Thread(target=atlas.run, args=(stop, told.set), daemon=True)
+    thread.start()
+    for _ in range(200):
+        if not atlas.reading:
+            break
+        stop.wait(0.01)
+    stop.set()
+    atlas.wake()
+    thread.join(timeout=5)
+    assert not thread.is_alive() and atlas._done == atlas._wanted and atlas.answered is not None
+    assert atlas.brought is False  # the same file: nothing new, and nobody was told
+    assert not told.is_set()
+
+
+def test_an_administrator_can_ask_for_a_reading_from_the_settings(tmp_path: Path) -> None:
+    client = _admin(_client(tmp_path))
+    runtime = client.app.state.runtime  # type: ignore[attr-defined]
+    page = client.get("/admin/config/atlas").text
+    assert "Read Atlas again now" in page
+    csrf = page.split('name="csrf" value="')[1].split('"')[0]
+    assert client.post("/admin/config/atlas/read", data={}).status_code != 303
+    assert not runtime.atlas.reading
+    assert client.post("/admin/config/atlas/read", data={"csrf": csrf}).status_code == 303
+    assert runtime.atlas.reading
+    assert "Reading now" in client.get("/admin/config/atlas?fragment=state").text
+    assert client.post("/admin/config/atlas/images", data={"csrf": csrf}).status_code == 303

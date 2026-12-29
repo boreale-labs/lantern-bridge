@@ -1,0 +1,7 @@
+{% if atlas_info is not none %}
+<p class="dim small now">{% if atlas_info.fetched %}{{ _n("{count} game", "{count} games", atlas_info | length) }} · {{ _("fetched") }} {{ atlas_info.fetched | when }}{% else %}{{ _("Not fetched yet.") }}{% endif %}</p>
+{% if atlas_info.reading %}<p class="small" role="status">{{ _("Reading now…") }}</p>
+{% elif atlas_info.answered %}<p class="small" role="status">{% if atlas_info.errors %}{{ _("The reading you asked for did not get everything. The copy that was there is kept.") }}{% elif atlas_info.brought %}{{ _("The reading you asked for brought new data.") }}{% else %}{{ _("The reading you asked for found nothing new.") }}{% endif %}</p>{% endif %}
+{% for file, why in atlas_info.errors %}<p class="dim small"><span class="error">{{ _("last attempt failed") }}: <code>{{ file }}.json</code> {{ why }}</span></p>{% endfor %}
+{% if images_info is not none %}<p class="dim small now">{{ _n("{count} image", "{count} images", images_info | length) }} · {{ images_info.total | size }}{% if images_info.stale %} · {{ _("Still to take again: {count}").format(count=images_info.stale) }}{% endif %}</p>{% endif %}
+{% endif %}

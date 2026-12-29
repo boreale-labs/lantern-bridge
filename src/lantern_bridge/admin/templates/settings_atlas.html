@@ -4,12 +4,18 @@
 {{ ui.open() }}
   {{ ui.toggle("atlas", file.atlas) }}
   <div class="depends">
-    {% if atlas_info is not none %}<p class="dim small now">{% if atlas_info.fetched %}{{ _n("{count} game", "{count} games", atlas_info | length) }} · {{ _("fetched") }} {{ atlas_info.fetched | when }}{% else %}{{ _("Not fetched yet.") }}{% endif %}{% if atlas_info.error %} · <span class="error">{{ _("last attempt failed") }}: {{ atlas_info.error }}</span>{% endif %}</p>{% endif %}
     {{ ui.toggle("atlas_images", file.atlas_images) }}
     <div class="depends">
-      {% if images_info is not none %}<p class="dim small now">{{ _n("{count} image", "{count} images", images_info | length) }} · {{ images_info.total | size }}</p>{% endif %}
       {{ ui.number("atlas_images_mib", file.atlas_images_mib) }}
     </div>
   </div>
 {{ ui.close() }}
+{% if atlas_info is not none %}<section class="card" aria-labelledby="atlas-copy">
+  <h2 id="atlas-copy">{{ _("What the bridge keeps of Atlas") }}</h2>
+  <div data-live="/admin/config/atlas?fragment=state">{% include "_atlas_state.html" %}</div>
+  {% if not locked %}<div class="row">
+    <form method="post" action="/admin/config/atlas/read"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button>{{ _("Read Atlas again now") }}</button></form>
+    {% if images_info is not none %}<form method="post" action="/admin/config/atlas/images"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost">{{ _("Take the covers and artworks again") }}</button></form>{% endif %}
+  </div>{% endif %}
+</section>{% endif %}
 {% endblock %}

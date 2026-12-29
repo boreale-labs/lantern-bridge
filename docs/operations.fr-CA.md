@@ -78,7 +78,7 @@ changement et peut briser, ou à partir d'un clone du dépôt (voir le README).
   (`update_check`) et Atlas (`atlas`) sont configurables. Atlas est activé par
   défaut et envoie une requête `GET` par jour à `raw.githubusercontent.com`;
   définissez `atlas = false` si le pont ne doit rien joindre en dehors de vos
-  sources.
+  sources. *Réglages › Jeux › Fiches des jeux* le relit tout de suite.
   Le pont lit aussi une fois par jour la liste de homebrews de Bivouac :
   *Désactiver* dans *Homebrew* l'arrête.
 

@@ -5048,5 +5048,15 @@
  "You play too? Tie your player account to this one, and switch between the two without signing in again.": "Vous jouez aussi ? Liez votre compte joueur à celui-ci, et passez de l'un à l'autre sans vous reconnecter.",
  "Your games, consoles and requests are on the account {name}. You switch to it without signing in again.": "Vos jeux, consoles et demandes sont sur le compte {name}. Vous y passez sans vous reconnecter.",
  "Your player account is no longer tied to yours.": "Votre compte joueur n'est plus lié au vôtre.",
- "Your player account is ready.": "Votre compte joueur est prêt."
+ "Your player account is ready.": "Votre compte joueur est prêt.",
+ "What the bridge keeps of Atlas": "Ce que le Bridge garde d'Atlas",
+ "Read Atlas again now": "Relire Atlas maintenant",
+ "Take the covers and artworks again": "Reprendre les jaquettes et les illustrations",
+ "Reading now…": "Lecture en cours…",
+ "The reading you asked for did not get everything. The copy that was there is kept.": "La lecture demandée n'a pas tout obtenu. La copie qui était là est gardée.",
+ "The reading you asked for brought new data.": "La lecture demandée a apporté de nouvelles données.",
+ "The reading you asked for found nothing new.": "La lecture demandée n'a rien trouvé de nouveau.",
+ "Still to take again: {count}": "Encore à reprendre : {count}",
+ "Atlas is being read again. What was here stays until the new data is read.": "Atlas est relu. Ce qui était là reste tant que les nouvelles données ne sont pas lues.",
+ "The covers and artworks are being taken again. Each stays until its new copy is here.": "Les jaquettes et les illustrations sont reprises. Chacune reste tant que sa nouvelle copie n'est pas là."
 }

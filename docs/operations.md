@@ -68,7 +68,7 @@ break, or from a checkout (see the README).
   announcement (`announce`), the update check (`update_check`) and Atlas
   (`atlas`) are configurable. Atlas is on by default and makes one daily
   `GET` to `raw.githubusercontent.com`; set `atlas = false` if the bridge
-  must contact nothing outside your sources.
+  must contact nothing outside your sources. *Settings › Games › Game details* reads it again at once.
   The bridge also reads Bivouac's list of homebrew once a day: *Turn off* in
   *Homebrew* stops it.
 

@@ -58,7 +58,7 @@
 - **用不到的功能保持關閉。** 指標（`metrics = false`）、廣播（`announce`）、更新檢查
   （`update_check`）與 Atlas（`atlas`）皆可設定。Atlas 預設啟用，每天向
   `raw.githubusercontent.com` 送出一次 `GET` 請求；若橋接器不得聯繫你的來源以外的
-  任何對象，請設定 `atlas = false`。
+  任何對象，請設定 `atlas = false`。在 *設定 › 遊戲 › 遊戲詳細資料* 中可以立即重新讀取。
   橋接器每天還會讀取一次 Bivouac 的 homebrew 清單：在*Homebrew*中點選*關閉*即可停止。
 
 ### Docker 後方的服務廣播
