@@ -12,14 +12,29 @@ from __future__ import annotations
 import logging
 import os
 import re
+import sys
 import time
 from collections import OrderedDict
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
+from functools import lru_cache
 from pathlib import Path
 
 from lantern import ratings as age_ratings
-from lantern._generated.models import App, AppIncludes, Image, MinSystem, Players, Rating, RatingCap, Title
+from lantern._generated.models import (
+    App,
+    AppIncludes,
+    Image,
+    MinSystem,
+    Players,
+    Rating,
+    RatingCap,
+    Title,
+    TitleAlsoOn,
+    TitleCredits,
+    TitlePopularity,
+    TitleScores,
+)
 from lantern.server.events import LibraryChange
 from lantern.server.file_index import Row, SqliteIndex
 from lantern.server.files import FileRef
@@ -51,6 +66,8 @@ PICTURE_FAILURES = 3
 #: What left the library is remembered that long, to tell those who saw it and nobody else (the toolkit's journal holds
 #: as many changes).
 LEFT = 10_000
+#: The fields of a sheet a source may credit someone for: the credit follows the field, from the source that gave it.
+CREDITED = ("summary", "description", "screenshots", "icon", "banner")
 
 
 def _names(names: Sequence[str]) -> str | None:
@@ -69,6 +86,50 @@ def _players(known: Entry | None) -> Players | None:
         return None
     fewest, most, online = found
     return Players(min=fewest, max=most, online=online)
+
+
+def _scores(known: Entry | None) -> list[TitleScores]:
+    """What people thought of the game, one entry per source, the press first (SPEC.md § 7.1). Each keeps its own
+    scale: nothing is averaged."""
+    if known is None:
+        return []
+    scores = []
+    if known.critics is not None and known.critics_source:
+        scores.append(
+            TitleScores(
+                source=known.critics_source[:32], by="critics", score=known.critics, count=known.critics_count or None
+            )
+        )
+    if known.igdb_rating is not None:
+        scores.append(TitleScores(source="IGDB", by="players", score=known.igdb_rating, count=known.igdb_votes or None))
+    if (steam := known.rating) is not None:
+        scores.append(TitleScores(source="Steam", by="players", score=steam, count=known.positive + known.negative))
+    return scores
+
+
+@lru_cache(maxsize=256)
+def _credit(about: str, source: str, url: str | None = None, license: str | None = None) -> TitleCredits:
+    """One credit; the same few are on thousands of sheets, which share them (nothing writes in one)."""
+    return TitleCredits(about=about, source=source, url=url, license=license)
+
+
+def _credits(
+    scores: Sequence[TitleScores], origin: Mapping[str, str], sheets: Mapping[str, Sheet]
+) -> list[TitleCredits]:
+    """Whom the parts of a sheet come from (SPEC.md § 7.1, L-7.1-7): what the source of a text or of the pictures
+    said of them, so that a summary never leaves the credit it came with behind, then the image Atlas names, then
+    each score. Once per field and source, 16 at most."""
+    credits = [
+        _credit(about, name, url, license)
+        for field in CREDITED
+        if (sheet := sheets.get(origin.get(field, ""))) is not None
+        for about, name, url, license in sheet.credits
+        if about == field
+    ]
+    credits += [_credit(field, "IGDB") for field in ("icon", "banner") if origin.get(field) == "atlas"]
+    credits += [_credit("scores", score.source) for score in scores]
+    once = {(c.about, c.source): c for c in reversed(credits)}  # the first of each wins
+    return list(reversed(once.values()))[:16]
 
 
 def _only_ages(known: Mapping[str, tuple[tuple[str, str], ...]]) -> dict[str, Sheet]:
@@ -692,6 +753,14 @@ class Projection:
                 list(self.atlas.languages(asked) or self.atlas.languages(title_id)) if self.atlas is not None else None,
             ),
         )
+        scores = _scores(known)
+        popular = self.atlas.popularity(title_id) if self.atlas is not None else None
+        # The ids are the same few thousand strings in every list: one copy of each.
+        similar = [sys.intern(i) for i in self.atlas.similar(title_id)] if self.atlas is not None else []
+        also_on = [
+            TitleAlsoOn(store=store, name=store_name, url=url)
+            for store, store_name, url in (self.atlas.sold_on(title_id) if self.atlas is not None else ())
+        ]
         title = Title(
             platform="switch",
             title_id=title_id,
@@ -730,6 +799,11 @@ class Projection:
             icon=icon,
             banner=banner,
             screenshots=shots or None,
+            scores=scores or None,
+            popularity=TitlePopularity(score=popular[0], trend=popular[1]) if popular is not None else None,
+            similar=similar or None,  # the toolkit keeps of them what it serves to the caller (L-7.1-6)
+            also_on=also_on or None,
+            credits=_credits(scores, origin, {label: sheet for label, _, sheet in found}) or None,
         )
         return title, origin
 
@@ -959,7 +1033,13 @@ class Projection:
         for title_id, name in wanted.items():
             title, origin = self._title(title_id, name)
             self.provenance[title_id] = origin
-            if self._titles.get(title_id) != title:
+            held = self._titles.get(title_id)
+            if held is not None and held != title and replace(held, popularity=title.popularity) == title:
+                # A figure that moves every day is not a change of the sheet (SPEC.md § 7.1): the sheet says the new
+                # one from now on, and no console is told to read the whole library again (§ 7.3).
+                held.popularity = title.popularity
+                continue
+            if held != title:
                 try:
                     self.library.add_title(title)
                 except ValueError as error:

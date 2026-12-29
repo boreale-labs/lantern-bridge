@@ -8,6 +8,7 @@ from typing import Any, cast
 
 import httpx
 from fastapi.testclient import TestClient
+from lantern._generated.models import TitleScores
 
 from lantern_bridge.atlas import (
     Atlas,
@@ -18,9 +19,12 @@ from lantern_bridge.atlas import (
     parse_similar,
     parse_versions,
 )
+from lantern_bridge.library import _credits
 from lantern_bridge.runtime import Runtime
+from lantern_bridge.sources.sheets import Sheet
 from test_admin import _admin, _client
 from test_atlas import DOC, QUEST
+from test_atlas_images import _images
 
 BARE = "0100DDDD00000000"  # a game Atlas's games file does not list
 EDITION = "0100EEEE00000000"  # the same game as QUEST, under another id
@@ -163,7 +167,10 @@ def test_the_games_like_one_its_renown_and_its_stores_are_read_and_kept_small(tm
         QUEST: (70, 999)
     }
     assert parse_also({"schema": 1, "games": {QUEST: {"epic": ["a"], "steam": ["1"], "new": ["2"]}, BARE: {}}}) == {
-        QUEST: ("Steam", "Epic Games Store")
+        QUEST: (("steam", "1"), ("epic", "a"))
+    }
+    assert parse_also({"schema": 1, "games": {QUEST: {"gog": ["a/b", 7, "ok_1"], "ps": ["../x"]}}}) == {
+        QUEST: (("ps", ""), ("gog", "ok_1"))
     }
     atlas = _atlas(tmp_path, {**FILES, **SHEETS})
     atlas.refresh()
@@ -194,3 +201,71 @@ def test_titledb_says_how_many_when_the_modes_only_say_several(tmp_path: Path) -
     sheet = runtime.projection.title(QUEST)
     assert sheet is not None and sheet.players is not None
     assert (sheet.players.max, sheet.players.online) == (4, True)
+
+
+def test_the_sheet_a_console_reads_says_what_atlas_adds(tmp_path: Path) -> None:
+    client = _admin(_client(tmp_path, sources=True))
+    (tmp_path / "games" / f"Aurora Quest [{QUEST}][v0].nsp").write_bytes(b"base")
+    runtime: Runtime = client.app.state.runtime  # type: ignore[attr-defined]
+    runtime.atlas = runtime.projection.atlas = _atlas(tmp_path, {**FILES, **SHEETS})
+    runtime.atlas_images = runtime.projection.atlas_images = _images(tmp_path)
+    runtime.atlas.refresh()
+    runtime.cycle(batch=5)
+    runtime.cycle(batch=5)  # the cover comes with the second pass
+    sheet = runtime.projection.title(QUEST)
+    assert sheet is not None and sheet.scores is not None and sheet.popularity is not None
+    assert [(s.source, s.by, s.score, s.count) for s in sheet.scores] == [
+        ("OpenCritic", "critics", 84, 27),
+        ("IGDB", "players", 89, 1915),
+        ("Steam", "players", 90, 100),
+    ]
+    assert (sheet.popularity.score, sheet.popularity.trend) == (70, 40)
+    assert sheet.similar == [BARE]  # the toolkit keeps of them what it serves to the caller
+    assert [(s.store, s.name, s.url) for s in sheet.also_on or ()] == [
+        ("steam", "Steam", "https://store.steampowered.com/app/7")
+    ]
+    assert [(c.about, c.source) for c in sheet.credits or ()] == [
+        ("icon", "IGDB"),
+        ("scores", "OpenCritic"),
+        ("scores", "IGDB"),
+        ("scores", "Steam"),
+    ]
+    # A figure that moves every day changes the sheet where it is, and sends no console to read the library again.
+    changes: list[object] = []
+    runtime.projection.library.subscribe(changes.append)
+    runtime.atlas.sides["popular"].data[QUEST] = (71, -3)
+    runtime.cycle(batch=5)
+    moved = runtime.projection.title(QUEST)
+    assert moved is sheet, "another object"
+    assert (sheet.popularity.score, sheet.popularity.trend) == (71, -3)
+    assert not changes, changes
+    runtime.atlas.sides["also"].data[QUEST] = (("steam", "7"), ("gog", ""))
+    runtime.cycle(batch=5)
+    again = runtime.projection.title(QUEST)
+    assert again is not None and again is not sheet and changes
+    assert [(s.store, s.url) for s in again.also_on or ()] == [
+        ("steam", "https://store.steampowered.com/app/7"),
+        ("gog", None),
+    ]
+
+
+def test_a_text_keeps_the_credit_its_source_gave_it() -> None:
+    told = Sheet(
+        QUEST,
+        summary="A quest at dawn.",
+        credits=(
+            ("summary", "Example Encyclopedia", "https://encyclopedia.example.org/quest", "CC-BY-SA-4.0"),
+            ("description", "Example Store", None, None),
+            ("scores", "Example Press", None, None),
+        ),
+    )
+    scores = [TitleScores(source="Example Press", by="critics", score=82)]
+    credits = _credits(
+        scores, {"summary": "source:near", "description": "source:other", "icon": "atlas"}, {"source:near": told}
+    )
+    assert [(c.about, c.source, c.url, c.license) for c in credits] == [
+        ("summary", "Example Encyclopedia", "https://encyclopedia.example.org/quest", "CC-BY-SA-4.0"),
+        ("icon", "IGDB", None, None),
+        ("scores", "Example Press", None, None),
+    ]
+    assert _credits([], {"summary": "source:other"}, {"source:near": told}) == []
