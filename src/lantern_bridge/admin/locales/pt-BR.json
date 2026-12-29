@@ -2396,5 +2396,9 @@
  "roles.json comes from a newer version of the bridge or cannot be read: it is left as it is.": "O roles.json vem de uma versão mais nova da bridge ou não pode ser lido: ele fica como está.",
  "{count} role of yours": "{count} papel seu",
  "{count} roles of yours": "{count} papéis seus",
- "{names} has this role: give them another one first.": "{names} tem este papel: dê outro primeiro."
+ "{names} has this role: give them another one first.": "{names} tem este papel: dê outro primeiro.",
+ "Screenshots and description from the eShop": "Capturas de tela e descrição da eShop",
+ "For the Switch games no library describes. The bridge asks Nlib (api.nlib.cc), a service that is not ours, one game at a time, then serves the screenshots from here: Nlib learns which games you have, no console or phone ever calls it. Turned off, what was read is removed.": "Para os jogos do Switch que nenhuma biblioteca descreve. A ponte consulta o Nlib (api.nlib.cc), um serviço que não é nosso, um jogo por vez, e depois serve as capturas daqui: o Nlib fica sabendo quais jogos você tem, nenhum console nem celular o acessa. Ao desativar, o que foi lido é removido.",
+ "Largest size of the screenshots (MiB)": "Tamanho máximo das capturas de tela (MiB)",
+ "The screenshots reached their largest size: no more are taken.": "As capturas de tela atingiram o tamanho máximo: nenhuma outra é obtida."
 }

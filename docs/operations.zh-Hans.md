@@ -60,6 +60,8 @@
   `raw.githubusercontent.com` 发送一次 `GET` 请求；如果网桥不得联系你的来源以外的
   任何地方，请设置 `atlas = false`。在 *设置 › 游戏 › 游戏详情* 中可以立即重新读取。
   网桥每天还会读取一次 Bivouac 的 homebrew 列表：在*Homebrew*中点击*关闭*即可停止。
+  eShop 的截图与介绍（`nlib`）默认关闭：开启后，对于没有任何来源提供介绍的 Switch 游戏，
+  网桥会逐个向 `api.nlib.cc` 查询。
 
 ### Docker 之后的服务广播
 

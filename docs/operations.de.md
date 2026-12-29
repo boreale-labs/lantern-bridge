@@ -79,6 +79,9 @@ fehlerhaft sein kann, oder aus einem Checkout (siehe README).
   darf. Unter *Einstellungen › Spiele › Angaben zu den Spielen* lässt sie sich sofort neu lesen.
   Die Bridge liest außerdem einmal täglich die Homebrew-Liste von Bivouac:
   *Ausschalten* unter *Homebrew* beendet das.
+  Die Screenshots und die Beschreibung aus dem eShop (`nlib`) sind standardmäßig aus:
+  eingeschaltet fragt die Bridge `api.nlib.cc` nach jedem Switch-Spiel, das keine Quelle
+  beschreibt, eines nach dem anderen.
 
 ### Ankündigung hinter Docker
 

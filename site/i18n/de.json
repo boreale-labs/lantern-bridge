@@ -142,7 +142,7 @@
   "q_change_q": "Ändert die Bridge meine Bibliothek?",
   "q_change_a": "Nein. Sie liest Ihre Spiele nur, und Sie können die Ordner schreibgeschützt einbinden. Der einzige Server, auf den sie schreibt, ist AeroFoil: Spielstände, Cheats und Wünsche, die eine App schickt.",
   "q_net_q": "Nimmt sie Kontakt nach außen auf?",
-  "q_net_a": "Zu vier Dingen, und jedes lässt sich abschalten: einmal täglich eine öffentliche Spieleliste von Atlas, die Cover Ihrer Spiele vom Bildserver von IGDB, täglich die Homebrew-Liste von Bivouac und ein Blick auf die neueste Version bei GitHub. Über Sie wird nichts gesendet, und nichts installiert sich von selbst.",
+  "q_net_a": "Zu vier Dingen, und jedes lässt sich abschalten: einmal täglich eine öffentliche Spieleliste von Atlas, die Cover Ihrer Spiele vom Bildserver von IGDB, täglich die Homebrew-Liste von Bivouac und ein Blick auf die neueste Version bei GitHub. Ein fünfter ist aus, solange Sie ihn nicht einschalten: die Screenshots und die Beschreibung Ihrer Switch-Spiele aus dem eShop, bei Nlib Spiel für Spiel erfragt. Über Sie wird nichts gesendet, und nichts installiert sich von selbst.",
   "end_title": "Ihr Server ist bereit. Die Bridge fast.",
   "end_text": "Folgen Sie dem Projekt, um zu erfahren, wann die erste Version erscheint. Eilig? Die ersten Schritte nutzen das Entwicklungs-Image, das auch mal kaputt sein kann.",
   "end_code": "Quellcode",

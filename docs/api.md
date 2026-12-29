@@ -398,7 +398,7 @@ curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/js
 | `limits` | `total_mbps`, `hours` (`start`, `end`, `mbps`), `places` (by the name of the network), `account_mbps`, `console_mbps`, `shops_mbps` |
 | `queue` | `mode`, `consoles`, `least_mbps`, `turn_minutes`, `keep_minutes`, `small_mib`, `small_percent`, `passes_a_week`, `pass_percent`, `tell_place` |
 | `cache` | `enabled`, `gib`, `ahead`, `ahead_from`, `ahead_to` |
-| `atlas` | `enabled`, `images`, `images_mib` |
+| `atlas` | `enabled`, `images`, `images_mib`, `nlib` (the eShop's description and screenshots, read at Nlib; off by default), `nlib_mib` |
 | `mail` | `chosen_a_day`; `enabled` is only read |
 | `integrations` | `metrics`; `mqtt` and `ntfy`, whether they are on, are only read |
 | `feeds`, `requests`, `pickups` | `enabled` |

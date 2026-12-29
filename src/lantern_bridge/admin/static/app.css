@@ -1595,6 +1595,8 @@ table.keeps progress.mini{margin-inline-start:auto}
 .sending-list{max-width:40rem}.sending-list .site{font-size:1.35rem;margin:0 0 .6rem;overflow-wrap:anywhere}.sending-list .gives{margin:.8rem 0;padding-left:1.2rem;display:grid;gap:.35rem}.sending-list [tabindex]:focus{outline:none}
 .picked h1{font-size:clamp(1.6rem,1.2rem + 1.6vw,2.3rem);overflow-wrap:anywhere}
 .tale{max-width:68ch;line-height:1.65;white-space:pre-line}
+/* a text that is somebody else's is signed: its source and its licence sit right under it */
+.tale:has(+ .credit){margin-bottom:.45rem}.credit{max-width:68ch;margin:0 0 1.6rem}
 .facts-list{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.4rem 1.5rem;margin:1.2rem 0}.facts-list dt{color:var(--mist)}.facts-list dd{margin:0}
 /* what a person follows: a button that is on says so by its check as well as by its colour */
 .bell{display:inline-flex;align-items:center;justify-content:center;gap:.45rem}.bell .i{flex:none;margin:0}

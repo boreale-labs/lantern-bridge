@@ -5174,5 +5174,11 @@
  "{count} role of yours": "{count} 个自定义角色",
  "{count} roles of yours": "{count} 个自定义角色",
  "{names} has this role: give them another one first.": "{names} 拥有此角色：请先为其分配其他角色。",
- "A token cannot do more than you can.": "令牌的权限不能超过您自己。"
+ "A token cannot do more than you can.": "令牌的权限不能超过您自己。",
+ "Screenshots and description from the eShop": "来自 eShop 的截图与介绍",
+ "For the Switch games no library describes. The bridge asks Nlib (api.nlib.cc), a service that is not ours, one game at a time, then serves the screenshots from here: Nlib learns which games you have, no console or phone ever calls it. Turned off, what was read is removed.": "用于没有任何库提供介绍的 Switch 游戏。桥接器会逐个游戏地向 Nlib（api.nlib.cc，并非我们的服务）查询，然后从这里提供截图：Nlib 会知道你有哪些游戏，但主机和手机都不会访问它。关闭后，已读取的内容会被删除。",
+ "Largest size of the screenshots (MiB)": "截图的最大容量（MiB）",
+ "What the bridge read at Nlib": "Bridge 从 Nlib 读取的内容",
+ "The screenshots reached their largest size: no more are taken.": "截图已达到最大容量：不再获取更多截图。",
+ "Text from Wikipedia": "文字来自维基百科"
 }

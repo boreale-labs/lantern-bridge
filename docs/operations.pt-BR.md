@@ -74,6 +74,9 @@ quebrar, ou a partir de um clone do repositório (veja o README).
   puder contatar nada fora das suas fontes. *Configurações › Jogos › Fichas dos jogos* lê o arquivo de novo na hora.
   A ponte também lê uma vez por dia a lista de homebrew do Bivouac: *Desativar*
   em *Homebrew* interrompe isso.
+  As capturas de tela e a descrição da eShop (`nlib`) vêm desativadas por padrão:
+  ativadas, a ponte pergunta a `api.nlib.cc` sobre cada jogo do Switch que nenhuma fonte
+  descreve, um por vez.
 
 ### Anúncio por trás do Docker
 
