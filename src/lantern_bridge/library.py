@@ -190,6 +190,10 @@ class Projection:
         shown = self._shown.get("a_" + row.sha256[:12])
         return shown is not None and shown[0] == row
 
+    def refused(self, row: Row) -> bool:
+        """Whether the protocol's checks turned down what this file holds, so that no file serves it."""
+        return row.sha256 is not None and "a_" + row.sha256[:12] in self._refused
+
     def relayed(self) -> set[str]:
         """The hashes of the files served from a shop, or from a slow folder."""
         return set(self.far)

@@ -21,7 +21,7 @@ from lantern.server.file_index import SqliteIndex
 
 from lantern_bridge.atlas import Latest
 from lantern_bridge.finding import plain, words
-from lantern_bridge.identify import SWITCH_1, SWITCH_2, console_of
+from lantern_bridge.identify import SWITCH_1, SWITCH_2, Identity, console_of
 from lantern_bridge.library import Projection
 from lantern_bridge.rows import identify_row
 from lantern_bridge.split import logical
@@ -58,6 +58,13 @@ class FileInfo:
     by_hand: bool = False  # a person said which game it is (`associations`)
     #: The version as the game writes it (3.0.0), when its package says it: `version` is only the code it carries.
     version_name: str | None = None
+    #: The newest version of the game inside the file: `version`, or that of an update merged into it (a NUP).
+    held: int = 0
+    refused: bool = False  # the library would not list it: no copy serves it either
+
+    @property
+    def newest(self) -> int:
+        return max(self.version, self.held)
 
 
 @dataclass(slots=True)
@@ -109,12 +116,12 @@ class TitleInfo:
 
     @property
     def latest(self) -> int:
-        return max((f.version for f in self.files if f.type in ("base", "update")), default=0)
+        return max((f.newest for f in self.files if f.type in ("base", "update")), default=0)
 
     @property
     def latest_name(self) -> str | None:
         """The version `latest` is, as the game writes it, when one of its files says it."""
-        mine = (f for f in self.files if f.type in ("base", "update") and f.version == self.latest)
+        mine = (f for f in self.files if f.type in ("base", "update") and f.newest == self.latest)
         return next((f.version_name for f in mine if f.version_name), None)
 
     def count(self, kind: str) -> int:
@@ -279,6 +286,13 @@ def _cell(value: object) -> str:
     return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
 
 
+def _held(identity: Identity) -> int:
+    """The newest version of the game the file holds: its own, or that of an update merged into it."""
+    game = int(identity.title_id, 16)
+    merged = (v for app_id, v in identity.includes if int(app_id, 16) & ~0x800 == game)
+    return max((identity.version_code, *merged))
+
+
 def build(index: SqliteIndex, projection: Projection) -> Catalog:
     titles: dict[str, TitleInfo] = {}
     bases: dict[str, str] = {}
@@ -306,6 +320,8 @@ def build(index: SqliteIndex, projection: Projection) -> Catalog:
                 system_exact=identity.system_exact,
                 by_hand=identity.confidence == "hand",
                 version_name=identity.version_name,
+                held=_held(identity),
+                refused=projection.refused(row),
             )
         )
     for title_id, title in titles.items():

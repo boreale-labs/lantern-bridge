@@ -189,7 +189,9 @@ def test_a_nup_is_served_as_an_app_that_needs_a_launcher(tmp_path: Path) -> None
     games = tmp_path / "games"
     # the name says nothing: the file does (a base with its update merged in, then an update alone)
     (games / "Two.nup").write_bytes(
-        make_nup([(0x0400AAAA00000000, 0, 0x10000), (0x0400AAAA00000800, 1, 0x20000)], name="Moon Garden")
+        make_nup(
+            [(0x0400AAAA00000000, 0, 0x10000), (0x0400AAAA00000800, 1, 0x20000)], name="Moon Garden", update="1.2.0"
+        )
     )
     (games / "One.nup").write_bytes(make_nup([(0x0100BBBB00000800, 1, 0x30000)], name="Sun Garden"))
     (games / "Broken.nup").write_bytes(b"not a nup")
@@ -211,7 +213,7 @@ def test_a_nup_is_served_as_an_app_that_needs_a_launcher(tmp_path: Path) -> None
         "0400AAAA00000000",
         0x10000,
     )
-    assert moon.version_name == "1.0.0"
+    assert moon.version_name == "1.2.0"  # the merged update's, not the base's
     assert [(i.app_id, i.version_code) for i in moon.includes or []] == [("0400AAAA00000800", 0x20000)]
     assert (sun.type, sun.app_id, sun.title_id, sun.includes) == (
         "update",
