@@ -161,6 +161,37 @@ def day(stamp: float) -> Markup:
     return _time("day", stamp, time.strftime("%Y-%m-%d", time.localtime(stamp)))
 
 
+#: The languages a game is played in, each in its own words, as a person looks for theirs.
+_TONGUES = {
+    "ar": "العربية",
+    "de": "Deutsch",
+    "en": "English",
+    "en-GB": "English (UK)",
+    "en-US": "English (US)",
+    "es": "Español",
+    "es-419": "Español (Latinoamérica)",
+    "fr": "Français",
+    "fr-CA": "Français (Canada)",
+    "it": "Italiano",
+    "ja": "日本語",
+    "ko": "한국어",
+    "nl": "Nederlands",
+    "pl": "Polski",
+    "pt": "Português",
+    "pt-BR": "Português (Brasil)",
+    "ru": "Русский",
+    "th": "ไทย",
+    "zh": "中文",
+    "zh-Hans": "简体中文",
+    "zh-Hant": "繁體中文",
+}
+
+
+def tongue(tag: str) -> str:
+    """A language of a game, in its own words; its tag when it is not one of these."""
+    return _TONGUES.get(tag) or _TONGUES.get(tag.partition("-")[0]) or tag
+
+
 def percent(share: float, lang: str = "en", decimals: int = 0) -> str:
     """A share of a hundred: 67% in English, with a space before the mark where the language wants one."""
     return f"{number(share, lang, decimals)}{_HARD if lang.partition('-')[0] in ('fr', 'de', 'es', 'ru') else ''}%"
@@ -769,6 +800,7 @@ def install(env: Environment) -> None:
         return shown
 
     env.filters.update(
+        tongue=tongue,
         genre=genre,
         genres=genres,
         number=spoken(number),

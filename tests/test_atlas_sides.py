@@ -4,11 +4,20 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any, cast
 
 import httpx
 from fastapi.testclient import TestClient
 
-from lantern_bridge.atlas import Atlas, parse_editions, parse_names, parse_versions
+from lantern_bridge.atlas import (
+    Atlas,
+    parse_also,
+    parse_editions,
+    parse_names,
+    parse_popular,
+    parse_similar,
+    parse_versions,
+)
 from lantern_bridge.runtime import Runtime
 from test_admin import _admin, _client
 from test_atlas import DOC, QUEST
@@ -31,6 +40,20 @@ FILES: dict[str, object] = {
         },
     },
     "editions": {"schema": 1, "games": {EDITION: QUEST, "0100FFFF00000000": "nope"}},
+}
+
+
+SHEETS: dict[str, object] = {
+    "games": {
+        **DOC,
+        "games": {
+            **cast("dict[str, Any]", DOC["games"]),
+            QUEST: {**cast("dict[str, Any]", DOC["games"])[QUEST], "critics": [84, 27, "OpenCritic"]},
+        },
+    },
+    "similar": {"schema": 1, "games": {QUEST: [[BARE, 90]]}},
+    "popular": {"schema": 1, "games": {QUEST: [70, 40, 84]}},
+    "also": {"schema": 1, "games": {QUEST: {"steam": ["7"]}}},
 }
 
 
@@ -128,3 +151,45 @@ def test_the_library_says_an_update_exists_and_the_pages_show_it(tmp_path: Path)
     assert any(
         s.what == "Newest version known" and "a newer one exists" in s.detail for s in selfcheck.check(runtime, BARE)
     )
+
+
+def test_the_games_like_one_its_renown_and_its_stores_are_read_and_kept_small(tmp_path: Path) -> None:
+    close = [[BARE, 90], ["nope", 3], [QUEST, 2], *([[f"0100ABCD{n:04X}0000", 1] for n in range(20)])]
+    assert parse_similar({"schema": 1, "games": {QUEST: close, BARE: "no"}}) == {
+        QUEST: bytes.fromhex("".join([BARE, QUEST, *(f"0100ABCD{n:04X}0000" for n in range(10))]))
+    }
+    assert parse_popular({"schema": 1, "games": {QUEST: [70, 5000, 80], BARE: [0, 1], EDITION: ["x", 1]}}) == {
+        QUEST: (70, 999)
+    }
+    assert parse_also({"schema": 1, "games": {QUEST: {"epic": ["a"], "steam": ["1"], "new": ["2"]}, BARE: {}}}) == {
+        QUEST: ("Steam", "Epic Games Store")
+    }
+    atlas = _atlas(tmp_path, {**FILES, **SHEETS})
+    atlas.refresh()
+    assert atlas.similar(EDITION) == [BARE] and atlas.popularity(EDITION) == (70, 40)
+    assert atlas.stores(QUEST) == ("Steam",) and atlas.similar(BARE) == [] and atlas.stores(BARE) == ()
+    entry = atlas.get(QUEST)
+    assert entry is not None and (entry.critics, entry.critics_count, entry.critics_source) == (84, 27, "OpenCritic")
+
+
+def test_the_pages_of_a_game_show_what_atlas_adds(tmp_path: Path) -> None:
+    client, runtime = _shelf(tmp_path)
+    runtime.atlas = runtime.projection.atlas = _atlas(tmp_path, {**FILES, **SHEETS})
+    runtime.atlas.refresh()
+    runtime.atlas.sides["similar"].data[BARE] = bytes.fromhex(QUEST)
+    page = client.get(f"/admin/library/{BARE}").text
+    assert "日本語" in page and "Games like it, here" not in page  # QUEST is not in this library
+    runtime.atlas.sides["similar"].data[BARE] = bytes.fromhex(BARE)  # itself is never one
+    assert "Games like it, here" not in client.get(f"/admin/library/{BARE}").text
+
+
+def test_titledb_says_how_many_when_the_modes_only_say_several(tmp_path: Path) -> None:
+    client = _admin(_client(tmp_path, sources=True))
+    (tmp_path / "games" / f"Aurora Quest [{QUEST}][v0].nsp").write_bytes(b"base")
+    runtime: Runtime = client.app.state.runtime  # type: ignore[attr-defined]
+    runtime.atlas = runtime.projection.atlas = _atlas(tmp_path)
+    runtime.atlas.refresh()
+    runtime.cycle(batch=5)
+    sheet = runtime.projection.title(QUEST)
+    assert sheet is not None and sheet.players is not None
+    assert (sheet.players.max, sheet.players.online) == (4, True)

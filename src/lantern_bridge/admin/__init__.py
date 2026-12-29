@@ -2634,6 +2634,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return admin.page(request, "missing.html", session, status=404, active="library", title_id=title_id[:32])
         cheats = [c for c in runtime.projection.library.cheats() if c.title_id.upper() == title.title_id]
         sheet = runtime.projection.title(title.title_id)
+        here = runtime.browser.catalog().titles
+        close = title_page.alike(atlas.similar(title.title_id) if atlas else (), here, (title.title_id,))
         asked, records = None, admin.lantern.telemetry if admin.config.telemetry.enabled else None
         if records is not None and may(session.role, "GET", "/admin/statistics/games"):
             now, shelf = datetime.now(UTC), telemetry.Shelf.of(runtime.projection)
@@ -2659,6 +2661,11 @@ def mount(app: FastAPI, admin: Admin) -> None:
             hints=convert_hints(title, admin.lang(request)),
             compress_status=runtime.compressor.status() if runtime.compressor is not None else "no_tool",
             atlas=atlas.get(title.title_id) if atlas is not None else None,
+            popular=atlas.popularity(title.title_id) if atlas is not None else None,
+            trending=title_page.TRENDING,
+            stores=atlas.stores(title.title_id) if atlas is not None else (),
+            alike=close,
+            alike_icons=icons_of(t.title_id for t in close),
             far=runtime.cache is not None and runtime.config.cache.enabled and runtime.keeper.holds(title.title_id),
             pinned=title.title_id in runtime.keeper.pins.all(),
             edition_of=atlas.edition_of(title.title_id) if atlas is not None else None,

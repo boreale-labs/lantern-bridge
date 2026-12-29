@@ -15,7 +15,10 @@ The copy is read lazily: the document stays in memory as the plain dictionaries 
 Three small files beside it say more: ``names.json`` (the name titledb gives each title, for a file whose name
 is poor), ``versions.json`` (the versions each game has had, with the day each came out, its languages and its
 number of players: what says "an update exists" even when the library holds none) and ``editions.json`` (ids
-that are the same game as another id, so a regional edition gets the sheet of the game). Each is kept in its
+that are the same game as another id, so a regional edition gets the sheet of the game). Three more serve the
+pages of a game: ``similar.json`` (the games most like it), ``popular.json`` (how well known it is and how
+that moves) and ``also.json`` (the other stores it is sold on); only what the pages show of them is kept in
+memory. Each is kept in its
 own copy, fetched with the same care and optional: without one, nothing else changes.
 
 The file has a ``schema``: a newer one is treated as absent (nothing is read from it, nothing is written
@@ -49,6 +52,9 @@ _ID = re.compile(r"[0-9A-Fa-f]{16}")
 _LANG = re.compile(r"[a-z]{2,3}(-[A-Za-z0-9]{2,8})*")
 SCHEMA = 1  # the games file's schema this version reads
 CACHE_SCHEMA = 1
+SIMILAR = 12  # the games like another one kept for each game (the file has 12 at most today)
+#: The other stores ``also.json`` knows, by its key, in the order they are named.
+STORES = (("steam", "Steam"), ("ps", "PlayStation"), ("xbox", "Xbox"), ("gog", "GOG"), ("epic", "Epic Games Store"))
 MAX_BYTES = 16 << 20
 REFRESH = 24 * 3600.0
 RETRY = 3600.0
@@ -85,6 +91,9 @@ class Entry:
     igdb_votes: int = 0
     cover: str | None = None  #: IGDB's id of the cover
     art: str | None = None  #: IGDB's id of an artwork (wide)
+    critics: int | None = None  #: the press's average, 0 to 100, when it has any
+    critics_count: int = 0
+    critics_source: str | None = None  #: who averaged it (``OpenCritic``)
 
     @property
     def players(self) -> tuple[int, int | None, bool | None] | None:
@@ -183,6 +192,15 @@ def _igdb(value: object) -> tuple[int | None, int]:
     return None, 0
 
 
+def _critics(value: object) -> tuple[int | None, int, str | None]:
+    """Atlas's ``[score, how many, source]``."""
+    if isinstance(value, list) and len(value) == 3:
+        score, count, source = value
+        if isinstance(score, int) and isinstance(count, int) and 0 < _count(score) <= 100 and _count(count):
+            return score, count, source[:40] if isinstance(source, str) and source else None
+    return None, 0, None
+
+
 def _entry(raw: object) -> Entry | None:
     """The typed entry of one game of the file (everything it does not know is skipped, nothing raises)."""
     if not isinstance(raw, dict) or not isinstance(raw.get("name"), str) or not raw["name"]:
@@ -192,6 +210,7 @@ def _entry(raw: object) -> Entry | None:
     app = steam.get("app")
     qid = raw.get("qid")
     score, votes = _igdb(raw.get("igdb_rating"))
+    critics, reviews, source = _critics(raw.get("critics"))
     return Entry(
         name=raw["name"],
         developers=_labels(raw.get("developers")),
@@ -211,6 +230,9 @@ def _entry(raw: object) -> Entry | None:
         igdb_votes=votes,
         cover=_image(raw.get("igdb_cover")),
         art=_image(raw.get("igdb_art")),
+        critics=critics,
+        critics_count=reviews,
+        critics_source=source,
     )
 
 
@@ -256,6 +278,48 @@ def parse_versions(document: object) -> dict[str, dict[str, Any]] | None:
     return _games_of(
         document, lambda raw: isinstance(raw, dict) and any(k in raw for k in ("versions", "langs", "players"))
     )
+
+
+def parse_similar(document: object) -> dict[str, bytes] | None:
+    """``similar.json``: title id → the ids of the games most like it, the closest first, eight bytes each (the
+    file lists some 15 000 games: as text they would weigh several times more in memory)."""
+    found = _games_of(document, lambda raw: isinstance(raw, list))
+    if found is None:
+        return None
+    out: dict[str, bytes] = {}
+    for title_id, listed in found.items():
+        ids = [
+            bytes.fromhex(item[0])
+            for item in listed
+            if isinstance(item, list) and item and isinstance(item[0], str) and _ID.fullmatch(item[0])
+        ]
+        if ids:
+            out[title_id] = b"".join(ids[:SIMILAR])
+    return out
+
+
+def parse_popular(document: object) -> dict[str, tuple[int, int]] | None:
+    """``popular.json``: title id → (renown, 1 to 100; how much more it was read this week, in percent)."""
+    found = _games_of(
+        document,
+        lambda raw: (
+            isinstance(raw, list)
+            and len(raw) >= 2
+            and all(isinstance(v, int) and not isinstance(v, bool) for v in raw[:2])
+        ),
+    )
+    if found is None:
+        return None
+    return {k: (v[0], max(-100, min(999, v[1]))) for k, v in found.items() if 1 <= v[0] <= 100}
+
+
+def parse_also(document: object) -> dict[str, tuple[str, ...]] | None:
+    """``also.json``: title id → the names of the other stores that sell the game."""
+    found = _games_of(document, lambda raw: isinstance(raw, dict))
+    if found is None:
+        return None
+    out = {k: tuple(name for key, name in STORES if v.get(key)) for k, v in found.items()}
+    return {k: v for k, v in out.items() if v}
 
 
 class _Side:
@@ -335,7 +399,14 @@ class _Side:
 
 
 #: The small files beside ``games.json``: kind → how each is read.
-SIDES = {"names": parse_names, "versions": parse_versions, "editions": parse_editions}
+SIDES = {
+    "names": parse_names,
+    "versions": parse_versions,
+    "editions": parse_editions,
+    "similar": parse_similar,
+    "popular": parse_popular,
+    "also": parse_also,
+}
 
 
 def _beside(url: str | None, kind: str) -> str | None:
@@ -444,11 +515,30 @@ class Atlas:
         for title_id, raw in self._state[0].items():
             yield title_id, raw["name"]
 
-    def _facts(self, title_id: str) -> dict[str, Any]:
-        data = self.sides["versions"].data
+    def _side(self, kind: str, title_id: str) -> Any:
+        """What a small file says of a title; an edition has what is said of its game."""
+        data = self.sides[kind].data
         found = data.get(title_id.upper())
         if found is None and (canonical := self.edition_of(title_id)) is not None:
             found = data.get(canonical)
+        return found
+
+    def similar(self, title_id: str) -> list[str]:
+        """The ids of the games most like this one, the closest first."""
+        packed = self._side("similar", title_id) or b""
+        return [packed[i : i + 8].hex().upper() for i in range(0, len(packed), 8)]
+
+    def popularity(self, title_id: str) -> tuple[int, int] | None:
+        """(renown from 1 to 100, how much more it was read this week in percent)."""
+        found: tuple[int, int] | None = self._side("popular", title_id)
+        return found
+
+    def stores(self, title_id: str) -> tuple[str, ...]:
+        """The other stores that sell the game."""
+        return self._side("also", title_id) or ()
+
+    def _facts(self, title_id: str) -> dict[str, Any]:
+        found = self._side("versions", title_id)
         return found if isinstance(found, dict) else {}
 
     def latest(self, title_id: str) -> Latest | None:

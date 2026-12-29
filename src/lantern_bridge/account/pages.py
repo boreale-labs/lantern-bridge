@@ -61,6 +61,7 @@ from lantern_bridge.admin import (
     pair_code,
     picture,
     signin,
+    title_page,
     tokens,
     words,
 )
@@ -604,7 +605,14 @@ class Space:
             files = {f.sha256 for f in t.files if f.sha256}
             series = self.admin.events.shelf.series()
             near = [i for s, _ in (atlas.series(t.title_id) if atlas else ()) if s in series for i in series[s].games]
+            near = [i for i in dict.fromkeys(near) if i != t.title_id and i in shelf][:_SERIES]
+            close = atlas.similar(t.title_id) if atlas is not None else ()
+            popular = atlas.popularity(t.title_id) if atlas is not None else None
             out[t.title_id] = {
+                "known": atlas.get(t.title_id) if atlas is not None else None,
+                "trend": popular[1] if popular is not None and popular[1] >= title_page.TRENDING else None,
+                "stores": atlas.stores(t.title_id) if atlas is not None else (),
+                "alike": title_page.alike(close, shelf, (t.title_id, *near)),
                 "offer": offered,
                 "on": facts_of.consoles(
                     t.title_id,
@@ -621,7 +629,7 @@ class Space:
                 "line": line.outlook(user.name) if line is not None and offered.parts else None,
                 "liked": t.title_id in first,
                 "lent": runtime.projection.borrowed(t.title_id),
-                "near": [shelf[i] for i in dict.fromkeys(near) if i != t.title_id and i in shelf][:_SERIES],
+                "near": [shelf[i] for i in near],
                 # what another site shows is not chosen by this server: not for an account with an age limit
                 "atlas": f"{ATLAS_SITE}/open/?switch={t.title_id}"
                 if user.rating_cap is None and atlas is not None and atlas.get(t.title_id) is not None
@@ -1625,7 +1633,7 @@ def mount(app: FastAPI, space: Space) -> None:
         search: tuple[str, str] = ("", ""),
     ) -> Response:
         chosen = await asyncio.to_thread(space.chosen, who[1], *asked, search=search)
-        near = [t for one in chosen for t in one.get("near", ())]
+        near = [t for one in chosen for t in (*one.get("near", ()), *one.get("alike", ()))]
         said = maintenance_page.bar(space.runtime.maintenance)
         return space.page(
             request,
