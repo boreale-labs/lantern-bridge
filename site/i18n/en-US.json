@@ -55,7 +55,7 @@
   "faq_2_q": "Where do my shop passwords go?",
   "faq_2_a": "Not into the configuration file: it holds only the name of an environment variable, and the bridge reads the password from the environment. A simple backup contains no secret, and a complete copy is sealed with a key only you have.",
   "faq_3_q": "Who can open the administration?",
-  "faq_3_a": "Operators you create, each with one of four roles: the first owner is made with a one-time setup code, and others may come in through your sign-in proxy or provider. By default only the local network can reach the pages, wrong passwords are counted per address and per name, a session ends after 30 idle minutes, and the pages load nothing from elsewhere.",
+  "faq_3_a": "Operators you create, each with one of four roles: the first owner is made with a one-time setup code, and others may come in through your sign-in proxy or provider. You can also make your own roles, permission by permission. By default only the local network can reach the pages, wrong passwords are counted per address and per name, a session ends after 30 idle minutes, and the pages load nothing from elsewhere.",
   "faq_5_q": "Who can read my library?",
   "faq_5_a": "Only devices you have paired: a new device enters a code made with the invite command, and until then only the handshake is open. Letting anyone read it is a setting, not recommended outside a network you trust.",
   "faq_6_q": "Can it serve NUP files?",

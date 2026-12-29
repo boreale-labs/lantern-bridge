@@ -758,6 +758,7 @@ _ALL: tuple[Topic, ...] = (
         ),
     ),
     Topic("operators", "Operators", "accounts", "Who signs in to these pages, and their role", (), "operators"),
+    Topic("roles", "Roles", "key", "What each role opens, and your own roles", (), "roles"),
     Topic("sessions", "Sessions", "devices", "Who is signed in now, and from where", (), "sessions"),
     Topic(
         "messages",
@@ -1020,7 +1021,7 @@ SUBJECTS: tuple[Subject, ...] = (
     _subject("Speed and network", "gauge", "speed", "limits", "queue", "networks", "offline"),
     _subject("Connections", "plug", "connections", "integrations", "api", "webhooks", "feeds", "sites", "recipes"),
     _subject("Alerts and e-mail", "bell", "notifications", "mail"),
-    _subject("Access and security", "key", "access", "two-factor", "operators", "sessions"),
+    _subject("Access and security", "key", "access", "two-factor", "operators", "roles", "sessions"),
     _subject("What people can do", "messages", "messages", "requests", "pickups"),
     _subject("What the consoles share", "statistics", "telemetry", "rankings", "app-backups"),
     _subject("Backup and transfer", "archive", "backup", "transfer"),
@@ -1453,6 +1454,7 @@ EDITS: dict[str, Callable[[Config, Mapping[str, str]], None]] = {
 def states(
     config: Config,
     *,
+    roles: int = 0,
     operators: int,
     sessions: int,
     failed: bool,
@@ -1497,6 +1499,9 @@ def states(
         "access": (t("public, without pairing"), "wait") if config.public else (t("paired consoles only"), ""),
         "two-factor": (t(SECOND_SAID[config.two_factor.required]), ""),
         "operators": (n("{count} operator", "{count} operators", operators), ""),
+        "roles": (n("{count} role of yours", "{count} roles of yours", roles), "")
+        if roles
+        else (t("The four built-in ones"), ""),
         "sessions": (n("{count} open", "{count} open", sessions), ""),
         "messages": switch(config.messages.enabled),
         "requests": switch(config.requests.enabled),

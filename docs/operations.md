@@ -487,6 +487,9 @@ and its first pairing. Then:
   the sources, the settings, the logs and the developer page; owner adds the
   operators, the backup and the export and import of settings. Give each
   person the lowest role they need, and remove operators you no longer use.
+  The owner can also make other roles from chosen permissions (*Settings ›
+  Roles*), and give them to operators or to the groups of a single sign-on;
+  nobody gives a right they do not have.
 - **Sessions.** *Settings › Sessions* lists who is signed in, from where. End a
   session you do not recognise; a session ends by itself after 30 idle
   minutes (8 hours at most).

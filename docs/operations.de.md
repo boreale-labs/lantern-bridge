@@ -545,6 +545,9 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   Entwicklerseite; Eigentümer die Operatoren, die Sicherung sowie Export und
   Import der Einstellungen. Geben Sie jeder Person die niedrigste Rolle, die sie
   braucht, und entfernen Sie Operatoren, die Sie nicht mehr benötigen.
+  Eigentümer können außerdem eigene Rollen aus ausgewählten Berechtigungen
+  anlegen (*Einstellungen › Rollen*) und sie Operatoren oder den Gruppen einer
+  Einmalanmeldung geben; niemand vergibt ein Recht, das er selbst nicht hat.
 - **Sitzungen.** *Einstellungen › Sitzungen* listet auf, wer von wo angemeldet ist.
   Beenden Sie eine Sitzung, die Sie nicht erkennen; eine Sitzung endet von selbst
   nach 30 Minuten Inaktivität (höchstens 8 Stunden).

@@ -55,7 +55,7 @@
   "faq_2_q": "Para onde vão as senhas das minhas lojas?",
   "faq_2_a": "Não para o arquivo de configuração: ele só contém o nome de uma variável de ambiente, e a ponte lê a senha do ambiente. Um backup simples não contém nenhum segredo, e uma cópia completa é lacrada com uma chave que só você tem.",
   "faq_3_q": "Quem pode abrir a administração?",
-  "faq_3_a": "Os operadores que você cria, cada um com um dos quatro papéis: o primeiro proprietário é criado com um código de configuração de uso único, e os outros podem entrar pelo seu proxy de autenticação ou provedor. Por padrão, só a rede local alcança as páginas, as senhas erradas são contadas por endereço e por nome, uma sessão termina após 30 minutos sem uso, e as páginas não carregam nada de fora.",
+  "faq_3_a": "Os operadores que você cria, cada um com um dos quatro papéis: o primeiro proprietário é criado com um código de configuração de uso único, e os outros podem entrar pelo seu proxy de autenticação ou provedor. Você também pode criar seus próprios papéis, permissão por permissão. Por padrão, só a rede local alcança as páginas, as senhas erradas são contadas por endereço e por nome, uma sessão termina após 30 minutos sem uso, e as páginas não carregam nada de fora.",
   "faq_5_q": "Quem pode ler minha biblioteca?",
   "faq_5_a": "Só os dispositivos que você pareou: um dispositivo novo digita um código criado com o comando invite, e até lá só o handshake está aberto. Deixar qualquer pessoa lê-la é uma configuração, não recomendada fora de uma rede confiável.",
   "faq_6_q": "Serve arquivos NUP?",

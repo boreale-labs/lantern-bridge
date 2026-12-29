@@ -1,0 +1,50 @@
+{% extends "settings_base.html" %}
+{% set beside = of or typed %}
+{% macro named(role) %}{{ roles[role][:1] | upper }}{{ roles[role][1:] }}{% endmacro %}
+{% macro boxes(held, locked) %}
+{% for area, permissions in areas %}
+<fieldset class="setting roles">
+  <legend>{{ _(area) }}</legend>
+  {% for p in permissions %}<label class="check"><input type="checkbox" name="perm.{{ p.key }}" value="1"{% if p.key in held %} checked{% endif %}{% if locked or p.key not in mine %} disabled{% endif %}{% if p.key == "dashboard.view" and not locked %} checked disabled{% endif %}><span>{{ _(p.label) }}{% if p.warning %}<small>{{ _(p.warning) }}</small>{% endif %}</span></label>{% endfor %}
+</fieldset>
+{% endfor %}
+{% endmacro %}
+{% block action %}{% if writable %}<a class="button" href="#add">{{ _("Make a role") }}</a>{% endif %}{% endblock %}
+{% block pane %}
+<p class="lede">{{ _("What each role opens. Make your own from the permissions you hold, then give it to an operator.") }}</p>
+{% if not writable %}<p class="note" role="alert">{{ _(unwritable) }}</p>{% endif %}
+<ul class="people">
+  {% for r in listed %}{% set held_by = holders[r.name] %}<li>
+    <details{% if of == r.name %} open{% endif %}>
+      <summary><span class="avatar" aria-hidden="true">{{ (roles[r.name] if r.name in roles else r.name)[:1] | upper }}</span><span class="name">{{ named(r.name) }}{% if r.builtin %} <span class="pill">{{ _("Built in") }}</span>{% endif %}<span class="what">{{ _n("{count} permission", "{count} permissions", r.permissions | length) }}{% if held_by %} · {{ held_by | join(", ") }}{% endif %}{% if groups[r.name] %} · {{ _("Groups:") }} {{ groups[r.name] | join(", ") }}{% endif %}</span></span><span class="as-link"><span class="closed">{{ _("See") }}</span><span class="opened">{{ _("Close") }}</span></span></summary>
+      {% if of == r.name and error %}<p class="error small" role="alert">{{ error }}</p>{% endif %}
+      {% if editable[r.name] %}
+      <form method="post" action="/admin/roles/edit" data-dirty>
+        <input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="name" value="{{ r.name }}">
+        {{ boxes(r.permissions, false) }}
+        <button class="ghost"{% if held_by %} data-confirm="{{ _('Change what {names} may do? It counts from their next page.', names=held_by | join(', ')) }}"{% endif %}>{{ _("Save") }}</button>
+      </form>
+      {% else %}{{ boxes(r.permissions, true) }}{% endif %}
+      {% if writable and r.permissions <= mine %}<p><a class="button ghost" href="/admin/roles?from={{ r.name | urlencode }}#add">{{ _("Duplicate") }}</a></p>{% endif %}
+      {% if editable[r.name] %}<form method="post" action="/admin/roles/remove"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="name" value="{{ r.name }}"><button class="danger" data-confirm="{{ _('Delete the role {name}?', name=r.name) }}">{{ _("Delete {name}", name=r.name) }}</button></form>{% endif %}
+    </details>
+  </li>
+  {% endfor %}
+</ul>
+
+{% if writable %}
+<form method="post" action="/admin/roles" class="card" id="add" data-dirty>
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <h2>{{ _("Make a role") }}</h2>
+  <div class="setting wide">
+    <label for="role-name">{{ _("Name") }}</label>
+    <input id="role-name" name="name" maxlength="40" autocomplete="off" value="{{ typed.name if typed else '' }}" required{% if typed %} aria-invalid="true" aria-describedby="e-role" autofocus{% endif %}>
+    {% if typed %}<p class="error small" role="alert" id="e-role">{{ error }}</p>{% endif %}
+  </div>
+  {% set start = copied %}
+  {% if typed %}{% set start = [] %}{% for area, permissions in areas %}{% for p in permissions %}{% if "perm." ~ p.key in typed %}{% set _added = start.append(p.key) %}{% endif %}{% endfor %}{% endfor %}{% endif %}
+  {{ boxes(start, false) }}
+  <button>{{ _("Make") }}</button>
+</form>
+{% endif %}
+{% endblock %}

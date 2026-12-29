@@ -508,6 +508,9 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   acrescenta os operadores, a cópia de segurança e a exportação e importação das
   definições. Dê a cada pessoa a função mais baixa de que precisa e remova os
   operadores que já não usa.
+  O proprietário também pode criar outras funções com as permissões escolhidas
+  (*Definições › Funções*) e atribuí-las a operadores ou aos grupos de um início
+  de sessão único; ninguém dá um direito que não tem.
 - **Sessões.** *Definições › Sessões* lista quem tem sessão iniciada e a partir de
   onde. Termine uma sessão que não reconheça; uma sessão termina por si ao fim de
   30 minutos de inatividade (8 horas no máximo).

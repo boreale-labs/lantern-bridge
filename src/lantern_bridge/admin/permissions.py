@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 JigSawFr
 # SPDX-License-Identifier: MIT
 """What may be done in the administration: named permissions, the roles made of them, and which one each request
-needs. The gate, the menu and the pages' buttons all read this one table.
+needs. The gate, the menu and the pages' buttons all read this one table. The roles one makes are in ``roles.py``.
 
 A permission is ``area.verb``. A role is a set of permissions; the four of ``auth.ROLES`` each hold what the ones
 before them hold. A request no rule names needs ``system.manage``, which only the administrator and the owner have: a
@@ -12,9 +12,10 @@ fails until it is named here).
 from __future__ import annotations
 
 import re
+from collections.abc import Collection
 
-from lantern_bridge.admin.auth import ROLES
-
+#: The built-in roles, from the least to the most: each may do what the ones before it may.
+ROLES = ("observer", "manager", "admin", "owner")
 #: What anybody signed in may do: their own session, sign-in and notifications, and the pages' files.
 SIGNED_IN = ""
 
@@ -49,7 +50,7 @@ _ADMIN = _MANAGER | {
     "system.manage",
 }
 _OWNER = _ADMIN | {
-    "operators.manage",
+    "roles.manage",  # the operators of the pages, and the roles
     "access.manage",  # who may reach the library and these pages
     "api_tokens.create",
     "backups.manage",  # backups, export and import
@@ -61,6 +62,50 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = dict(zip(ROLES, (_OBSERVER, _MANAG
 #: Every permission there is.
 PERMISSIONS: frozenset[str] = frozenset(_OWNER)
 
+#: What a permission cannot be used without: a role holding it holds these too.
+_NEEDS = {
+    "library.manage": ("library.view",),
+    "statistics.curate": ("statistics.view",),
+    "accounts.logins": ("accounts.manage",),
+    "accounts.advanced_rights": ("accounts.manage",),
+    "bridges.manage": ("accounts.manage", "devices.manage"),  # its pages make accounts and invite consoles
+    "access.manage": ("access.view",),
+    "api_tokens.revoke": ("api_tokens.view",),
+    "api_tokens.create": ("api_tokens.view",),
+    "standby.manage": ("standby.view",),
+    "system.manage": ("system.view",),
+}
+
+#: The permission a person needs to hand a right of the API to a token: nobody makes a token that does more than they.
+TOKEN_RIGHTS = {
+    "status.read": "dashboard.view",
+    "status.run": "system.manage",
+    "maintenance.write": "maintenance.manage",
+    "library.read": "library.view",
+    "library.write": "library.manage",
+    "files.delete": "library.manage",
+    "people.read": "accounts.manage",
+    "people.write": "accounts.manage",
+    "people.delete": "accounts.manage",
+    "requests.read": "requests.manage",
+    "requests.write": "requests.manage",
+    "messages.read": "messages.manage",
+    "messages.send": "messages.manage",
+    "journal.read": "journal.export",
+    "statistics.read": "statistics.view",
+    "settings.read": "settings.manage",
+    "settings.write": "settings.manage",
+}
+
+
+def complete(held: Collection[str]) -> frozenset[str]:
+    """These permissions, with what they cannot do without and the home page every role opens."""
+    found = {*held, "dashboard.view"}
+    for permission in held:
+        found.update(_NEEDS.get(permission, ()))
+    return frozenset(found)
+
+
 _READS = ("GET", "HEAD")
 
 #: (path, permission, whether the rule is for reading only). The first rule that fits wins.
@@ -70,7 +115,7 @@ _RULES: tuple[tuple[re.Pattern[str], str, bool], ...] = tuple(
         # One's own: signing out, password, second factor, passkeys, player account, notifications.
         (r"/admin/(logout|me(/.+)?|notifications(/.*)?)", SIGNED_IN, False),
         (r"/admin/static/.+", SIGNED_IN, True),
-        (r"/admin/operators(/.*)?", "operators.manage", False),
+        (r"/admin/(operators|roles)(/.*)?", "roles.manage", False),
         (r"/admin/config/(export|import|transfer|backup(/.*)?)", "backups.manage", False),
         # Whose copies are here, and which machine gives the games
         (r"/admin/standby", "standby.view", True),
@@ -127,7 +172,7 @@ _CONFIRMED = tuple(
         r"/admin/me/email",
         # One's own player account: a way into an account's pages
         r"/admin/me/player/(create|link)",
-        r"/admin/operators(/.*)?",
+        r"/admin/(operators|roles)(/.*)?",
         r"/admin/config/(access|two-factor|import|backup(/(key|key/new|copy|check))?|undo)",
         # The tokens of the API, and where the webhooks send
         r"/admin/config/api(/new)?",
@@ -164,8 +209,11 @@ def needed(method: str, path: str) -> str:
 
 
 def holds(role: str | None, permission: str) -> bool:
-    """Whether an operator of `role` has `permission`. A role this version does not know has none."""
-    granted = ROLE_PERMISSIONS.get(role or "")
+    """Whether an operator of `role` has `permission`. A role one made says so itself (`roles.Granted`); any other name
+    this version does not know has none."""
+    granted: frozenset[str] | None = getattr(role, "permissions", None)
+    if granted is None:
+        granted = ROLE_PERMISSIONS.get(role or "")
     return granted is not None and (permission == SIGNED_IN or permission in granted)
 
 

@@ -538,6 +538,9 @@ source, sa première lecture et son premier jumelage. Ensuite :
   l'exportation et l'importation des réglages. Attribuez à chaque personne le rôle
   le moins élevé dont elle a besoin, et retirez les opérateurs que vous n'utilisez
   plus.
+  Le propriétaire peut aussi créer d'autres rôles à partir des permissions
+  choisies (*Réglages › Rôles*), et les attribuer à des opérateurs ou aux
+  groupes d'une authentification unique; nul ne donne un droit qu'il n'a pas.
 - **Sessions.** *Réglages › Sessions* indique qui est connecté et à partir d'où.
   Mettez fin à toute session que vous ne reconnaissez pas; une session se termine
   d'elle-même après 30 minutes d'inactivité (8 heures au maximum).

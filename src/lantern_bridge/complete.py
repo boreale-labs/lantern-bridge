@@ -96,6 +96,8 @@ DATABASES = (
     "problems.sqlite3",
 )
 PEOPLE, ADMIN = "people.json", "admin.json"
+#: The roles made in the pages, which operators and groups name.
+ROLES = "roles.json"
 #: What each linked bridge may see: its account never goes anywhere without it.
 SHARES = "shares.json"
 #: Who looks after whose account.
@@ -105,6 +107,7 @@ SECRETS = "secrets.json"
 DOCUMENTS = (
     PEOPLE,
     ADMIN,
+    ROLES,
     "messages-handled.json",
     "news.json",
     "associations.json",
@@ -125,7 +128,7 @@ APP_BACKUPS = "app-backups"
 FOLDERS = {"saves": "archives", APP_BACKUPS: "data"}
 KEY = sealing.FILE
 #: Who may come in, and with what.
-ACCESS_DATABASES, ACCESS_DOCUMENTS = (ACCOUNTS, TOKENS, FEEDS), (PEOPLE, ADMIN, SHARES, FAMILY)
+ACCESS_DATABASES, ACCESS_DOCUMENTS = (ACCOUNTS, TOKENS, FEEDS), (PEOPLE, ADMIN, ROLES, SHARES, FAMILY)
 
 #: Left out on purpose. The first part is found or fetched again, the second is the operator's to keep.
 LEFT_OUT = (
