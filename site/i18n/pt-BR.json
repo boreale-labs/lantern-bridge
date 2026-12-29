@@ -142,7 +142,7 @@
   "q_change_q": "A ponte altera minha biblioteca?",
   "q_change_a": "Não. Ela só lê seus jogos, e você pode montar as pastas como somente leitura. O único servidor em que ela grava é o AeroFoil: os saves, cheats e pedidos que um app envia.",
   "q_net_q": "Ele acessa algo fora da minha rede?",
-  "q_net_a": "Quatro coisas, e todas podem ser desligadas: uma lista pública de jogos do Atlas uma vez por dia, as capas dos seus jogos no servidor de imagens da IGDB, a lista de homebrew do Bivouac uma vez por dia e, todo dia, a versão mais recente no GitHub. Nada sobre você é enviado e nada se instala sozinho.",
+  "q_net_a": "Quatro coisas, e todas podem ser desligadas: uma lista pública de jogos do Atlas uma vez por dia, as capas dos seus jogos no servidor de imagens da IGDB, a lista de homebrew do Bivouac uma vez por dia e, todo dia, a versão mais recente no GitHub. Uma quinta fica desativada até você ativá-la: as capturas de tela e a descrição da eShop dos seus jogos do Switch, pedidas ao Nlib um jogo por vez. Nada sobre você é enviado e nada se instala sozinho.",
   "end_title": "Seu servidor está pronto. A ponte, quase.",
   "end_text": "Acompanhe o projeto para saber quando sai a primeira versão. Com pressa? Os primeiros passos usam a imagem de desenvolvimento, que pode quebrar.",
   "end_code": "Código-fonte",

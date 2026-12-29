@@ -30,6 +30,7 @@ from lantern_bridge.atlas import Atlas, Entry, genres_of
 from lantern_bridge.atlas_images import AtlasImages
 from lantern_bridge.game_cache import READS, Remote
 from lantern_bridge.identify import Identity, edition_title
+from lantern_bridge.nlib import Nlib
 from lantern_bridge.nup import is_first_part, part_files, read_parts
 from lantern_bridge.rows import identify_row
 from lantern_bridge.shop_images import TYPES, ShopImages
@@ -168,6 +169,8 @@ class Projection:
         self._swept = False  # what an earlier run left there is gone
         self.atlas_images: AtlasImages | None = None  # the covers and artworks Atlas names, when the setting is on
         self._atlas_pictures: dict[tuple[str, str], Image] = {}  # (kind, IGDB id) -> the image as the library serves it
+        self.nlib: Nlib | None = None  # the eShop's description and screenshots, read at Nlib when the setting is on
+        self._nlib_pictures: dict[tuple[str, int], Image] = {}  # (title id, number) -> the screenshot as it is served
 
         self.shelf: tuple[tuple[object, ...], object] | None = None  # what telemetry.py keeps of it, and its mark
         self._change: object = object()  # another one after each change of the library
@@ -570,6 +573,10 @@ class Projection:
             for key, image in list(before._atlas_pictures.items()):
                 if self._hold(before, image):
                     self._atlas_pictures[key] = image
+        if self.nlib is not None:
+            for shot, image in list(before._nlib_pictures.items()):
+                if self._hold(before, image):
+                    self._nlib_pictures[shot] = image
 
     def _hold(self, before: Projection, image: Image) -> bool:
         """Serve an image another library serves, at the same address."""
@@ -613,7 +620,9 @@ class Projection:
         The order of a text of the game (SPEC.md § 7.1): the sources that have a sheet, as the configuration
         orders them, then Atlas, then the name the files give. A field empty at one level comes from the next, so a
         publisher missing from the sheet of a source is Atlas's even when the summary is the source's. What only Atlas
-        knows (players, Qid) is added. The provenance (``source:<id>``, ``atlas``, ``filename``) stays here, in
+        knows (players, Qid) is added. The eShop's words and screenshots, read at Nlib when the operator turned
+        that on, come last: they fill what no source says. The provenance (``source:<id>``, ``atlas``, ``nlib``,
+        ``filename``) stays here, in
         the state of the bridge: the sheet Lantern serves does not carry it."""
         found = [(f"source:{source}", source, sheet) for source, sheet in self._sheets_of(title_id)]
         asked = self.sheet_id(title_id)
@@ -665,6 +674,9 @@ class Projection:
                 for label, source, sheet in found
             ),
         )
+        said = self.nlib.words(title_id) if self.nlib is not None else None
+        if shots is None and (held := sorted(k for k in self._nlib_pictures if k[0] == title_id)):
+            shots, origin["screenshots"] = [self._nlib_pictures[k] for k in held], "nlib"
         ratings = pick("ratings", *((label, sheet.ratings) for label, _, sheet in found))
         # An image a source gives wins; Atlas's cover and artwork (taken by the bridge, never linked) fill the gaps.
         if known is not None:
@@ -684,8 +696,16 @@ class Projection:
             platform="switch",
             title_id=title_id,
             name=title_name or name,
-            summary=pick("summary", *((label, sheet.summary) for label, _, sheet in found)),
-            description=pick("description", *((label, sheet.description) for label, _, sheet in found)),
+            summary=pick(
+                "summary",
+                *((label, sheet.summary) for label, _, sheet in found),
+                ("nlib", said.intro if said else None),
+            ),
+            description=pick(
+                "description",
+                *((label, sheet.description) for label, _, sheet in found),
+                ("nlib", said.description if said else None),
+            ),
             developer=pick(
                 "developer",
                 *((label, sheet.developer) for label, _, sheet in found),
@@ -804,7 +824,8 @@ class Projection:
 
     def _release(self, image: Image) -> None:
         """Drop the bytes of an image, unless another one is the same."""
-        if any(i.sha256 == image.sha256 for i in (*self._pictures.values(), *self._atlas_pictures.values())):
+        held = (*self._pictures.values(), *self._atlas_pictures.values(), *self._nlib_pictures.values())
+        if any(i.sha256 == image.sha256 for i in held):
             return
         name = image.url.rsplit("/", 1)[-1]
         with self.library._lock:  # the SDK has no call to stop serving an image: its table is edited under its lock
@@ -853,6 +874,56 @@ class Projection:
         self._forget_evicted(images)
         images.save()
         return taken
+
+    def fetch_nlib(self, limit: int = 4) -> int:
+        """Complete the games that are served and that no source describes or shows with what the eShop says of
+        them, read at Nlib: what the folder holds at once, the rest asked game by game (at most `limit` requests
+        a pass, one at a time and seconds apart); returns how many requests were made."""
+        nlib, asked = self.nlib, 0
+        if nlib is None:
+            return 0
+        served = {identity.title_id for _, identity in self._shown.values()}
+        nlib.keep(served)
+        for title_id in sorted(served):
+            sheets = self._sheets_of(title_id)
+            shown = any(sheet.screenshots for _, sheet in sheets)
+            if shown and any(sheet.description for _, sheet in sheets):
+                continue  # its sources say it all: Nlib is not told of this game
+            if asked < limit and nlib.due(title_id):
+                nlib.read(title_id)
+                asked += 1
+            if shown:
+                continue
+            for number in nlib.wanted(title_id):
+                if asked >= limit:
+                    break
+                nlib.fetch(title_id, number)
+                asked += 1
+            for number, stored in nlib.shots(title_id):
+                if (title_id, number) in self._nlib_pictures:
+                    continue
+                ref = FileRef(str(stored.path), stored.size, stored.sha256, TYPES[stored.extension])
+                try:
+                    name = self.library.add_media(ref, stored.extension)
+                except ValueError as error:
+                    log.warning("Nlib's screenshot %s/%d is refused (%s)", title_id, number, error)
+                    continue
+                self._nlib_pictures[(title_id, number)] = Image(
+                    url=f"{self.library.base}/v1/media/{name}",
+                    width=stored.width,
+                    height=stored.height,
+                    sha256=stored.sha256,
+                )
+        if gone := set(nlib.evicted()):
+            for shot, image in list(self._nlib_pictures.items()):
+                if f"{image.sha256}.{image.url.rsplit('.', 1)[-1]}" in gone:
+                    del self._nlib_pictures[shot]
+            kept = {i.url.rsplit("/", 1)[-1] for i in (*self._pictures.values(), *self._atlas_pictures.values())}
+            with self.library._lock:  # the SDK has no call to stop serving an image: its table is edited under its lock
+                for name in gone - kept:
+                    self.library._media.pop(name, None)
+        nlib.save()
+        return asked
 
     def _awaited(self, source: str, picture: Picture | None) -> bool:
         """Whether a source has this image, held or still to be read; one it failed to give leaves its place."""

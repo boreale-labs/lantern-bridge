@@ -25,6 +25,7 @@ from lantern.server import MemoryLibrary
 from lantern.server.file_index import Entry, Row, SyncResult
 
 from lantern_bridge import __version__, ages, asking, associations, keeping, package_facts, shop_headers
+from lantern_bridge import nlib as nlib_store
 from lantern_bridge.account.diary import Diary
 from lantern_bridge.ages import Ages
 from lantern_bridge.announce import Announcer
@@ -293,6 +294,10 @@ class Runtime:
             else None
         )
         self.projection.atlas_images = self.atlas_images
+        self.nlib = nlib_store.Nlib(state_dir / "nlib", cap_mib=config.nlib_mib) if config.nlib else None
+        if self.nlib is None:
+            nlib_store.discard(state_dir / "nlib")
+        self.projection.nlib = self.nlib
         self.history = History(state_dir / "activity.sqlite3")
         self.counts = Counts(state_dir / COUNTS)  # the consoles, counted day by day
         #: The applications that came, or came in a newer version, until the notices take them (notice_events.py), and
@@ -1088,6 +1093,7 @@ class Runtime:
         self.stats.hashing_seconds += time.monotonic() - began
         self._read_known(batch * 5)
         taken = self.projection.fetch_pictures() + self.projection.fetch_atlas_images()
+        taken += self.projection.fetch_nlib()
         self.projection.refresh()
         self.projection.silent.clear()
         if not self.listed:
@@ -1408,6 +1414,8 @@ class Runtime:
             shop.close()
         if self.atlas_images is not None:
             self.atlas_images.close()
+        if self.nlib is not None:
+            self.nlib.close()
         if self.atlas is not None:
             self.atlas.close()
         if self.releases is not None:

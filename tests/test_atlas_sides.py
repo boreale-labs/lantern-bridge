@@ -98,7 +98,8 @@ def test_the_answers_come_from_the_files_and_skip_what_is_not_valid(tmp_path: Pa
 def test_a_missing_file_changes_nothing_and_a_copy_survives_a_restart(tmp_path: Path) -> None:
     atlas = _atlas(tmp_path, {"games": DOC})  # the small files answer 404
     assert atlas.refresh() and atlas.latest(QUEST) is None and atlas.title_name(BARE) is None
-    assert all(side.error for side in atlas.sides.values())
+    # every one says so, but the one Atlas may not publish yet (tests/test_nlib.py)
+    assert all(side.error for kind, side in atlas.sides.items() if kind != "summaries")
     atlas = _atlas(tmp_path)
     atlas.refresh()
     again = _atlas(tmp_path, {}, status=500)  # a new process: the copies on disk

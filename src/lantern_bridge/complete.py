@@ -132,8 +132,9 @@ ACCESS_DATABASES, ACCESS_DOCUMENTS = (ACCOUNTS, TOKENS, FEEDS), (PEOPLE, ADMIN, 
 
 #: Left out on purpose. The first part is found or fetched again, the second is the operator's to keep.
 LEFT_OUT = (
-    "cache", "cache.sqlite3", "atlas.json", "atlas-*.json", "atlas-images", "shop-images", "homebrew", "ages.json",
-    "network.sqlite3", "status.sqlite3", "compress-ratios.json", "backups", "copies.json", "config.toml.previous",
+    "cache", "cache.sqlite3", "atlas.json", "atlas-*.json", "atlas-images", "nlib", "shop-images", "homebrew",
+    "ages.json", "network.sqlite3", "status.sqlite3", "compress-ratios.json", "backups", "copies.json",
+    "config.toml.previous",
     "prod.keys", "keys.txt", "secrets.json.lock",
     "mirroring.json",  # the copies of another bridge, which says again what it wants
     "mirroring-withdrawn.json",  # and what it withdrew

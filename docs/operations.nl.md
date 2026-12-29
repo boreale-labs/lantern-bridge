@@ -76,6 +76,9 @@ gaan, of vanuit een checkout (zie de README).
   bridge niets buiten je bronnen mag benaderen. *Instellingen › Games › Gegevens van de spellen* leest het meteen opnieuw.
   De bridge leest ook één keer per dag de homebrewlijst van Bivouac:
   *Uitschakelen* in *Homebrew* stopt dat.
+  De schermafbeeldingen en de beschrijving uit de eShop (`nlib`) staan standaard uit:
+  ingeschakeld vraagt de bridge `api.nlib.cc` naar elke Switch-game die geen bron
+  beschrijft, één voor één.
 
 ### Aankondiging achter Docker
 

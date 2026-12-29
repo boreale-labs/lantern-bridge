@@ -9,6 +9,10 @@
       {{ ui.number("atlas_images_mib", file.atlas_images_mib) }}
     </div>
   </div>
+  {{ ui.toggle("nlib", file.nlib) }}
+  <div class="depends">
+    {{ ui.number("nlib_mib", file.nlib_mib) }}
+  </div>
 {{ ui.close() }}
 {% if atlas_info is not none %}<section class="card" aria-labelledby="atlas-copy">
   <h2 id="atlas-copy">{{ _("What the bridge keeps of Atlas") }}</h2>
@@ -17,5 +21,11 @@
     <form method="post" action="/admin/config/atlas/read"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button>{{ _("Read Atlas again now") }}</button></form>
     {% if images_info is not none %}<form method="post" action="/admin/config/atlas/images"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost">{{ _("Take the covers and artworks again") }}</button></form>{% endif %}
   </div>{% endif %}
+</section>{% endif %}
+{% if nlib_info is not none %}<section class="card" aria-labelledby="nlib-copy">
+  <h2 id="nlib-copy">{{ _("What the bridge read at Nlib") }}</h2>
+  <p class="dim small now">{{ _n("{count} game", "{count} games", nlib_info | length) }} · {{ _n("{count} image", "{count} images", nlib_info.images) }} · {{ nlib_info.total | size }}</p>
+  {% if nlib_info.full %}<p class="small" role="status">{{ _("The screenshots reached their largest size: no more are taken.") }}</p>{% endif %}
+  {% if nlib_info.error %}<p class="dim small"><span class="error">{{ _("last attempt failed") }}: {{ nlib_info.error }}</span></p>{% endif %}
 </section>{% endif %}
 {% endblock %}

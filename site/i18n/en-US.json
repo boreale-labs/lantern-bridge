@@ -142,7 +142,7 @@
   "q_change_q": "Does the bridge change my library?",
   "q_change_a": "No. It only reads your games, and you can mount the folders read-only. The one server it writes to is AeroFoil: the saves, cheats and requests that an app sends.",
   "q_net_q": "Does it contact anything outside my network?",
-  "q_net_a": "Four things, and each can be turned off: a public list of games from Atlas once a day, the covers of your games from IGDB's image server, Bivouac's list of homebrew once a day, and a daily look at the latest release on GitHub. Nothing about you is sent, and nothing installs itself.",
+  "q_net_a": "Four things, and each can be turned off: a public list of games from Atlas once a day, the covers of your games from IGDB's image server, Bivouac's list of homebrew once a day, and a daily look at the latest release on GitHub. A fifth is off unless you turn it on: the eShop's screenshots and description of your Switch games, asked of Nlib one game at a time. Nothing about you is sent, and nothing installs itself.",
   "end_title": "Your server is ready. The bridge, almost.",
   "end_text": "Follow the project to know when the first version comes out. In a hurry? Getting started uses the development image, which can break.",
   "end_code": "Source code",

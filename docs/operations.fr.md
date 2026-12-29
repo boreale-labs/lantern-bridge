@@ -75,6 +75,9 @@ langues suivront.*
   joindre hors de vos sources. *Réglages › Jeux › Fiches des jeux* le relit tout de suite.
   Le pont lit aussi une fois par jour la liste de homebrews de Bivouac :
   *Désactiver* dans *Homebrew* l'arrête.
+  Les captures et la description de l'eShop (`nlib`) sont désactivées par défaut :
+  activées, le pont interroge `api.nlib.cc` sur chaque jeu Switch qu'aucune source ne
+  décrit, un à la fois.
 
 ### L'annonce derrière Docker
 

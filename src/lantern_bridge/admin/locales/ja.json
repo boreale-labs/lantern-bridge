@@ -5174,5 +5174,11 @@
  "{count} role of yours": "独自のロール{count}件",
  "{count} roles of yours": "独自のロール{count}件",
  "{names} has this role: give them another one first.": "{names}がこのロールを持っています。先に別のロールを割り当ててください。",
- "A token cannot do more than you can.": "トークンはあなた以上のことはできません。"
+ "A token cannot do more than you can.": "トークンはあなた以上のことはできません。",
+ "Screenshots and description from the eShop": "eShop のスクリーンショットと説明",
+ "For the Switch games no library describes. The bridge asks Nlib (api.nlib.cc), a service that is not ours, one game at a time, then serves the screenshots from here: Nlib learns which games you have, no console or phone ever calls it. Turned off, what was read is removed.": "どのライブラリにも説明がない Switch のゲームが対象です。ブリッジは Nlib（api.nlib.cc、当方のものではないサービス）にゲームを 1 本ずつ問い合わせ、スクリーンショットをここから配信します。Nlib にはお持ちのゲームが伝わりますが、本体やスマートフォンが Nlib に接続することはありません。オフにすると、読み取った内容は削除されます。",
+ "Largest size of the screenshots (MiB)": "スクリーンショットの上限サイズ（MiB）",
+ "What the bridge read at Nlib": "ブリッジが Nlib から読み取ったもの",
+ "The screenshots reached their largest size: no more are taken.": "スクリーンショットが上限サイズに達しました。これ以上は取得しません。",
+ "Text from Wikipedia": "Wikipedia のテキスト"
 }

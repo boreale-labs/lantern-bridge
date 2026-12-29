@@ -142,7 +142,7 @@
   "q_change_q": "Il ponte modifica la mia libreria?",
   "q_change_a": "No. Legge soltanto i tuoi giochi, e puoi montare le cartelle in sola lettura. L'unico server su cui scrive è AeroFoil: i salvataggi, i trucchi e le richieste che un'app invia.",
   "q_net_q": "Contatta qualcosa fuori dalla mia rete?",
-  "q_net_a": "Quattro cose, e ognuna si può disattivare: un elenco pubblico di giochi da Atlas una volta al giorno, le copertine dei tuoi giochi dal server di immagini di IGDB, l'elenco di homebrew di Bivouac una volta al giorno e, ogni giorno, l'ultima versione su GitHub. Non viene inviato nulla su di te e niente si installa da solo.",
+  "q_net_a": "Quattro cose, e ognuna si può disattivare: un elenco pubblico di giochi da Atlas una volta al giorno, le copertine dei tuoi giochi dal server di immagini di IGDB, l'elenco di homebrew di Bivouac una volta al giorno e, ogni giorno, l'ultima versione su GitHub. Una quinta è disattivata finché non la attivi: le schermate e la descrizione dell'eShop dei tuoi giochi Switch, chieste a Nlib un gioco alla volta. Non viene inviato nulla su di te e niente si installa da solo.",
   "end_title": "Il tuo server è pronto. Il ponte, quasi.",
   "end_text": "Segui il progetto per sapere quando esce la prima versione. Hai fretta? La pagina per iniziare usa l'immagine di sviluppo, che può rompersi.",
   "end_code": "Codice sorgente",

@@ -71,6 +71,8 @@ break, or from a checkout (see the README).
   must contact nothing outside your sources. *Settings › Games › Game details* reads it again at once.
   The bridge also reads Bivouac's list of homebrew once a day: *Turn off* in
   *Homebrew* stops it.
+  The eShop's screenshots and description (`nlib`) are off by default: turned on, the
+  bridge asks `api.nlib.cc` about each Switch game no source describes, one at a time.
 
 ### Announcement behind Docker
 

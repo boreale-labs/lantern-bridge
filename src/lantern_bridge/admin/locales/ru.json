@@ -5283,5 +5283,11 @@
  "{names} has this role: give them another one first.": "Эту роль занимают: {names}. Сначала назначьте другую.",
  "A token cannot do more than you can.": "Токен не может больше, чем вы.",
  "{count} permissions|few": "{count} права",
- "{count} roles of yours|few": "{count} своих роли"
+ "{count} roles of yours|few": "{count} своих роли",
+ "Screenshots and description from the eShop": "Скриншоты и описание из eShop",
+ "For the Switch games no library describes. The bridge asks Nlib (api.nlib.cc), a service that is not ours, one game at a time, then serves the screenshots from here: Nlib learns which games you have, no console or phone ever calls it. Turned off, what was read is removed.": "Для игр Switch, которые не описывает ни одна библиотека. Шлюз спрашивает Nlib (api.nlib.cc), сторонний сервис, по одной игре за раз, а затем отдаёт скриншоты отсюда: Nlib узнаёт, какие у вас игры, но ни одна консоль и ни один телефон к нему не обращаются. После отключения всё прочитанное удаляется.",
+ "Largest size of the screenshots (MiB)": "Наибольший размер скриншотов (МиБ)",
+ "What the bridge read at Nlib": "Что Bridge прочитал у Nlib",
+ "The screenshots reached their largest size: no more are taken.": "Скриншоты достигли наибольшего размера: новые больше не загружаются.",
+ "Text from Wikipedia": "Текст из Википедии"
 }

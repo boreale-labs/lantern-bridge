@@ -5174,5 +5174,11 @@
  "{count} role of yours": "내 역할 {count}개",
  "{count} roles of yours": "내 역할 {count}개",
  "{names} has this role: give them another one first.": "{names}이(가) 이 역할을 가지고 있습니다. 먼저 다른 역할을 주세요.",
- "A token cannot do more than you can.": "토큰은 나보다 더 많은 일을 할 수 없습니다."
+ "A token cannot do more than you can.": "토큰은 나보다 더 많은 일을 할 수 없습니다.",
+ "Screenshots and description from the eShop": "eShop의 스크린샷과 설명",
+ "For the Switch games no library describes. The bridge asks Nlib (api.nlib.cc), a service that is not ours, one game at a time, then serves the screenshots from here: Nlib learns which games you have, no console or phone ever calls it. Turned off, what was read is removed.": "어떤 라이브러리도 설명하지 않는 Switch 게임에 적용됩니다. 브리지는 저희 것이 아닌 서비스인 Nlib(api.nlib.cc)에 게임을 하나씩 물어본 뒤 스크린샷을 여기에서 제공합니다. Nlib은 어떤 게임을 가지고 있는지 알게 되지만, 콘솔이나 휴대폰이 Nlib에 접속하는 일은 없습니다. 끄면 읽어 온 내용이 삭제됩니다.",
+ "Largest size of the screenshots (MiB)": "스크린샷 최대 크기(MiB)",
+ "What the bridge read at Nlib": "Bridge가 Nlib에서 읽은 내용",
+ "The screenshots reached their largest size: no more are taken.": "스크린샷이 최대 크기에 도달했습니다. 더 이상 가져오지 않습니다.",
+ "Text from Wikipedia": "Wikipedia의 텍스트"
 }

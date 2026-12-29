@@ -77,6 +77,9 @@ y puede fallar, o desde una copia del repositorio (véase el README).
   debe contactar con nada fuera de sus fuentes. *Ajustes › Juegos › Fichas de los juegos* lo vuelve a leer al momento.
   El puente también lee una vez al día la lista de homebrew de Bivouac:
   *Desactivar* en *Homebrew* lo detiene.
+  Las capturas y la descripción de la eShop (`nlib`) están desactivadas por defecto:
+  activadas, el puente pregunta a `api.nlib.cc` por cada juego de Switch que ninguna
+  fuente describe, de uno en uno.
 
 ### El anuncio detrás de Docker
 

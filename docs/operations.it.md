@@ -78,6 +78,9 @@ ogni modifica e può non funzionare, o da un checkout (vedi il README).
   sorgenti. *Impostazioni › Giochi › Schede dei giochi* lo rilegge subito.
   Il bridge legge anche, una volta al giorno, l'elenco di homebrew di Bivouac:
   *Disattivare* in *Homebrew* lo ferma.
+  Le schermate e la descrizione dell'eShop (`nlib`) sono disattivate per impostazione
+  predefinita: attivate, il bridge chiede a `api.nlib.cc` di ogni gioco Switch che nessuna
+  sorgente descrive, uno alla volta.
 
 ### L'annuncio dietro Docker
 

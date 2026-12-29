@@ -5174,5 +5174,11 @@
  "{count} role of yours": "{count} eigene Rolle",
  "{count} roles of yours": "{count} eigene Rollen",
  "{names} has this role: give them another one first.": "{names} hat diese Rolle: Gib zuerst eine andere.",
- "A token cannot do more than you can.": "Ein Token kann nicht mehr als du."
+ "A token cannot do more than you can.": "Ein Token kann nicht mehr als du.",
+ "Screenshots and description from the eShop": "Screenshots und Beschreibung aus dem eShop",
+ "For the Switch games no library describes. The bridge asks Nlib (api.nlib.cc), a service that is not ours, one game at a time, then serves the screenshots from here: Nlib learns which games you have, no console or phone ever calls it. Turned off, what was read is removed.": "Für die Switch-Spiele, die keine Bibliothek beschreibt. Die Bridge fragt Nlib (api.nlib.cc), einen Dienst, der nicht unserer ist, Spiel für Spiel, und liefert die Screenshots dann von hier aus: Nlib erfährt, welche Spiele du hast, keine Konsole und kein Telefon ruft es je auf. Wird es ausgeschaltet, wird das Gelesene entfernt.",
+ "Largest size of the screenshots (MiB)": "Höchstgröße der Screenshots (MiB)",
+ "What the bridge read at Nlib": "Was die Bridge bei Nlib gelesen hat",
+ "The screenshots reached their largest size: no more are taken.": "Die Screenshots haben ihre Höchstgröße erreicht: Es werden keine weiteren geholt.",
+ "Text from Wikipedia": "Text aus Wikipedia"
 }

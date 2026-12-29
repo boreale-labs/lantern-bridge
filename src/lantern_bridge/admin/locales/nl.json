@@ -5174,5 +5174,11 @@
  "{count} role of yours": "{count} eigen rol",
  "{count} roles of yours": "{count} eigen rollen",
  "{names} has this role: give them another one first.": "{names} heeft deze rol: geef eerst een andere.",
- "A token cannot do more than you can.": "Een token kan niet meer dan jij."
+ "A token cannot do more than you can.": "Een token kan niet meer dan jij.",
+ "Screenshots and description from the eShop": "Schermafbeeldingen en beschrijving uit de eShop",
+ "For the Switch games no library describes. The bridge asks Nlib (api.nlib.cc), a service that is not ours, one game at a time, then serves the screenshots from here: Nlib learns which games you have, no console or phone ever calls it. Turned off, what was read is removed.": "Voor de Switch-games die geen enkele bibliotheek beschrijft. De bridge vraagt Nlib (api.nlib.cc), een dienst die niet van ons is, game voor game, en levert de schermafbeeldingen daarna vanaf hier: Nlib komt te weten welke games je hebt, geen console of telefoon roept het ooit aan. Na uitschakelen wordt wat gelezen is verwijderd.",
+ "Largest size of the screenshots (MiB)": "Maximale grootte van de schermafbeeldingen (MiB)",
+ "What the bridge read at Nlib": "Wat de Bridge bij Nlib heeft gelezen",
+ "The screenshots reached their largest size: no more are taken.": "De schermafbeeldingen hebben hun maximale grootte bereikt: er worden er geen meer opgehaald.",
+ "Text from Wikipedia": "Tekst van Wikipedia"
 }

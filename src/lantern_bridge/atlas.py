@@ -17,8 +17,9 @@ is poor), ``versions.json`` (the versions each game has had, with the day each c
 number of players: what says "an update exists" even when the library holds none) and ``editions.json`` (ids
 that are the same game as another id, so a regional edition gets the sheet of the game). Three more serve the
 pages of a game: ``similar.json`` (the games most like it), ``popular.json`` (how well known it is and how
-that moves) and ``also.json`` (the other stores it is sold on); only what the pages show of them is kept in
-memory. Each is kept in its
+that moves), ``also.json`` (the other stores it is sold on) and ``summaries.json`` (the first lines of its
+Wikipedia page, in English and French, CC BY-SA 4.0: shown with the page and the licence, never without); only
+what the pages show of them is kept in memory. Each is kept in its
 own copy, fetched with the same care and optional: without one, nothing else changes.
 
 An administrator can ask for a reading at once (:meth:`Atlas.ask`): every file is then taken whole, whatever the
@@ -56,6 +57,9 @@ _ID = re.compile(r"[0-9A-Fa-f]{16}")
 _LANG = re.compile(r"[a-z]{2,3}(-[A-Za-z0-9]{2,8})*")
 SCHEMA = 1  # the games file's schema this version reads
 CACHE_SCHEMA = 1
+#: The licence of Wikipedia's texts (SPDX), and the longest summary read (the file's are 420 characters at most).
+SUMMARY_LICENSE, SUMMARY_MOST = "CC-BY-SA-4.0", 1000
+_WIKIPEDIA = re.compile(r"https://[a-z]{2,3}(-[a-z0-9]{2,8})*\.wikipedia\.org/wiki/[^\s\"<>]+")
 SIMILAR = 12  # the games like another one kept for each game (the file has 12 at most today)
 #: The other stores ``also.json`` knows, by its key, in the order they are named.
 STORES = (("steam", "Steam"), ("ps", "PlayStation"), ("xbox", "Xbox"), ("gog", "GOG"), ("epic", "Epic Games Store"))
@@ -326,6 +330,42 @@ def parse_also(document: object) -> dict[str, tuple[str, ...]] | None:
     return {k: v for k, v in out.items() if v}
 
 
+@dataclass(frozen=True, slots=True)
+class Summary:
+    """The first lines of a game's Wikipedia page, with what whoever shows them must say: the page and the licence."""
+
+    text: str
+    url: str
+    lang: str
+    license: str = SUMMARY_LICENSE
+
+
+def parse_summaries(document: object) -> dict[str, dict[str, tuple[str, str]]] | None:
+    """``summaries.json``: title id → language → (the text, the address of the Wikipedia page it comes from). A
+    text without its page is dropped: it could not be credited."""
+    found = _games_of(document, lambda raw: isinstance(raw, dict))
+    if found is None:
+        return None
+    out: dict[str, dict[str, tuple[str, str]]] = {}
+    for title_id, said in found.items():
+        kept: dict[str, tuple[str, str]] = {}
+        for lang, raw in said.items():
+            if not (isinstance(lang, str) and _LANG.fullmatch(lang) and isinstance(raw, dict)):
+                continue
+            text, url = raw.get("text"), raw.get("url")
+            if (
+                isinstance(text, str)
+                and isinstance(url, str)
+                and 0 < len(text.strip()) <= SUMMARY_MOST
+                and len(url) <= 500
+                and _WIKIPEDIA.fullmatch(url)
+            ):
+                kept[lang] = (text.strip(), url)
+        if kept:
+            out[title_id] = kept
+    return out
+
+
 class _Side:
     """One of Atlas's small files: its copy on disk, its ETag and its refresh, with the care of the games file
     (a size limit, a ``schema`` check, a copy of another version left alone, a failure that keeps the copy)."""
@@ -356,6 +396,7 @@ class _Side:
         """Fetch the file again (a conditional request unless `anew`, the first address that answers); True when it
         changed."""
         errors: list[str] = []
+        absent = 0
         for url in urls:
             have = bool(not anew and self.etag and self.etag_url == url and self.data)
             headers = {"If-None-Match": self.etag} if have and self.etag else {}
@@ -365,6 +406,7 @@ class _Side:
                         self.fetched, self.error = time.time(), None
                         return False
                     if reply.status_code != 200:
+                        absent += reply.status_code == 404
                         raise ValueError(f"answered {reply.status_code}")
                     received = bytearray()
                     for chunk in reply.iter_bytes():
@@ -398,6 +440,10 @@ class _Side:
                 log.warning("Atlas's %s copy cannot be written (%s)", self.kind, error)
             log.info("Atlas %s: %d entries (%s)", self.kind, len(data), httpx.URL(url).host)
             return changed
+        if self.kind in NOT_YET and not self.data and urls and absent == len(urls):
+            self.fetched, self.error = time.time(), None  # not published yet: nothing is wrong, nothing is said
+            log.debug("Atlas %s is not published yet", self.kind)
+            return False
         self.error = errors[0] if errors else "no address"
         log.info("Atlas %s cannot be fetched; the copy kept is used (%s)", self.kind, self.error)
         return False
@@ -411,7 +457,13 @@ SIDES = {
     "similar": parse_similar,
     "popular": parse_popular,
     "also": parse_also,
+    "summaries": parse_summaries,
 }
+
+
+#: The files Atlas may not publish yet (``summaries.json`` comes with its build of 2027-01-04): while every
+#: address answers 404 and no copy is held, that is no failure. A copy held that cannot be read again is one.
+NOT_YET = frozenset({"summaries"})
 
 
 def _beside(url: str | None, kind: str) -> str | None:
@@ -549,6 +601,17 @@ class Atlas:
     def stores(self, title_id: str) -> tuple[str, ...]:
         """The other stores that sell the game."""
         return self._side("also", title_id) or ()
+
+    def summary(self, title_id: str, *langs: str) -> Summary | None:
+        """The first lines of the game's Wikipedia page, in the first of `langs` it has (a regional variant reads
+        its language: ``fr-CA`` reads ``fr``), else in English. Whoever shows it shows its page and its licence."""
+        found: dict[str, tuple[str, str]] | None = self._side("summaries", title_id)
+        if not found:
+            return None
+        for lang in (*(part for asked in langs for part in (asked, asked.split("-")[0])), "en"):
+            if (said := found.get(lang)) is not None:
+                return Summary(said[0], said[1], lang)
+        return None
 
     def _facts(self, title_id: str) -> dict[str, Any]:
         found = self._side("versions", title_id)

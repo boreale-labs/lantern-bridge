@@ -188,12 +188,14 @@
   {% for n in range(shots) %}<img src="/admin/library/{{ title.title_id }}/image/shot-{{ n }}" alt="" loading="lazy">{% endfor %}
 </section>
 {% endif %}
-{% if sheet and (sheet.description or sheet.summary) %}<p class="tale" dir="auto">{{ sheet.description or sheet.summary }}</p>{% endif %}
+{% if sheet and (sheet.description or sheet.summary) %}<p class="tale" dir="auto">{{ sheet.description or sheet.summary }}</p>
+{% elif wiki %}<p class="tale" dir="auto" lang="{{ wiki.lang }}">{{ wiki.text }}</p>
+<p class="dim small credit"><a href="{{ wiki.url }}" rel="noreferrer">{{ _("Text from Wikipedia") }}</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" rel="noreferrer license">CC BY-SA 4.0</a></p>{% endif %}
 
 {% if provenance %}
 <details class="fold provenance"><summary>{{ _("Where the sheet comes from") }}</summary>
   <dl class="facts-list">
-    {% for field, origin in provenance.items() | sort %}<dt>{{ field_labels.get(field, field) }}</dt><dd>{% if origin == "atlas" %}Atlas{% elif origin == "titledb" %}Atlas · titledb{% elif origin == "filename" %}{{ _("File name") }}{% else %}{{ origin.removeprefix("source:") }}{% endif %}</dd>{% endfor %}
+    {% for field, origin in provenance.items() | sort %}<dt>{{ field_labels.get(field, field) }}</dt><dd>{% if origin == "atlas" %}Atlas{% elif origin == "nlib" %}Nlib · eShop{% elif origin == "titledb" %}Atlas · titledb{% elif origin == "filename" %}{{ _("File name") }}{% else %}{{ origin.removeprefix("source:") }}{% endif %}</dd>{% endfor %}
   </dl>
 </details>
 {% endif %}
