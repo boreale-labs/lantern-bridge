@@ -70,7 +70,7 @@ from lantern_bridge.admin.i18n import HTML_LANG, LANGUAGES, NAMES, counter, flag
 from lantern_bridge.api import BASE as API_BASE
 from lantern_bridge.api.tokens import LIFETIMES, MAX_MEMBER, TokenError, TokensOff
 from lantern_bridge.app_backups import app_names
-from lantern_bridge.catalog import TitleInfo
+from lantern_bridge.catalog import BUZZ, PRESS, TRENDING, TitleInfo
 from lantern_bridge.config import ATLAS_SITE, TELEMETRY_SECTIONS, parse_mailbox
 from lantern_bridge.feeds import routes as feeds
 from lantern_bridge.feeds.store import LIBRARY, Feed, FeedError, FeedsOff
@@ -613,7 +613,7 @@ class Space:
             out[t.title_id] = {
                 "known": atlas.get(runtime.projection.sheet_id(t.title_id)) if atlas is not None else None,
                 "edition": runtime.projection.beside(t.title_id) if "switch2" in t.consoles else None,
-                "trend": popular[1] if popular is not None and popular[1] >= title_page.TRENDING else None,
+                "trend": popular[1] if popular is not None and popular[1] >= TRENDING else None,
                 "stores": atlas.stores(t.title_id) if atlas is not None else (),
                 "alike": title_page.alike(close, shelf, (t.title_id, *near)),
                 "offer": offered,
@@ -1402,6 +1402,9 @@ def mount(app: FastAPI, space: Space) -> None:
             said.get("console", ""),
             only if only in ONLY else "",
             sort if sort in SORTS else "name",
+            said.get("theme", "")[:60],
+            said.get("press", "") if said.get("press", "") in map(str, PRESS) else "",
+            said.get("buzz", "") if said.get("buzz", "") in BUZZ else "",
         )
 
         def look() -> dict[str, Any]:
@@ -1415,6 +1418,8 @@ def mount(app: FastAPI, space: Space) -> None:
                 "total": len(shelf.titles),
                 "genres": shelf.genres,
                 "consoles": shelf.consoles,
+                "themes": shelf.themes,
+                "figures": shelf.figures,
                 "new": space.shelves.new(user),
                 "on": on,
                 "late": sum(1 for devices in on.values() if any(one.late for one in devices)),

@@ -31,6 +31,11 @@ TYPES = ("base", "update", "dlc")
 CONSOLES = (SWITCH_1, SWITCH_2)
 #: What else the library can be narrowed to: the titles that have cheats (they come from an AeroFoil).
 CHEATS = "cheats"
+#: What Atlas's figures narrow to: the press's score at least, and how much a game is looked up.
+PRESS = (70, 80, 90)
+BUZZ = ("known", "rising")
+KNOWN = 50  # renown, 1 to 100: from here a game is well known
+TRENDING = 25  # read at least this much more than usual this week, in percent
 
 
 def file_id(source: str, path: str) -> str:
@@ -75,6 +80,11 @@ class TitleInfo:
     genres: list[str] = field(default_factory=list)
     #: The newest version titledb knows of the game (Atlas's ``versions.json``), when it lists any.
     known: Latest | None = None
+    #: What Atlas says of the game, to sort and narrow by; None, or empty, when it says nothing.
+    themes: tuple[str, ...] = ()
+    critics: int | None = None  #: the press's average, 0 to 100
+    renown: int | None = None  #: how well known it is, 1 to 100
+    trend: int | None = None  #: how much more it was read this week, in percent
 
     @property
     def update_exists(self) -> bool:
@@ -263,6 +273,10 @@ class Catalog:
         """Every genre a title of the library has, in alphabetical order."""
         return sorted({g for t in self.titles.values() for g in t.genres})
 
+    def themes(self) -> list[str]:
+        """Every theme a title of the library has, in alphabetical order."""
+        return themes_of(self.titles.values())
+
     def counts(self) -> dict[str, int]:
         out = {"all": len(self.titles), **dict.fromkeys(TYPES, 0)}
         for title in self.titles.values():
@@ -336,8 +350,13 @@ def build(index: SqliteIndex, projection: Projection) -> Catalog:
         sheet = projection.title(title_id)
         title.name = (sheet.name if sheet is not None and sheet.name else None) or bases.get(title_id) or title.name
         title.genres = list(sheet.genres or []) if sheet is not None else []
-        atlas = projection.atlas
-        title.known = atlas.latest(projection.sheet_id(title_id)) if atlas is not None else None
+        if (atlas := projection.atlas) is not None:
+            own = projection.sheet_id(title_id)
+            title.known = atlas.latest(own)
+            if (entry := atlas.get(own)) is not None:
+                title.themes, title.critics = entry.themes, entry.critics
+            if (popular := atlas.popularity(title_id)) is not None:
+                title.renown, title.trend = popular
         title.files.sort(key=lambda f: (TYPES.index(f.type), f.version, f.source, f.path))
     return Catalog(titles)
 
@@ -367,7 +386,13 @@ class Browser:
             self.forgotten += 1
 
 
-SORTS = ("name", "size", "version")
+#: The sorts by a figure Atlas may not have: a game without it comes last, by name.
+FIGURES: dict[str, Callable[[TitleInfo], int | None]] = {
+    "press": lambda t: t.critics,
+    "popular": lambda t: t.renown,
+    "trend": lambda t: t.trend,
+}
+SORTS = ("name", "size", "version", *FIGURES)
 PAGE = 48
 
 
@@ -389,8 +414,48 @@ def named(title: TitleInfo, asked: list[str]) -> bool:
     return all(w in name for w in asked) or (len(asked) == 1 and asked[0] in title.title_id.lower())
 
 
-#: The way each sort goes when the pages do not say: names from A, the biggest and the newest first.
-FIRST_DOWN = {"name": False, "size": True, "version": True}
+#: The way each sort goes when the pages do not say: names from A, the biggest, newest and highest first.
+FIRST_DOWN = {"name": False, **dict.fromkeys(SORTS[1:], True)}
+
+
+def themes_of(titles: Iterable[TitleInfo]) -> list[str]:
+    return sorted({theme for t in titles for theme in t.themes})
+
+
+def figured(titles: Iterable[TitleInfo]) -> tuple[bool, bool]:
+    """Whether any of these titles has a press score, and whether any has a figure of popularity: a filter nothing
+    could answer is not offered."""
+    press = popular = False
+    for t in titles:
+        press = press or t.critics is not None
+        popular = popular or t.renown is not None
+        if press and popular:
+            break
+    return press, popular
+
+
+def fits(title: TitleInfo, theme: str = "", press: str = "", buzz: str = "") -> bool:
+    """Whether what Atlas says of a title answers these filters; an unknown value of one is no filter, and a title
+    Atlas says nothing of answers none."""
+    if theme and theme not in title.themes:
+        return False
+    if press in map(str, PRESS) and (title.critics is None or title.critics < int(press)):
+        return False
+    if buzz == "known":
+        return title.renown is not None and title.renown >= KNOWN
+    return buzz != "rising" or (title.trend is not None and title.trend >= TRENDING)
+
+
+def by_figure(titles: Iterable[TitleInfo], sort: str, down: bool = True) -> list[TitleInfo]:
+    """By a figure of FIGURES, the highest first unless not `down`; those without it at the end either way, and a tie
+    by name, from A."""
+    value, sign = FIGURES[sort], -1 if down else 1
+
+    def key(title: TitleInfo) -> tuple[bool, int, str, str]:
+        figure = value(title)
+        return (figure is None, sign * (figure or 0), *_by_name(title))
+
+    return sorted(titles, key=key)
 
 
 def chooser(
@@ -401,6 +466,9 @@ def chooser(
     state: str = "",
     genre: str = "",
     console: str = "",
+    theme: str = "",
+    press: str = "",
+    buzz: str = "",
     flagged: Iterable[str] = (),
     with_cheats: Iterable[str] = (),
     alone: Iterable[str] = (),
@@ -424,6 +492,8 @@ def chooser(
             return False
         if console in CONSOLES and console not in title.consoles:
             return False
+        if not fits(title, theme, press, buzz):
+            return False
         if state == "pending" and not title.pending:
             return False
         if state == "check" and title.title_id not in to_check:
@@ -444,6 +514,9 @@ def search(
     state: str = "",
     genre: str = "",
     console: str = "",
+    theme: str = "",
+    press: str = "",
+    buzz: str = "",
     sort: str = "name",
     descending: bool | None = None,
     page: int = 1,
@@ -460,6 +533,9 @@ def search(
         state=state,
         genre=genre,
         console=console,
+        theme=theme,
+        press=press,
+        buzz=buzz,
         flagged=flagged,
         with_cheats=with_cheats,
         alone=alone,
@@ -470,6 +546,8 @@ def search(
     down = FIRST_DOWN[sort] if descending is None else descending
     if sort == "name":
         ordered = sorted(found, key=_by_name, reverse=down)
+    elif sort in FIGURES:
+        ordered = by_figure(found, sort, down)
     else:  # a tie goes by name, from A, whichever way the figures go
         sign = -1 if down else 1
         ordered = sorted(found, key=lambda t: (sign * (t.size if sort == "size" else t.latest), *_by_name(t)))

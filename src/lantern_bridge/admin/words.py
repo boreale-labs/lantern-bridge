@@ -644,6 +644,45 @@ def genres(context: Context, keys: Iterable[str]) -> list[tuple[str, str]]:
     return sorted(((key, genre(context, key)) for key in keys), key=lambda one: plain(one[1]))
 
 
+#: IGDB's themes, as Atlas gives them, and as the pages write them; any other word is shown as it is.
+THEMES = {
+    "Action": "Action",
+    "Fantasy": "Fantasy",
+    "Science fiction": "Science fiction",
+    "Horror": "Horror",
+    "Thriller": "Thriller",
+    "Survival": "Survival",
+    "Historical": "Historical",
+    "Stealth": "Stealth",
+    "Comedy": "Comedy",
+    "Business": "Business",
+    "Drama": "Drama",
+    "Non-fiction": "Non-fiction",
+    "Sandbox": "Sandbox",
+    "Educational": "Educational",
+    "Kids": "For children",
+    "Open world": "Open world",
+    "Warfare": "Warfare",
+    "Party": "Party",
+    "4X (explore, expand, exploit, and exterminate)": "4X strategy",
+    "Erotic": "Erotic",
+    "Mystery": "Mystery",
+    "Romance": "Romance",
+}
+
+
+@pass_context
+def theme(context: Context, key: str) -> str:
+    """`{{ "Horror" | theme }}`: a theme in the reader's language."""
+    return str(context["_"](THEMES[key])) if key in THEMES else key
+
+
+@pass_context
+def themes(context: Context, keys: Iterable[str]) -> list[tuple[str, str]]:
+    """Themes to choose from, each with its name in the reader's language, in the order of these names."""
+    return sorted(((key, theme(context, key)) for key in keys), key=lambda one: plain(one[1]))
+
+
 #: Where a place goes, and who always goes first or last (line.py).
 _TURNS = {
     "first": "first in the line",
@@ -803,6 +842,8 @@ def install(env: Environment) -> None:
         tongue=tongue,
         genre=genre,
         genres=genres,
+        theme=theme,
+        themes=themes,
         number=spoken(number),
         size=spoken(size),
         duration=spoken(duration),

@@ -905,6 +905,13 @@
     held.classList.add("folded");
     fold.hidden = false;
     fold.addEventListener("click", () => fold.setAttribute("aria-expanded", String(!held.classList.toggle("folded"))));
+    // a list redrawn under its filters leaves the button as it was: it counts them again itself
+    if (fold.hasAttribute("data-count")) held.addEventListener("change", () => {
+      const n = [...held.querySelectorAll("select:not([name=sort])")].filter((one) => one.value).length;
+      const dot = fold.querySelector(".dot");
+      dot.textContent = n;
+      dot.hidden = !n;
+    });
   }
 
   // -- the library keeps the view you chose (grid or list) ------------------------------------------------------
