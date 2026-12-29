@@ -5048,5 +5048,15 @@
  "You play too? Tie your player account to this one, and switch between the two without signing in again.": "あなたもプレイしますか？プレイヤーアカウントを紐づけると、サインインし直さずに切り替えられます。",
  "Your games, consoles and requests are on the account {name}. You switch to it without signing in again.": "ゲーム、本体、リクエストはアカウント {name} にあります。サインインし直さずに切り替えられます。",
  "Your player account is no longer tied to yours.": "プレイヤーアカウントの紐づけを解除しました。",
- "Your player account is ready.": "プレイヤーアカウントの準備ができました。"
+ "Your player account is ready.": "プレイヤーアカウントの準備ができました。",
+ "What the bridge keeps of Atlas": "ブリッジが保持している Atlas のデータ",
+ "Read Atlas again now": "Atlas を今すぐ読み直す",
+ "Take the covers and artworks again": "カバーとアートワークを取り直す",
+ "Reading now…": "読み込み中…",
+ "The reading you asked for did not get everything. The copy that was there is kept.": "依頼した読み込みはすべてを取得できませんでした。以前のコピーは保持されます。",
+ "The reading you asked for brought new data.": "依頼した読み込みで新しいデータが取得されました。",
+ "The reading you asked for found nothing new.": "依頼した読み込みでは新しいものはありませんでした。",
+ "Still to take again: {count}": "取り直しの残り: {count}",
+ "Atlas is being read again. What was here stays until the new data is read.": "Atlas を読み直しています。新しいデータが読み込まれるまで、今のデータは残ります。",
+ "The covers and artworks are being taken again. Each stays until its new copy is here.": "カバーとアートワークを取り直しています。新しいコピーが届くまで、それぞれ今のものが残ります。"
 }

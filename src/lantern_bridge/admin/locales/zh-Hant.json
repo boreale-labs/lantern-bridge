@@ -5048,5 +5048,15 @@
  "You play too? Tie your player account to this one, and switch between the two without signing in again.": "你也玩遊戲？把你的玩家帳戶與此帳戶連結，即可在兩者間切換而不必重新登入。",
  "Your games, consoles and requests are on the account {name}. You switch to it without signing in again.": "你的遊戲、主機與請求位於帳戶 {name}。切換過去不必重新登入。",
  "Your player account is no longer tied to yours.": "你的玩家帳戶已取消連結。",
- "Your player account is ready.": "你的玩家帳戶已就緒。"
+ "Your player account is ready.": "你的玩家帳戶已就緒。",
+ "What the bridge keeps of Atlas": "Bridge 保存的 Atlas 資料",
+ "Read Atlas again now": "立即重新讀取 Atlas",
+ "Take the covers and artworks again": "重新取得封面和插圖",
+ "Reading now…": "正在讀取…",
+ "The reading you asked for did not get everything. The copy that was there is kept.": "你要求的讀取未能取得全部內容。原有副本已保留。",
+ "The reading you asked for brought new data.": "你要求的讀取帶來了新資料。",
+ "The reading you asked for found nothing new.": "你要求的讀取沒有發現新內容。",
+ "Still to take again: {count}": "待重新取得：{count}",
+ "Atlas is being read again. What was here stays until the new data is read.": "正在重新讀取 Atlas。讀到新資料之前，原有內容保持不變。",
+ "The covers and artworks are being taken again. Each stays until its new copy is here.": "正在重新取得封面和插圖。在新副本到達之前，原有圖片保持不變。"
 }

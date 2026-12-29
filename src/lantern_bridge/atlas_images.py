@@ -10,7 +10,8 @@ keeps it in a folder of its own named by content (``<sha256>.<ext>``) and serves
 comes back is judged by its first bytes, never by what the server says.
 
 The folder has a size limit (512 MiB by default): over it, the images least recently used leave first. An image
-that cannot be taken is tried again later (a day; a week when IGDB says it does not exist), never in a loop. The
+that cannot be taken is tried again later (a day; a week when IGDB says it does not exist), never in a loop. An
+administrator can have them all taken again (:meth:`AtlasImages.renew`): each stays until its new copy is here. The
 index of the folder is ``index.json``, with a ``schema``: a newer one is read as absent and not written over.
 """
 
@@ -104,6 +105,8 @@ class AtlasImages:
         self._have: dict[str, tuple[str, str, int, int, int, float]] = {}
         #: "<kind>/<id>" -> the time it may be tried again
         self._later: dict[str, float] = {}
+        #: The images held that are to be taken again.
+        self._stale: set[str] = set()
         #: The files taken out since the last call of :meth:`evicted` (named ``<sha256>.<ext>``).
         self._gone: list[str] = []
         self._dirty = False
@@ -186,9 +189,22 @@ class AtlasImages:
             return Stored(path, sha, ext, size, width, height)
 
     def due(self, kind: str, image_id: str) -> bool:
-        """May this image be fetched now (not held, not waiting for its next try)?"""
+        """May this image be fetched now (not held or to be taken again, and not waiting for its next try)?"""
         key = f"{kind}/{image_id}"
-        return key not in self._have and self._later.get(key, 0.0) <= time.time()
+        return (key not in self._have or key in self._stale) and self._later.get(key, 0.0) <= time.time()
+
+    def renew(self) -> None:
+        """Take every image held again, and try at once those that could not be taken. An image stays until its new
+        copy is here."""
+        with self._lock:
+            self._stale = set(self._have)
+            self._later.clear()
+
+    @property
+    def stale(self) -> int:
+        """How many images are still to be taken again."""
+        with self._lock:
+            return len(self._stale & self._have.keys())
 
     # -- fetching ------------------------------------------------------------------------------
 
@@ -243,8 +259,12 @@ class AtlasImages:
             log.warning("Atlas image %s cannot be kept (%s)", key, error)
             return None
         with self._lock:
+            before = self._have.get(key)
             self._have[key] = (sha, extension, len(body), width, height, time.time())
+            self._stale.discard(key)
             self._dirty = True
+            if before is not None:
+                self._drop_unnamed(before[0], before[1])
             self._trim(keep=key)
         log.debug("Atlas image %s: %d bytes (%dx%d)", key, len(body), width, height)
         return Stored(path, sha, extension, len(body), width, height)
@@ -269,6 +289,15 @@ class AtlasImages:
                 with contextlib.suppress(OSError):
                     (self.folder / name).unlink()
         log.info("Atlas images: the folder is over its limit, %d file(s) removed", len(self._gone))
+
+    def _drop_unnamed(self, sha: str, ext: str) -> None:
+        """Remove the file of an image that was replaced, unless another image is the same bytes."""
+        if any(r[0] == sha and r[1] == ext for r in self._have.values()):
+            return
+        name = f"{sha}.{ext}"
+        self._gone.append(name)
+        with contextlib.suppress(OSError):
+            (self.folder / name).unlink()
 
     def evicted(self) -> list[str]:
         """The names of the files taken out of the folder since the last call."""

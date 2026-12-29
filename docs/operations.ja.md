@@ -70,7 +70,7 @@
   （`announce`）、更新確認（`update_check`）、Atlas（`atlas`）は設定で切り替えられ
   ます。Atlas は既定で有効になっており、1 日 1 回 `raw.githubusercontent.com` へ
   `GET` を送ります。ブリッジがソース以外のどこにも接続してはならない場合は、
-  `atlas = false` を設定してください。
+  `atlas = false` を設定してください。*設定 › ゲーム › ゲームの詳細* から、すぐに読み直すこともできます。
   ブリッジは Bivouac の homebrew リストも 1 日 1 回読み取ります。*Homebrew*の*無効にする*で止められます。
 
 ### Docker 配下でのアナウンス

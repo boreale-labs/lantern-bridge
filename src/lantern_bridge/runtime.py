@@ -1381,6 +1381,8 @@ class Runtime:
             self.updates.close()
         self._stop.set()
         self._wake.set()
+        if self.atlas is not None:
+            self.atlas.wake()
         self.services.wake()
         for wake in self._remote_wake.values():
             wake.set()

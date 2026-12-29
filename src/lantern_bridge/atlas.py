@@ -18,6 +18,10 @@ number of players: what says "an update exists" even when the library holds none
 that are the same game as another id, so a regional edition gets the sheet of the game). Each is kept in its
 own copy, fetched with the same care and optional: without one, nothing else changes.
 
+An administrator can ask for a reading at once (:meth:`Atlas.ask`): every file is then taken whole, whatever the
+copy's ETag says, and the default address is tried after GitHub's, since jsDelivr may hold a branch for twelve
+hours. A copy is only replaced by a file that was read: a reading that fails keeps what there was.
+
 The file has a ``schema``: a newer one is treated as absent (nothing is read from it, nothing is written
 back), as every format of the house.
 """
@@ -284,11 +288,12 @@ class _Side:
         fetched = body.get("fetched")
         self.fetched = float(fetched) if isinstance(fetched, (int, float)) else None
 
-    def refresh(self, client: httpx.Client, urls: list[str]) -> bool:
-        """Fetch the file again (a conditional request, the first address that answers); True when it changed."""
+    def refresh(self, client: httpx.Client, urls: list[str], *, anew: bool = False) -> bool:
+        """Fetch the file again (a conditional request unless `anew`, the first address that answers); True when it
+        changed."""
         errors: list[str] = []
         for url in urls:
-            have = bool(self.etag and self.etag_url == url and self.data)
+            have = bool(not anew and self.etag and self.etag_url == url and self.data)
             headers = {"If-None-Match": self.etag} if have and self.etag else {}
             try:
                 with client.stream("GET", url, headers=headers) as reply:
@@ -385,6 +390,10 @@ class Atlas:
         self._etag: str | None = None
         self._etag_url: str | None = None
         self._lock = threading.Lock()
+        self._wake = threading.Event()
+        self._wanted = self._done = 0  # readings asked for by hand, and how many of them were answered
+        self.answered: float | None = None  #: when the last reading asked for ended
+        self.brought = False  #: whether it changed anything
         self._load()
         #: The small files beside the games file (names, versions, editions), each with its own copy.
         self.sides = {
@@ -506,9 +515,9 @@ class Atlas:
     def due(self) -> bool:
         return self.fetched is None or time.time() - self.fetched > REFRESH
 
-    def _get(self, url: str) -> tuple[dict[str, Any], dict[str, dict[str, Any]], str | None] | None:
+    def _get(self, url: str, anew: bool = False) -> tuple[dict[str, Any], dict[str, dict[str, Any]], str | None] | None:
         """One conditional request: (the document, its games, its ETag), or None for a 304. Raises on anything else."""
-        have = bool(self._etag and self._etag_url == url and self._state[0])
+        have = bool(not anew and self._etag and self._etag_url == url and self._state[0])
         headers = {"If-None-Match": self._etag} if have and self._etag else {}
         with self._client.stream("GET", url, headers=headers) as reply:
             if reply.status_code == 304 and have:
@@ -527,29 +536,29 @@ class Atlas:
             raise ValueError("a file this version does not read (another shape, or a newer schema)")
         return document, games, etag
 
-    def refresh(self) -> bool:
-        """Fetch the games file and the small files beside it again (conditional requests); True when anything
-        changed. Never raises. The small files are optional: one that cannot be fetched keeps its copy."""
-        changed = self._refresh_games()
+    def refresh(self, *, anew: bool = False) -> bool:
+        """Fetch the games file and the small files beside it again (conditional requests, unless `anew`); True when
+        anything changed. Never raises. The small files are optional: one that cannot be fetched keeps its copy."""
+        addresses = [self.url, self.fallback]
+        if anew:
+            addresses.reverse()  # GitHub first: jsDelivr may hold a branch for twelve hours
+        changed = self._refresh_games([u for u in addresses if u is not None], anew)
         for kind, side in self.sides.items():
-            urls = [u for u in (_beside(self.url, kind), _beside(self.fallback, kind)) if u is not None]
-            if urls and side.refresh(self._client, urls):
+            urls = [u for u in (_beside(a, kind) for a in addresses) if u is not None]
+            if urls and side.refresh(self._client, urls, anew=anew):
                 changed = True
         return changed
 
-    def _refresh_games(self) -> bool:
+    def _refresh_games(self, addresses: list[str], anew: bool) -> bool:
         """Fetch the games file again; True when the games changed.
 
-        The address is tried first; when it fails and has a fallback, the fallback is tried, and the copy says
-        which of the two it came from."""
+        The addresses are tried in turn until one answers, and the copy says which it came from."""
         fetched: tuple[dict[str, Any], dict[str, dict[str, Any]], str | None] | None = None
         used = self.url
         errors: list[str] = []
-        for url in (self.url, self.fallback):
-            if url is None:
-                continue
+        for url in addresses:
             try:
-                fetched = self._get(url)
+                fetched = self._get(url, anew)
             except (httpx.HTTPError, ValueError, OSError) as error:
                 errors.append(f"{type(error).__name__}: {error}"[:200])
                 log.warning("Atlas cannot be fetched from %s (%s)", httpx.URL(url).host, errors[-1])
@@ -564,6 +573,7 @@ class Atlas:
             self.fetched, self.error = time.time(), None
             return False
         document, games, etag = fetched
+        changed = not anew or games != self._state[0]
         with self._lock:
             self._state = (games, {})
             self._etag, self._etag_url, self.source = etag, used, used
@@ -573,19 +583,45 @@ class Atlas:
         except OSError as error:
             log.warning("Atlas's copy cannot be written (%s)", error)
         log.info("Atlas: %d games (%s)", len(games), httpx.URL(used).host)
-        return True
+        return changed
+
+    @property
+    def reading(self) -> bool:
+        """Whether a reading that was asked for is still to end."""
+        return self._wanted > self._done
+
+    @property
+    def errors(self) -> list[tuple[str, str]]:
+        """What the last attempt at each file could not do, as (file, why)."""
+        found = [("games", self.error)] + [(kind, side.error) for kind, side in self.sides.items()]
+        return [(kind, why) for kind, why in found if why]
+
+    def ask(self) -> None:
+        """Read every file again now, on the background loop."""
+        self._wanted += 1
+        self._wake.set()
+
+    def wake(self) -> None:
+        """End the wait of the background loop."""
+        self._wake.set()
 
     def run(self, stop: threading.Event, changed: Any = None) -> None:
-        """The background loop: fetch when the copy is old, try again in an hour after a failure."""
+        """The background loop: fetch when asked to or when the copy is old, try again in an hour after a failure."""
         while not stop.is_set():
-            wait = RETRY
-            if self.due():
-                if self.refresh() and changed is not None:
-                    changed()
+            self._wake.clear()
+            wanted, anew = self._wanted, self.reading
+            new = False
+            if anew or self.due():
+                new = self.refresh(anew=anew)
                 wait = RETRY if self.error else REFRESH
             else:
                 wait = max(60.0, REFRESH - (time.time() - (self.fetched or 0)))
-            stop.wait(wait)
+            if anew:
+                self._done, self.answered, self.brought = wanted, time.time(), new
+            if new and changed is not None:
+                changed()
+            if not stop.is_set():
+                self._wake.wait(wait)
 
     def close(self) -> None:
         self._client.close()

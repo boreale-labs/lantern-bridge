@@ -74,7 +74,7 @@ alteração e pode falhar, ou a partir de um clone do repositório (ver o README
   (`announce`), a verificação de atualizações (`update_check`) e o Atlas
   (`atlas`) são configuráveis. O Atlas está ativo por predefinição e faz um
   `GET` diário a `raw.githubusercontent.com`; defina `atlas = false` se a ponte
-  não puder contactar nada fora das suas fontes.
+  não puder contactar nada fora das suas fontes. *Definições › Jogos › Fichas dos jogos* volta a lê-lo de imediato.
   A ponte também lê uma vez por dia a lista de homebrew do Bivouac: *Desativar*
   em *Homebrew* para essa leitura.
 

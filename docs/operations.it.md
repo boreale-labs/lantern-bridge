@@ -75,7 +75,7 @@ ogni modifica e può non funzionare, o da un checkout (vedi il README).
   Atlas (`atlas`) sono configurabili. Atlas è attivo per impostazione predefinita
   ed esegue un `GET` al giorno verso `raw.githubusercontent.com`; imposta
   `atlas = false` se il bridge non deve contattare nulla al di fuori delle tue
-  sorgenti.
+  sorgenti. *Impostazioni › Giochi › Schede dei giochi* lo rilegge subito.
   Il bridge legge anche, una volta al giorno, l'elenco di homebrew di Bivouac:
   *Disattivare* in *Homebrew* lo ferma.
 

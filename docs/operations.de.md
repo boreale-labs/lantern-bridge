@@ -76,7 +76,7 @@ fehlerhaft sein kann, oder aus einem Checkout (siehe README).
   (`atlas`) sind konfigurierbar. Atlas ist standardmäßig aktiv und führt einmal
   täglich ein `GET` an `raw.githubusercontent.com` aus; setzen Sie
   `atlas = false`, wenn die Bridge außerhalb Ihrer Quellen nichts kontaktieren
-  darf.
+  darf. Unter *Einstellungen › Spiele › Angaben zu den Spielen* lässt sie sich sofort neu lesen.
   Die Bridge liest außerdem einmal täglich die Homebrew-Liste von Bivouac:
   *Ausschalten* unter *Homebrew* beendet das.
 

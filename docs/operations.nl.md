@@ -73,7 +73,7 @@ gaan, of vanuit een checkout (zie de README).
   aankondiging (`announce`), de updatecontrole (`update_check`) en Atlas
   (`atlas`) zijn instelbaar. Atlas staat standaard aan en doet één keer per dag
   een `GET` naar `raw.githubusercontent.com`; stel `atlas = false` in als de
-  bridge niets buiten je bronnen mag benaderen.
+  bridge niets buiten je bronnen mag benaderen. *Instellingen › Games › Gegevens van de spellen* leest het meteen opnieuw.
   De bridge leest ook één keer per dag de homebrewlijst van Bivouac:
   *Uitschakelen* in *Homebrew* stopt dat.
 
