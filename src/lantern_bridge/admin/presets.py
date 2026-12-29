@@ -14,7 +14,7 @@ from lantern.models import RatingCap
 from lantern.ratings import cap_problem
 from lantern.server.accounts import ordered_scopes
 
-from lantern_bridge.admin.auth import rank
+from lantern_bridge.admin.permissions import holds
 
 #: Preset name to scopes. ``custom`` is the scopes ticked one by one.
 PRESETS: dict[str, tuple[str, ...]] = {
@@ -69,7 +69,7 @@ def ordered(scopes: tuple[str, ...]) -> tuple[str, ...]:
 
 def grantable(role: str | None) -> tuple[str, ...]:
     """The scopes an operator of this role may give to an account."""
-    return (*BASIC_SCOPES, *ADVANCED_SCOPES) if rank(role) >= rank("admin") else BASIC_SCOPES
+    return (*BASIC_SCOPES, *ADVANCED_SCOPES) if holds(role, "accounts.advanced_rights") else BASIC_SCOPES
 
 
 def holds_more_than(scopes: tuple[str, ...], role: str | None) -> bool:

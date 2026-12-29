@@ -1,69 +1,120 @@
 # SPDX-FileCopyrightText: 2026 JigSawFr
 # SPDX-License-Identifier: MIT
-"""What each role may open: the one table the gate, the menu and the pages' buttons all read.
+"""What may be done in the administration: named permissions, the roles made of them, and which one each request
+needs. The gate, the menu and the pages' buttons all read this one table.
 
-A role goes as far as the roles before it (``auth.ROLES``), so a rule names the lowest role that may. A page or
-a gesture no rule names needs an admin: a route added without thinking about this is closed to the observers and
-the managers, not open to them.
+A permission is ``area.verb``. A role is a set of permissions; the four of ``auth.ROLES`` each hold what the ones
+before them hold. A request no rule names needs ``system.manage``, which only the administrator and the owner have: a
+route added without thinking about this is closed to the others, not open to them (and ``tests/test_permissions.py``
+fails until it is named here).
 """
 
 from __future__ import annotations
 
 import re
 
-from lantern_bridge.admin.auth import rank
+from lantern_bridge.admin.auth import ROLES
 
-#: (path, the lowest role, whether the rule is for reading only). The first rule that fits wins.
-_RULES: tuple[tuple[re.Pattern[str], str, bool], ...] = tuple(
-    (re.compile(pattern), role, reads)
-    for pattern, role, reads in (
-        # Everybody: signing out, one's own password, second factor, passkeys and notifications.
-        (r"/admin/(logout|me(/.+)?|notifications(/.*)?)", "observer", False),
-        # The owner's: the operators, and what takes the whole bridge out or puts one in.
-        (r"/admin/operators(/.*)?", "owner", False),
-        (r"/admin/config/(export|import|transfer|backup(/.*)?)", "owner", False),
-        # Whose copies are here, and which machine gives the games: an admin reads it, only the owner decides.
-        (r"/admin/standby", "admin", True),
-        (r"/admin/standby/.+", "owner", False),
-        # Who may reach the library and these pages: an admin reads it, only the owner changes it.
-        (r"/admin/config/(access|two-factor)", "admin", True),
-        (r"/admin/config/(access|two-factor)", "owner", False),
-        # The tokens of the API are the owner's to make; an admin reads the page, and ends one that leaked
-        (r"/admin/config/api", "admin", True),
-        (r"/admin/config/api/revoke", "admin", False),
-        (r"/admin/config/api(/.*)?", "owner", False),
-        # An admin's: tying an account to a user of an AeroFoil, which holds the name of a secret
-        (r"/admin/accounts/[^/]+/login(/remove)?", "admin", False),
-        # An admin's, as the messages are: what was seen of them
-        (r"/admin/statistics/messages", "admin", False),
-        # An admin's: which games no ranking shows, a setting
-        (r"/admin/statistics/rankings/.+", "admin", False),
-        # An admin's, as the linked bridges are: asking one for a game, and sharing the one it asks for
-        (r"/admin/requests/(ask|unask|share)", "admin", False),
-        # A manager's: who may use the bridge, and the consoles that do.
-        (
-            r"/admin/(accounts|pair|pairings|devices|invitations|app-backups|news|statistics|requests)(/.*)?",
-            "manager",
-            False,
-        ),
-        # The journal, which the page of the activity shows to who may take it away
-        (r"/admin/activity/export", "manager", False),
-        # A manager's: what is done of a place in the waiting line, which everybody may read
-        (r"/admin/activity/queue", "observer", True),
-        (r"/admin/activity/queue", "manager", False),
-        # An admin's: saying which game an ignored file is (the page of the ignored files is everybody's to read)
-        (r"/admin/library/ignored/.+", "admin", False),
-        # What an observer looks at, and cannot change.
-        (
-            r"/admin(/find|/api/state|/api/badges|/activity(/traffic|/network)?|/live|/status|/maintenance/bar)?",
-            "observer",
-            True,
-        ),
-        (r"/admin/(library|static)(/.*)?", "observer", True),
-    )
-)
+#: What anybody signed in may do: their own session, sign-in and notifications, and the pages' files.
+SIGNED_IN = ""
+
+_OBSERVER = frozenset({"dashboard.view", "library.view"})
+_MANAGER = _OBSERVER | {
+    "accounts.manage",  # the accounts of the people who play
+    "devices.manage",  # pairing, the consoles, the invitations
+    "app_backups.manage",
+    "news.publish",
+    "statistics.view",
+    "requests.manage",  # the games people ask for
+    "queue.manage",
+    "journal.export",
+}
+_ADMIN = _MANAGER | {
+    "accounts.logins",  # tying an account to a user of an AeroFoil, which holds the name of a secret
+    "accounts.advanced_rights",  # the scopes that reach further than playing (`presets.ADVANCED_SCOPES`)
+    "statistics.curate",
+    "library.manage",
+    "homebrew.manage",
+    "sources.manage",
+    "settings.manage",
+    "messages.manage",
+    "maintenance.manage",
+    "bridges.manage",  # the linked bridges and the mirrors
+    "standby.view",
+    "access.view",
+    "api_tokens.view",
+    "api_tokens.revoke",
+    "sessions.manage",
+    "system.view",  # the tasks, the logs, the diagnostic, the developer's mode, the first steps
+    "system.manage",
+}
+_OWNER = _ADMIN | {
+    "operators.manage",
+    "access.manage",  # who may reach the library and these pages
+    "api_tokens.create",
+    "backups.manage",  # backups, export and import
+    "standby.manage",
+}
+
+#: What each built-in role may do.
+ROLE_PERMISSIONS: dict[str, frozenset[str]] = dict(zip(ROLES, (_OBSERVER, _MANAGER, _ADMIN, _OWNER), strict=True))
+#: Every permission there is.
+PERMISSIONS: frozenset[str] = frozenset(_OWNER)
 
 _READS = ("GET", "HEAD")
+
+#: (path, permission, whether the rule is for reading only). The first rule that fits wins.
+_RULES: tuple[tuple[re.Pattern[str], str, bool], ...] = tuple(
+    (re.compile(pattern), permission, reads)
+    for pattern, permission, reads in (
+        # One's own: signing out, password, second factor, passkeys, player account, notifications.
+        (r"/admin/(logout|me(/.+)?|notifications(/.*)?)", SIGNED_IN, False),
+        (r"/admin/static/.+", SIGNED_IN, True),
+        (r"/admin/operators(/.*)?", "operators.manage", False),
+        (r"/admin/config/(export|import|transfer|backup(/.*)?)", "backups.manage", False),
+        # Whose copies are here, and which machine gives the games
+        (r"/admin/standby", "standby.view", True),
+        (r"/admin/standby(/.+)?", "standby.manage", False),
+        (r"/admin/config/(access|two-factor)", "access.view", True),
+        (r"/admin/config/(access|two-factor)", "access.manage", False),
+        # The tokens of the API: reading the page, ending one that leaked, making one
+        (r"/admin/config/api", "api_tokens.view", True),
+        (r"/admin/config/api/revoke", "api_tokens.revoke", False),
+        (r"/admin/config/api(/.*)?", "api_tokens.create", False),
+        (r"/admin/config/(sources(/.*)?)", "sources.manage", False),
+        (r"/admin/(sources|connections(/.*)?)", "sources.manage", False),
+        (r"/admin/config(/.*)?", "settings.manage", False),
+        (r"/admin/accounts/[^/]+/login(/remove)?", "accounts.logins", False),
+        (r"/admin/statistics/messages", "statistics.curate", False),
+        (r"/admin/statistics/rankings/.+", "statistics.curate", False),
+        (r"/admin/statistics(/.*)?", "statistics.view", False),
+        # Asking a linked bridge for a game, and sharing the one it asks for
+        (r"/admin/requests/(ask|unask|share)", "bridges.manage", False),
+        (r"/admin/requests(/.*)?", "requests.manage", False),
+        (r"/admin/accounts(/.*)?", "accounts.manage", False),
+        (r"/admin/(pair|pairings|devices|invitations)(/.*)?", "devices.manage", False),
+        (r"/admin/app-backups(/.*)?", "app_backups.manage", False),
+        (r"/admin/news(/.*)?", "news.publish", False),
+        (r"/admin/activity/export", "journal.export", False),
+        (r"/admin/activity/queue", "dashboard.view", True),
+        (r"/admin/activity/queue", "queue.manage", False),
+        # Saying which game an ignored file is (the list of the ignored files is for whoever reads the library)
+        (r"/admin/library/ignored/.+", "library.manage", False),
+        (
+            r"/admin(/find|/api/state|/api/badges|/activity(/traffic|/network)?|/live|/status|/maintenance/bar)?",
+            "dashboard.view",
+            True,
+        ),
+        (r"/admin/library(/.*)?", "library.view", True),
+        (r"/admin/(library/.+|scan)", "library.manage", False),
+        (r"/admin/homebrew(/.*)?", "homebrew.manage", False),
+        (r"/admin/messages(/.*)?", "messages.manage", False),
+        (r"/admin/maintenance(/.*)?", "maintenance.manage", False),
+        (r"/admin/(bridges|mirrors)(/.*)?", "bridges.manage", False),
+        (r"/admin/sessions(/.*)?", "sessions.manage", False),
+        (r"/admin/(tasks(/.*)?|logs(/.*)?|diagnostic(\.json)?|developer(/.*)?|start)", "system.view", False),
+    )
+)
 
 #: The changes somebody at an open session must not make by the session alone: the password or the code is asked again
 #: when the last check is old (`Admin.confirmed`). What only closes (revoking, ending sessions) stays quick.
@@ -96,15 +147,34 @@ def confirmed(path: str) -> bool:
     return any(pattern.fullmatch(path.rstrip("/")) for pattern in _CONFIRMED)
 
 
-def minimum(method: str, path: str) -> str:
-    """The lowest role that may make this request."""
+def rule(method: str, path: str) -> str | None:
+    """The permission the table names for this request (``SIGNED_IN``: none beyond being signed in); None when no rule
+    names it."""
     path = re.split(r"[?#]", path, maxsplit=1)[0].rstrip("/") or "/admin"
-    for pattern, role, reads in _RULES:
+    for pattern, permission, reads in _RULES:
         if pattern.fullmatch(path) and (not reads or method.upper() in _READS):
-            return role
-    return "admin"
+            return permission
+    return None
+
+
+def needed(method: str, path: str) -> str:
+    """The permission this request needs."""
+    found = rule(method, path)
+    return "system.manage" if found is None else found
+
+
+def holds(role: str | None, permission: str) -> bool:
+    """Whether an operator of `role` has `permission`. A role this version does not know has none."""
+    granted = ROLE_PERMISSIONS.get(role or "")
+    return granted is not None and (permission == SIGNED_IN or permission in granted)
+
+
+def minimum(method: str, path: str) -> str:
+    """The least of the built-in roles that may make this request."""
+    permission = needed(method, path)
+    return next(role for role in ROLES if holds(role, permission))
 
 
 def may(role: str | None, method: str, path: str) -> bool:
     """Whether an operator of `role` may make this request."""
-    return rank(role) >= rank(minimum(method, path))
+    return holds(role, needed(method, path))
