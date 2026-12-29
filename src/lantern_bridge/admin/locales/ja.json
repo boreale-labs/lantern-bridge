@@ -325,6 +325,7 @@
  "File": "ファイル",
  "Served": "提供元",
  "a copy serves it": "コピーが提供しています",
+ "no: it was refused, the logs say why": "いいえ: 拒否されました。理由はログにあります",
  "Cheats": "チート",
  "Build": "ビルド",
  "A bridge to your own library": "自分のライブラリへのブリッジ",

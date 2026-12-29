@@ -25,7 +25,9 @@ from test_nup import make_nup
 from test_shop_headers import _bridge, _headers, _pages, _pass, _tinfoil
 
 BASE_ID, UPDATE_ID, ADDON_ID = 0x0400ABCD00010000, 0x0400ABCD00010800, 0x0400ABCD00011001
-GAME = make_nup([(BASE_ID, 0, 0), (UPDATE_ID, 1, 0x20000), (ADDON_ID, 2, 0)], name="Frost Garden", version="1.2.0")
+GAME = make_nup(
+    [(BASE_ID, 0, 0), (UPDATE_ID, 1, 0x20000), (ADDON_ID, 2, 0)], name="Frost Garden", version="1.2.0", update="1.4.0"
+)
 PATH = "roms/switch-2/Frost Garden/dump.nup"
 
 
@@ -61,7 +63,7 @@ def test_a_nup_of_a_romm_is_the_same_app_as_in_a_folder(tmp_path: Path) -> None:
     assert theirs.sha256 == hashlib.sha256(GAME).hexdigest()
     assert replace(theirs, added=mine.added, file=mine.file) == mine  # the address is drawn at random
     assert (theirs.format, theirs.requires, theirs.title_id) == ("nup", ["sd-launcher"], f"{BASE_ID:016X}")
-    assert theirs.version_name == "1.2.0" and len(theirs.includes or ()) == 2
+    assert theirs.version_name == "1.4.0" and len(theirs.includes or ()) == 2
     assert remote.stats.nups["romm"] == [(PATH, len(GAME), local.stats.nups["disk"][0][2])]
     assert remote.stats.left_out["romm"] == []
 
@@ -132,7 +134,7 @@ def test_only_the_header_is_asked_for(store: package_facts.Store) -> None:
     shop, asked = _tinfoil({"g.nup": bytes(big)})
     found = shop_headers.read("s", shop, "g.nup#g.nup", len(big), 0)
     assert found is not None and found.name == "Frost Garden"
-    assert len(asked) == 3 and sum(int(b) - int(a) + 1 for a, b in (r[6:].split("-") for r in asked)) < 1000
+    assert len(asked) == 4 and sum(int(b) - int(a) + 1 for a, b in (r[6:].split("-") for r in asked)) < 1000
 
 
 def test_a_nup_that_says_its_table_is_huge_is_not_followed(store: package_facts.Store) -> None:

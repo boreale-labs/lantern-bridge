@@ -327,6 +327,7 @@
  "File": "Файл",
  "Served": "Отдаётся",
  "a copy serves it": "его отдаёт копия",
+ "no: it was refused, the logs say why": "нет: отклонено, причина в журналах",
  "Cheats": "Читы",
  "Build": "Сборка",
  "A bridge to your own library": "Шлюз к вашей собственной библиотеке",

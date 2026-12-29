@@ -57,7 +57,7 @@
     {% for f in rows %}{% if loop.index == 9 and loop.length > 10 %}</ul><details class="fold rest"><summary>{{ _n("{count} other file", "{count} other files", loop.length - 8) }}</summary><ul class="filelist">{% endif %}
     <li class="filerow">
       <div class="fmain">
-        <strong>{% if kind == "dlc" %}<code>{{ f.app_id }}</code>{% else %}{{ version_of(f.version, f.version_name) or _("first version") }}{% if f.version_name or f.version %} <span class="dim small code">v{{ f.version }}</span>{% endif %}{% endif %}{% if kind == "update" and loop.first %} <span class="badge">{{ _("latest") }}</span>{% endif %}</strong>
+        <strong>{% if kind == "dlc" %}<code>{{ f.app_id }}</code>{% else %}{{ version_of(f.newest, f.version_name) or _("first version") }}{% if f.version_name or f.newest %} <span class="dim small code">v{{ f.newest }}</span>{% endif %}{% endif %}{% if kind == "update" and loop.first %} <span class="badge">{{ _("latest") }}</span>{% endif %}</strong>
         <span class="dim small fname"><code>{{ f.name }}</code></span>
       </div>
       <div class="fmeta">
@@ -72,7 +72,7 @@
         <dt>{{ _("Path") }}</dt><dd><code>{{ f.path }}</code></dd>
         <dt>SHA-256</dt><dd>{% if f.sha256 %}<code>{{ f.sha256 }}</code> <button type="button" class="link" data-copy-text="{{ f.sha256 }}">{{ _("Copy") }}</button>{% else %}{{ _("waiting") }}{% endif %}</dd>
         {% set t = timings.get((f.source, f.path)) %}{% if t %}<dt>{{ _("Hashed in") }}</dt><dd>{{ t[0] | duration }}{% if t[0] > 0 %} · {{ (f.size / t[0]) | size }}/s{% endif %}</dd>{% endif %}
-        {% if f.sha256 %}<dt>{{ _("Served") }}</dt><dd>{{ _("yes") if f.served else _("a copy serves it") }}</dd>{% endif %}
+        {% if f.sha256 %}<dt>{{ _("Served") }}</dt><dd>{{ _("yes") if f.served else _("no: it was refused, the logs say why") if f.refused else _("a copy serves it") }}</dd>{% endif %}
       </dl>
       {% if can("/admin/library/" ~ title.title_id ~ "/rehash", "POST") %}<form method="post" action="/admin/library/{{ title.title_id }}/rehash"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="source" value="{{ f.source }}"><input type="hidden" name="path" value="{{ f.path }}"><button class="ghost small" data-confirm="{{ _('Hash this file again?') }}">{{ _("Hash again") }}</button></form>{% endif %}
       </details>
