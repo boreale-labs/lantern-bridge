@@ -422,9 +422,9 @@ class Runtime:
     def atlas_name(self, title_id: str) -> str | None:
         """The name anybody can know a game by, said whether the library has it or not: what an account is told of a
         game its age limit hides."""
-        atlas = self.atlas
-        known = atlas.get(title_id) if atlas is not None else None
-        return known.name if known is not None else (atlas.title_name(title_id) if atlas is not None else None)
+        atlas, asked = self.atlas, self.projection.sheet_id(title_id)
+        known = atlas.get(asked) if atlas is not None else None
+        return known.name if known is not None else (atlas.title_name(asked) if atlas is not None else None)
 
     def _shop(self, source: ShopSource, guard: Guard | None = None) -> Shop:
         shop = self._client(source, guard)

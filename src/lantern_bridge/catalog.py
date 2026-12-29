@@ -350,11 +350,12 @@ def build(index: SqliteIndex, projection: Projection) -> Catalog:
         sheet = projection.title(title_id)
         title.name = (sheet.name if sheet is not None and sheet.name else None) or bases.get(title_id) or title.name
         title.genres = list(sheet.genres or []) if sheet is not None else []
-        if projection.atlas is not None:
-            title.known = projection.atlas.latest(title_id)
-            if (entry := projection.atlas.get(title_id)) is not None:
+        if (atlas := projection.atlas) is not None:
+            own = projection.sheet_id(title_id)
+            title.known = atlas.latest(own)
+            if (entry := atlas.get(own)) is not None:
                 title.themes, title.critics = entry.themes, entry.critics
-            if (popular := projection.atlas.popularity(title_id)) is not None:
+            if (popular := atlas.popularity(title_id)) is not None:
                 title.renown, title.trend = popular
         title.files.sort(key=lambda f: (TYPES.index(f.type), f.version, f.source, f.path))
     return Catalog(titles)

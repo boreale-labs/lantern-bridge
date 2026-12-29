@@ -5,12 +5,15 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
+import httpx
 import pytest
 from lantern.server import MemoryLibrary
 from lantern.uid import new_uid
 
 from lantern_bridge.arrivals import game_of
+from lantern_bridge.atlas import Atlas
 from lantern_bridge.config import Config, FolderSource
 from lantern_bridge.feeds.content import title_of
 from lantern_bridge.follows import BASE, UPDATE, part_of
@@ -65,3 +68,59 @@ def test_a_game_and_its_edition_are_one_title_for_both_consoles(tmp_path: Path) 
     title = catalog.titles[GAME]
     assert title.consoles == ("switch1", "switch2")
     assert catalog.consoles() == {"switch1": 1, "switch2": 1}
+
+
+GAMES: dict[str, Any] = {
+    "schema": 1,
+    "games": {
+        GAME: {"name": "Sky Garden", "release": 20190301, "publishers": [["Q1", "Fern Works"]]},
+        EDITION: {
+            "name": "Sky Garden - Nintendo Switch 2 Edition",
+            "release": 20260605,
+            "publishers": [["Q1", "Fern Works"]],
+        },
+    },
+}
+
+
+def _atlas(tmp_path: Path, document: object = GAMES) -> Atlas:
+    client = httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(200, json=document)))
+    atlas = Atlas(tmp_path / "atlas.json", "https://atlas.example.org/games.json", client=client)
+    assert atlas.refresh()
+    return atlas
+
+
+def _with_atlas(tmp_path: Path, files: dict[str, int], document: object = GAMES) -> tuple[Runtime, MemoryLibrary]:
+    bridge, library = _bridge(tmp_path, files)
+    bridge.projection.atlas = _atlas(tmp_path, document)
+    bridge.cycle()
+    bridge.browser.forget()
+    return bridge, library
+
+
+def test_an_edition_alone_takes_its_own_sheet(tmp_path: Path) -> None:
+    bridge, library = _with_atlas(tmp_path, {"edition.nup": int(EDITION, 16)})
+    sheet = bridge.projection.title(GAME)
+    assert sheet is not None
+    assert (sheet.name, sheet.release) == ("Sky Garden - Nintendo Switch 2 Edition", "2026-06-05")
+    [app] = library.apps()
+    assert app.name == sheet.name
+    assert bridge.projection.beside(GAME) is None  # the title is the edition: nothing to say beside it
+
+
+def test_beside_its_game_the_sheet_stays_and_the_edition_says_its_name_and_day(tmp_path: Path) -> None:
+    bridge, library = _with_atlas(tmp_path, {"game.nup": int(GAME, 16), "edition.nup": int(EDITION, 16)})
+    sheet = bridge.projection.title(GAME)
+    assert sheet is not None
+    assert (sheet.name, sheet.release) == ("Sky Garden", "2019-03-01")
+    assert bridge.projection.beside(GAME) == ("Sky Garden - Nintendo Switch 2 Edition", "2026-06-05")
+    named = {a.app_id: a.name for a in library.apps()}
+    assert named[EDITION] == "Sky Garden - Nintendo Switch 2 Edition"
+
+
+def test_an_edition_without_a_sheet_keeps_the_games(tmp_path: Path) -> None:
+    only_the_game = {"schema": 1, "games": {GAME: GAMES["games"][GAME]}}
+    bridge, _ = _with_atlas(tmp_path, {"edition.nup": int(EDITION, 16)}, only_the_game)
+    assert bridge.projection.sheet_id(GAME) == GAME
+    sheet = bridge.projection.title(GAME)
+    assert sheet is not None and (sheet.name, sheet.release) == ("Sky Garden", "2019-03-01")

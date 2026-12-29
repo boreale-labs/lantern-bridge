@@ -153,6 +153,7 @@
   <h2 id="atlas">{{ _("From Atlas") }}</h2>
   <dl class="facts-list">
     {% if atlas.release %}<dt>{{ _("Release") }}</dt><dd>{{ atlas.release }}</dd>{% endif %}
+    {% if edition %}<dt>Switch 2 Edition</dt><dd><span dir="auto">{{ edition[0] }}</span>{% if edition[1] %} · {{ edition[1] | date }}{% endif %}</dd>{% endif %}
     {% if atlas.series %}<dt>{{ _("Series") }}</dt><dd>{{ atlas.series | join(", ") }}</dd>{% endif %}
     {% if atlas.developers %}<dt>{{ _("Developers") }}</dt><dd>{{ atlas.developers | join(", ") }}</dd>{% endif %}
     {% if atlas.publishers %}<dt>{{ _("Publishers") }}</dt><dd>{{ atlas.publishers | join(", ") }}</dd>{% endif %}
