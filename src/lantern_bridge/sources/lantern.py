@@ -789,4 +789,5 @@ def _sheet(title_id: str, title: Title, api: LanternClient) -> Sheet:
         icon=_picture(title.icon, api),
         banner=_picture(title.banner, api),
         screenshots=tuple(p for x in (title.screenshots or ())[:MAX_SCREENSHOTS] if (p := _picture(x, api))),
+        credits=tuple((c.about, c.source, c.url, c.license) for c in title.credits or ()),
     )
