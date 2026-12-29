@@ -9,7 +9,7 @@ what goes on now counts them all, as the pages of the traffic and of the waiting
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
@@ -24,6 +24,14 @@ if TYPE_CHECKING:
     from lantern_bridge.runtime import Runtime
 
 MONTH = timedelta(days=30)
+ALIKE = 8  # the games like this one a page shows
+TRENDING = 25  # read at least this much more than usual, in percent, for a page to say so
+
+
+def alike[T](similar: Iterable[str], shelf: Mapping[str, T], skip: Iterable[str]) -> list[T]:
+    """The games most like this one among those of `shelf` (what the reader may see), without those of `skip`."""
+    out = set(skip)
+    return [shelf[i] for i in dict.fromkeys(similar) if i in shelf and i not in out][:ALIKE]
 
 
 @dataclass(frozen=True, slots=True)

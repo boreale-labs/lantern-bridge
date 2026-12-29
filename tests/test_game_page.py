@@ -5,6 +5,7 @@ and where it is, for an operator, who is never told by whom."""
 
 from __future__ import annotations
 
+import json
 import re
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -18,6 +19,7 @@ from lantern.sync import Item, ms
 
 from lantern_bridge.account import game
 from lantern_bridge.admin import title_page
+from lantern_bridge.atlas import Atlas
 from lantern_bridge.catalog import FileInfo, TitleInfo
 from lantern_bridge.conditions import Log
 from lantern_bridge.fleet import Held
@@ -290,3 +292,31 @@ def test_what_goes_on_for_a_game_now(tmp_path: Path) -> None:
         traffic=SimpleNamespace(crossings=lambda: going),
     )
     assert title_page.ongoing(runtime, title, lambda path: (path, "base")) == title_page.Now(1, 1, 1)
+
+
+def test_the_games_like_one_are_those_the_reader_may_see() -> None:
+    shelf = {OTHER: "other", GAME: "this", UPDATE: "series"}
+    assert title_page.alike([DLC[0], OTHER, GAME, UPDATE, OTHER], shelf, (GAME, UPDATE)) == ["other"]
+
+
+def test_a_person_reads_what_atlas_says_of_a_game_and_finds_those_like_it(tmp_path: Path) -> None:
+    app = _library(tmp_path)
+    runtime = app.state.runtime
+    (tmp_path / "games" / f"Pine Ferry [{OTHER}][v0].nsp").write_bytes(b"base")
+    runtime.cycle(batch=50)
+    copy = tmp_path / "atlas-demo.json"
+    sides = {
+        "atlas-demo": {GAME: {"name": "Moss Garden", "critics": [84, 27, "OpenCritic"], "themes": [["1", "Fantasy"]]}},
+        "atlas-demo-similar": {GAME: [[OTHER, 90]]},
+        "atlas-demo-popular": {GAME: [72, 45, 84]},
+        "atlas-demo-also": {GAME: {"gog": ["moss"]}},
+    }
+    for name, games in sides.items():
+        document = {"schema": 1, "games": games}
+        (tmp_path / f"{name}.json").write_text(json.dumps({"schema": 1, "atlas": document}), "utf-8")
+    runtime.atlas = runtime.projection.atlas = Atlas(copy)
+    page = _signed(app).get(PAGE).text
+    assert "84 / 100 (OpenCritic)" in page and "Fantasy" in page and "GOG" in page
+    assert "Read 45% more this week" in page and "Games like it, here" in page and OTHER in page
+    sheet = _operator(app).get(SHEET).text
+    assert "27 reviews, OpenCritic" in sheet and "72 / 100" in sheet and "Games like it, here" in sheet

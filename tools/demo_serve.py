@@ -338,15 +338,33 @@ def covers(app) -> None:  # type: ignore[no-untyped-def]
 
 
 def series(app, state: Path) -> None:  # type: ignore[no-untyped-def]
-    """The series of some of the games, as the copy of Atlas would give them; made up too."""
-    games = {
-        f"0100ABCD{number:04X}0000": {"name": name, "series": [["Q900000001", "Tidelands"]]}
-        for name, number, *_ in GAMES[:3]
+    """What Atlas would say of the games, as its copies would give it: the series of some, what the press and the
+    players thought, the games most like each, how well known it is and where else it is sold; made up too."""
+    ids = [f"0100ABCD{number:04X}0000" for _, number, *_ in GAMES]
+    games = {title: {"name": name} for title, (name, *_) in zip(ids, GAMES, strict=True)}
+    for title in ids[:3]:
+        games[title]["series"] = [["Q900000001", "Tidelands"]]
+    games[ids[0]] |= {
+        "modes": [["Q1", "single-player"], ["Q2", "co-op"]],
+        "themes": [["1", "Fantasy"], ["2", "Survival"]],
+        "critics": [84, 27, "OpenCritic"],
+        "igdb_rating": [81, 412],
+        "steam": {"positive": 932, "negative": 68},
     }
-    copy = state / "atlas.json"
-    copy.write_text(json.dumps({"schema": 1, "fetched": time.time(), "atlas": {"schema": 1, "games": games}}), "utf-8")
+    sides = {
+        "games": games,
+        "versions": {ids[0]: {"langs": ["en", "fr", "de", "es", "ja", "zh-Hans"], "players": 4}},
+        "similar": {ids[0]: [[ids[n], 90 - n] for n in (1, 5, 3, 8, 6)]},
+        "popular": {ids[0]: [72, 45, 84]},
+        "also": {ids[0]: {"steam": ["1"], "gog": ["frostline-tales"]}},
+    }
+    for kind, listed in sides.items():
+        copy = state / ("atlas.json" if kind == "games" else f"atlas-{kind}.json")
+        document = {"schema": 1, "games": listed}
+        copy.write_text(json.dumps({"schema": 1, "fetched": time.time(), "atlas": document}), "utf-8")
     runtime = app.state.runtime
-    runtime.atlas = runtime.projection.atlas = Atlas(copy)
+    runtime.atlas = runtime.projection.atlas = Atlas(state / "atlas.json")
+    runtime.projection.refresh()
 
 
 def followed(app) -> None:  # type: ignore[no-untyped-def]

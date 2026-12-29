@@ -134,6 +134,13 @@
   <p>{% if not reach.hidden %}{{ _("Every account") }}{% else %}{{ _("{count} of {total} accounts", count=(reach.accounts - reach.hidden) | number, total=reach.accounts | number) }}{% endif %}</p>
   {% if reach.limited and not rated %}<p class="muted">{{ _("Nobody gave its age rating: it may stay hidden from the accounts with an age limit.") }}</p>{% elif reach.hidden %}<p class="muted">{{ _("An age limit, or a choice about the bridge of somebody else, hides it from the others.") }}</p>{% endif %}
 </section>{% endif %}
+{% if sheet and (sheet.players or sheet.languages) %}<section aria-labelledby="played">
+  <h2 id="played">{{ _("The game") }}</h2>
+  <dl class="facts-list">
+    {% if sheet.players %}<dt>{{ _("Players") }}</dt><dd>{% set most = sheet.players.max %}{% if most == 1 %}1{% elif most %}{{ sheet.players.min }}–{{ most }}{% else %}{{ sheet.players.min }}+{% endif %}</dd>{% endif %}
+    {% if sheet.languages %}<dt>{{ _("Languages") }}</dt><dd>{% for one in sheet.languages %}<span lang="{{ one }}">{{ one | tongue }}</span>{% if not loop.last %}, {% endif %}{% endfor %}</dd>{% endif %}
+  </dl>
+</section>{% endif %}
 {% if title.known %}
 <section class="versions" aria-labelledby="known">
   <h2 id="known">{{ _("Newest version known") }}</h2>
@@ -153,6 +160,9 @@
     {% if atlas.modes %}<dt>{{ _("Modes") }}</dt><dd>{{ atlas.modes | join(", ") }}</dd>{% endif %}
     {% if atlas.themes %}<dt>{{ _("Themes") }}</dt><dd>{{ atlas.themes | join(", ") }}</dd>{% endif %}
     {% if atlas.perspectives %}<dt>{{ _("Perspectives") }}</dt><dd>{{ atlas.perspectives | join(", ") }}</dd>{% endif %}
+    {% if atlas.critics is not none %}<dt>{{ _("Critics") }}</dt><dd>{{ atlas.critics }} / 100 ({{ _n("{count} review", "{count} reviews", atlas.critics_count) }}{% if atlas.critics_source %}, {{ atlas.critics_source }}{% endif %})</dd>{% endif %}
+    {% if popular %}<dt>{{ _("How well known") }}</dt><dd>{{ popular[0] }} / 100{% if popular[1] >= trending %}<br><span class="muted small">{{ _("Read {share} more this week", share=popular[1] | percent) }}</span>{% endif %}</dd>{% endif %}
+    {% if stores %}<dt>{{ _("Also sold on") }}</dt><dd>{{ stores | join(", ") }}</dd>{% endif %}
     {% if atlas.igdb_rating is not none %}<dt>{{ _("IGDB rating") }}</dt><dd>{{ atlas.igdb_rating }} / 100 ({{ _n("{count} vote", "{count} votes", atlas.igdb_votes) }})</dd>{% endif %}
     {% if atlas.qid %}<dt>{{ _("Wikidata item") }}</dt><dd>{{ atlas.qid }}</dd>{% endif %}
     {% if atlas.rating is not none %}<dt>{{ _("Steam reviews") }}</dt><dd>{{ atlas.rating | percent }} {{ _("positive") }}</dd>{% endif %}
@@ -164,6 +174,13 @@
 {% elif edition_of %}<p class="muted small">{{ _("Edition of the game Atlas knows as") }} <code>{{ edition_of }}</code></p>{% endif %}
 </div>
 </div>
+
+{% if alike %}<section class="near" aria-labelledby="alike">
+  <h2 id="alike">{{ _("Games like it, here") }}</h2>
+  <ul class="covers">
+    {% for t in alike %}<li class="tone-{{ t.tone }}"><a href="/admin/library/{{ t.title_id }}"><span class="cover" aria-hidden="true"><span>{{ t.initials }}</span>{% if t.title_id in alike_icons %}<img src="/admin/library/{{ t.title_id }}/image/icon" alt="" loading="lazy">{% endif %}</span><strong dir="auto">{{ t.name }}</strong></a></li>{% endfor %}
+  </ul>
+</section>{% endif %}
 
 {% if shots %}
 <section class="shots" aria-label="{{ _('Screenshots') }}" tabindex="0">

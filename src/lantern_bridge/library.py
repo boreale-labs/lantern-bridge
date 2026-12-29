@@ -605,8 +605,11 @@ class Projection:
             ("atlas", _tags(known.tags) if known else None),
         )
         players = _players(known)
-        if players is None and self.atlas is not None and (most := self.atlas.player_count(title_id)) is not None:
+        most = self.atlas.player_count(title_id) if self.atlas is not None else None
+        if most is not None and players is None:
             players = Players(min=1, max=most, online=None)  # titledb knows how many play at once, not how
+        elif most is not None and most > 1 and players is not None and players.max is None:
+            players = Players(min=players.min, max=most, online=players.online)  # the modes say "several"
         if players is not None:
             origin["players"] = "atlas"
         if (count := pick("players", *((label, sheet.players) for label, _, sheet in found))) is not None:

@@ -1576,6 +1576,7 @@ table.keeps progress.mini{margin-inline-start:auto}
 /* -- games as covers: the shelf of a person, as they would look for a game on theirs. The covers are the icons of the
    console, square; what waits for them is said under the name. ------------------------------------------------------ */
 .finder{gap:.6rem;margin:0 0 .8rem}.finder .grow{flex:1 1 20rem}.finder select{width:auto;max-width:13rem}
+.covers .cover{width:100%}
 .covers{list-style:none;margin:1rem 0 1.5rem;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(9rem,1fr));gap:1.6rem 1.2rem}
 .covers li{position:relative;min-width:0}
 .covers a{display:grid;gap:.6rem;color:var(--snow);text-decoration:none}.covers a::after{content:"";position:absolute;inset:0}
