@@ -1588,7 +1588,7 @@ table.keeps progress.mini{margin-inline-start:auto}
 .elsewhere{margin-top:2rem}.elsewhere .cover{width:2.4rem;border-radius:9px}.elsewhere .cover span{font-size:1rem}
 @media (max-width:40rem){
   .covers{grid-template-columns:repeat(3,minmax(0,1fr));gap:1.2rem .8rem}.covers strong{font-size:.9rem}.covers .state{font-size:.875rem;line-height:1.3}.cover.square{border-radius:12px}.cover.square span{font-size:1.5rem}
-  .toolbar.finder>.grow{flex:1 1 100%}.finder>label:not(.grow){flex:1 1 6rem}.finder select{width:100%;max-width:none}
+  .toolbar.finder>.grow{flex:1 1 9rem}.finder>label:not(.grow){flex:1 1 9rem}.finder select{width:100%;max-width:none}.finder.folded>label:not(.grow){display:none}.finder [data-folds]{min-height:44px}
   .work .chips:not(:has(details,:nth-child(7))){flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-1rem;padding-inline:1rem}.work .chips:not(:has(details,:nth-child(7))) a{flex:none}  /* one line, that goes on under the edge of the screen; seven choices or more stay whole */
 }
 /* a web site that asks for the list of games */

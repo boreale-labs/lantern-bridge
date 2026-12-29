@@ -140,7 +140,16 @@ from lantern_bridge.api import BASE as API_BASE
 from lantern_bridge.api.tokens import LIFETIMES, TokenError, TokensOff, TokenStore
 from lantern_bridge.app_backups import app_names
 from lantern_bridge.arrivals import Arrival, Arrivals
-from lantern_bridge.catalog import FIRST_DOWN, KINDS, SORTS, Catalog, TitleInfo, search
+from lantern_bridge.catalog import (
+    FIRST_DOWN,
+    KINDS,
+    SORTS,
+    TRENDING,
+    Catalog,
+    TitleInfo,
+    figured,
+    search,
+)
 from lantern_bridge.compress import CONVERSIONS
 from lantern_bridge.conditions import RuleError, dumps, version_key
 from lantern_bridge.config import (
@@ -465,6 +474,8 @@ _STREAMS_PER_SESSION = 8
 #: What a list says when what was ticked "all of them" is not the same any more.
 _MOVED = "The list has changed since: nothing was done. Look at it again, then choose."
 _BULK = 200  # titles one bulk action or one selection export takes
+#: What the address of the library page may say.
+_ASKED = ("q", "type", "source", "state", "genre", "console", "theme", "press", "buzz", "sort", "dir", "view")
 _BUSY, _IDLE, _SETTLE, _BEAT = (
     1.0,
     5.0,
@@ -2289,7 +2300,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         ids = [i.strip().upper() for i in q.get("ids", "").split(",") if i.strip()][:_BULK]
         if ids:
             return [catalog.titles[i] for i in ids if i in catalog.titles]
-        if not any(q.get(k) for k in ("q", "type", "source", "state", "genre", "console")):
+        if not any(q.get(k) for k in ("q", "type", "source", "state", "genre", "console", "theme", "press", "buzz")):
             return None
         return search(
             catalog,
@@ -2300,6 +2311,9 @@ def mount(app: FastAPI, admin: Admin) -> None:
             state=q.get("state", ""),
             genre=q.get("genre", ""),
             console=q.get("console", ""),
+            theme=q.get("theme", "")[:60],
+            press=q.get("press", ""),
+            buzz=q.get("buzz", ""),
             with_cheats=cheats_of(catalog),
             alone=alone() or (),
             per_page=10**9,
@@ -2549,6 +2563,9 @@ def mount(app: FastAPI, admin: Admin) -> None:
             state=q.get("state", ""),
             genre=q.get("genre", ""),
             console=q.get("console", ""),
+            theme=q.get("theme", "")[:60],
+            press=q.get("press", ""),
+            buzz=q.get("buzz", ""),
             with_cheats=cheats,
             alone=lone or (),
             sort=q.get("sort", "name"),
@@ -2570,6 +2587,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             cheats=cheats,
             mirrored=lone is not None,
             genres=catalog.genres(),
+            themes=catalog.themes(),
+            figures=figured(catalog.titles.values()),
             consoles=catalog.consoles(),
             icons=icons_of(t.title_id for t in found.titles),
             ignored=sum(len(v) for v in admin.runtime.stats.ignored.values())
@@ -2579,7 +2598,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             issues=sum(len(v) for v in flagged.values()),
             flagged=flagged.keys(),
             sources=[s.id for s in admin.config.sources],
-            f={k: q.get(k, "") for k in ("q", "type", "source", "state", "genre", "console", "sort", "dir", "view")},
+            f={k: q.get(k, "") for k in _ASKED},
         )
 
     @router.post("/library/rehash")
@@ -2665,7 +2684,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             compress_status=runtime.compressor.status() if runtime.compressor is not None else "no_tool",
             atlas=atlas.get(title.title_id) if atlas is not None else None,
             popular=atlas.popularity(title.title_id) if atlas is not None else None,
-            trending=title_page.TRENDING,
+            trending=TRENDING,
             stores=atlas.stores(title.title_id) if atlas is not None else (),
             alike=close,
             alike_icons=icons_of(t.title_id for t in close),

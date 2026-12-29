@@ -1,0 +1,2 @@
+{# The figure of a game the list is sorted by, in words, so that the order reads; nothing for a game without it. #}
+{% macro figure(t, sort) %}{% if sort == "press" and t.critics is not none %}{{ _("Press {score}", score=t.critics) }}{% elif sort == "popular" and t.renown is not none %}{{ _("Popularity {n}", n=t.renown) }}{% elif sort == "trend" and t.trend is not none %}{{ _("Read {share} less this week", share=(-t.trend) | percent) if t.trend < 0 else _("Read {share} more this week", share=t.trend | percent) }}{% endif %}{% endmacro %}

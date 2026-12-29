@@ -158,7 +158,7 @@
     {% if atlas.publishers %}<dt>{{ _("Publishers") }}</dt><dd>{{ atlas.publishers | join(", ") }}</dd>{% endif %}
     {% if atlas.genres %}<dt>{{ _("Genres") }}</dt><dd>{{ atlas.kinds | map("genre") | join(", ") }}</dd>{% endif %}
     {% if atlas.modes %}<dt>{{ _("Modes") }}</dt><dd>{{ atlas.modes | join(", ") }}</dd>{% endif %}
-    {% if atlas.themes %}<dt>{{ _("Themes") }}</dt><dd>{{ atlas.themes | join(", ") }}</dd>{% endif %}
+    {% if atlas.themes %}<dt>{{ _("Themes") }}</dt><dd>{{ atlas.themes | map("theme") | join(", ") }}</dd>{% endif %}
     {% if atlas.perspectives %}<dt>{{ _("Perspectives") }}</dt><dd>{{ atlas.perspectives | join(", ") }}</dd>{% endif %}
     {% if atlas.critics is not none %}<dt>{{ _("Critics") }}</dt><dd>{{ atlas.critics }} / 100 ({{ _n("{count} review", "{count} reviews", atlas.critics_count) }}{% if atlas.critics_source %}, {{ atlas.critics_source }}{% endif %})</dd>{% endif %}
     {% if popular %}<dt>{{ _("How well known") }}</dt><dd>{{ popular[0] }} / 100{% if popular[1] >= trending %}<br><span class="muted small">{{ _("Read {share} more this week", share=popular[1] | percent) }}</span>{% endif %}</dd>{% endif %}

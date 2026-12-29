@@ -26,7 +26,18 @@ from lantern.server.accounts import User
 
 from lantern_bridge.accounts import BridgeAccounts
 from lantern_bridge.arrivals import Arrivals, game_of
-from lantern_bridge.catalog import CONSOLES, Page, TitleInfo, build, cut
+from lantern_bridge.catalog import (
+    CONSOLES,
+    FIGURES,
+    Page,
+    TitleInfo,
+    build,
+    by_figure,
+    cut,
+    figured,
+    fits,
+    themes_of,
+)
 from lantern_bridge.finding import plain, rank, words
 from lantern_bridge.sight import Limit
 from lantern_bridge.telemetry import Sheet
@@ -39,7 +50,7 @@ _AGAIN = 300.0  # seconds before what is new is looked at again
 PROPOSED = 6  # games of Atlas, for a search the library does not answer
 #: What the shelf can be narrowed to, beside words, a genre and a console.
 ONLY = ("new", "mine", "updates")
-SORTS = ("name", "new", "size")
+SORTS = ("name", "new", "size", *FIGURES)
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,6 +78,8 @@ class Shelf:
     names: dict[str, str]  # title id -> the name as a search reads it
     genres: list[str]
     consoles: tuple[str, ...]
+    themes: list[str]
+    figures: tuple[bool, bool]  # whether a game here has a press score, a figure of popularity
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,10 +91,18 @@ class Asked:
     console: str = ""
     only: str = ""
     sort: str = "name"
+    theme: str = ""
+    press: str = ""  # the press's score at least, as the address says it
+    buzz: str = ""  # one of catalog.BUZZ
 
     @property
     def narrowed(self) -> bool:
-        return bool(self.q.strip() or self.genre or self.console or self.only)
+        return bool(self.q.strip() or self.only or self.filters)
+
+    @property
+    def filters(self) -> int:
+        """How many of the choices beside the search narrow the list."""
+        return sum(map(bool, (self.genre, self.console, self.theme, self.press, self.buzz)))
 
 
 class Shelves:
@@ -125,6 +146,8 @@ class Shelves:
             {k: plain(t.name) for k, t in titles.items()},
             sorted({g for t in titles.values() for g in t.genres}),
             tuple(c for c in CONSOLES if any(c in t.consoles for t in titles.values())),
+            themes_of(titles.values()),
+            figured(titles.values()),
         )
 
     def new(self, user: User) -> dict[str, New]:
@@ -162,6 +185,8 @@ class Shelves:
                 return False
             if asked.console in CONSOLES and asked.console not in t.consoles:
                 return False
+            if not fits(t, asked.theme, asked.press, asked.buzz):
+                return False
             if asked.only == "new" and t.title_id not in new:
                 return False
             if asked.only == "mine" and t.title_id not in on:
@@ -174,7 +199,9 @@ class Shelves:
             if asked.sort == "name":  # the best answer first
                 ranked.sort(key=lambda one: one[:2])
             found = [t for _, _, t in ranked]
-        if asked.sort == "size":
+        if asked.sort in FIGURES:
+            found = by_figure(found, asked.sort)
+        elif asked.sort == "size":
             found.sort(key=lambda t: -t.size)
         elif asked.sort == "new":
             place = {title_id: n for n, title_id in enumerate(new)}

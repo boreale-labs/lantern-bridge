@@ -25,7 +25,6 @@ if TYPE_CHECKING:
 
 MONTH = timedelta(days=30)
 ALIKE = 8  # the games like this one a page shows
-TRENDING = 25  # read at least this much more than usual, in percent, for a page to say so
 
 
 def alike[T](similar: Iterable[str], shelf: Mapping[str, T], skip: Iterable[str]) -> list[T]:

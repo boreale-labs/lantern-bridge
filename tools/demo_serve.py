@@ -351,11 +351,18 @@ def series(app, state: Path) -> None:  # type: ignore[no-untyped-def]
         "igdb_rating": [81, 412],
         "steam": {"positive": 932, "negative": 68},
     }
+    # the others have some of the figures the library is sorted and narrowed by, and two have none
+    themes = ["Fantasy", "Mystery", "Open world", "Comedy", "Survival", "Science fiction"]
+    for at, score in ((1, 91), (2, 77), (4, 68), (6, 88), (7, 73), (8, 82)):
+        games[ids[at]] |= {"themes": [["1", themes[at % len(themes)]]], "critics": [score, 12, "OpenCritic"]}
+    popular = {ids[0]: [72, 45, 84]} | {
+        ids[at]: [renown, trend] for at, renown, trend in ((1, 88, 6), (3, 54, 120), (5, 31, -12), (6, 63, 30))
+    }
     sides = {
         "games": games,
         "versions": {ids[0]: {"langs": ["en", "fr", "de", "es", "ja", "zh-Hans"], "players": 4}},
         "similar": {ids[0]: [[ids[n], 90 - n] for n in (1, 5, 3, 8, 6)]},
-        "popular": {ids[0]: [72, 45, 84]},
+        "popular": popular,
         "also": {ids[0]: {"steam": ["1"], "gog": ["frostline-tales"]}},
     }
     for kind, listed in sides.items():

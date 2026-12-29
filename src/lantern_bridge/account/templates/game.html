@@ -67,7 +67,7 @@
       {% if s and s.ratings %}<dt>{{ _("Age rating") }}</dt><dd>{% for r in s.ratings %}{{ r.system }} {{ r.rating }}{% if not loop.last %}, {% endif %}{% endfor %}</dd>{% endif %}
       {% if s and s.languages %}<dt>{{ _("Languages") }}</dt><dd>{% for one in s.languages %}<span lang="{{ one }}">{{ one | tongue }}</span>{% if not loop.last %}, {% endif %}{% endfor %}</dd>{% endif %}
       {% if k and k.modes %}<dt>{{ _("Modes") }}</dt><dd>{{ k.modes | join(", ") }}</dd>{% endif %}
-      {% if k and k.themes %}<dt>{{ _("Themes") }}</dt><dd>{{ k.themes | join(", ") }}</dd>{% endif %}
+      {% if k and k.themes %}<dt>{{ _("Themes") }}</dt><dd>{% for one in k.themes %}<a href="/account/games?{{ {"theme": one} | urlencode }}">{{ one | theme }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</dd>{% endif %}
       {% if k and k.critics is not none %}<dt>{{ _("Critics") }}</dt><dd>{{ k.critics }} / 100{% if k.critics_source %} ({{ k.critics_source }}){% endif %}</dd>{% endif %}
       {% if k and k.igdb_rating is not none %}<dt>{{ _("IGDB rating") }}</dt><dd>{{ k.igdb_rating }} / 100</dd>{% endif %}
       {% if k and k.rating is not none %}<dt>{{ _("Steam reviews") }}</dt><dd>{{ k.rating | percent }} {{ _("positive") }}</dd>{% endif %}
