@@ -297,3 +297,13 @@ def test_a_file_the_library_refuses_is_not_said_to_be_served_by_a_copy(tmp_path:
     bridge.cycle()
     [file] = bridge.browser.catalog().titles["0400AAAA00000001"].files
     assert (file.served, file.refused) == (False, True)
+
+
+def test_a_file_named_after_its_title_gives_the_title_shown(tmp_path: Path) -> None:
+    file = tmp_path / "g.nup"
+    file.write_bytes(make_nup([(0x0400AAAA00000000, 0, 0)], name="SGDX [v0]"))
+    info = read_nup(file)
+    assert identity_of(info, "Sky Garden Deluxe (v1.2.1) [0400aaaa00000000][v0]").name == "Sky Garden Deluxe"
+    assert identity_of(info, "Another Game [0400BBBB00000000][v0]").name == "SGDX"  # not this file's id
+    assert identity_of(info, "dump").name == "SGDX"
+    assert identity_of(info, "[0400AAAA00000000][v0]").name == "SGDX"

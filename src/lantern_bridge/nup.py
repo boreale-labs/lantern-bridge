@@ -346,6 +346,7 @@ INCLUDES_MAX = 16
 _BASE_MASK = ~0xFFF
 #: An NCM version goes up by this with each update: a "display version" that is such a number is not one.
 _FIRST_UPDATE = 0x10000
+_BRACKETED = re.compile(r"\s*\[[^\]]*\]")
 _INTERNAL = re.compile(r"[Vv]?(\d+)")
 _STATED = re.compile(r"[(\[][Vv](\d{1,4}(?:\.\d{1,4}){1,3})\b")
 
@@ -356,6 +357,15 @@ def _app_id(package: NupPackage) -> str:
     if package.kind == "update":
         return f"{(value & _BASE_MASK) | 0x800:016X}"
     return package.title_id
+
+
+def _title_of(info: NupInfo, app_id: str, file_name: str) -> str:
+    """The name shown, without bracketed marks. The tool that writes a NUP puts what it likes in it (``HWAoI``), so
+    a file named after the usual ``Title [its id][v0].nup`` gives the title; else what the file says, else the file."""
+    stem = _PACKED.sub("", file_name)
+    if f"[{app_id}]" in stem.upper() and (named := clean_name(stem)):
+        return named
+    return _BRACKETED.sub("", info.name).strip() or clean_name(stem) or app_id
 
 
 def identity_of(info: NupInfo, name_fallback: str = "") -> Identity:
@@ -381,7 +391,7 @@ def identity_of(info: NupInfo, name_fallback: str = "") -> Identity:
         title_id=title_id,
         type=kind,
         version_code=primary.version,
-        name=info.name or clean_name(_PACKED.sub("", name_fallback)) or app_id,
+        name=_title_of(info, app_id, name_fallback),
         format="nup",
         version_name=info.version_shown(name_fallback)[:VERSION_NAME_MAX] or None,
         requires=(REQUIRES,),
