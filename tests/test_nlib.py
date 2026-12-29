@@ -369,11 +369,16 @@ def test_the_page_of_a_game_shows_wikipedias_lines_with_their_page_and_licence(t
     assert "Aurora Quest is a 2017 platform game." in page
     assert f'<a href="{WIKI}" rel="noreferrer">Text from Wikipedia</a>' in page
     assert 'href="https://creativecommons.org/licenses/by-sa/4.0/"' in page and "CC BY-SA 4.0" in page
-    # the sheet served to the consoles does not carry the text: it would travel without its credit
+    # the sheet served to the consoles carries the English lines, and never without their credit
     sheet = runtime.projection.title(QUEST)
-    assert sheet.summary is None and sheet.description is None
+    assert sheet.summary == "Aurora Quest is a 2017 platform game." and sheet.description is None
+    credits = [(c.about, c.source, c.url, c.license) for c in sheet.credits or ()]
+    assert [c for c in credits if c[0] == "summary"] == [("summary", "Wikipedia", WIKI, "CC-BY-SA-4.0")]
+    french = client.get(f"/admin/library/{QUEST}", headers={"Accept-Language": "fr"}).text
+    assert "fr.wikipedia.org/wiki/Aurora_Quest" in french and "Aurora Quest is a 2017" not in french
     # what the eShop says, once read, takes the place: the page shows one text
     runtime.nlib = runtime.projection.nlib = _nlib(tmp_path)
     runtime.cycle(batch=5)
     page = client.get(f"/admin/library/{QUEST}").text
     assert "Cross the frozen valley" in page and "Text from Wikipedia" not in page
+    assert runtime.projection.title(QUEST).description.startswith("Cross the frozen valley")

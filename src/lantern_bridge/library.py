@@ -41,7 +41,7 @@ from lantern.server.files import FileRef
 from lantern.server.library import MemoryLibrary
 
 from lantern_bridge.ages import Ages
-from lantern_bridge.atlas import Atlas, Entry, genres_of
+from lantern_bridge.atlas import Atlas, Entry, Summary, genres_of
 from lantern_bridge.atlas_images import AtlasImages
 from lantern_bridge.game_cache import READS, Remote
 from lantern_bridge.identify import Identity, edition_title
@@ -114,11 +114,12 @@ def _credit(about: str, source: str, url: str | None = None, license: str | None
 
 
 def _credits(
-    scores: Sequence[TitleScores], origin: Mapping[str, str], sheets: Mapping[str, Sheet]
+    scores: Sequence[TitleScores], origin: Mapping[str, str], sheets: Mapping[str, Sheet], wiki: Summary | None = None
 ) -> list[TitleCredits]:
     """Whom the parts of a sheet come from (SPEC.md § 7.1, L-7.1-7): what the source of a text or of the pictures
-    said of them, so that a summary never leaves the credit it came with behind, then the image Atlas names, then
-    each score. Once per field and source, 16 at most."""
+    said of them, so that a summary never leaves the credit it came with behind, then Wikipedia's page and licence
+    when the summary is its first lines, then the image Atlas names, then each score. Once per field and source, 16
+    at most."""
     credits = [
         _credit(about, name, url, license)
         for field in CREDITED
@@ -126,6 +127,8 @@ def _credits(
         for about, name, url, license in sheet.credits
         if about == field
     ]
+    if wiki is not None and origin.get("summary") == "wikipedia":
+        credits.append(_credit("summary", "Wikipedia", wiki.url, wiki.license))
     credits += [_credit(field, "IGDB") for field in ("icon", "banner") if origin.get(field) == "atlas"]
     credits += [_credit("scores", score.source) for score in scores]
     once = {(c.about, c.source): c for c in reversed(credits)}  # the first of each wins
@@ -736,6 +739,8 @@ class Projection:
             ),
         )
         said = self.nlib.words(title_id) if self.nlib is not None else None
+        # Wikipedia's first lines, in English: a sheet has one summary for every console, whatever its language.
+        wiki = self.atlas.summary(title_id) if self.atlas is not None else None
         if shots is None and (held := sorted(k for k in self._nlib_pictures if k[0] == title_id)):
             shots, origin["screenshots"] = [self._nlib_pictures[k] for k in held], "nlib"
         ratings = pick("ratings", *((label, sheet.ratings) for label, _, sheet in found))
@@ -768,6 +773,7 @@ class Projection:
             summary=pick(
                 "summary",
                 *((label, sheet.summary) for label, _, sheet in found),
+                ("wikipedia", wiki.text if wiki else None),  # a few plain sentences, before the eShop's catchphrase
                 ("nlib", said.intro if said else None),
             ),
             description=pick(
@@ -803,7 +809,7 @@ class Projection:
             popularity=TitlePopularity(score=popular[0], trend=popular[1]) if popular is not None else None,
             similar=similar or None,  # the toolkit keeps of them what it serves to the caller (L-7.1-6)
             also_on=also_on or None,
-            credits=_credits(scores, origin, {label: sheet for label, _, sheet in found}) or None,
+            credits=_credits(scores, origin, {label: sheet for label, _, sheet in found}, wiki) or None,
         )
         return title, origin
 

@@ -101,7 +101,7 @@ Atlas publishes nothing that belongs to the publishers: no screenshot, no store 
 
 ## Wikipedia's first lines
 
-When Atlas publishes `summaries.json` (the first sentences of each game's Wikipedia page, in English and French, CC BY-SA 4.0; expected with its build of 2027-01-04), the bridge reads it with the other small files. The page of a game, in the administration and in a person's account, shows these lines when its sheet has no text of its own, in French for a French page and in English otherwise, always with *Text from Wikipedia* (a link to the page they come from) and the licence. Until the file exists nothing is shown and nothing is reported as failing. The sheet served to the consoles does not carry this text yet: it will travel with its credit, as the specification asks (SPEC.md § 7.1, `credits`).
+When Atlas publishes `summaries.json` (the first sentences of each game's Wikipedia page, in English and French, CC BY-SA 4.0; expected with its build of 2027-01-04), the bridge reads it with the other small files. The page of a game, in the administration and in a person's account, shows these lines when its sheet has no text of its own, in French for a French page and in English otherwise, always with *Text from Wikipedia* (a link to the page they come from) and the licence. Until the file exists nothing is shown and nothing is reported as failing. The sheet served to the consoles carries the English lines as its `summary` when no source gives one (before the eShop's catchphrase, when that is read too), and always with their credit, as the specification asks (SPEC.md § 7.1, `credits`): `about: summary`, `source: Wikipedia`, the address of the page and `license: CC-BY-SA-4.0`.
 
 ## Connections
 
