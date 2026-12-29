@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: MIT
 """Signing in to the pages with something other than an operator's password: a trusted proxy, or OpenID Connect.
 
-Both give a name and groups; the groups become a role through ``[sign_in.roles]`` (the highest role among the groups
-that match; none: the person does not get in). Nothing here keeps a token: the OpenID Connect tokens are read once to
+Both give a name and groups; the groups become a role through ``[sign_in.roles]`` (the groups that match add their roles
+up; none: the person does not get in). Nothing here keeps a token: the OpenID Connect tokens are read once to
 learn who signed in, and what stays is a session of the bridge, like any other.
 
 The OpenID Connect flow is the authorization code with PKCE (S256), `state` and `nonce`, the browser held to its own
@@ -27,7 +27,7 @@ from urllib.parse import urlencode, urlsplit
 
 import httpx
 
-from lantern_bridge.admin.auth import ROLES, rank
+from lantern_bridge.admin.roles import Granted, RoleStore
 from lantern_bridge.config import Oidc, SignIn
 
 log = logging.getLogger(__name__)
@@ -80,10 +80,9 @@ def split_groups(value: object) -> tuple[str, ...]:
     return tuple(dict.fromkeys(g.strip() for g in items if isinstance(g, str) and g.strip()))
 
 
-def role_for(groups: tuple[str, ...], roles: Mapping[str, str]) -> str | None:
-    """The highest role among the groups that are mapped; None when none is."""
-    found = [roles[g] for g in groups if roles.get(g) in ROLES]
-    return max(found, key=rank) if found else None
+def role_for(groups: tuple[str, ...], roles: Mapping[str, str], store: RoleStore) -> Granted | None:
+    """What the mapped groups add up to; None when none of them gives a role there is."""
+    return store.combine(roles[g] for g in groups if g in roles)
 
 
 def proxy_identity(sign_in: SignIn, headers: Mapping[str, str]) -> Identity | None:

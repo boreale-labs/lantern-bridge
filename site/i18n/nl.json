@@ -55,7 +55,7 @@
   "faq_2_q": "Waar gaan de wachtwoorden van mijn winkels heen?",
   "faq_2_a": "Niet naar het configuratiebestand: dat bevat alleen de naam van een omgevingsvariabele, en de bridge leest het wachtwoord uit de omgeving. Een eenvoudige back-up bevat geen geheimen, en een volledige kopie is verzegeld met een sleutel die alleen u hebt.",
   "faq_3_q": "Wie kan de beheerpagina's openen?",
-  "faq_3_a": "Operators die je aanmaakt, elk met een van de vier rollen: de eerste eigenaar maak je met een eenmalige installatiecode, anderen kunnen binnenkomen via je authenticatieproxy of provider. Standaard bereikt alleen het lokale netwerk de pagina's, worden foute wachtwoorden per adres en per naam geteld, eindigt een sessie na 30 minuten zonder gebruik en laden de pagina's niets van elders.",
+  "faq_3_a": "Operators die je aanmaakt, elk met een van de vier rollen: de eerste eigenaar maak je met een eenmalige installatiecode, anderen kunnen binnenkomen via je authenticatieproxy of provider. Je kunt ook eigen rollen maken, machtiging voor machtiging. Standaard bereikt alleen het lokale netwerk de pagina's, worden foute wachtwoorden per adres en per naam geteld, eindigt een sessie na 30 minuten zonder gebruik en laden de pagina's niets van elders.",
   "faq_5_q": "Wie kan mijn bibliotheek lezen?",
   "faq_5_a": "Alleen apparaten die je hebt gekoppeld: een nieuw apparaat voert een code in die met het commando invite is gemaakt, en tot dan staat alleen de handshake open. Iedereen laten lezen is een instelling, niet aanbevolen buiten een vertrouwd netwerk.",
   "faq_6_q": "Serveert het ook NUP-bestanden?",

@@ -19,6 +19,7 @@ from lantern.uid import new_uid
 
 from lantern_bridge.admin import signin
 from lantern_bridge.admin.auth import AdminStore
+from lantern_bridge.admin.roles import RoleStore
 from lantern_bridge.app import make_app
 from lantern_bridge.config import Config, ConfigError, Oidc, load, parse_sign_in
 from test_admin import PASSWORD
@@ -86,7 +87,7 @@ def test_the_settings_are_read_checked_and_written_back_whole(tmp_path: Path) ->
         (PROXY, [], "trusted_proxies"),
         ({"proxy": {"enabled": True}}, ["10.0.0.0/8"], "roles"),
         ({"local": False}, [], "nobody could sign in"),
-        ({**PROXY, "roles": {"g": "king"}}, ["10.0.0.0/8"], "roles"),
+        ({**PROXY, "roles": {"g": "a, b"}}, ["10.0.0.0/8"], "roles"),
         ({**OIDC, "oidc": {**OIDC["oidc"], "issuer": "http://id.example.org"}}, [], "https"),
         ({**OIDC, "oidc": {**OIDC["oidc"], "public_url": f"{HERE}/path"}}, [], "path"),
         ({**OIDC, "oidc": {**OIDC["oidc"], "secret_env": "not a name"}}, [], "environment variable"),
@@ -100,10 +101,11 @@ def test_what_would_open_the_pages_wrongly_is_refused(table: dict[str, Any], pro
         parse_sign_in(table, proxies)
 
 
-def test_a_group_gives_the_highest_role_of_those_it_matches() -> None:
-    assert signin.role_for(("lantern-guests", "lantern-family"), ROLES) == "manager"
-    assert signin.role_for(("lantern-owners",), ROLES) == "owner"
-    assert signin.role_for(("other",), ROLES) is None and signin.role_for((), ROLES) is None
+def test_a_group_gives_the_highest_role_of_those_it_matches(tmp_path: Path) -> None:
+    made = RoleStore(tmp_path / "roles.json")
+    assert signin.role_for(("lantern-guests", "lantern-family"), ROLES, made) == "manager"
+    assert signin.role_for(("lantern-owners",), ROLES, made) == "owner"
+    assert signin.role_for(("other",), ROLES, made) is None and signin.role_for((), ROLES, made) is None
     assert signin.split_groups("a, b;c,,a") == ("a", "b", "c")
     assert signin.clean_name("  Alex \n Smith ") == "Alex Smith" and signin.clean_name("x" * 65) is None
 

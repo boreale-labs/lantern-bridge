@@ -214,7 +214,7 @@ Each save keeps the file it replaces beside it (`config.toml.previous`, one leve
 
 ## Operators and roles
 
-The first account, made with the setup code, is the owner. *Operators* (the owner's page) adds the others, each with one of four roles, every role able to do what the ones before it can:
+The first account, made with the setup code, is the owner. *Operators* (the owner's page) adds the others, each with a role. Four are built in, every one able to do what the ones before it can:
 
 | Role | Opens |
 |---|---|
@@ -224,6 +224,17 @@ The first account, made with the setup code, is the owner. *Operators* (the owne
 | Owner | also the operators, the backup, and the export and import of the settings |
 
 A role is checked on the server for every request, not only hidden in the menu, and a page that nothing names needs an administrator. Changing a role, setting a password or removing an operator acts on the sessions already open, at once. Everybody changes their own password from *My account* (a link in the footer), which ends their other sessions; too many wrong guesses of the current password are slowed down like a wrong sign-in. An owner who lost the password runs `lantern-bridge operator reset <name>` on the machine that runs the bridge (it asks for the new password twice, without showing it, or reads one line on the standard input; `lantern-bridge operator list` lists the operators). The last owner cannot be demoted or removed.
+
+### Roles of your own
+
+*Roles* (beside *Operators*) lists what each role opens, permission by permission, and makes others: a name, the permissions ticked, and it is ready to be given to an operator. A built-in role does not change; *Duplicate* starts a new one from it. A permission that cannot be used without another brings it (managing the library includes seeing it), and every role opens *Home*.
+
+- **Nobody gives what they do not have.** Making, changing, deleting or giving a role asks for every permission it holds. The same goes for the operators: who may manage them (*Manage the operators and the roles*) cannot change, reset or remove somebody who holds a right they do not. An owner holds everything, what later versions add included, so only an owner touches an owner.
+- **Changes count at once.** A role changed is what its operators hold from their next page.
+- **A role that is held stays.** It is not deleted while an operator has it, or while `sign_in.roles` names it. A role is not renamed, since its name is how it is given: duplicate it.
+- **Two permissions reach as far as an owner**: *Change who may reach the library and these pages* and *Back up, export and import*. The page says so beside them.
+- **Tokens of the API** never do more than whoever makes them.
+- The roles are in `roles.json`, beside the settings, and in both kinds of backup.
 
 ### An operator who also plays
 
@@ -284,7 +295,7 @@ Besides the operators' own passwords, the pages can let in the people of an auth
 local = true                      # false: no password form (the proxy or the provider must be on)
 logout_url = "https://sso.example.org/logout"   # where "Sign out" goes for those signed in from outside
 
-[sign_in.roles]                   # group -> owner | admin | manager | observer; the highest one counts
+[sign_in.roles]                   # group -> owner | admin | manager | observer, or a role of yours; they add up
 "lantern-owners" = "owner"
 "lantern-family" = "manager"
 

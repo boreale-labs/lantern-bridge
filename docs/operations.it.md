@@ -519,6 +519,9 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   aggiunge gli operatori, il backup e l'esportazione e importazione delle
   impostazioni. Assegna a ciascuna persona il ruolo più basso che le serve e
   rimuovi gli operatori che non usi più.
+  Il proprietario può anche creare altri ruoli con i permessi scelti
+  (*Impostazioni › Ruoli*) e darli agli operatori o ai gruppi di un accesso
+  unico; nessuno concede un diritto che non ha.
 - **Sessioni.** *Impostazioni › Sessioni* elenca chi ha effettuato l'accesso e da
   dove. Termina una sessione che non riconosci; una sessione termina da sola
   dopo 30 minuti di inattività (8 ore al massimo).

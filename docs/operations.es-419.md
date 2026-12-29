@@ -517,6 +517,9 @@ fuente, su primera lectura y su primera vinculación. Después:
   desarrollador; propietario agrega los operadores, el respaldo y la exportación
   e importación de la configuración. Dale a cada persona el rol más bajo que
   necesite y quita los operadores que ya no uses.
+  El propietario también puede crear otros roles con los permisos elegidos
+  (*Ajustes › Roles*) y darlos a operadores o a los grupos de un inicio de
+  sesión único; nadie da un derecho que no tiene.
 - **Sesiones.** *Ajustes › Sesiones* muestra quién tiene la sesión iniciada y
   desde dónde. Cierra las sesiones que no reconozcas; una sesión termina sola
   después de 30 minutos de inactividad (8 horas como máximo).

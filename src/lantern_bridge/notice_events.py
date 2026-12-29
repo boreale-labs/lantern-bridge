@@ -125,7 +125,7 @@ class Events:
 
     def role(self, who: Reader) -> str | None:
         if who.created in ("proxy", "oidc"):
-            return self.notices.store.vouched(who.name, who.created, time.time())
+            return self.operators.roles.resolve(self.notices.store.vouched(who.name, who.created, time.time()))
         found = next((o for o in self.operators.operators() if o.name == who.name), None)
         return found.role if found is not None and str(found.created) == who.created else None
 

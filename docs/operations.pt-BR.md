@@ -501,6 +501,9 @@ primeira leitura e pelo primeiro pareamento. Depois:
   adiciona os operadores, o backup e a exportação e importação das
   configurações. Dê a cada pessoa a função mais baixa de que ela precisa e
   remova os operadores que você não usa mais.
+  O proprietário também pode criar outros papéis com as permissões escolhidas
+  (*Configurações › Papéis*) e dá-los a operadores ou aos grupos de um login
+  único; ninguém dá um direito que não tem.
 - **Sessões.** *Configurações › Sessões* lista quem está conectado e de onde. Encerre uma
   sessão que você não reconheça; uma sessão termina sozinha após 30 minutos de
   inatividade (8 horas no máximo).

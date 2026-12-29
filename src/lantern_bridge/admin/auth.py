@@ -8,7 +8,11 @@ The owner then adds the others.
 
 Four roles, each able to everything the one before can: ``observer`` (looks at a few pages, changes nothing),
 ``manager`` (decides on consoles, accounts and invitations), ``admin`` (sources, settings, the library) and
-``owner`` (the operators, backups and imports as well). What each may open is in ``permissions.py``.
+``owner`` (the operators, backups and imports as well). What each may open is in ``permissions.py``; the roles one makes
+beside these four are in ``roles.py``.
+
+Nobody gives what they do not have, nor touches someone stronger: `by`, on the methods that change an operator, is
+what who asks holds (None: the command line, on the machine itself).
 """
 
 from __future__ import annotations
@@ -28,11 +32,14 @@ from typing import Any
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
 
+from lantern_bridge.admin.permissions import ROLES
+from lantern_bridge.admin.roles import BEYOND, Granted, RoleStore, covers
 from lantern_bridge.passkeys import Keyring
 from lantern_bridge.sealing import Sealer
 from lantern_bridge.second import Gate
 
 SCHEMA = 2
+__all__ = ["ROLES", "AdminSchemaError", "AdminStore", "Session", "rank"]
 SESSION_SECONDS = 8 * 3600
 #: A session nobody used for this long ends, whatever is left of its eight hours.
 IDLE_SECONDS = 30 * 60
@@ -42,8 +49,6 @@ _SCRYPT = {"n": 2**14, "r": 8, "p": 1}
 _ARGON2 = PasswordHasher()  # the RFC 9106 defaults: Argon2id, 64 MiB, three passes
 #: The fewest characters an operator's password may have (a length, not a secret).
 MIN_LENGTH = 10
-#: From the least to the most: a role may do what the ones before it may.
-ROLES = ("observer", "manager", "admin", "owner")
 
 
 def rank(role: str | None) -> int:
@@ -94,7 +99,7 @@ class Session:
     csrf: str
     expires: float
     seen: float = 0.0
-    #: One of ROLES; kept in step with the account when the owner changes it.
+    #: A role's name; kept in step with the account when the owner changes it.
     role: str = "admin"
     #: Where it came from, for the list of open sessions (never the token, which only the cookie holds).
     address: str = ""
@@ -117,6 +122,7 @@ class AdminStore(Keyring[str]):
 
     def __init__(self, path: Path) -> None:
         self.path = path
+        self.roles = RoleStore(path.with_name("roles.json"))
         self.sealer = Sealer(path.parent)
         self._lock = threading.RLock()
         self._sessions: dict[str, Session] = {}
@@ -267,8 +273,8 @@ class AdminStore(Keyring[str]):
         if found is None:
             self._matches(_NO_ONE, password)
             return None
-        role = str(found.get("role", ""))
-        if not (self._matches(found, password) and role in ROLES):
+        role = self.roles.resolve(str(found.get("role", "")))
+        if not self._matches(found, password) or role is None:
             return None
         if found.get("kdf") != "argon2id" or _ARGON2.check_needs_rehash(str(found.get("hash", ""))):
             self._rehash(name, password)
@@ -277,7 +283,7 @@ class AdminStore(Keyring[str]):
     def operators(self) -> list[Operator]:
         """The operators, the owners first and then by name."""
         rows = [
-            Operator(str(e["name"]), str(e.get("role", "")), float(e.get("created") or 0), e.get("last"))
+            Operator(str(e["name"]), self._role_of(e), float(e.get("created") or 0), e.get("last"))
             for e in self._entries(self._read())
         ]
         return sorted(rows, key=lambda o: (-rank(o.role), o.name.casefold()))
@@ -285,7 +291,26 @@ class AdminStore(Keyring[str]):
     def _owners(self, entries: list[dict[str, Any]]) -> int:
         return sum(1 for e in entries if e.get("role") == "owner")
 
-    def add(self, name: str, role: str, password: str) -> str | None:
+    def _role_of(self, entry: dict[str, Any]) -> str:
+        """An operator's role with what it gives; its bare name, which gives nothing, when it is no role any more."""
+        name = str(entry.get("role", ""))
+        return self.roles.resolve(name) or name
+
+    def _stronger(self, entry: dict[str, Any], by: Granted | None) -> str | None:
+        if by is None or covers(by, self.roles.resolve(str(entry.get("role", "")))):
+            return None
+        return "This person holds rights that yours does not: somebody who has them does it."
+
+    def beyond(self, name: str, by: Granted | None) -> str | None:
+        """Why who holds `by` may not touch this operator, or None."""
+        found = self._entry(name)
+        return None if found is None else self._stronger(found, by)
+
+    def holders(self, role: str) -> list[str]:
+        """The operators who hold this role."""
+        return [str(e["name"]) for e in self._entries(self._read()) if e.get("role") == role]
+
+    def add(self, name: str, role: str, password: str, *, by: Granted | None = None) -> str | None:
         """Adds an operator; the error to show, or None when it is done."""
         name = name.strip()
         with self._lock:
@@ -293,8 +318,11 @@ class AdminStore(Keyring[str]):
             entries = self._entries(data)
             if not entries:
                 return "There is no administrator yet."
-            if role not in ROLES:
+            given = self.roles.resolve(role)
+            if given is None or role not in {r.name for r in self.roles.every()}:
                 return "Choose a role from the list."
+            if by is not None and not covers(by, given):
+                return BEYOND
             if problem := self._problem(name, password):
                 return problem
             if any(str(e["name"]).casefold() == name.casefold() for e in entries):
@@ -303,15 +331,20 @@ class AdminStore(Keyring[str]):
             self._write(data)
             return None
 
-    def set_role(self, name: str, role: str) -> str | None:
+    def set_role(self, name: str, role: str, *, by: Granted | None = None) -> str | None:
         with self._lock:
             data = self._read()
             entries = self._entries(data)
             found = next((e for e in entries if e["name"] == name), None)
             if found is None:
                 return "No such operator."
-            if role not in ROLES:
+            given = self.roles.resolve(role)
+            if given is None or role not in {r.name for r in self.roles.every()}:
                 return "Choose a role from the list."
+            if problem := self._stronger(found, by):
+                return problem
+            if by is not None and not covers(by, given):
+                return BEYOND
             if found.get("role") == "owner" and role != "owner" and self._owners(entries) < 2:
                 return "This is the only owner: make someone else an owner first."
             found["role"] = role
@@ -322,7 +355,9 @@ class AdminStore(Keyring[str]):
                     session.role = role
             return None
 
-    def set_password(self, name: str, password: str, keep: str | None = None) -> str | None:
+    def set_password(
+        self, name: str, password: str, keep: str | None = None, *, by: Granted | None = None
+    ) -> str | None:
         """A new password for an operator; the sessions it had end, but for the one of the cookie `keep`."""
         with self._lock:
             data = self._read()
@@ -330,6 +365,8 @@ class AdminStore(Keyring[str]):
             found = next((e for e in entries if e["name"] == name), None)
             if found is None:
                 return "No such operator."
+            if problem := self._stronger(found, by):
+                return problem
             if len(password) < MIN_LENGTH:
                 return f"Pick a password of at least {MIN_LENGTH} characters."
             for key in ("salt", "scrypt"):
@@ -388,13 +425,15 @@ class AdminStore(Keyring[str]):
             self.untie(holder)
             return holder
 
-    def remove(self, name: str) -> str | None:
+    def remove(self, name: str, *, by: Granted | None = None) -> str | None:
         with self._lock:
             data = self._read()
             entries = self._entries(data)
             found = next((e for e in entries if e["name"] == name), None)
             if found is None:
                 return "No such operator."
+            if problem := self._stronger(found, by):
+                return problem
             if found.get("role") == "owner" and self._owners(entries) < 2:
                 return "This is the only owner: make someone else an owner first."
             data["operators"] = [e for e in entries if e is not found]
@@ -446,6 +485,8 @@ class AdminStore(Keyring[str]):
                 return None
             if touch:
                 found.seen = now
+            # read again each time: what a role gives may have changed since
+            found.role = self.roles.resolve(found.role) or str(found.role)
             return found
 
     def logout(self, token: str | None) -> None:

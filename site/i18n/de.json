@@ -55,7 +55,7 @@
   "faq_2_q": "Wohin gehen die Passwörter meiner Shops?",
   "faq_2_a": "Nicht in die Konfigurationsdatei: Sie enthält nur den Namen einer Umgebungsvariablen, und die Bridge liest das Passwort aus der Umgebung. Eine einfache Sicherung enthält kein Geheimnis, und eine vollständige Kopie ist mit einem Schlüssel versiegelt, den nur Sie haben.",
   "faq_3_q": "Wer kann die Verwaltung öffnen?",
-  "faq_3_a": "Operatoren, die Sie anlegen, jeweils mit einer von vier Rollen: Der erste Eigentümer entsteht mit einem einmaligen Einrichtungscode, weitere können über Ihren Authentifizierungs-Proxy oder Anbieter hereinkommen. Standardmäßig erreicht nur das lokale Netz die Seiten, falsche Passwörter werden pro Adresse und pro Name gezählt, eine Sitzung endet nach 30 Minuten ohne Nutzung, und die Seiten laden nichts von anderswo.",
+  "faq_3_a": "Operatoren, die Sie anlegen, jeweils mit einer von vier Rollen: Der erste Eigentümer entsteht mit einem einmaligen Einrichtungscode, weitere können über Ihren Authentifizierungs-Proxy oder Anbieter hereinkommen. Sie können auch eigene Rollen anlegen, Berechtigung für Berechtigung. Standardmäßig erreicht nur das lokale Netz die Seiten, falsche Passwörter werden pro Adresse und pro Name gezählt, eine Sitzung endet nach 30 Minuten ohne Nutzung, und die Seiten laden nichts von anderswo.",
   "faq_5_q": "Wer kann meine Bibliothek lesen?",
   "faq_5_a": "Nur Geräte, die Sie gekoppelt haben: Ein neues Gerät gibt einen mit dem Befehl invite erzeugten Code ein, und bis dahin ist nur der Handshake offen. Jeden lesen zu lassen ist eine Einstellung, außerhalb eines vertrauenswürdigen Netzes nicht empfohlen.",
   "faq_6_q": "Liefert die Bridge NUP-Dateien aus?",

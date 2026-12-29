@@ -512,6 +512,9 @@ son premier appairage. Ensuite :
   les sources, les réglages, les journaux et la page développeur ; propriétaire ajoute
   les opérateurs, la sauvegarde et l'export ou l'import des réglages. Donnez à chacun
   le rôle le plus bas qui lui suffit, et retirez les opérateurs que vous n'utilisez plus.
+  Le propriétaire peut aussi créer d'autres rôles à partir des permissions
+  choisies (*Réglages › Rôles*), et les donner à des opérateurs ou aux groupes
+  d'une authentification unique ; nul ne donne un droit qu'il n'a pas.
 - **Sessions.** *Réglages › Sessions* liste qui est connecté et d'où. Terminez une session
   que vous ne reconnaissez pas ; une session se termine seule après 30 minutes
   d'inactivité (8 heures au plus).

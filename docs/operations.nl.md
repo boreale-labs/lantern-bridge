@@ -520,6 +520,9 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   voegt de operators, de back-up en het exporteren en importeren van
   instellingen toe. Geef iedereen de laagste rol die nodig is en verwijder
   operators die je niet meer gebruikt.
+  De eigenaar kan ook andere rollen maken uit gekozen machtigingen
+  (*Instellingen › Rollen*) en ze aan operators of aan de groepen van een single
+  sign-on geven; niemand geeft een recht dat hij zelf niet heeft.
 - **Sessies.** *Instellingen › Sessies* toont wie waarvandaan is aangemeld. Beëindig
   een sessie die je niet herkent; een sessie eindigt vanzelf na 30 minuten
   inactiviteit (hoogstens 8 uur).

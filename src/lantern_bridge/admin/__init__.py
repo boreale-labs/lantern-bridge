@@ -117,6 +117,7 @@ from lantern_bridge.admin import (
     presets,
     queue_page,
     recipes,
+    role_pages,
     settings,
     shore,
     signin,
@@ -127,13 +128,14 @@ from lantern_bridge.admin import (
     words,
 )
 from lantern_bridge.admin import auth as admin_auth
-from lantern_bridge.admin.auth import ROLES, AdminStore, Session
+from lantern_bridge.admin.auth import AdminStore, Session
 from lantern_bridge.admin.find import find as find_everywhere
 from lantern_bridge.admin.i18n import COOKIE as LANG_COOKIE
 from lantern_bridge.admin.i18n import HTML_LANG, LANGUAGES, NAMES, counter, flag, marked, pick, translator
 from lantern_bridge.admin.listing import Column, Listing, arrange
 from lantern_bridge.admin.opening import Load
-from lantern_bridge.admin.permissions import confirmed, holds, may
+from lantern_bridge.admin.permissions import TOKEN_RIGHTS, confirmed, holds, may
+from lantern_bridge.admin.roles import BEYOND, JOINED, UNWRITABLE, Granted, covers
 from lantern_bridge.admin.settings import ENV_NAME
 from lantern_bridge.admin.watching import requests as waiting_requests
 from lantern_bridge.api import BASE as API_BASE
@@ -373,6 +375,9 @@ _DONE = {
     "operator_added": "Operator added.",
     "operator_changed": "Operator changed.",
     "operator_removed": "Operator removed.",
+    "role_added": "Role added.",
+    "role_changed": "Role changed.",
+    "role_removed": "Role removed.",
     "password_changed": "Password changed.",
     "account_added": "Account added.",
     "account_changed": "Account changed.",
@@ -827,6 +832,19 @@ class Admin:
         """What a message's button may open."""
         return composer.Shelf(self.lantern, self.runtime.projection, self.runtime.browser.catalog)
 
+    def role_names(self, tr: Callable[..., str], session: Session | None) -> dict[str, str]:
+        """What the pages call each role: the built-in ones, those made here, and the one of who reads."""
+        names = {
+            "owner": tr("owner"),
+            "admin": tr("administrator"),
+            "manager": tr("manager"),
+            "observer": tr("read-only"),
+        }
+        names |= {role.name: role.name for role in self.store.roles.custom()}
+        if session is not None and session.role not in names:  # several roles of a single sign-on
+            names[session.role] = ", ".join(names.get(n, n) for n in session.role.split(JOINED))
+        return names
+
     def page(
         self, request: Request, template: str, session: Session | None = None, status: int = 200, **ctx: Any
     ) -> HTMLResponse:
@@ -861,12 +879,7 @@ class Admin:
                 "guest": tr("Guest"),
                 "custom": tr("Custom"),
             },
-            roles={
-                "owner": tr("owner"),
-                "admin": tr("administrator"),
-                "manager": tr("manager"),
-                "observer": tr("read-only"),
-            },
+            roles=self.role_names(tr, session),
             lang=lang,
             theme="light" if request.cookies.get(_THEME_COOKIE) == "light" else "dark",
             mode=request.cookies.get(_THEME_COOKIE)
@@ -1398,7 +1411,11 @@ class Admin:
         if found is not None and found.source == "proxy":
             # The proxy is asked again at every request: its user and groups are what counts, not what they were.
             identity = self.proxy_identity(request)
-            role = signin.role_for(identity.groups, self.sign_in.roles) if identity and self.sign_in else None
+            role = (
+                signin.role_for(identity.groups, self.sign_in.roles, self.store.roles)
+                if identity and self.sign_in
+                else None
+            )
             if identity is None or identity.name != found.name or role is None:
                 self.store.logout(token)
                 return None
@@ -1620,7 +1637,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 return redirect("/", request)
             identity = admin.proxy_identity(request) if not request.query_params.get("out") else None
             if identity is not None:
-                role = signin.role_for(identity.groups, admin.sign_in.roles)
+                role = signin.role_for(identity.groups, admin.sign_in.roles, admin.store.roles)
                 if role is None:
                     return denied(request, identity.name)
                 token = open_session(request, identity.name, role, "proxy")
@@ -1669,7 +1686,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         except signin.SignInError as error:
             log.warning("single sign-on failed: %s", error)
             return login_page(request, 400, t(error.text))
-        role = signin.role_for(identity.groups, admin.sign_in.roles)
+        role = signin.role_for(identity.groups, admin.sign_in.roles, admin.store.roles)
         if role is None:
             return denied(request, identity.name)
         token = open_session(request, identity.name, role, "oidc")
@@ -1870,6 +1887,10 @@ def mount(app: FastAPI, admin: Admin) -> None:
 
     # -- operators and one's own account ---------------------------------------
 
+    def held(session: Session) -> Granted:
+        """What who asks holds, as the guards read it: nothing when their role is no role any more."""
+        return admin.store.roles.resolve(session.role) or Granted((), ())
+
     def operators_page(
         request: Request,
         session: Session,
@@ -1893,7 +1914,11 @@ def mount(app: FastAPI, admin: Admin) -> None:
             open_sessions=open_sessions,
             seconds={o.name: admin.store.second(o.name).on for o in admin.store.operators()},
             passkeys={o.name: len(admin.store.passkeys(o.name)) for o in admin.store.operators()},
-            role_names=ROLES,
+            role_names=[r.name for r in admin.store.roles.every()],
+            givable=[
+                r.name for r in admin.store.roles.every() if covers(held(session), admin.store.roles.resolve(r.name))
+            ],
+            editable={o.name: admin.store.beyond(o.name, held(session)) is None for o in admin.store.operators()},
             typed=typed or {},
             error=error,
             message=message,
@@ -1913,7 +1938,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if refused is not None or session is None:
             return refused or redirect("/login", request)
         name = fields.get("name", "").strip()
-        problem = admin.store.add(name, fields.get("role", ""), fields.get("password", ""))
+        problem = admin.store.add(name, fields.get("role", ""), fields.get("password", ""), by=held(session))
         if problem is not None:
             typed = {**fields, "field": "password" if "password" in problem.lower() else "name"}
             return operators_page(request, session, 400, error=admin.tr(request)(problem), typed=typed)
@@ -1927,7 +1952,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if refused is not None or session is None:
             return refused or redirect("/login", request)
         name = fields.get("name", "").strip()
-        problem = admin.store.set_role(name, fields.get("role", ""))
+        problem = admin.store.set_role(name, fields.get("role", ""), by=held(session))
         if problem is not None:
             return operators_page(request, session, 400, error=admin.tr(request)(problem), typed={**fields, "of": name})
         log.info("operator %s is now %s", name, fields.get("role"))
@@ -1941,7 +1966,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return refused or redirect("/login", request)
         name = fields.get("name", "").strip()
         keep = request.cookies.get(_COOKIE) if name == session.name else None
-        problem = admin.store.set_password(name, fields.get("password", ""), keep)
+        problem = admin.store.set_password(name, fields.get("password", ""), keep, by=held(session))
         if problem is not None:
             return operators_page(request, session, 400, error=admin.tr(request)(problem), typed={**fields, "of": name})
         if admin.space is not None and name != session.name:
@@ -1961,6 +1986,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if name == session.name and session.source == "local":
             text = "Turn your own two-factor sign-in off from My account."
             return operators_page(request, session, 400, error=admin.tr(request)(text), typed={**fields, "of": name})
+        if problem := admin.store.beyond(name, held(session)):
+            return operators_page(request, session, 400, error=admin.tr(request)(problem), typed={**fields, "of": name})
         had, keys = admin.store.reset(name, session.name)
         if not had and not keys:
             text = "This person has no two-factor sign-in and no passkey."
@@ -1979,7 +2006,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         name = fields.get("name", "").strip()
         if name == session.name:
             return operators_page(request, session, 400, error=admin.tr(request)("You cannot remove yourself."))
-        problem = admin.store.remove(name)
+        problem = admin.store.remove(name, by=held(session))
         if problem is not None:
             return operators_page(request, session, 400, error=admin.tr(request)(problem), typed={**fields, "of": name})
         if admin.runtime.messages is not None:
@@ -1987,6 +2014,102 @@ def mount(app: FastAPI, admin: Admin) -> None:
         log.info("operator %s removed", name)
         admin.runtime.history.event("operator_removed", name, actor=session.name)
         return redirect("/operators?m=operator_removed", request)
+
+    def roles_page(
+        request: Request,
+        session: Session,
+        status: int = 200,
+        error: str | None = None,
+        *,
+        message: str | None = None,
+        of: str = "",
+        typed: dict[str, str] | None = None,
+    ) -> Response:
+        """`of`: the role a refusal is about ("" : the new one, whose fields are `typed`)."""
+        store, mine = admin.store.roles, held(session)
+        start = store.resolve(request.query_params.get("from"))
+        return admin.page(
+            request,
+            "roles.html",
+            session,
+            status=status,
+            **frame(request, session, "roles"),
+            listed=store.every(),
+            custom=store.custom(),
+            holders={r.name: admin.store.holders(r.name) for r in store.every()},
+            groups={r.name: sorted(g for g, n in sign_in_roles().items() if n == r.name) for r in store.every()},
+            editable={r.name: not r.builtin and covers(mine, store.resolve(r.name)) for r in store.every()},
+            mine=mine.permissions,
+            writable=store.writable,
+            unwritable=UNWRITABLE,
+            areas=role_pages.AREAS,
+            copied=set(start.permissions) if start is not None else set(),
+            of=of,
+            typed=typed,
+            error=error,
+            message=message,
+        )
+
+    def sign_in_roles() -> dict[str, str]:
+        return admin.sign_in.roles if admin.sign_in is not None else {}
+
+    def roles_refused(
+        request: Request, session: Session, problem: str, *, of: str = "", typed: dict[str, str] | None = None
+    ) -> Response:
+        status = 403 if problem == BEYOND else 400
+        return roles_page(request, session, status, admin.tr(request)(problem), of=of, typed=typed)
+
+    def roles_done(request: Request, session: Session, event: str, name: str) -> Response:
+        log.info("role %s: %s", _log_safe(name), event.removeprefix("role_"))
+        admin.runtime.history.event(event, name, actor=session.name)
+        return redirect(f"/roles?m={event}", request)
+
+    def permissions_of(fields: dict[str, str]) -> list[str]:
+        return [key.removeprefix("perm.") for key in fields if key.startswith("perm.")]
+
+    @router.get("/roles")
+    async def roles_get(request: Request) -> Response:
+        session, _, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        key = request.query_params.get("m")
+        return roles_page(request, session, message=admin.tr(request)(_DONE[key]) if key in _DONE else None)
+
+    @router.post("/roles")
+    async def roles_add(request: Request) -> Response:
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        name = fields.get("name", "").strip()
+        if problem := admin.store.roles.create(name, permissions_of(fields), by=held(session)):
+            return roles_refused(request, session, problem, typed=fields)
+        return roles_done(request, session, "role_added", name)
+
+    @router.post("/roles/edit")
+    async def roles_edit(request: Request) -> Response:
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        name = fields.get("name", "")
+        if problem := admin.store.roles.update(name, permissions_of(fields), by=held(session)):
+            return roles_refused(request, session, problem, of=name)
+        return roles_done(request, session, "role_changed", name)
+
+    @router.post("/roles/remove")
+    async def roles_remove(request: Request) -> Response:
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        name, t = fields.get("name", ""), admin.tr(request)
+        if holders := admin.store.holders(name):
+            text = t("{names} has this role: give them another one first.", names=", ".join(holders))
+            return roles_page(request, session, 400, text, of=name)
+        if name in sign_in_roles().values():
+            text = t("Your single sign-on gives this role: change `sign_in.roles` in config.toml first.")
+            return roles_page(request, session, 400, text, of=name)
+        if problem := admin.store.roles.delete(name, by=held(session)):
+            return roles_refused(request, session, problem, of=name)
+        return roles_done(request, session, "role_removed", name)
 
     def me_page(
         request: Request, session: Session, status: int = 200, error: str | None = None, message: str | None = None
@@ -3795,6 +3918,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             states=settings.states(
                 file,
                 operators=len(admin.store.operators()),
+                roles=len(admin.store.roles.custom()),
                 sessions=len(admin.store.listing()),
                 failed=admin.runtime.backups is not None and bool(admin.runtime.backups.error),
                 webhooks=len(admin.runtime.webhooks.store.destinations()) if admin.runtime.webhooks is not None else 0,
@@ -4049,6 +4173,9 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if not admin.config.api.enabled or admin.tokens is None:
             return redirect("/config/api", request)
         draft = tokens.read(fields)
+        if any(not holds(session.role, TOKEN_RIGHTS[right]) for right in draft.rights):
+            text = admin.tr(request)("A token cannot do more than you can.")
+            return token_page(request, session, 403, wanted=draft, beyond=text)
         if "back" in fields:
             return token_page(request, session, wanted=draft)
         try:

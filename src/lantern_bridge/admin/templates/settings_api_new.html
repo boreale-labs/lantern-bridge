@@ -17,6 +17,7 @@
 {% else %}
 <form method="post" action="/admin/config/api/new" class="card" autocomplete="off">
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  {% if beyond %}<p class="error small" role="alert">{{ beyond }}</p>{% endif %}
   {{ keys.name(wrong, said) }}
   <fieldset class="setting kinds">
     <legend>{{ _("What it may do") }}</legend>

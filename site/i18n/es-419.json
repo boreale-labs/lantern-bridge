@@ -55,7 +55,7 @@
   "faq_2_q": "¿A dónde van las contraseñas de mis tiendas?",
   "faq_2_a": "No al archivo de configuración: solo contiene el nombre de una variable de entorno y el puente lee la contraseña del entorno. Un respaldo simple no contiene ningún secreto, y una copia completa está sellada con una clave que solo usted tiene.",
   "faq_3_q": "¿Quién puede abrir la administración?",
-  "faq_3_a": "Los operadores que creas, cada uno con uno de los cuatro roles: el primer propietario se crea con un código de configuración de un solo uso, y los demás pueden entrar por tu proxy de autenticación o tu proveedor. Por defecto solo la red local llega a las páginas, las contraseñas erróneas se cuentan por dirección y por nombre, una sesión termina tras 30 minutos sin uso, y las páginas no cargan nada de fuera.",
+  "faq_3_a": "Los operadores que creas, cada uno con uno de los cuatro roles: el primer propietario se crea con un código de configuración de un solo uso, y los demás pueden entrar por tu proxy de autenticación o tu proveedor. También puedes crear tus propios roles, permiso por permiso. Por defecto solo la red local llega a las páginas, las contraseñas erróneas se cuentan por dirección y por nombre, una sesión termina tras 30 minutos sin uso, y las páginas no cargan nada de fuera.",
   "faq_5_q": "¿Quién puede leer mi biblioteca?",
   "faq_5_a": "Solo los dispositivos que emparejaste: un dispositivo nuevo ingresa un código creado con el comando invite, y hasta entonces solo está abierto el saludo inicial. Dejar que cualquiera la lea es un ajuste, no recomendado fuera de una red de confianza.",
   "faq_6_q": "¿Sirve archivos NUP?",

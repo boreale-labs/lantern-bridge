@@ -1555,8 +1555,6 @@ def parse_sign_in(raw: object, trusted_proxies: list[str]) -> SignIn | None:
         return None
     if not isinstance(raw, dict):
         raise ConfigError("`sign_in` must be a table")
-    from lantern_bridge.admin.auth import ROLES  # at call time: the pages import this module
-
     local = raw.get("local", True)
     if not isinstance(local, bool):
         raise ConfigError("`sign_in.local` must be true or false")
@@ -1564,8 +1562,11 @@ def parse_sign_in(raw: object, trusted_proxies: list[str]) -> SignIn | None:
     if logout is not None:
         logout = _https_url(logout, "sign_in.logout_url", path_ok=True)
     roles = raw.get("roles", {})
-    if not isinstance(roles, dict) or any(not isinstance(k, str) or not k or v not in ROLES for k, v in roles.items()):
-        raise ConfigError(f"`sign_in.roles` maps a group name to one of {', '.join(ROLES)}")
+    if not isinstance(roles, dict) or any(
+        not isinstance(x, str) or not x or "," in x for pair in roles.items() for x in pair
+    ):
+        # a role made in the pages is not known here: a name no role has lets nobody in
+        raise ConfigError("`sign_in.roles` maps a group name to the name of a role")
     sign_in = SignIn(local=local, logout_url=logout, roles=dict(roles), table=deepcopy(raw))
     proxy = raw.get("proxy")
     if proxy is not None:
