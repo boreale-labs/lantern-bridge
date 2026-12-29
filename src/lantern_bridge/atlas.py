@@ -59,6 +59,15 @@ CACHE_SCHEMA = 1
 SIMILAR = 12  # the games like another one kept for each game (the file has 12 at most today)
 #: The other stores ``also.json`` knows, by its key, in the order they are named.
 STORES = (("steam", "Steam"), ("ps", "PlayStation"), ("xbox", "Xbox"), ("gog", "GOG"), ("epic", "Epic Games Store"))
+#: The page of a game on each of them, from the id ``also.json`` gives (Wikidata's own address for that id).
+STORE_PAGES = {
+    "steam": "https://store.steampowered.com/app/{}",
+    "ps": "https://store.playstation.com/concept/{}",
+    "xbox": "https://www.xbox.com/games/store/_/{}",
+    "gog": "https://www.gog.com/game/{}",
+    "epic": "https://store.epicgames.com/p/{}",
+}
+_STORE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}")
 MAX_BYTES = 16 << 20
 REFRESH = 24 * 3600.0
 RETRY = 3600.0
@@ -317,12 +326,21 @@ def parse_popular(document: object) -> dict[str, tuple[int, int]] | None:
     return {k: (v[0], max(-100, min(999, v[1]))) for k, v in found.items() if 1 <= v[0] <= 100}
 
 
-def parse_also(document: object) -> dict[str, tuple[str, ...]] | None:
-    """``also.json``: title id → the names of the other stores that sell the game."""
+def _store_id(value: object) -> str:
+    """The first id a store's entry gives that can be written in an address, or nothing."""
+    for item in value if isinstance(value, list) else ():
+        if isinstance(item, str) and _STORE_ID.fullmatch(item):
+            return item
+    return ""
+
+
+def parse_also(document: object) -> dict[str, tuple[tuple[str, str], ...]] | None:
+    """``also.json``: title id → the other stores that sell the game, each with the game's id there (empty when
+    the file gives none that can be written in an address)."""
     found = _games_of(document, lambda raw: isinstance(raw, dict))
     if found is None:
         return None
-    out = {k: tuple(name for key, name in STORES if v.get(key)) for k, v in found.items()}
+    out = {k: tuple((key, _store_id(v[key])) for key, _ in STORES if v.get(key)) for k, v in found.items()}
     return {k: v for k, v in out.items() if v}
 
 
@@ -547,8 +565,18 @@ class Atlas:
         return found
 
     def stores(self, title_id: str) -> tuple[str, ...]:
-        """The other stores that sell the game."""
-        return self._side("also", title_id) or ()
+        """The other stores that sell the game, by name."""
+        names = dict(STORES)
+        return tuple(names[key] for key, _ in self._side("also", title_id) or ())
+
+    def sold_on(self, title_id: str) -> list[tuple[str, str, str | None]]:
+        """The other stores that sell the game: (the store's word, its name, the game's page there when the id is
+        known)."""
+        names = dict(STORES)
+        return [
+            (key, names[key], STORE_PAGES[key].format(store_id) if store_id else None)
+            for key, store_id in self._side("also", title_id) or ()
+        ]
 
     def _facts(self, title_id: str) -> dict[str, Any]:
         found = self._side("versions", title_id)

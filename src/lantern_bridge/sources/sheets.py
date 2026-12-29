@@ -55,6 +55,8 @@ class Sheet:
     icon: Picture | None = None
     banner: Picture | None = None
     screenshots: tuple[Picture, ...] = ()
+    #: Whom a part of the sheet comes from, as the shop says it: (the field, the name to show, its page, its licence).
+    credits: tuple[tuple[str, str, str | None, str | None], ...] = ()
 
     def pictures(self) -> Iterator[Picture]:
         for picture in (self.icon, self.banner, *self.screenshots):
