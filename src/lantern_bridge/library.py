@@ -22,7 +22,6 @@ from functools import lru_cache
 from pathlib import Path
 from typing import cast
 
-from lantern import ratings as age_ratings
 from lantern._generated.models import (
     App,
     AppIncludes,
@@ -42,7 +41,7 @@ from lantern.server.file_index import Row, SqliteIndex
 from lantern.server.files import FileRef
 from lantern.server.library import MemoryLibrary
 
-from lantern_bridge import sheet_edits, sheet_images
+from lantern_bridge import reaging, sheet_edits, sheet_images
 from lantern_bridge.ages import Ages
 from lantern_bridge.atlas import Atlas, Entry, Summary, genres_of
 from lantern_bridge.atlas_images import AtlasImages
@@ -214,7 +213,7 @@ class Projection:
         self.replaced: Callable[[str, str], object] = lambda _source, _path: None
         #: What is read at the shops goes through it: it keeps to a limit (pacing.Valve).
         self.slowed: Callable[[Iterator[bytes]], Iterator[bytes]] = lambda pieces: pieces
-        #: Told that the age rating of a game was changed by hand, or given back to the sources.
+        #: Told that the age of games already listed changed, whoever said it.
         self.reaged: Callable[[], object] = lambda: None
         self.edits: sheet_edits.Store | None = None  # what an administrator wrote in place of the sources
         self.own_images: sheet_images.Folder | None = None  # where the images an administrator put are
@@ -228,7 +227,6 @@ class Projection:
         self._unrated: dict[str, frozenset[str]] = {}  # source -> the games whose age it could not give then
         self._settled: dict[str, set[str]] = {}  # source -> the games it was asked the age of
         self._unaged: frozenset[str] = frozenset()  # the games whose age is not known yet
-        self._held_back: set[str] = set()  # those of them an age limit kept from somebody
         for source in self._rating if ages is not None else ():
             known = ages.of(source) if ages is not None else {}
             self._settled[source] = set(known)
@@ -247,6 +245,8 @@ class Projection:
         self.shelf: tuple[tuple[object, ...], object] | None = None  # what telemetry.py keeps of it, and its mark
         self._change: object = object()  # another one after each change of the library
         library.subscribe(self._changed)
+        journal = library.journal()
+        self.history = reaging.History(self._mark, lambda: journal.oldest() if journal is not None else 0)
 
     def _changed(self, _: LibraryChange) -> None:
         self._change = object()
@@ -361,18 +361,38 @@ class Projection:
         """The sheet the library gives a title now."""
         return self._titles.get(title_id)
 
+    def age_of(self, title_id: str) -> reaging.Age:
+        """The ratings an age limit reads for a game; None when nobody can say its age yet."""
+        if (mine := self.own_rating(title_id)) is not None:  # whatever the sources say, or have not said yet
+            return (mine,)
+        if title_id in self._unaged:
+            return None
+        sheet = self._titles.get(title_id)
+        return tuple(sheet.ratings or ()) if sheet is not None else ()
+
     def hides(self, title_id: str, cap: RatingCap | None) -> bool:
         """Whether an age limit hides a game. One whose age is not known yet is hidden from every account that has a
         limit, also from one that is shown the games with no rating: nobody can say yet that it has none."""
-        if cap is None:
-            return False
-        if (mine := self.own_rating(title_id)) is not None:  # whatever the sources say, or have not said yet
-            return age_ratings.hidden((mine,), cap)
-        if title_id in self._unaged:
-            self._held_back.add(title_id)
-            return True
-        sheet = self._titles.get(title_id)
-        return age_ratings.hidden(sheet.ratings if sheet is not None else None, cap)
+        return cap is not None and reaging.hidden(self.age_of(title_id), cap)
+
+    def _mark(self) -> int:
+        """A line of the journal the consoles follow, that says nothing by itself: tokens given before it are older."""
+        journal = self.library._journal
+        if journal is None:
+            return 0
+        with self.library._lock:
+            journal.record("reaged", "", "switch")
+            return int(journal.seq)
+
+    def _reage(self) -> None:
+        """Keeps the age of what is listed now, for those who ask what changed (`reaging.py`)."""
+        ages: dict[tuple[str, str], reaging.Age] = {
+            ("app", app.id): self.age_of(app.title_id) for app in self.library.apps()
+        }
+        ages |= {("title", title_id): self.age_of(title_id) for title_id in list(self._titles)}
+        if moved := self.history.aged(ages):
+            log.info("the age of %d games and files changed: the consoles with an age limit are told", moved)
+            self.reaged()
 
     def told(self, source: str, sheets: dict[str, Sheet] | None, unrated: Collection[str] = ()) -> None:
         """The sheets a source gave just now; None when they could not be read: those it gave before still hold.
@@ -408,9 +428,6 @@ class Projection:
             if not title.ratings and self._unheard(title_id, offered.get(title_id, ()))
         }
         self._unaged = frozenset(missing)
-        held, self._held_back = self._held_back, set()
-        self._held_back |= held & missing
-        self._announce(held - missing)
         if self._ages is not None:
             self._ages.keep({source: self._known_ages(source) for source in self._rating})
 
@@ -429,18 +446,6 @@ class Projection:
         sheets, unrated = self.sheets.get(source, {}), self._unrated.get(source, frozenset())
         said = {t: sheets[t].ratings if t in sheets else () for t in self._settled.get(source, ())}
         return {t: ratings for t, ratings in said.items() if ratings or t not in unrated}
-
-    def _announce(self, titles: Collection[str]) -> None:
-        """Say again, in the journal the consoles follow, the apps of games an age limit held back while their age was
-        not known: a console that asked meanwhile was not told of them. (The SDK has no call for it.)"""
-        journal = self.library._journal
-        if not titles or journal is None:
-            return
-        with self.library._lock:
-            for app in self.library.apps():
-                if app.title_id in titles:
-                    journal.record("added", app.id, app.platform)
-                    self.library._changed(LibraryChange("apps", app.platform, app.title_id))
 
     def _named(self, identity: Identity) -> Identity:
         """A Switch 2 Edition's program goes by the edition's own name when Atlas has its sheet: its file is often
@@ -617,9 +622,12 @@ class Projection:
         if listed:
             self.arrived(listed, quiet)
         self._leave(was, places)
+        with self._titling:
+            self._reage()  # the new ones first, while their age is not known
         changed, unaged = self._refresh_titles(), self._unaged
         with self._titling:  # not while a sheet changed by hand is made again
             self._settle(answered, offered)
+            self._reage()
         if changed or added or removed or self._unaged != unaged:
             self.edition += 1
             self._change = object()
@@ -1124,8 +1132,7 @@ class Projection:
                 self._change = object()
             if ratings:
                 self._unaged -= {title_id}
-            if held.ratings != ratings:
-                self.reaged()
+            self._reage()
 
     def _set_title(self, title_id: str, name: str) -> bool:
         """Gives the library the sheet of a title; whether it changed."""
