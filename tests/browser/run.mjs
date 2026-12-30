@@ -294,6 +294,44 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
     await page.waitForFunction(() => document.querySelector("[data-pairing]").dataset.state === "taken", null, { timeout: 8000 });
   });
 
+  await test(`${label}: the code of a device is written as the device shows it, and read from its QR code`, size, async (page) => {
+    await page.goto(`${BASE}/pair`);
+    const field = page.locator("input[name=code]");
+    await field.pressSequentially("kq4m");
+    assert.equal(await field.inputValue(), "KQ4M-");
+    await page.keyboard.press("Backspace");
+    assert.equal(await field.inputValue(), "KQ4", "erasing the dash erases what is before it");
+    await field.pressSequentially("m7txd99");
+    assert.equal(await field.inputValue(), "KQ4M-7TXD", "two groups of four and no more");
+    await field.fill(" kq4m 7txd ");
+    assert.equal(await field.inputValue(), "KQ4M-7TXD");
+    assert.ok(await noSideScroll(page));
+    // a picture drawn here stands for the camera
+    await page.evaluate(async (text) => {
+      const { encodeQR } = await import("/admin/static/qr-code.js");
+      const bits = encodeQR(text, "raw"), cell = 8, canvas = document.createElement("canvas");
+      canvas.width = canvas.height = (bits.length + 8) * cell;
+      const pen = canvas.getContext("2d");
+      const draw = () => {
+        pen.fillStyle = "#fff";
+        pen.fillRect(0, 0, canvas.width, canvas.height);
+        pen.fillStyle = "#000";
+        bits.forEach((row, y) => row.forEach((on, x) => on && pen.fillRect((x + 4) * cell, (y + 4) * cell, cell, cell)));
+      };
+      navigator.mediaDevices.getUserMedia = async () => {
+        const stream = canvas.captureStream(15);
+        window.tracks = stream.getTracks();
+        draw();
+        setInterval(draw, 60);
+        return stream;
+      };
+    }, `${new URL(BASE).origin}/pair?code=AAAA2222`);
+    await page.getByRole("button", { name: "Scan the QR code" }).click();
+    await page.waitForSelector("[data-say=read]:not([hidden])", { timeout: 15000 });
+    assert.equal(await field.inputValue(), "AAAA-2222");
+    assert.ok(await page.evaluate(() => window.tracks.every((track) => track.readyState === "ended")), "the camera is off");
+  }, true);
+
   await test(`${label}: a title page opens from the shelf`, size, async (page) => {
     await page.goto(`${BASE}/library`);
     await page.getByText("Kite Race").first().click();

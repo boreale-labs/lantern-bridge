@@ -6,15 +6,20 @@
 <p class="row"><a class="button ghost" href="/admin/pairings">{{ _("Pairings") }}</a><a class="button ghost" href="/admin/devices">{{ _("Consoles") }}</a></p>
 {% elif entry %}
 {% include "_pairing_stage.html" %}
+{% if suspended %}
+<div class="note" role="alert">
+  <p>{{ _("This console is suspended. Lift the suspension, or what you approve here is a second way in for it.") }}</p>
+  {% for d in suspended %}{% if can("/admin/devices/" ~ d.id ~ "/suspend", "POST") %}
+  <form method="post" action="/admin/devices/{{ d.id }}/suspend"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="state" value="active"><button class="ghost">{{ _("Lift the suspension of {name} ({account})", name=d.name, account=d.user) }}</button></form>
+  {% endif %}{% endfor %}
+</div>
+{% endif %}
 <datalist id="users">{% for u in users %}<option value="{{ u }}">{% endfor %}</datalist>
 {% with p = entry, back = "pair", staged = true %}{% include "_pairing.html" %}{% endwith %}
 <p class="dim">{{ _("An account that does not exist yet is created with the rights chosen here; one that exists keeps its own.") }}</p>
 {% else %}
 <p class="lede">{{ _("Type the code the device shows.") }}</p>
-<form method="get" action="/admin/pair" class="card stack">
-  <label>{{ _("Code") }} <input name="code" maxlength="64" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX" required autofocus></label>
-  <button>{{ _("Continue") }}</button>
-</form>
+{% with action = "/admin/pair" %}{% include "_code_form.html" %}{% endwith %}
 {% endif %}
 {% endblock %}
-{% block scripts %}{% if stage %}<script src="/admin/static/pairing.js" defer></script>{% endif %}{% endblock %}
+{% block scripts %}{% if stage %}<script src="/admin/static/pairing.js" defer></script>{% else %}<script src="/admin/static/code.js" defer></script>{% endif %}{% endblock %}

@@ -93,6 +93,7 @@ from lantern_bridge.releases import Releases
 from lantern_bridge.rows import identify_row, known_facts, own_identity
 from lantern_bridge.sealing import Sealer
 from lantern_bridge.service_status import Board
+from lantern_bridge.serving_key import ServingKey
 from lantern_bridge.shares import Shares
 from lantern_bridge.shop_images import ShopImages
 from lantern_bridge.sources import shopkey
@@ -353,6 +354,7 @@ class Runtime:
         restored = self.archiver.record.get("restored") or {}
         self._no_news = {source.id for source in config.sources} if restored.get("quiet") is True else set[str]()
         self.twins: Lookout | None = None  # set by the server builder, which knows what this process answers
+        self.serving_key = ServingKey(config)  # what the approval pages show when the settings name no certificate
         if self.index_aside is not None:
             log.error("the index was damaged: set aside as %s, rebuilding it", self.index_aside.name)
             self.history.event("index_rebuilt", detail=f"set aside as {self.index_aside.name}")
@@ -1444,6 +1446,10 @@ class Runtime:
             threading.Thread(
                 target=self.twins.run, args=(self._stop,), name="lantern-bridge-twins", daemon=True
             ).start()
+        # it only waits and asks: it ends with the process
+        threading.Thread(
+            target=self.serving_key.run, args=(self._stop,), name="lantern-bridge-serving-key", daemon=True
+        ).start()
         if self.companions is not None:
             threading.Thread(
                 target=self.companions.run, args=(self._stop,), name="lantern-bridge-companions", daemon=True

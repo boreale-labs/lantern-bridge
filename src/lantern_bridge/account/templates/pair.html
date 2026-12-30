@@ -10,30 +10,34 @@
   <h2>{{ entry.device }}</h2>
   <dl class="compare">
     <div><dt>{{ _("Code") }}</dt><dd><code class="code">{{ entry.code }}</code></dd></div>
-    <div><dt>{{ _("This server's key") }}</dt><dd>{% if server_key %}<code class="code">{{ server_key }}</code>{% else %}<span class="muted">{{ _("Not known here. Ask the person who runs the server.") }}</span>{% endif %}</dd></div>
+    <div><dt>{{ _("This server's key") }}</dt><dd>{% if server_key %}<code class="code">{{ server_key }}</code>{% if key_read_at %}<span class="muted small read-at">{{ _("Read by the bridge at {address}. A device that reaches it another way may see another key.", address=key_read_at) }}</span>{% endif %}{% else %}<span class="muted">{{ _("The bridge does not know it: the HTTPS certificate is held in front of it. If your device asks you to compare a key, ask the person who runs the server for it.") }}</span>{% endif %}</dd></div>
   </dl>
-  <p class="note">{{ _("Approve only a device you have in front of you, whose screen shows this very code and this server's key.") }} {{ _("If somebody sent you this link or this code, refuse: you would open your account to their device.") }}</p>
+  <p class="note">{% if server_key %}{{ _("Approve only a device you have in front of you, whose screen shows this very code and this server's key.") }}{% else %}{{ _("Approve only a device you have in front of you, whose screen shows this very code.") }}{% endif %} {{ _("If somebody sent you this link or this code, refuse: you would open your account to their device.") }}</p>
   {% if entry.agreed %}<p class="agreed small">{{ icon("check", 16) }} {{ _("You agreed on the device to share what this server requires:") }} {% for name in agreed_names(entry.agreed) %}{{ _(name) }}{{ ", " if not loop.last }}{% endfor %}</p>{% endif %}
+  {% if held %}
+  <p class="error" role="alert">{{ _("This console is suspended: your account cannot let it back in.") }}</p>
+  {% elif not grantable %}
+  <p class="error">{{ _("It asks for rights your account does not have:") }} {% for s in entry.scopes %}{{ _(words[s]) if s in words else s }}{{ ", " if not loop.last }}{% endfor %}.</p>
+  {% if not as_admin %}<p class="dim">{{ _("The person who runs the server can approve it.") }}</p>{% endif %}
+  {% endif %}
+  {% if as_admin and (held or not grantable) %}<p class="row"><a class="button" href="{{ as_admin }}">{{ _("Approve as administrator") }}</a></p>{% endif %}
   <form method="post" action="/account/pair">
     <input type="hidden" name="csrf" value="{{ session.csrf }}">
     <input type="hidden" name="code" value="{{ entry.code }}">
-    {% if grantable %}
+    {% if grantable and not held %}
     <fieldset class="group"><legend>{{ _("What it may do with your account") }}</legend>
     {% for s in grantable %}<p><label class="check"><input type="checkbox" name="scope.{{ s }}" checked> {{ _(words[s]) if s in words else s }}</label></p>{% endfor %}
     </fieldset>
-    {% else %}<p class="error">{{ _("It asks for nothing your account may give. The person who runs the server can approve it.") }}</p>{% endif %}
+    {% endif %}
     <p class="row">
-      {% if grantable %}<button name="decision" value="approve">{{ _("Approve") }}</button>{% endif %}
+      {% if grantable and not held %}<button name="decision" value="approve">{{ _("Approve") }}</button>{% endif %}
       <button name="decision" value="refuse" class="danger">{{ _("Refuse") }}</button>
     </p>
   </form>
 </article>
 {% else %}
 <p class="lede">{{ _("Type the code the device shows.") }}</p>
-<form method="get" action="/account/pair" class="card stack">
-  <label>{{ _("Code") }} <input name="code" maxlength="64" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX" required autofocus></label>
-  <button>{{ _("Continue") }}</button>
-</form>
+{% with action = "/account/pair" %}{% include "_code_form.html" %}{% endwith %}
 {% endif %}
 {% endblock %}
-{% block scripts %}{% if stage %}<script src="/account/static/pairing.js" defer></script>{% endif %}{% endblock %}
+{% block scripts %}{% if stage %}<script src="/account/static/pairing.js" defer></script>{% else %}<script src="/account/static/code.js" defer></script>{% endif %}{% endblock %}

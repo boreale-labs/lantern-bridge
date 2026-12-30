@@ -55,6 +55,26 @@ class _Kept:
     end: str | None = None
 
 
+#: Seconds without a poll after which the pages no longer list a request: its console asks every `interval` seconds
+#: (5) while it shows the code, so it left that screen or asked for a new code.
+QUIET = 45
+
+
+def listed(desk: PairingDesk | None) -> list[Pending]:
+    """The pairings to show as waiting: those whose console still asks. The others are only left out of the lists,
+    never cancelled: their code still works when typed, and one that polls again is back. A new request cannot be
+    told from another device's by what it says (a console makes a new key at each pairing), and only the holder of
+    its secret poll address can keep one listed, so nobody hides another's."""
+    if desk is None:
+        return []
+    now = desk.clock()
+
+    def last(entry: Pending) -> float:
+        return entry.polled if entry.polled is not None else entry.until - desk.expires
+
+    return [e for e in desk.waiting() if now - last(e) <= max(QUIET, 3 * e.interval)]
+
+
 class Followed:
     """The pairings the pages follow. `viewer` names who looked: an account's name, or "" for the operators, who
     see them all."""

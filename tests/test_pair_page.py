@@ -254,13 +254,13 @@ def test_the_key_is_the_one_of_the_certificate_and_follows_its_renewal(tmp_path:
     assert short(spki_sha256(ssl.PEM_cert_to_DER_cert(CERTIFICATE))) in client.get("/admin/pairings").text
     pem.write_text("half written")
     page = client.get("/admin/pairings")
-    assert page.status_code == 200 and "Not known here" in page.text
+    assert page.status_code == 200 and "The bridge does not know it" in page.text
 
 
 def test_without_a_certificate_named_the_page_says_so(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path))
     page = _open(client, _ask(client))
-    assert "Not known here" in page.text and "tls_certificate" in page.text
+    assert "The bridge does not know it" in page.text and "tls_certificate" in page.text
 
 
 def test_behind_a_trusted_proxy_the_qr_code_is_an_https_address(tmp_path: Path) -> None:
@@ -301,3 +301,17 @@ def test_the_message_of_the_day_is_set_from_the_settings_and_served(tmp_path: Pa
     assert client.get("/.well-known/lantern").json()["motd"] == "Two new co-op games."
     client.post("/admin/config/general", data={**form, "motd": ""})
     assert "motd" not in client.get("/.well-known/lantern").json()
+
+
+def test_a_request_its_console_stopped_asking_about_leaves_the_lists_but_its_code_still_works(tmp_path: Path) -> None:
+    client = _client(tmp_path)
+    _admin(client)
+    asked = _ask(client)
+    assert asked["code"] in client.get("/admin/pairings").text
+    desk = client.app.state.admin_pages.lantern.desk  # type: ignore[attr-defined]
+    entry = desk.by_code(asked["code"])
+    entry.until -= 60  # asked a minute ago, never polled since
+    assert asked["code"] not in client.get("/admin/pairings").text
+    assert asked["code"] in client.get("/admin/pair", params={"code": asked["code"]}).text
+    client.get(_path(asked["poll"]))
+    assert asked["code"] in client.get("/admin/pairings").text
