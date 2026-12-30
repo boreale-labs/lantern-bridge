@@ -26,3 +26,11 @@ path = ["src/lantern_bridge/admin/static/twemoji-flags.woff2", "src/lantern_brid
 precedence = "override"
 SPDX-FileCopyrightText = ["2019 Twitter, Inc and other contributors (the flags' art, Twemoji)", "2022 TalkJS (the font's code)"]
 SPDX-License-Identifier = "CC-BY-4.0 AND MIT"
+
+# The QR code reader of the pairing pages: `decode.js` and `index.js` of the npm package `qr` 0.7.3 (MIT or
+# Apache-2.0, taken under MIT), renamed, the import of one by the other adjusted. Loaded only when somebody scans.
+[[annotations]]
+path = ["src/lantern_bridge/admin/static/qr-code.js", "src/lantern_bridge/admin/static/qr-decode.js", "src/lantern_bridge/admin/static/LICENSE-qr.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = "2023 Paul Miller (https://paulmillr.com)"
+SPDX-License-Identifier = "MIT"

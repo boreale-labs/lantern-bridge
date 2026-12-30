@@ -1857,3 +1857,13 @@ form.aged{display:flex;flex-wrap:wrap;align-items:flex-end;gap:.8rem 1.4rem}form
   table.list tr:has(>.deed) td.lead.lead{flex-basis:100%}table.list td.deed.deed{flex:1 1 100%;text-align:start}
   .setting.wide{grid-template-columns:minmax(0,1fr)}.setting table.list td.num.num{white-space:normal}
 }
+
+/* The code of a device, typed or read with the camera (static/code.js) */
+.pairing-code input[name=code]{font:600 1.4rem var(--mono);letter-spacing:.12em;text-align:center}
+.pairing-code button[data-scan-open]{gap:.5rem}
+.pairing-code .scanner{display:grid;gap:.75rem;scroll-margin-bottom:calc(var(--below, 0px) + 1rem)}
+.pairing-code .scanner[hidden],.pairing-code [data-scan-open][hidden]{display:none}
+.pairing-code video{width:100%;aspect-ratio:1;max-height:45vh;object-fit:cover;border-radius:14px;background:var(--abyss)}
+.pairing-code [data-scan-said]{margin:0}
+.pairing-code [data-scan-said]:not(:has(span:not([hidden]))){display:none}
+.compare .read-at{display:block}

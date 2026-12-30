@@ -49,7 +49,7 @@ from lantern.server import LanternApp
 from lantern.server.accounts import ACCOUNT_NAME, UNSET, Device, Invitation, User, parse_time, typed_code
 from lantern.server.http import ProblemError, ServerResponse
 from lantern.server.messages import StoredMessage
-from lantern.server.pairing import Limiter
+from lantern.server.pairing import CODE_SYMBOLS, Limiter
 from lantern.spki import short
 from lantern.telemetry import week_of
 from starlette.background import BackgroundTask
@@ -339,6 +339,9 @@ _STATIC = {
     "editor.js": "text/javascript",
     "maintenance.js": "text/javascript",
     "pairing.js": "text/javascript",
+    "code.js": "text/javascript",
+    "qr-code.js": "text/javascript",
+    "qr-decode.js": "text/javascript",
     "passkeys.js": "text/javascript",
     "push.js": "text/javascript",
     "share.js": "text/javascript",
@@ -776,7 +779,7 @@ class Admin:
             "apps": apps,
             "titles": titles,
             "sources": sources,
-            "waiting": len(self.lantern.desk.waiting()) if self.lantern.desk is not None else 0,
+            "waiting": len(pairing_state.listed(self.lantern.desk)),
         }
 
     def lines(self, state: dict[str, Any], lang: str) -> list[home.Line]:
@@ -961,7 +964,8 @@ class Admin:
             reload_error=getattr(self.reloader, "error", None),
             untold=self.events.notices.store.unseen(self.events.operator(session)) if session else 0,
             mark=partial(nav.total, self.badges(session.role) if session else {}),
-            server_key=tls.server_key(self.config),
+            server_key=tls.server_key(self.config) or self.runtime.serving_key.found,
+            key_read_at=self.runtime.serving_key.host if self.runtime.serving_key.found else "",
             fingerprint=lambda key: sig.short_fingerprint(key) if key else "",
             preset_labels={
                 "full": tr("Full"),
@@ -1197,6 +1201,16 @@ class Admin:
         page = f"{at.origin}{root}/login?to=password"
         return JSONResponse({"enroll": page, "manage": page}, headers={"Cache-Control": "no-store"})
 
+    def code_field(self, request: Request) -> dict[str, Any]:
+        """What the field of a device's code needs (_code_form.html): how long this server's codes are, the other
+        address it is known by, and what was typed."""
+        public = urlsplit(self.oidc.oidc.public_url).netloc if self.oidc is not None else ""
+        return {
+            "symbols": CODE_SYMBOLS,
+            "hosts": public,
+            "typed": _grouped(pair_code(request.query_params.get("code"))),
+        }
+
     def pair(self, request: Request) -> Response:
         """`/pair`, where a device's QR code leads: the code and the server's key, to compare with the device before
         any password is typed, and the ways on: the person's own account, which approves for itself, and the
@@ -1288,7 +1302,7 @@ class Admin:
             if count > 0:
                 found[key] = {"n": count, "level": level}
 
-        pairings = self.lantern.desk.waiting() if self.lantern.desk is not None else []
+        pairings = pairing_state.listed(self.lantern.desk)
         look = [i for i in attention.collect(runtime, pairings, self.restart_needed()) if i.level != attention.INFO]
         put("overview", len(look), "bad" if any(i.level == attention.BAD for i in look) else "wait")
         put("activity", len(runtime.traffic.active), "info")
@@ -2531,7 +2545,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         desk, accounts = admin.lantern.desk, admin.lantern.accounts
         items = attention.collect(
             admin.runtime,
-            desk.waiting() if desk is not None else [],
+            pairing_state.listed(desk),
             admin.restart_needed(),
             paired=len(admin.consoles()) if accounts is not None else None,
         )
@@ -3805,7 +3819,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         request: Request, session: Session | None, status: int = 200, error: str | None = None
     ) -> Response:
         desk, accounts = admin.lantern.desk, admin.lantern.accounts
-        waiting = desk.waiting() if desk is not None else []
+        waiting = pairing_state.listed(desk)
         after = request.query_params.get("after", "")
         return admin.page(
             request,
@@ -3848,7 +3862,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         t, key = admin.tr(request), admin.client(request)
         desk, accounts = admin.lantern.desk, admin.lantern.accounts
         entry, error, status, wait, stage = None, None, 200, 0.0, None
-        after = request.query_params.get("after", "")
+        after, chosen = request.query_params.get("after", ""), request.query_params.get("user", "")[:64]
         if after and desk is not None:  # a pairing this page just answered, followed to its end
             stage = admin.pairs.stand(desk, after)
         elif request.query_params.get("code"):
@@ -3874,6 +3888,11 @@ def mount(app: FastAPI, admin: Admin) -> None:
             follow=f"/admin/pair/state/{quote(stage.id, safe='')}" if stage is not None else "",
             users=[u.name for u in accounts.users() if u.scopes] if accounts is not None else [],
             error=error,
+            account_chosen=chosen if accounts is not None and accounts.user(chosen) is not None else "",
+            suspended=[d for d in admin.consoles() if d.suspended and d.key == entry.key]
+            if entry is not None and entry.key is not None and accounts is not None
+            else [],
+            **(admin.code_field(request) | ({"typed": ""} if wait else {})),
         )
         if wait:
             page.headers["Retry-After"] = str(int(wait) + 1)
@@ -5050,7 +5069,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             offered=admin.folders() if found.step == 1 else [],
             container=folders.in_container(),
             uid=os.getuid() if hasattr(os, "getuid") else None,
-            waiting=desk.waiting() if desk is not None and found.step in (0, 4, 5) else [],
+            waiting=pairing_state.listed(desk) if found.step in (0, 4, 5) else [],
             users=[u.name for u in accounts.users() if u.scopes] if accounts is not None else [],
             address=address,
             secure=secure,

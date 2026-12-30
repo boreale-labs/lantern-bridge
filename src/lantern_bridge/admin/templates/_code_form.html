@@ -1,0 +1,21 @@
+{# Where the code a device shows is typed, or read from its QR code (static/code.js). `action`: the page that shows
+   the device; `typed`: a code that found nothing, to be corrected; `hosts`: the other addresses of this server. #}
+<form method="get" action="{{ action }}" class="card stack pairing-code" data-code-form data-hosts="{{ hosts | default('') }}">
+  <label>{{ _("Code") }} <input name="code" value="{{ typed | default('') }}" data-symbols="{{ symbols }}" maxlength="64" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX" required autofocus></label>
+  <button data-code-go>{{ _("Continue") }}</button>
+  <button type="button" class="ghost" data-scan-open hidden>{{ icon("camera", 18) }} {{ _("Scan the QR code") }}</button>
+  <p class="muted small" data-scan-never hidden>{{ _("These pages can open the camera only over https. Scan the console's QR code with your phone's camera app instead: it opens this page.") }}</p>
+  <div class="scanner" data-scan-view hidden>
+    <video muted playsinline aria-label="{{ _('What the camera sees') }}"></video>
+    <button type="button" class="ghost" data-scan-stop>{{ _("Cancel") }}</button>
+  </div>
+  <p class="small" role="status" aria-live="polite" data-scan-said>
+    <span data-say="aim" hidden>{{ _("Point the camera at the QR code on the console's screen.") }}</span>
+    <span data-say="read" hidden>{{ _("Code read. Continue to see the device: nothing is approved yet.") }}</span>
+    <span data-say="other" hidden>{{ _("This QR code is not a pairing code.") }}</span>
+    <span data-say="elsewhere" hidden>{{ _("This QR code leads to another address. If it is this server's, type the code shown under it.") }}</span>
+    <span data-say="refused" hidden>{{ _("The camera was refused. Allow it in the browser's settings, or type the code.") }}</span>
+    <span data-say="none" hidden>{{ _("No camera was found. Type the code.") }}</span>
+    <span data-say="failed" hidden>{{ _("The camera could not start. Type the code.") }}</span>
+  </p>
+</form>
