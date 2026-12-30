@@ -231,11 +231,33 @@ _WHY = (
     (re.compile(r"the server asked for time.*"), "It asks for time: the bridge comes back a little later."),
     (re.compile(r"the server's (?:answer cannot be read|list has no end).*"), "What it sends is not a list of games."),
     (re.compile(r"the (?:GraphQL answer|index|encrypted index) is not .*"), "What it sends is not a list of games."),
+    (re.compile(r"the storage refused the login"), "It refuses the login: check it."),
+    (re.compile(r"the storage cannot be reached.*", re.DOTALL), "It does not answer."),
+    (re.compile(r"the storage asked for time.*"), "It asks for time: the bridge comes back a little later."),
+    (re.compile(r"the storage answered an error.*"), "It answers with an error."),
+    (re.compile(r"the folder or the file is not there"), "The folder is not there: check the address."),
+    (re.compile(r"what the storage sends is not a list of files"), "What it sends is not a list of files."),
+    (re.compile(r"the private key cannot be read"), "The private key cannot be read: check its file."),
+    (re.compile(r"the storage has to be reached over https"), "Outside your network, it has to be reached over https."),
+    (
+        re.compile(r"the bridge does not call this address|this address is the one of this bridge"),
+        "The bridge does not call this address.",
+    ),
+    (re.compile(r"the storage sends the bridge elsewhere"), "It sends the bridge to another address: give that one."),
 )
 
 
 #: What the bridge says itself of another Lantern server: a sentence each, which says all there is to say.
 _SETTLED = {
+    "this address is on your own network: allow it on the Sources page": (
+        "This address is on your own network: the bridge waits until you allow it."
+    ),
+    "the key of the SFTP server is not known yet: check it on the Sources page": (
+        "The key of this SFTP server is not known yet: compare its fingerprint, then trust it."
+    ),
+    "the key of the SFTP server changed: check it on the Sources page": (
+        "The key of this SFTP server changed: compare its fingerprint before you trust it again."
+    ),
     lantern.NOT_LINKED: "The bridge is not connected to this server yet.",
     lantern.OTHER_ADDRESS: "The address of this server changed: connect the bridge to it again.",
     lantern.OTHER_SERVER: "Another server answers at this address: connect the bridge to it again.",

@@ -59,6 +59,14 @@ class Later(UpstreamError):
         self.seconds = seconds
 
 
+class Undecided(UpstreamError):
+    """A person has to agree to something (an address of their network, a server's key) before anything is read."""
+
+
+class Changed(UpstreamError):
+    """A file is not the version that was listed: nothing of it is passed on."""
+
+
 class Withdrawn(UpstreamError):
     """The server answered that the bridge may not read it (any more): what came from it is not given either."""
 
@@ -337,6 +345,14 @@ class Shop:
             except httpx.HTTPError as error:
                 raise unreachable(error, "the shop cannot be read") from error
         raise UpstreamError("too many redirects")
+
+    def reader(self, path: str, size: int, mtime_ns: int) -> Callable[[int, int | None], Iterator[bytes]]:
+        """Reads the file the index knows as (size, mtime_ns); a kind that tells versions apart gives that one only."""
+
+        def read(first: int, length: int | None = None) -> Iterator[bytes]:
+            return self.stream(path, first, length)
+
+        return read
 
     def index_data(self, data: bytes) -> bytes:
         """What an index answer holds, as JSON: the answer itself (a shop that encrypts it overrides this)."""

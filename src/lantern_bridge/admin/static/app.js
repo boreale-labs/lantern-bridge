@@ -547,7 +547,8 @@
         el.hidden = off;
         for (const input of el.querySelectorAll("input")) input.disabled = off;
       }
-      where.placeholder = { folder: where.dataset.phFolder, romm: where.dataset.phRomm, lantern: where.dataset.phLantern }[kind.value] || where.dataset.phShop;
+      const ph = { folder: "phFolder", romm: "phRomm", lantern: "phLantern", s3: "phS3", webdav: "phWebdav", sftp: "phSftp" };
+      where.placeholder = where.dataset[ph[kind.value] || "phShop"];
     };
     kind.addEventListener("change", adjust);
     adjust();

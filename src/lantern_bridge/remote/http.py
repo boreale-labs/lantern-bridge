@@ -6,18 +6,22 @@ from __future__ import annotations
 
 import logging
 import ssl
+import time
 import xml.etree.ElementTree as ET
 from collections.abc import Callable, Iterable, Iterator, Mapping
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 import httpx
 
-from lantern_bridge.remote import CHUNK, Resolve, StoreError, Target, judged
+from lantern_bridge.remote import CHUNK, Resolve, Stamp, StoreError, Target, judged
 from lantern_bridge.sources.certificates import Door, Guard
 
 #: The most a listing or another answer in XML may weigh.
 MAX_ANSWER = 8 << 20
 TIMEOUT = httpx.Timeout(60.0, connect=10.0)
+#: Seconds a name's addresses are kept before it is asked again.
+AGAIN = 600.0
 
 
 class Calls:
@@ -30,11 +34,14 @@ class Calls:
         self.host = self.base.raw_host.decode("ascii")
         self.https = self.base.scheme == "https"
         self.port = self.base.port or (443 if self.https else 80)
-        self.guard = Guard()
-        self._key = ("offsite", self.host, self.port)
-        verify = Door(self.guard, self._key, target.pin) if self.https else True
+        if target.door is not None:
+            self.guard, self._key = target.door.guard, target.door.key
+        else:
+            self.guard, self._key = Guard(), ("offsite", self.host, self.port)
+        verify = (target.door or Door(self.guard, self._key, target.pin)) if self.https else True
         self.client = httpx.Client(verify=verify, timeout=TIMEOUT, follow_redirects=False, trust_env=False)
         self._addresses: tuple[str, ...] = ()
+        self._judged = 0.0
 
     def close(self) -> None:
         self.client.close()
@@ -48,10 +55,12 @@ class Calls:
     ) -> httpx.Response:
         """The answer, its body not read yet: the caller reads it or closes it. `content` as a function is asked again
         for each address that is tried."""
-        if not self._addresses:
-            self._addresses = judged(self.target, self.host, self.port, encrypted=self.https, resolve=self.resolve)
+        addresses = self._addresses
+        if not addresses or time.monotonic() - self._judged > AGAIN:  # a name may lead elsewhere tomorrow
+            addresses = judged(self.target, self.host, self.port, encrypted=self.https, resolve=self.resolve)
+            self._addresses, self._judged = addresses, time.monotonic()
         why = "connect"
-        for address in self._addresses:
+        for address in addresses:
             url = self.base.copy_with(host=address, raw_path=raw_path)  # the address that was judged
             request = self.client.build_request(
                 method,
@@ -79,7 +88,12 @@ class Calls:
             if 300 <= reply.status_code < 400:
                 reply.close()
                 raise StoreError("redirect", str(reply.status_code))
+            if reply.status_code in (429, 503):
+                reply.close()
+                after = reply.headers.get("retry-after", "")
+                raise StoreError("later", after if after.isdigit() else "")
             return reply
+        self._addresses = ()  # the name is asked again next time
         raise StoreError(why)
 
     def body(self, reply: httpx.Response) -> bytes:
@@ -141,6 +155,38 @@ def file_part(path: Path, start: int, length: int, stop: Callable[[], bool]) -> 
                 raise StoreError("local", "the file got shorter while it was sent")
             left -= len(chunk)
             yield chunk
+
+
+def seconds(date: str) -> int:
+    """A date of HTTP as whole seconds; 0 when it is none."""
+    try:
+        return int(parsedate_to_datetime(date).timestamp())
+    except (TypeError, ValueError, OverflowError):
+        return 0
+
+
+def the_part(reply: httpx.Response, start: int, ranged: bool, stamp: Stamp | None) -> None:
+    """Looks at the answer to a read before its first byte: the part asked for, of the version asked for."""
+    if reply.status_code in (412, 416) and stamp is not None:
+        reply.close()
+        raise StoreError("changed")
+    if reply.status_code != (206 if ranged else 200):
+        raise failed(reply)
+    whole = reply.headers.get("content-length", "")
+    if ranged:
+        span, _, whole = reply.headers.get("content-range", "").removeprefix("bytes ").partition("/")
+        first = span.partition("-")[0]
+        if first.isdigit() and int(first) != start:
+            reply.close()
+            raise StoreError("protocol", "another part than the one asked for")
+    if stamp is None:
+        return
+    modified = seconds(reply.headers.get("last-modified", ""))
+    if (whole.isdigit() and int(whole) != stamp.size) or (
+        modified and stamp.modified and abs(modified - stamp.modified) > 1
+    ):
+        reply.close()
+        raise StoreError("changed")
 
 
 def byte_range(start: int, length: int | None) -> dict[str, str]:

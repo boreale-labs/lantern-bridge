@@ -10,10 +10,12 @@ import base64
 import hashlib
 import hmac
 import threading
+from datetime import UTC, datetime
+from email.utils import formatdate
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qsl, quote, unquote, urlsplit
+from urllib.parse import parse_qsl, quote, quote_plus, unquote, urlsplit
 from xml.sax.saxutils import escape
 
 import asyncssh
@@ -31,6 +33,8 @@ class FakeStore:
         self.folders: set[str] = {"/"}
         self.uploads: dict[str, dict[int, bytes]] = {}
         self.calls: list[tuple[str, str]] = []
+        self.dated: dict[str, int] = {}  # path -> when it was changed, for those a test sets
+        self.cut: int | None = None  # answers to a read stop after this many bytes, once each
         self.spoil = False  # what is stored is not what was sent
         self.full = False
         fake = self
@@ -75,6 +79,12 @@ class FakeStore:
         self.url = f"http://127.0.0.1:{self.port}"
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
+    def modified(self, path: str) -> int:
+        return self.dated.get(path, 1_700_000_000)
+
+    def etag(self, path: str) -> str:
+        return f'"{hashlib.md5(self.files[path]).hexdigest()}"'
+
     def close(self) -> None:
         self.server.shutdown()
         self.server.server_close()
@@ -105,24 +115,36 @@ class FakeStore:
         data = self.files.get(path)
         if data is None:
             return request.answer(404)
+        said = {"ETag": self.etag(path), "Last_Modified": formatdate(self.modified(path), usegmt=True)}
+        if (match := request.headers.get("If-Match")) and match != said["ETag"]:
+            return request.answer(412)
         if request.command == "HEAD":
-            return request.answer(200, Content_Length=str(len(data)))
+            return request.answer(200, Content_Length=str(len(data)), **said)
+        code, body = 200, data
         if wanted := request.headers.get("Range"):
             first, _, last = wanted.removeprefix("bytes=").partition("-")
-            return request.answer(206, data[int(first) : int(last) + 1 if last else None])
-        return request.answer(200, data)
+            code, body = 206, data[int(first) : int(last) + 1 if last else None]
+            said["Content_Range"] = f"bytes {first}-{int(first) + len(body) - 1}/{len(data)}"
+        if self.cut is not None and len(body) > self.cut:
+            cut, self.cut = self.cut, None
+            request.close_connection = True
+            return request.answer(code, body[:cut], Content_Length=str(len(body)), **said)
+        return request.answer(code, body, **said)
 
     def _s3(self, request: Any, path: str, query: dict[str, str], body: bytes) -> Any:
         method = request.command
         if method == "GET" and query.get("list-type") == "2":
             prefix = f"{path.rstrip('/')}/{query['prefix']}"
+            stamp = "%Y-%m-%dT%H:%M:%S.000Z"
             items = "".join(
-                f"<Contents><Key>{quote(name.removeprefix(path.rstrip('/') + '/'))}</Key>"
-                f"<Size>{len(data)}</Size></Contents>"
+                f"<Contents><Key>{quote_plus(name.removeprefix(path.rstrip('/') + '/'), safe='/')}</Key>"
+                f"<LastModified>{datetime.fromtimestamp(self.modified(name), UTC):{stamp}}</LastModified>"
+                f"<ETag>{escape(self.etag(name))}</ETag><Size>{len(data)}</Size></Contents>"
                 for name, data in sorted(self.files.items())
-                if name.startswith(prefix)
+                if name.startswith(prefix) and not (query.get("delimiter") and "/" in name.removeprefix(prefix))
             )
-            return request.answer(200, f"<ListBucketResult>{items}</ListBucketResult>".encode())
+            kind = "<EncodingType>url</EncodingType>"
+            return request.answer(200, f"<ListBucketResult>{kind}{items}</ListBucketResult>".encode())
         if method == "POST" and "uploads" in query:
             upload = f"u{len(self.uploads) + 1}"
             self.uploads[upload] = {}
@@ -158,11 +180,20 @@ class FakeStore:
                 f"<d:response><d:href>{quote(path)}</d:href><d:propstat><d:prop>"
                 "<d:resourcetype><d:collection/></d:resourcetype></d:prop></d:propstat></d:response>"
             )
+            for inner in sorted(self.folders):
+                if inner != path and inner.rstrip("/").rsplit("/", 1)[0] + "/" == path:
+                    items += (
+                        f"<d:response><d:href>{quote(inner)}</d:href><d:propstat><d:prop>"
+                        "<d:resourcetype><d:collection/></d:resourcetype></d:prop></d:propstat></d:response>"
+                    )
             for name, data in sorted(self.files.items()):
                 if name.rsplit("/", 1)[0] + "/" == path:
                     items += (
                         f"<d:response><d:href>{quote(name)}</d:href><d:propstat><d:prop><d:resourcetype/>"
-                        f"<d:getcontentlength>{len(data)}</d:getcontentlength></d:prop></d:propstat></d:response>"
+                        f"<d:getcontentlength>{len(data)}</d:getcontentlength>"
+                        f"<d:getetag>{escape(self.etag(name))}</d:getetag>"
+                        f"<d:getlastmodified>{formatdate(self.modified(name), usegmt=True)}</d:getlastmodified>"
+                        "</d:prop></d:propstat></d:response>"
                     )
             return request.answer(207, f'<d:multistatus xmlns:d="DAV:">{items}</d:multistatus>'.encode())
         if method == "MKCOL":

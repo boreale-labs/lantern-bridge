@@ -148,6 +148,31 @@ The images are read from RomM's own address only, never from the addresses it no
 
 If you cannot make a token, RomM's own Tinfoil feed can be added as a `tinfoil` source instead (`url = "http://nas.lan:8080/api/feeds/tinfoil"`, with the user and the password of that account); it gives no date, so a file replaced at the same size is not seen, and one platform per address.
 
+## An S3, a WebDAV or an SFTP server as a source
+
+Games that stay on a storage, with nothing to mount: S3 and what speaks like it (MinIO, SeaweedFS, Garage, Ceph, Backblaze, R2…), a WebDAV server such as Nextcloud, or an SFTP server. **The bridge never writes there**: it lists and reads. Give it an account that can do no more. **If you can mount it read-only on the bridge's machine, a `folder` source is faster**, and costs no first pass over the network.
+
+```toml
+[[sources]]
+id = "cloud"
+kind = "webdav"                # or "s3", "sftp"
+url = "https://cloud.example.org/remote.php/dav/files/me/Games"
+user = "me"                    # S3: the access key id
+password_env = "CLOUD_PASSWORD" # the password or the S3 secret key: the variable that holds it, never the value
+# region = "eu-west-3"          # S3
+# key_file = "/config/sftp_key" # SFTP, instead of a password (`password_env` is then its passphrase)
+```
+
+The address of an S3 is `https://host[:port]/bucket[/folder]` (path style), of an SFTP server `sftp://host[:port]/folder` (`/~/folder` from the user's own). Folders inside are read too, 16 deep; files whose name starts with a dot are left alone.
+
+**Nothing is downloaded before you say so.** The bridge lists the files and the *Sources* page shows how many there are and their size, with *Read the files* (`read = true` in the file). Reading means downloading each one **once, in full**, to compute its SHA-256: count the whole volume against your line, and against your bill if the storage charges what leaves it. It goes on at `remote_rate` (10 MB/s by default), one file at a time, and each game appears as it is done. After a restart, the files already done are not read again; the one being read starts over. A read cut in the middle is taken up where it was, as long as the bridge keeps running. From then on, what consoles take is [kept on the bridge](#the-games-of-the-shops-kept-on-the-bridge), so that it is downloaded once.
+
+**What tells a file changed.** Its size, its date and, on S3 and WebDAV, its ETag: any of them differing makes the bridge hash it again before it lists it. This is the storage's word, not a proof: a file rewritten with the same size, date and ETag (SFTP has no ETag) would not be seen by the list. So each read asks for the version listed and stops at another one, and every part kept or sent through the cache is compared with the SHA-256 computed from the file: bytes that differ are not passed on. With the cache turned off, only the version is checked.
+
+**What has to be agreed to.** An address of your own network is called only once you allow it on the *Sources* page (`agreed = ["192.168.1.20"]`), and plain `http` works only there. The key of an SFTP server is shown once, to be compared, then trusted (`host_key = "SHA256:…"`), before any password is sent; a key that changes stops the source. A certificate nobody vouches for is handled [as a shop's](#a-shop-with-a-self-signed-certificate).
+
+Package files only: `.nsp`, `.nsz`, `.xci`, `.xcz`, `.nup`. Packages cut in parts, archives and homebrew are listed under *Library › Ignored files*; a file without `[id]` in its name is known by its header, as a shop's. No sheets, saves or cheats come from a storage (Atlas still describes the games). Measured on one machine, SFTP gives about 75 MB/s, whatever the number of consoles; S3 and WebDAV several times more.
+
 ## Another Lantern server as a source
 
 The bridge of a relative, your own in another place, or any server that speaks [Lantern](https://lantern.boreale.dev/?utm_source=github&utm_medium=docs):

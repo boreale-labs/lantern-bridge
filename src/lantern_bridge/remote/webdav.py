@@ -14,13 +14,25 @@ from urllib.parse import quote, unquote, urlsplit
 
 import httpx
 
-from lantern_bridge.remote import Entry, Resolve, StoreError, Target, plain_name
+from lantern_bridge.remote import (
+    MAX_DEPTH,
+    MAX_FILES,
+    MAX_FOLDERS,
+    Entry,
+    Found,
+    Resolve,
+    Stamp,
+    StoreError,
+    Target,
+    inside,
+    plain_name,
+)
 from lantern_bridge.remote import lookup as default_lookup
-from lantern_bridge.remote.http import Calls, byte_range, failed, file_part, pieces, xml
+from lantern_bridge.remote.http import Calls, byte_range, failed, file_part, pieces, seconds, the_part, xml
 
 _ASK = (
     b'<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:">'
-    b"<d:prop><d:resourcetype/><d:getcontentlength/></d:prop></d:propfind>"
+    b"<d:prop><d:resourcetype/><d:getcontentlength/><d:getlastmodified/><d:getetag/></d:prop></d:propfind>"
 )
 
 
@@ -65,14 +77,39 @@ class WebDavStore:
                 found.append(Entry(plain_name(name), int(size)))
         return found
 
+    def walk(self) -> Iterator[Found]:
+        folders, count = [("", 0)], 0
+        for inner, depth in folders:  # breadth first: the list grows while it is read
+            path = self.folder + inner
+            reply = self._send("PROPFIND", path, {"Depth": "1", "Content-Type": "application/xml"}, _ASK)
+            if reply.status_code != 207:  # the folder itself not there, or one that went: no part of a list is given
+                raise failed(reply)
+            for item in xml(self.calls.body(reply)).iter("{DAV:}response"):
+                href = unquote(urlsplit(item.findtext("{DAV:}href") or "").path)
+                folder, _, name = href.rstrip("/").rpartition("/")
+                if f"{folder}/" != path or not name or name.startswith(".") or "\\" in name or "\0" in name:
+                    continue  # the folder itself, a stranger's, a hidden file
+                if item.find(".//{DAV:}collection") is not None:
+                    if depth >= MAX_DEPTH or len(folders) >= MAX_FOLDERS:
+                        raise StoreError("protocol", "too many folders")
+                    folders.append((f"{inner}{name}/", depth + 1))
+                    continue
+                size = item.findtext(".//{DAV:}getcontentlength") or ""
+                if not size.isdigit():
+                    continue
+                count += 1
+                if count > MAX_FILES:
+                    raise StoreError("protocol", "too many files")
+                modified = seconds(item.findtext(".//{DAV:}getlastmodified") or "")
+                yield Found(f"{inner}{name}", int(size), modified, item.findtext(".//{DAV:}getetag") or "")
+
     def size(self, name: str) -> int | None:
         return next((entry.size for entry in self.list() if entry.name == name), None)
 
-    def read(self, name: str, start: int = 0, length: int | None = None) -> Iterator[bytes]:
-        wanted = byte_range(start, length)
-        reply = self._send("GET", self.folder + plain_name(name), wanted)
-        if reply.status_code != (206 if wanted else 200):
-            raise failed(reply)
+    def read(self, name: str, start: int = 0, length: int | None = None, stamp: Stamp | None = None) -> Iterator[bytes]:
+        ranged = byte_range(start, length)
+        reply = self._send("GET", self.folder + inside(name), ranged)
+        the_part(reply, start, bool(ranged), stamp)
         yield from pieces(reply)
 
     def _make_folders(self) -> None:

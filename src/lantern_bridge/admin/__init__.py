@@ -176,8 +176,10 @@ from lantern_bridge.config import (
     LanternSource,
     Login,
     RommSource,
+    SftpSource,
     ShopSource,
     Source,
+    StorageSource,
     changes,
     check,
     kind_of,
@@ -186,6 +188,7 @@ from lantern_bridge.config import (
     parse_telemetry,
     parse_text,
     save,
+    storage_source,
 )
 from lantern_bridge.config import KINDS as SOURCE_KINDS
 from lantern_bridge.connections import SIGNIN
@@ -227,6 +230,7 @@ from lantern_bridge.second_pages import mount as mount_second
 from lantern_bridge.sendings import MOST, SPANS, Sending, mark_of
 from lantern_bridge.sources.certificates import Guard, Standing
 from lantern_bridge.sources.romm import Romm
+from lantern_bridge.sources.storage import AGREEMENTS, Storage
 from lantern_bridge.traffic import Client, Crossing
 
 if TYPE_CHECKING:
@@ -4689,6 +4693,17 @@ def mount(app: FastAPI, admin: Admin) -> None:
             "own_logo": file.about.icon is not None and about.picked(file.about.icon) is None,
         }
 
+    def storage_standing(source: Source) -> dict[str, Any] | None:
+        """What the card of a storage says: whether its files may be read, how much waits, and what to agree to."""
+        if not isinstance(source, StorageSource):
+            return None
+        count, total = admin.runtime.waiting_files(source.id)
+        shop = admin.runtime.shops.get(source.id)
+        trouble = shop.trouble if isinstance(shop, Storage) else None
+        agree = AGREEMENTS.get(trouble.why) if trouble is not None else None
+        seen = " ".join(trouble.seen) if trouble is not None and agree else ""
+        return {"read": source.read, "files": count, "bytes": total, "agree": agree if seen else None, "seen": seen}
+
     def sources_view(
         request: Request,
         session: Session | None,
@@ -4723,6 +4738,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 "hauth_env": getattr(x, "hauth_env", None),
                 "hauth_set": bool(getattr(x, "hauth_env", None)) and getattr(x, "hauth_env", "") in os.environ,
                 "certificate": admin.standing(x),
+                "storage": storage_standing(x),
                 "link": neighbour.standing(admin.runtime, x),
                 "serving": mirrors.serving(admin.runtime, x),
             }
@@ -4777,6 +4793,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
     _FIXED = {
         "No such source.",
         "Only an AeroFoil source has logins.",
+        "This changed since the page was shown: look again.",
         "Choose a number of devices from 1 to 20.",
         "There is nothing to undo.",
         "The last change is one that only the owner may take back.",
@@ -4787,6 +4804,47 @@ def mount(app: FastAPI, admin: Admin) -> None:
         *neighbour.FIXED,
     }
     _CERTIFICATE = ("once", "pin", "refuse", "forget")
+
+    @router.post("/config/sources/{sid}/read")
+    async def config_read(sid: str, request: Request) -> Response:
+        """Lets the bridge read the files of a storage, or stops it."""
+
+        def edit(config: Config, f: dict[str, str]) -> str | None:
+            at = find(config, sid)
+            source = config.sources[at] if at is not None else None
+            if at is None or not isinstance(source, StorageSource):
+                return "No such source."
+            config.sources[at] = dataclasses.replace(source, read=f.get("read") == "1")
+            log.info("source %s: its files are %s", sid, "to be read" if f.get("read") == "1" else "no longer read")
+            return None
+
+        return await change(request, edit, "saved")
+
+    @router.post("/config/sources/{sid}/agree")
+    async def config_agree(sid: str, request: Request) -> Response:
+        """Allows an address of the house, or trusts the key of an SFTP server, that the page showed."""
+
+        def edit(config: Config, f: dict[str, str]) -> str | None:
+            at = find(config, sid)
+            source = config.sources[at] if at is not None else None
+            if at is None or not isinstance(source, StorageSource):
+                return "No such source."
+            now = storage_standing(source)
+            # What is agreed to is what the page showed: something else may have come since.
+            if now is None or now["agree"] != f.get("what") or now["seen"] != f.get("seen"):
+                return "This changed since the page was shown: look again."
+            if now["agree"] == "host_key" and isinstance(source, SftpSource):
+                config.sources[at] = dataclasses.replace(source, host_key=now["seen"])
+            else:
+                allowed = dict.fromkeys((*source.agreed, *now["seen"].split()))
+                config.sources[at] = dataclasses.replace(source, agreed=tuple(allowed))
+            log.info("source %s: %s agreed to on the Sources page", sid, now["agree"])
+            return None
+
+        answer = await change(request, edit, "saved")
+        if answer.status_code < 400:
+            current().read_now(sid)
+        return answer
 
     @router.post("/config/sources/{sid}/certificate")
     async def config_certificate(sid: str, request: Request) -> Response:
@@ -5473,6 +5531,13 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return FolderSource(
                 id=sid, path=Path(where), writable=f.get("writable") == "on", slow=f.get("slow") == "on"
             )
+        if kind in remote.KINDS:
+            table = {k: f.get(k, "").strip() or None for k in ("user", "password_env", "region", "key_file")}
+            if table["password_env"] is not None and not ENV_NAME.match(table["password_env"]):
+                raise ConfigError("a variable's name is letters, digits and _")
+            wanted = {"s3": ("region",), "webdav": (), "sftp": ("key_file",)}[kind]
+            table = {k: v for k, v in table.items() if v is not None and (k in ("user", "password_env") or k in wanted)}
+            return storage_source(sid, kind, {"url": where, **table})
         if cls is LanternSource:
             friend = f.get("friend") == "on" or f.get("whose") == "friend"
             return LanternSource(id=sid, url=where, pin_spki=f.get("pin_spki") or None, friend=friend)
@@ -5499,6 +5564,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             "password_env": getattr(source, "password_env", None) or "",
             "hauth_env": getattr(source, "hauth_env", None) or "",
             "token_env": getattr(source, "token_env", None) or "",
+            "region": getattr(source, "region", None) or "",
+            "key_file": getattr(source, "key_file", None) or "",
             "replace": source.id,
         }
 
