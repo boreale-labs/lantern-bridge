@@ -53,7 +53,7 @@ from lantern_bridge.rows import identify_row
 from lantern_bridge.shop_images import TYPES, ShopImages
 from lantern_bridge.sources.lantern import LanternShop
 from lantern_bridge.sources.sheets import Picture, Sheet, SheetShop
-from lantern_bridge.sources.tinfoil import Shop, UpstreamError
+from lantern_bridge.sources.tinfoil import Changed, Shop, UpstreamError
 from lantern_bridge.split import is_head, parts_of, read_range
 
 log = logging.getLogger("lantern_bridge.library")
@@ -524,12 +524,17 @@ class Projection:
             return FileRef(str(file), row.size, sha256)
         if (shop := self.shops.get(row.source)) is not None:
             path, source = row.path, row.source
-
-            def read(first: int, length: int) -> Iterator[bytes]:
-                return self.slowed(shop.stream(path, first, length))
+            of_shop = shop.reader(path, row.size, row.mtime_ns)
 
             def changed() -> None:
                 self.replaced(source, path)
+
+            def read(first: int, length: int) -> Iterator[bytes]:
+                try:
+                    yield from self.slowed(of_shop(first, length))
+                except Changed:
+                    changed()
+                    raise
 
             remote = Remote(sha256, row.size, source, read, changed, shop.most or READS, lambda: shop.told(path))
             return FileRef("", row.size, sha256, read=remote)

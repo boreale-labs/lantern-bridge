@@ -9,7 +9,7 @@
 
 # Lantern Bridge
 
-A self-hosted gateway that presents existing game libraries as one [Lantern](https://lantern.boreale.dev/?utm_source=github&utm_medium=readme) server: plain folders, Ownfoil, AeroFoil, RomM or any Tinfoil shop. Python, built on the [Lantern SDK](https://github.com/boreale-labs/lantern-sdk), with an administration in the browser.
+A self-hosted gateway that presents existing game libraries as one [Lantern](https://lantern.boreale.dev/?utm_source=github&utm_medium=readme) server: plain folders, Ownfoil, AeroFoil, RomM, any Tinfoil shop, or an S3, WebDAV or SFTP storage. Python, built on the [Lantern SDK](https://github.com/boreale-labs/lantern-sdk), with an administration in the browser.
 
 [![Coming soon](https://img.shields.io/badge/status-coming%20soon-blue.svg)](#requirements)
 [![ci](https://github.com/boreale-labs/lantern-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/boreale-labs/lantern-bridge/actions/workflows/ci.yml)
@@ -44,6 +44,7 @@ Several at once, merged by SHA-256. Every file is hashed before it is served.
 | `ownfoil` | [Ownfoil](https://github.com/a1ex4/ownfoil)'s files, sheets and images, through its GraphQL API |
 | `aerofoil` | [AeroFoil](https://github.com/luketanti/aerofoil)'s files, saves, cheats and requests |
 | `romm` | [RomM](https://github.com/rommapp/romm) 5.3 or later: Switch games, sheets and covers |
+| `s3`, `webdav`, `sftp` | the packages on an S3 or compatible storage, a WebDAV server (Nextcloud) or an SFTP server, without mounting it |
 | `lantern` | another bridge, or any Lantern server: its games, sheets and covers, within the rights it gives |
 | `tinfoil` | any shop with a Tinfoil index |
 

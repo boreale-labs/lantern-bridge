@@ -101,7 +101,7 @@ def page_footer(language: str, catalog: dict, root: str) -> str:
 
 # ---- The home page.
 
-SOURCES = ("folders", "ownfoil", "aerofoil", "romm", "tinfoil")
+SOURCES = ("folders", "ownfoil", "aerofoil", "romm", "tinfoil", "storage")
 # The home page's switches: a Tinfoil shop is read as well, and left to its questions and to start/.
 SHELVES = ("folders", "ownfoil", "aerofoil", "romm")
 # The made-up games of the home page's shelf (their covers: site/assets/covers/; the administration's screenshots show
@@ -213,7 +213,7 @@ MORE = ("msg", "brew", "requests", "send", "queue", "stats", "alerts", "mail", "
 HOME_QUESTIONS = ("q_server", "q_open", "q_change", "q_apps", "q_net")
 SEND_QUESTIONS = ("send_off", "send_auto", "send_none", "send_age", "send_atlas")
 SEVERAL_QUESTIONS = ("several_auto", "several_keep", "several_fast", "several_tried")
-START_QUESTIONS = ("faq_2", "faq_3", "faq_5", "faq_11", "faq_10", "faq_9", "faq_6", "faq_8")
+START_QUESTIONS = ("faq_2", "faq_3", "faq_5", "faq_11", "faq_10", "faq_9", "faq_6", "faq_12", "faq_8")
 
 
 def questions(catalog: dict, keys: tuple[str, ...]) -> str:
@@ -272,15 +272,15 @@ def home_values(language: str, catalog: dict, root: str) -> dict:
 # ---- Getting started.
 
 # What each kind of source gives the library, by feature (docs/sources.md, "A Tinfoil shop /
-# An Ownfoil / An AeroFoil / A RomM as a source"), in SOURCES' order: 1 where the source does it.
+# An Ownfoil / An AeroFoil / A RomM / An S3, a WebDAV or an SFTP server as a source"), in SOURCES' order: 1 where the source does it.
 COMPAT_ROWS = (
-    ("cmp_row_library", (1, 1, 1, 1, 1)),
-    ("cmp_row_place", (1, 0, 0, 0, 0)),
-    ("cmp_row_sheets", (0, 1, 0, 1, 0)),
-    ("cmp_row_live", (0, 1, 0, 0, 0)),
-    ("cmp_row_saves", (0, 0, 1, 0, 0)),
-    ("cmp_row_cheats", (0, 0, 1, 0, 0)),
-    ("cmp_row_requests", (0, 0, 1, 0, 0)),
+    ("cmp_row_library", (1, 1, 1, 1, 1, 1)),
+    ("cmp_row_place", (1, 0, 0, 0, 0, 0)),
+    ("cmp_row_sheets", (0, 1, 0, 1, 0, 0)),
+    ("cmp_row_live", (0, 1, 0, 0, 0, 0)),
+    ("cmp_row_saves", (0, 0, 1, 0, 0, 0)),
+    ("cmp_row_cheats", (0, 0, 1, 0, 0, 0)),
+    ("cmp_row_requests", (0, 0, 1, 0, 0, 0)),
 )
 # The two files before anything is typed: what site/assets/config.js writes for the form's first values.
 COMPOSE = """services:

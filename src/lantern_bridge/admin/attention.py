@@ -443,6 +443,17 @@ def _tokens(runtime: Runtime) -> list[Item]:
     return items
 
 
+def _unread(runtime: Runtime) -> list[Item]:
+    """The storages whose files wait for somebody to say they may be read."""
+    items = []
+    for name in sorted(runtime.held):
+        if runtime.waiting_files(name)[0]:
+            text = "The source {name} waits for you before its files are read"
+            fields, where = {"name": name}, f"/admin/sources#source-{name}"
+            items.append(Item(WAIT, text, fields, href=where, link="Look at the source"))
+    return items
+
+
 def collect(runtime: Runtime, pairings: Sequence[Pending], restart: bool, paired: int | None = None) -> list[Item]:
     items: list[Item] = []
     if not runtime.config.sources:
@@ -453,6 +464,7 @@ def collect(runtime: Runtime, pairings: Sequence[Pending], restart: bool, paired
         items.append(Item(INFO, text, href="/admin/start", link="Setup guide", icon="consoles"))
     items += [item for _, item in checks(runtime)]
     items += _restored(runtime)
+    items += _unread(runtime)
     items += _missed(runtime)
     items += _mirrors(runtime)
     items += standby_items(runtime)

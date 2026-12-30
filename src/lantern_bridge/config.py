@@ -157,7 +157,51 @@ class LanternSource(ShopSource):
     companion: bool = False
 
 
-Source = FolderSource | TinfoilSource | OwnfoilSource | AerofoilSource | RommSource | LanternSource
+@dataclass(frozen=True, slots=True)
+class StorageSource(ShopSource):
+    """A folder of an S3, a WebDAV or an SFTP server, read without mounting it and never written to.
+
+    ``user`` is the access key id (S3) or the user; the variable named by ``password_env`` holds the secret key, the
+    password or, with ``key_file``, the key's passphrase. Nothing of the files is read before ``read`` is true: hashing
+    them reads all of them once, which some storages bill.
+    """
+
+    #: The addresses of the house a person allowed (see addresses.py).
+    agreed: tuple[str, ...] = ()
+    read: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class S3Source(StorageSource):
+    """S3 and what speaks like it; ``url`` is ``https://host/bucket[/folder]``."""
+
+    region: str = "us-east-1"
+
+
+@dataclass(frozen=True, slots=True)
+class WebDavSource(StorageSource):
+    """A folder of a WebDAV server, such as a Nextcloud."""
+
+
+@dataclass(frozen=True, slots=True)
+class SftpSource(StorageSource):
+    """A folder of an SFTP server; ``host_key`` is its key, once a person compared it (``SHA256:…``)."""
+
+    host_key: str | None = None
+    key_file: str | None = None
+
+
+Source = (
+    FolderSource
+    | TinfoilSource
+    | OwnfoilSource
+    | AerofoilSource
+    | RommSource
+    | LanternSource
+    | S3Source
+    | WebDavSource
+    | SftpSource
+)
 #: What a copy left with another bridge holds.
 COPIES = ("light", "whole")
 #: The kinds of source, by the name they have in the file.
@@ -168,6 +212,9 @@ KINDS: dict[str, type[Source]] = {
     "aerofoil": AerofoilSource,
     "romm": RommSource,
     "lantern": LanternSource,
+    "s3": S3Source,
+    "webdav": WebDavSource,
+    "sftp": SftpSource,
 }
 
 
@@ -1490,6 +1537,18 @@ def _source_table(source: Source) -> dict[str, Any]:
         table["friend"] = True
     if isinstance(source, LanternSource) and source.companion:
         table["companion"] = True
+    if isinstance(source, S3Source) and source.region != "us-east-1":
+        table["region"] = source.region
+    if isinstance(source, SftpSource):
+        if source.host_key is not None:
+            table["host_key"] = source.host_key
+        if source.key_file is not None:
+            table["key_file"] = source.key_file
+    if isinstance(source, StorageSource):
+        if source.agreed:
+            table["agreed"] = list(source.agreed)
+        if source.read:
+            table["read"] = True
     if isinstance(source, AerofoilSource) and source.index_key_file is not None:
         table["index_key_file"] = source.index_key_file
     if isinstance(source, AerofoilSource) and source.logins:
@@ -1773,6 +1832,46 @@ def _parse_url(sid: str, url: object, instead: str = "`user` and `password_env`"
     return url
 
 
+def storage_source(sid: str, kind: str, raw: dict[str, Any]) -> S3Source | WebDavSource | SftpSource:
+    """A source read from an S3, a WebDAV or an SFTP server."""
+    texts: dict[str, str | None] = {}
+    for key in ("user", "password_env", "region", "host_key", "key_file"):
+        value = raw.get(key)
+        if value is not None and (not isinstance(value, str) or not value.strip() or any(c in value for c in "\r\n\0")):
+            raise ConfigError(f"source {sid!r}: `{key}` must be a non-empty string")
+        texts[key] = value.strip() if value else None
+    try:
+        url = remote.checked_url(kind, str(raw.get("url") or ""))
+    except ValueError as error:
+        forms = {"s3": "https://host/bucket/folder", "webdav": "https://host/folder", "sftp": "sftp://host/folder"}
+        raise ConfigError(f"source {sid!r}: `url` must be {forms[kind]}, with no user or password in it") from error
+    agreed = raw.get("agreed", [])
+    if not isinstance(agreed, list) or not all(isinstance(a, str) for a in agreed):
+        raise ConfigError(f"source {sid!r}: `agreed` must be a list of addresses")
+    read = raw.get("read", False)
+    if not isinstance(read, bool):
+        raise ConfigError(f"source {sid!r}: `read` must be true or false")
+    user, env = texts["user"], texts["password_env"]
+    if kind == remote.S3 and (user is None or env is None):
+        raise ConfigError(f"source {sid!r}: an S3 is read with `user` (the access key id) and `password_env`")
+    if kind == remote.SFTP and (user is None or (env is None and texts["key_file"] is None)):
+        raise ConfigError(f"source {sid!r}: an SFTP server is read with `user`, and `password_env` or `key_file`")
+    common: dict[str, Any] = {
+        "id": sid,
+        "url": url,
+        "user": user,
+        "password_env": env,
+        "agreed": tuple(agreed),
+        "read": read,
+    }
+    if kind == remote.SFTP:
+        return SftpSource(**common, host_key=texts["host_key"], key_file=texts["key_file"])
+    pin, refuse = _certificate_keys(sid, raw)
+    if kind == remote.S3:
+        return S3Source(**common, pin_spki=pin, refuse_spki=refuse, region=texts["region"] or "us-east-1")
+    return WebDavSource(**common, pin_spki=pin, refuse_spki=refuse)
+
+
 _SHOP_KEYS = {"id", "kind", "url", "user", "password_env", "hauth_env", "pin_spki", "refuse_spki"}
 
 
@@ -2006,6 +2105,12 @@ def _parse(data: dict[str, Any]) -> Config:
                 )
             )
             own = {"id", "kind", "url", "pin_spki", "refuse_spki", "mirror", "copies", "friend", "companion"}
+        elif kind in remote.KINDS:
+            sources.append(storage_source(sid, kind, raw))
+            own = {"id", "kind", "url", "user", "password_env", "agreed", "read"}
+            own |= {"s3": {"region", "pin_spki", "refuse_spki"}, "webdav": {"pin_spki", "refuse_spki"}}.get(
+                kind, {"host_key", "key_file"}
+            )
         elif kind in ("tinfoil", "ownfoil", "aerofoil"):
             user, env = raw.get("user"), raw.get("password_env")
             for key, value in (("user", user), ("password_env", env)):
