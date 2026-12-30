@@ -5305,5 +5305,18 @@
  "What you are told of the bridge, and where": "關於橋接器向您通知什麼、傳到哪裡",
  "My space": "我的空間",
  "Alerts by e-mail and RSS": "郵件和 RSS 提醒",
- "The address and the feed that tell you when the bridge needs attention": "當橋接器需要留意時通知您的地址和訂閱源"
+ "The address and the feed that tell you when the bridge needs attention": "當橋接器需要留意時通知您的地址和訂閱源",
+ "Sheet": "遊戲資訊",
+ "Changed by hand": "手動修改過",
+ "Something missing": "有缺漏",
+ "No icon": "缺圖示",
+ "No banner": "缺橫幅",
+ "No screenshots": "缺螢幕截圖",
+ "No description": "缺簡介",
+ "No publisher": "缺發行商",
+ "No release date": "缺發行日期",
+ "No genre": "缺類型",
+ "No age rating": "缺年齡分級",
+ "Write their texts, put their images, choose their age rating.": "撰寫遊戲文字、加入圖片、選擇年齡分級。",
+ "It can change what everyone reads of a game, and lower its age rating.": "它可以變更所有人看到的遊戲資訊，並降低其年齡分級。"
 }

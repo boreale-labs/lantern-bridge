@@ -856,9 +856,11 @@ class Runtime:
         *,
         uploads: Mapping[str, list[sheet_images.Cleaned]] | None = None,
         drop: Collection[str] = (),
+        change: Mapping[str, sheet_edits.Value | None] | None = None,
     ) -> list[str]:
         """Keeps what an administrator writes for a game, in place of all that was written for it before, and serves
-        it at once; returns the fields that changed.
+        it at once; returns the fields that changed. With `change`, `values` is not read: those written stay, but the
+        fields of `change`, which take its value or, at None, go back to the sources.
 
         `uploads` holds new images by field: an icon or a banner takes the place of the one put before, screenshots
         are added to those put before. `drop` names what goes: a field of images, or the file of one screenshot.
@@ -866,6 +868,9 @@ class Runtime:
         Raises `ImageProblem("full")`, `EditError("screenshots")` for too many of them, and `OSError` when that cannot
         be kept; nothing changes then."""
         with self._editing:
+            if change is not None:  # merged here: two who write at once keep both their changes
+                merged = {**self.sheet_edits.get(title_id), **change}
+                values = {field: value for field, value in merged.items() if value is not None}
             before = self.sheet_edits.images(title_id)
             images = {f: k for f, k in before.items() if f not in drop}
             images["screenshots"] = tuple(k for k in images.get("screenshots", ()) if k.file not in drop)

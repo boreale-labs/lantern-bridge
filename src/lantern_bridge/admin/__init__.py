@@ -508,7 +508,7 @@ _STREAMS_PER_SESSION = 8
 _MOVED = "The list has changed since: nothing was done. Look at it again, then choose."
 _BULK = 200  # titles one bulk action or one selection export takes
 #: What the address of the library page may say.
-_ASKED = ("q", "type", "source", "state", "genre", "console", "theme", "press", "buzz", "sort", "dir", "view")
+_ASKED = ("q", "type", "source", "state", "genre", "console", "theme", "press", "buzz", "sheet", "sort", "dir", "view")
 _BUSY, _IDLE, _SETTLE, _BEAT = (
     1.0,
     5.0,
@@ -666,19 +666,6 @@ _RATING_CHOICES = tuple(
     )
     for system, scale in ratings.AGES.items()
 )
-
-
-def _age_said(title: Title) -> int | None:
-    """The highest age the ratings of a sheet are read as; None when none of them can be read."""
-    ages = (ratings.rating_age(r.system, r.rating) for r in title.ratings or ())
-    return max((age for age in ages if age is not None), default=None)
-
-
-def _lower(rating: str, age: int | None) -> bool:
-    """Whether a ``system:rating`` chosen by hand is read as an age below `age`."""
-    system, _, value = rating.partition(":")
-    mine = ratings.rating_age(system, value)
-    return age is not None and mine is not None and mine < age
 
 
 class Admin:
@@ -2623,6 +2610,13 @@ def mount(app: FastAPI, admin: Admin) -> None:
         found = mirrors.coverage() if mirrors is not None and mirrors.any() else None
         return found.alone if found is not None else None
 
+    def by_sheet(wanted: str, catalog: Catalog) -> frozenset[str] | None:
+        """The titles the filter of the sheets keeps; None when it asks for none of its values."""
+        if wanted not in sheet_edits.FILTERS:
+            return None
+        runtime = admin.runtime
+        return sheet_edits.narrowed(wanted, list(catalog.titles), runtime.sheet_edits, runtime.projection.title)
+
     def chosen(request: Request, catalog: Catalog) -> list[TitleInfo] | None:
         """The titles an export or a bulk action is about: those whose ids are in `ids` (comma separated), else
         those the filters of the library page keep, else None (the whole library)."""
@@ -2630,7 +2624,9 @@ def mount(app: FastAPI, admin: Admin) -> None:
         ids = [i.strip().upper() for i in q.get("ids", "").split(",") if i.strip()][:_BULK]
         if ids:
             return [catalog.titles[i] for i in ids if i in catalog.titles]
-        if not any(q.get(k) for k in ("q", "type", "source", "state", "genre", "console", "theme", "press", "buzz")):
+        if not any(
+            q.get(k) for k in ("q", "type", "source", "state", "genre", "console", "theme", "press", "buzz", "sheet")
+        ):
             return None
         return search(
             catalog,
@@ -2646,6 +2642,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             buzz=q.get("buzz", ""),
             with_cheats=cheats_of(catalog),
             alone=alone() or (),
+            among=by_sheet(q.get("sheet", ""), catalog),
             per_page=10**9,
         ).titles
 
@@ -2884,6 +2881,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         flagged = catalog.flagged()
         cheats = cheats_of(catalog)
         lone = await run_in_threadpool(alone)
+        among = await run_in_threadpool(by_sheet, q.get("sheet", ""), catalog)
         found = search(
             catalog,
             flagged=flagged,
@@ -2898,6 +2896,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             buzz=q.get("buzz", ""),
             with_cheats=cheats,
             alone=lone or (),
+            among=among,
             sort=q.get("sort", "name"),
             descending={"asc": False, "desc": True}.get(q.get("dir", "")),
             page=int(number) if number.isdigit() else 1,
@@ -3141,7 +3140,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 }
             )
         chosen_rating = mine.get("ratings")
-        sources_age = _age_said(said)
+        sources_age = sheet_edits.age_said(said)
         ticked = next(r["typed"] for r in rows if r["name"] == "genres")
         served = runtime.projection.title(title.title_id)
         put = runtime.sheet_edits.images(title.title_id)
@@ -3172,7 +3171,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             status=400 if wrong or bad_image else 200,
             rating_choices=_RATING_CHOICES,
             sources_ratings=_sheet_said(said, "ratings"),
-            below=isinstance(chosen_rating, str) and _lower(chosen_rating, sources_age),
+            below=isinstance(chosen_rating, str) and sheet_edits.lower(chosen_rating, sources_age),
             lower=lower and (lower[0], lower[0].replace(":", " "), lower[1]),
             active="library",
             title=title,
@@ -3244,7 +3243,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 and unedited is not None
                 and rating != runtime.sheet_edits.get(ident).get("ratings")
                 and fields.get("lower_ok") != rating
-                and _lower(rating, _age_said(unedited[0]))
+                and sheet_edits.lower(rating, sheet_edits.age_said(unedited[0]))
             ):
                 return await apart(
                     partial(sheet_form, request, session, title_id, typed, lower=(rating, bool(uploads)))

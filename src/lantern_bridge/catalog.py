@@ -472,14 +472,18 @@ def chooser(
     flagged: Iterable[str] = (),
     with_cheats: Iterable[str] = (),
     alone: Iterable[str] = (),
+    among: Iterable[str] | None = None,
 ) -> Callable[[TitleInfo], bool]:
     """Whether a title is one of those asked for, for the pages and the API alike."""
     asked = words(q)
     to_check = frozenset(flagged)
     lonely = frozenset(alone)
     cheated = frozenset(with_cheats)
+    only = None if among is None else frozenset(among)  # what the filter of the sheets keeps (`sheet_edits`)
 
     def keep(title: TitleInfo) -> bool:
+        if only is not None and title.title_id not in only:
+            return False
         if asked and not named(title, asked):
             return False
         if kind in TYPES and kind not in title.types:
@@ -524,6 +528,7 @@ def search(
     flagged: Iterable[str] = (),
     with_cheats: Iterable[str] = (),
     alone: Iterable[str] = (),
+    among: Iterable[str] | None = None,
 ) -> Page:
     """Filter, sort and cut the titles; an unknown value of a filter is no filter."""
     keep = chooser(
@@ -539,6 +544,7 @@ def search(
         flagged=flagged,
         with_cheats=with_cheats,
         alone=alone,
+        among=among,
     )
 
     found: Iterable[TitleInfo] = (t for t in catalog.titles.values() if keep(t))

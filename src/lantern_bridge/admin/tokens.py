@@ -44,6 +44,11 @@ WORDS: dict[str, Right] = {
     "statistics.read": Right("Read the statistics", "Totals of the consoles that share them, without any name."),
     "library.read": Right("Read the library", "The games, updates and add-ons, and what comes or goes."),
     "library.write": Right("Change the library", "Say which game a file is, convert files, follow homebrew."),
+    "sheets.write": Right(
+        "Change the sheets of games",
+        "Write their texts, put their images, choose their age rating.",
+        "It can change what everyone reads of a game, and lower its age rating.",
+    ),
     "files.delete": Right(
         "Delete game files", "Files are erased from the disk.", "It can erase game files from the disk, for good."
     ),
@@ -74,7 +79,7 @@ WORDS: dict[str, Right] = {
 #: The rights in the order and the groups of the form.
 GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("Bridge", ("status.read", "status.run", "maintenance.write", "journal.read", "statistics.read")),
-    ("Library", ("library.read", "library.write", "files.delete")),
+    ("Library", ("library.read", "library.write", "sheets.write", "files.delete")),
     (
         "People",
         (

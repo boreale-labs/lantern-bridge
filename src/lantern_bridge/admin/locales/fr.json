@@ -5305,5 +5305,18 @@
  "What you are told of the bridge, and where": "Ce qu'on vous dit du pont, et où",
  "My space": "Mon espace",
  "Alerts by e-mail and RSS": "Alertes par e-mail et RSS",
- "The address and the feed that tell you when the bridge needs attention": "L'adresse et le flux qui vous préviennent quand le pont demande de l'attention"
+ "The address and the feed that tell you when the bridge needs attention": "L'adresse et le flux qui vous préviennent quand le pont demande de l'attention",
+ "Sheet": "Fiche",
+ "Changed by hand": "Modifiée à la main",
+ "Something missing": "Quelque chose manque",
+ "No icon": "Sans icône",
+ "No banner": "Sans bannière",
+ "No screenshots": "Sans capture",
+ "No description": "Sans description",
+ "No publisher": "Sans éditeur",
+ "No release date": "Sans date de sortie",
+ "No genre": "Sans genre",
+ "No age rating": "Sans âge conseillé",
+ "Write their texts, put their images, choose their age rating.": "Écrire leurs textes, mettre leurs images, choisir leur âge conseillé.",
+ "It can change what everyone reads of a game, and lower its age rating.": "Il peut changer ce que chacun lit d’un jeu, et abaisser son âge conseillé."
 }

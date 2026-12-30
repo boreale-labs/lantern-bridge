@@ -5417,5 +5417,18 @@
  "What you are told of the bridge, and where": "Что вам сообщают о шлюзе и куда",
  "My space": "Моё пространство",
  "Alerts by e-mail and RSS": "Оповещения по почте и RSS",
- "The address and the feed that tell you when the bridge needs attention": "Адрес и лента, которые сообщают, что шлюз требует внимания"
+ "The address and the feed that tell you when the bridge needs attention": "Адрес и лента, которые сообщают, что шлюз требует внимания",
+ "Sheet": "Карточка",
+ "Changed by hand": "Изменена вручную",
+ "Something missing": "Чего-то не хватает",
+ "No icon": "Без значка",
+ "No banner": "Без баннера",
+ "No screenshots": "Без скриншотов",
+ "No description": "Без описания",
+ "No publisher": "Без издателя",
+ "No release date": "Без даты выхода",
+ "No genre": "Без жанра",
+ "No age rating": "Без возрастного рейтинга",
+ "Write their texts, put their images, choose their age rating.": "Писать их тексты, добавлять их изображения, выбирать возрастной рейтинг.",
+ "It can change what everyone reads of a game, and lower its age rating.": "Он может изменить то, что все читают об игре, и понизить её возрастной рейтинг."
 }

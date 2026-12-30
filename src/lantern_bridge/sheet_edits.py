@@ -23,13 +23,14 @@ import logging
 import os
 import re
 import threading
-from collections.abc import Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import asdict, dataclass
 from datetime import date
 from pathlib import Path
 from typing import Any
 
 from lantern import ratings as age_ratings
+from lantern._generated.models import Title
 
 from lantern_bridge.sheet_images import NAME as IMAGE_NAME
 
@@ -76,6 +77,12 @@ LIMITS = {"name": 512, "developer": 512, "publisher": 512, "summary": 4096, "des
 MAX_TAGS, MAX_TAG, MAX_LANGUAGES, MAX_PLAYERS = 32, 64, 32, 999
 _LANGUAGE = re.compile(r"[a-z]{2,3}(-[A-Za-z0-9]{2,8})*")
 _DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
+#: What a sheet may lack, and those that make it one to complete: many sources give no banner.
+GAPS = ("icon", "banner", "screenshots", "description", "publisher", "release", "genres", "age")
+INCOMPLETE = frozenset(GAPS) - {"banner"}
+#: What the library can be narrowed to by its sheets.
+FILTERS = ("edited", "incomplete", *(f"no_{gap}" for gap in GAPS))
 
 #: A field's value: a text, a list of words, or the fewest and most players.
 Value = str | tuple[str, ...] | tuple[int, int | None]
@@ -195,6 +202,51 @@ def _loaded(raw: object) -> dict[str, Value]:
             except EditError:
                 log.warning("%s: a %s cannot be used and is left out", FILE, field)
     return found
+
+
+def gaps(title: Title) -> list[str]:
+    """What this sheet lacks, of `GAPS`."""
+    has = {
+        "icon": title.icon,
+        "banner": title.banner,
+        "screenshots": title.screenshots,
+        "description": title.summary or title.description,
+        "publisher": title.publisher,
+        "release": title.release,
+        "genres": title.genres,
+        "age": title.ratings,
+    }
+    return [gap for gap in GAPS if not has[gap]]
+
+
+def age_said(title: Title) -> int | None:
+    """The highest age the ratings of a sheet are read as; None when none of them can be read."""
+    ages = (age_ratings.rating_age(r.system, r.rating) for r in title.ratings or ())
+    return max((age for age in ages if age is not None), default=None)
+
+
+def lower(rating: str, age: int | None) -> bool:
+    """Whether a ``system:rating`` chosen by hand is read as an age below `age`."""
+    system, _, value = rating.partition(":")
+    mine = age_ratings.rating_age(system, value)
+    return age is not None and mine is not None and mine < age
+
+
+def narrowed(wanted: str, ids: Iterable[str], store: Store, sheet: Callable[[str], Title | None]) -> frozenset[str]:
+    """Those of these games that the filter `wanted`, of `FILTERS`, keeps. One that is not served has no sheet to
+    change: no filter keeps it."""
+    looked_for = INCOMPLETE if wanted == "incomplete" else {wanted.removeprefix("no_")}
+    found = []
+    for title_id in ids:
+        held = sheet(title_id)
+        if held is None:
+            continue
+        if wanted == "edited":
+            if store.get(title_id) or store.images(title_id):
+                found.append(title_id)
+        elif looked_for.intersection(gaps(held)):
+            found.append(title_id)
+    return frozenset(found)
 
 
 class Store:

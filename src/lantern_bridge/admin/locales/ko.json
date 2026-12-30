@@ -5305,5 +5305,18 @@
  "What you are told of the bridge, and where": "브리지에 대해 무엇을 어디로 알릴지",
  "My space": "내 공간",
  "Alerts by e-mail and RSS": "이메일 및 RSS 알림",
- "The address and the feed that tell you when the bridge needs attention": "브리지에 확인이 필요할 때 알려 주는 주소와 피드"
+ "The address and the feed that tell you when the bridge needs attention": "브리지에 확인이 필요할 때 알려 주는 주소와 피드",
+ "Sheet": "게임 정보",
+ "Changed by hand": "직접 수정함",
+ "Something missing": "누락 있음",
+ "No icon": "아이콘 없음",
+ "No banner": "배너 없음",
+ "No screenshots": "스크린샷 없음",
+ "No description": "설명 없음",
+ "No publisher": "배급사 없음",
+ "No release date": "출시일 없음",
+ "No genre": "장르 없음",
+ "No age rating": "연령 등급 없음",
+ "Write their texts, put their images, choose their age rating.": "텍스트를 쓰고 이미지를 넣고 연령 등급을 선택합니다.",
+ "It can change what everyone reads of a game, and lower its age rating.": "모두가 읽는 게임 정보를 바꾸고 연령 등급을 낮출 수 있습니다."
 }
