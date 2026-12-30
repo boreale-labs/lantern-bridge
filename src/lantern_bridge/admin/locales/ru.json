@@ -5505,5 +5505,14 @@
  "The key of this SFTP server is not known yet: compare its fingerprint, then trust it.": "Ключ этого SFTP-сервера ещё не известен: сравните отпечаток и затем доверьте ему.",
  "The source {name} waits for you before its files are read": "Источник {name} ждёт вашего разрешения, прежде чем читать файлы",
  "This changed since the page was shown: look again.": "С момента открытия страницы что-то изменилось: проверьте ещё раз.",
- "Send the login of this source there from now on?": "Отправлять туда учётные данные этого источника с этого момента?"
+ "Send the login of this source there from now on?": "Отправлять туда учётные данные этого источника с этого момента?",
+ "The game needs system {need} or later: this console is on {have}.": "Игре нужна система {need} или новее: на этой консоли {have}.",
+ "The update needs system {need} or later: this console is on {have}.": "Обновлению нужна система {need} или новее: на этой консоли {have}.",
+ "A DLC needs system {need} or later: this console is on {have}.": "Дополнению нужна система {need} или новее: на этой консоли {have}.",
+ "console runs a system older than this game asks": "консоль работает на системе старее, чем требует игра",
+ "consoles run a system older than this game asks": "консолей работают на системе старее, чем требует игра",
+ "of the {count} that says which system it runs": "из {count}, сообщившей версию своей системы",
+ "of the {count} that say which system they run": "из {count}, сообщивших версию своей системы",
+ "consoles run a system older than this game asks|few": "консоли работают на системе старее, чем требует игра",
+ "of the {count} that say which system they run|few": "из {count}, сообщивших версию своей системы"
 }

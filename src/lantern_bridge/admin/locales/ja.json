@@ -5393,5 +5393,12 @@
  "The key of this SFTP server is not known yet: compare its fingerprint, then trust it.": "この SFTP サーバーの鍵はまだ登録されていません。フィンガープリントを比べてから信頼してください。",
  "The source {name} waits for you before its files are read": "ソース {name} はファイルを読み込む前に許可を待っています",
  "This changed since the page was shown: look again.": "ページを表示した後に変化がありました。もう一度確認してください。",
- "Send the login of this source there from now on?": "今後、このソースのログイン情報をそこへ送りますか？"
+ "Send the login of this source there from now on?": "今後、このソースのログイン情報をそこへ送りますか？",
+ "The game needs system {need} or later: this console is on {have}.": "このゲームにはシステム {need} 以降が必要です。この本体は {have} です。",
+ "The update needs system {need} or later: this console is on {have}.": "このアップデートにはシステム {need} 以降が必要です。この本体は {have} です。",
+ "A DLC needs system {need} or later: this console is on {have}.": "DLC にはシステム {need} 以降が必要です。この本体は {have} です。",
+ "console runs a system older than this game asks": "台の本体は、このゲームが求めるより古いシステムです",
+ "consoles run a system older than this game asks": "台の本体は、このゲームが求めるより古いシステムです",
+ "of the {count} that says which system it runs": "システムのバージョンを知らせている {count} 台のうち",
+ "of the {count} that say which system they run": "システムのバージョンを知らせている {count} 台のうち"
 }

@@ -25,10 +25,11 @@
 <div class="main">
 {% if demand or ongoing.going or ongoing.waiting or ongoing.asked %}<section class="wanted" aria-labelledby="wanted">
   <h2 id="wanted">{{ _("How much it is asked for") }}</h2>
-  {% if demand and (demand.sharing or demand.listing) %}<ul class="figures">
+  {% if demand and (demand.sharing or demand.listing or demand.older) %}<ul class="figures">
     {% if demand.sharing %}<li><b>{{ demand.taken | number }}</b> <span>{{ _n("console took it in 30 days", "consoles took it in 30 days", demand.taken) }}<small>{{ _n("of the {count} that shares what it downloads", "of the {count} that share what they download", demand.sharing) }}</small></span></li>{% endif %}
     {% if demand.listing %}<li><b>{{ demand.have | number }}</b> <span>{{ _n("console has it", "consoles have it", demand.have) }}<small>{{ _n("of the {count} that says which games it has", "of the {count} that say which games they have", demand.listing) }}</small></span></li>
     {% if demand.have %}<li{% if demand.late %} class="late"{% endif %}><b>{{ demand.late | number }}</b> <span>{{ _n("has an older version than here", "have an older version than here", demand.late) }}</span></li>{% endif %}{% endif %}
+    {% if demand.older %}<li class="late"><b>{{ demand.older | number }}</b> <span>{{ _n("console runs a system older than this game asks", "consoles run a system older than this game asks", demand.older) }}<small>{{ _n("of the {count} that says which system it runs", "of the {count} that say which system they run", demand.telling) }}</small></span></li>{% endif %}
   </ul>{% elif demand %}<p class="muted">{{ _("No console shares which games it has or downloads.") }}</p>{% endif %}
   {% if ongoing.going or ongoing.waiting or ongoing.asked %}<ul class="leads">
     {% if ongoing.going %}<li><a href="/admin/activity/traffic">{{ icon("transfer", 18) }}{{ _n("{count} file of it is on its way", "{count} files of it are on their way", ongoing.going) }}</a></li>{% endif %}

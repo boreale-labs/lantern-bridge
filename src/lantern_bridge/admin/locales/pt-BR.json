@@ -2526,5 +2526,12 @@
  "What it sends is not a list of files.": "O que ele envia não é uma lista de arquivos.",
  "The private key cannot be read: check its file.": "Não é possível ler a chave privada: verifique o arquivo.",
  "The source {name} waits for you before its files are read": "A fonte {name} aguarda você antes de os arquivos serem lidos",
- "Nothing is mounted and nothing is ever written there. The bridge first lists the files and shows how much there is: it reads them only once you say so.": "Nada é montado e nada é gravado lá. A ponte primeiro lista os arquivos e mostra o volume: só os lê quando você mandar."
+ "Nothing is mounted and nothing is ever written there. The bridge first lists the files and shows how much there is: it reads them only once you say so.": "Nada é montado e nada é gravado lá. A ponte primeiro lista os arquivos e mostra o volume: só os lê quando você mandar.",
+ "The game needs system {need} or later: this console is on {have}.": "O jogo precisa do sistema {need} ou mais recente: este console está no {have}.",
+ "The update needs system {need} or later: this console is on {have}.": "A atualização precisa do sistema {need} ou mais recente: este console está no {have}.",
+ "A DLC needs system {need} or later: this console is on {have}.": "Um DLC precisa do sistema {need} ou mais recente: este console está no {have}.",
+ "console runs a system older than this game asks": "console tem um sistema mais antigo do que este jogo pede",
+ "consoles run a system older than this game asks": "consoles têm um sistema mais antigo do que este jogo pede",
+ "of the {count} that says which system it runs": "de {count} que informa qual sistema usa",
+ "of the {count} that say which system they run": "de {count} que informam qual sistema usam"
 }

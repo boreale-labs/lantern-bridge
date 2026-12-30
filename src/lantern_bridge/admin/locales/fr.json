@@ -5393,5 +5393,12 @@
  "The key of this SFTP server is not known yet: compare its fingerprint, then trust it.": "La clé de ce serveur SFTP n'est pas encore connue : comparez son empreinte, puis faites-lui confiance.",
  "The source {name} waits for you before its files are read": "La source {name} attend votre accord avant que ses fichiers soient lus",
  "This changed since the page was shown: look again.": "Cela a changé depuis l'affichage de la page : regardez à nouveau.",
- "Send the login of this source there from now on?": "Envoyer désormais les identifiants de cette source à cette destination ?"
+ "Send the login of this source there from now on?": "Envoyer désormais les identifiants de cette source à cette destination ?",
+ "The game needs system {need} or later: this console is on {have}.": "Le jeu demande le système {need} ou plus récent : cette console est en {have}.",
+ "The update needs system {need} or later: this console is on {have}.": "La mise à jour demande le système {need} ou plus récent : cette console est en {have}.",
+ "A DLC needs system {need} or later: this console is on {have}.": "Un DLC demande le système {need} ou plus récent : cette console est en {have}.",
+ "console runs a system older than this game asks": "console a un système plus ancien que ce que demande ce jeu",
+ "consoles run a system older than this game asks": "consoles ont un système plus ancien que ce que demande ce jeu",
+ "of the {count} that says which system it runs": "sur {count} qui dit quel système elle utilise",
+ "of the {count} that say which system they run": "sur {count} qui disent quel système elles utilisent"
 }

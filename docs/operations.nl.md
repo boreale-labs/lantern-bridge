@@ -754,6 +754,10 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   bibliotheek, zegt hoeveel consoles de game hebben en hoeveel hem in 30 dagen
   hebben gedownload, nooit welke of van wie, en leidt naar zijn pagina op
   Atlas.
+  Een console met een ouder systeem dan wat hij zou ophalen, het spel of de
+  update, wordt daar en naast de verzendknop gemeld, met beide versies; die
+  van u zegt hoeveel het er zijn. Daarvoor is een pakket nodig dat een
+  systeem noemt of verraadt, en een console die het zijne deelt.
 - **Een spel naar een console verzenden.** Op de pagina van een spel dat u
   hebt, laat *Naar een console verzenden* iemand een van de eigen consoles
   kiezen, of allemaal. De console haalt het spel op de volgende keer dat de

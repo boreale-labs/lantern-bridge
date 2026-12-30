@@ -5393,5 +5393,12 @@
  "The key of this SFTP server is not known yet: compare its fingerprint, then trust it.": "尚不认识这台 SFTP 服务器的密钥：请先核对指纹，再信任它。",
  "The source {name} waits for you before its files are read": "来源 {name} 在读取文件前等待你的同意",
  "This changed since the page was shown: look again.": "页面显示后情况已变化：请重新查看。",
- "Send the login of this source there from now on?": "从现在起将此来源的登录信息发送到那里吗？"
+ "Send the login of this source there from now on?": "从现在起将此来源的登录信息发送到那里吗？",
+ "The game needs system {need} or later: this console is on {have}.": "游戏需要系统 {need} 或更高版本：此主机为 {have}。",
+ "The update needs system {need} or later: this console is on {have}.": "更新需要系统 {need} 或更高版本：此主机为 {have}。",
+ "A DLC needs system {need} or later: this console is on {have}.": "DLC 需要系统 {need} 或更高版本：此主机为 {have}。",
+ "console runs a system older than this game asks": "台主机的系统版本低于此游戏的要求",
+ "consoles run a system older than this game asks": "台主机的系统版本低于此游戏的要求",
+ "of the {count} that says which system it runs": "共 {count} 台告知了系统版本",
+ "of the {count} that say which system they run": "共 {count} 台告知了系统版本"
 }

@@ -14,10 +14,12 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
+from lantern_bridge.account import game
 from lantern_bridge.catalog import TitleInfo
 from lantern_bridge.conditions import happened
 from lantern_bridge.fleet import Unit
 from lantern_bridge.game_requests import OPEN
+from lantern_bridge.telemetry import MODELS
 
 if TYPE_CHECKING:
     from lantern_bridge.accounts import BridgeAccounts
@@ -42,6 +44,8 @@ class Demand:
     have: int
     late: int  # among them, those with an older version than here
     listing: int  # the consoles that say which games they have
+    older: int = 0  # the Switch consoles that would have to update their system to run what they would take
+    telling: int = 0  # the Switch consoles that say which system they run
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,16 +76,27 @@ class Copies:
     mirrors: int
 
 
-def demand(units: Sequence[Unit], title_id: str, now: datetime) -> Demand:
+def _behind(unit: Unit, title_id: str, offered: game.Offer) -> bool:
+    """Whether this console runs a system older than what it would take of the game: all of it when it does not
+    have it, or does not say; the update when it has an older one; nothing when it is up to date."""
+    have = unit.titles.get(title_id) if unit.titles is not None else None
+    kinds = game.KINDS if have is None else ("update",) if have.late else ()
+    return game.too_old(offered, unit.sheet.version or "", kinds) is not None
+
+
+def demand(units: Sequence[Unit], title_id: str, now: datetime, offered: game.Offer | None = None) -> Demand:
     sharing = [unit.taken for unit in units if unit.taken is not None]
     listing = [unit.titles for unit in units if unit.titles is not None]
     held = [titles[title_id] for titles in listing if title_id in titles]
+    telling = [u for u in units if u.sheet.version and u.sheet.model in MODELS.values()]
     return Demand(
         sum(bool(happened(taken.log(title_id), now - MONTH, now)) for taken in sharing),
         len(sharing),
         len(held),
         sum(bool(one.late) for one in held),
         len(listing),
+        sum(_behind(u, title_id, offered) for u in telling) if offered is not None else 0,
+        len(telling),
     )
 
 

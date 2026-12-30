@@ -747,6 +747,10 @@ son premier appairage. Ensuite :
   *Bibliothèque*, dit combien de consoles ont le jeu et combien l'ont
   téléchargé en 30 jours, jamais lesquelles ni à qui elles sont, et mène à sa
   page sur Atlas.
+  Une console dont le système est plus ancien que ce qu'elle prendrait, le
+  jeu ou sa mise à jour, y est signalée, et à côté du bouton d'envoi, avec
+  les deux versions ; la vôtre dit combien il y en a. Il faut un paquet qui
+  indique ou implique un système, et une console qui partage le sien.
 - **Envoyer un jeu à une console.** Sur la page d'un jeu que vous avez,
   *Envoyer à une console* laisse choisir une de ses propres consoles, ou
   toutes. La console vient chercher le jeu à la prochaine ouverture de son app

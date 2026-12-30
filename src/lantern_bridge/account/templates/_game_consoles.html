@@ -1,8 +1,9 @@
 {# Where a game stands on the person's own consoles (`g.on`, a game.Consoles): what there is to do first, a few of them,
    then the others under a fold. #}
-{% macro berth(c) %}<li class="{{ "late" if c.late else "way" if c.place or c.coming else "has" if c.version is not none else "" }}">
+{% from "_needs.html" import needs %}
+{% macro berth(c) %}<li class="{{ "late" if c.late or c.needs else "way" if c.place or c.coming else "has" if c.version is not none else "" }}">
   {{ icon("consoles", 20) }}
-  <span class="who"><strong dir="auto">{{ c.name }}</strong><small>{% if c.version is not none %}<span dir="ltr">{{ c.version | version }}</span>{% if c.minutes %} · {{ _n("{time} played in {count} week", "{time} played in {count} weeks", c.weeks, time=(c.minutes * 60) | playtime) }}{% endif %}{% elif c.took %}{{ _h("Last download {when}", when=c.took | stamp) }}{% endif %}</small></span>
+  <span class="who"><strong dir="auto">{{ c.name }}</strong><small>{% if c.version is not none %}<span dir="ltr">{{ c.version | version }}</span>{% if c.minutes %} · {{ _n("{time} played in {count} week", "{time} played in {count} weeks", c.weeks, time=(c.minutes * 60) | playtime) }}{% endif %}{% elif c.took %}{{ _h("Last download {when}", when=c.took | stamp) }}{% endif %}</small>{% if c.needs %}<small class="too-old">{{ needs(c) }}</small>{% endif %}</span>
   <span class="said">{% if c.place %}{% if c.place.state == "turn" %}{{ _("It is its turn") }}{% elif not c.there %}{{ _("Its turn came and it was asleep or away. Wake it up: it is the next one.") }}{% else %}{% if c.place.position == 1 %}{{ _("It is the next one") }}{% elif c.place.position %}{{ _("Place {number}", number=c.place.position | number) }}{% else %}{{ _("It waits its turn") }}{% endif %}{% if c.place.wait %} · {{ _("in about {time}", time=c.place.wait | duration) }}{% endif %}{% endif %}
   {%- elif c.late %}{{ _("Update to install") }}
   {%- elif c.coming %}{{ _("Already on its way") }}

@@ -785,6 +785,11 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   Ihre Seite in der Bibliothek sagt, wie viele Konsolen das Spiel haben und wie
   viele es in 30 Tagen geladen haben, nie welche und nie wessen, und führt zu
   seiner Seite auf Atlas.
+  Eine Konsole, deren System älter ist als das, was sie laden würde, das
+  Spiel oder sein Update, wird dort und neben der Schaltfläche zum Senden
+  genannt, mit beiden Versionen; Ihre Seite sagt, wie viele es sind. Dazu
+  braucht es ein Paket, das ein System angibt oder erkennen lässt, und eine
+  Konsole, die ihres mitteilt.
 - **Ein Spiel an eine Konsole senden.** Auf der Seite eines Spiels, das Sie
   haben, wählt eine Person mit *An eine Konsole senden* eine ihrer eigenen
   Konsolen oder alle. Die Konsole holt das Spiel, sobald ihre Lantern-App das
