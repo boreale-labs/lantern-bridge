@@ -127,6 +127,8 @@
   "more_requests_x": "Ihre Spieler wünschen sich ein Spiel. Sie antworten, und sie sehen es, auch auf ihrer Konsole.",
   "more_send_t": "Ein Spiel an eine Konsole senden",
   "more_send_x": "Am Handy wählen Ihre Spieler ein Spiel und eine ihrer Konsolen, oder alle. Die Konsole holt es, sobald ihre Lantern-App das nächste Mal offen ist, wenn diese App das kann, und fragt zuerst.",
+  "more_foryou_t": "Spiele für jeden Spieler",
+  "more_foryou_x": "Auf der eigenen Seite findet jeder Spiele Ihres Servers, die denen ähneln, die er heruntergeladen hat oder verfolgt, mit Begründung. Die Altersgrenze gilt, und nur er sieht die Liste. Dafür braucht es die Daten von Atlas.",
   "more_queue_t": "Eine Warteschlange, wenn viel los ist",
   "more_queue_x": "Viele Konsolen auf einmal? Wenn ihre App warten kann, kommen sie nacheinander mit gutem Tempo an die Reihe, statt dass alle schleichen. Jeder sieht seinen Platz, und Sie können jemanden vorlassen.",
   "more_stats_t": "Statistiken, wenn sie zustimmen",

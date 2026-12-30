@@ -5420,5 +5420,21 @@
  "Kept aside": "제외한 항목",
  "It will not be proposed again.": "다시 제안하지 않습니다.",
  "It is proposed again.": "다시 제안합니다.",
- "The choice could not be saved.": "선택을 저장하지 못했습니다."
+ "The choice could not be saved.": "선택을 저장하지 못했습니다.",
+ "For you": "회원님을 위한 게임",
+ "Hide this section": "이 섹션 숨기기",
+ "Games of this server like those you downloaded here or follow. Only you see this.": "여기에서 다운로드했거나 팔로우하는 게임과 비슷한 이 서버의 게임입니다. 회원님에게만 보입니다.",
+ "Because you follow {game}": "{game}을(를) 팔로우하므로",
+ "Because you downloaded {game}": "{game}을(를) 다운로드했으므로",
+ "Not for me: {game}": "관심 없음: {game}",
+ "Not for me": "관심 없음",
+ "Suggestions": "추천",
+ "Your home page suggests games of this server like those you downloaded here or follow. Only you see them.": "홈 화면에서 여기에서 다운로드했거나 팔로우하는 게임과 비슷한 이 서버의 게임을 추천합니다. 회원님에게만 보입니다.",
+ "Show them again": "다시 보기",
+ "Bring back {count} game put aside": "제외한 게임 {count}개 되돌리기",
+ "Bring back {count} games put aside": "제외한 게임 {count}개 되돌리기",
+ "That game is not suggested to you any more.": "이 게임은 더 이상 추천하지 않습니다.",
+ "Suggestions are off. My account brings them back.": "추천이 꺼졌습니다. 내 계정에서 다시 켤 수 있습니다.",
+ "Suggestions are on your home page again.": "홈 화면에 추천이 다시 표시됩니다.",
+ "The games you put aside may be suggested again.": "제외한 게임이 다시 추천될 수 있습니다."
 }

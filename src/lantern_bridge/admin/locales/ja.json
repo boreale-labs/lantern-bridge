@@ -5420,5 +5420,21 @@
  "Kept aside": "除外したもの",
  "It will not be proposed again.": "今後は提案しません。",
  "It is proposed again.": "もう一度提案します。",
- "The choice could not be saved.": "選択を保存できませんでした。"
+ "The choice could not be saved.": "選択を保存できませんでした。",
+ "For you": "あなたへ",
+ "Hide this section": "このセクションを非表示",
+ "Games of this server like those you downloaded here or follow. Only you see this.": "ここでダウンロードしたゲームやフォロー中のゲームに似た、このサーバーのゲームです。表示されるのはあなただけです。",
+ "Because you follow {game}": "{game}をフォロー中のため",
+ "Because you downloaded {game}": "{game}をダウンロードしたため",
+ "Not for me: {game}": "興味なし: {game}",
+ "Not for me": "興味なし",
+ "Suggestions": "おすすめ",
+ "Your home page suggests games of this server like those you downloaded here or follow. Only you see them.": "ホームには、ここでダウンロードしたゲームやフォロー中のゲームに似た、このサーバーのゲームがおすすめされます。表示されるのはあなただけです。",
+ "Show them again": "再び表示",
+ "Bring back {count} game put aside": "除外した{count}本のゲームを戻す",
+ "Bring back {count} games put aside": "除外した{count}本のゲームを戻す",
+ "That game is not suggested to you any more.": "このゲームは今後おすすめされません。",
+ "Suggestions are off. My account brings them back.": "おすすめはオフです。「マイアカウント」で元に戻せます。",
+ "Suggestions are on your home page again.": "おすすめをホームに再び表示します。",
+ "The games you put aside may be suggested again.": "除外したゲームが再びおすすめされることがあります。"
 }

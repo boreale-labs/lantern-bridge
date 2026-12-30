@@ -5420,5 +5420,21 @@
  "Kept aside": "Apartados",
  "It will not be proposed again.": "No se volverá a proponer.",
  "It is proposed again.": "Se vuelve a proponer.",
- "The choice could not be saved.": "No se pudo guardar la elección."
+ "The choice could not be saved.": "No se pudo guardar la elección.",
+ "For you": "Para usted",
+ "Hide this section": "Ocultar esta sección",
+ "Games of this server like those you downloaded here or follow. Only you see this.": "Juegos de este servidor parecidos a los que ha descargado aquí o sigue. Solo usted lo ve.",
+ "Because you follow {game}": "Porque sigue {game}",
+ "Because you downloaded {game}": "Porque ha descargado {game}",
+ "Not for me: {game}": "No es para mí: {game}",
+ "Not for me": "No es para mí",
+ "Suggestions": "Sugerencias",
+ "Your home page suggests games of this server like those you downloaded here or follow. Only you see them.": "Su página de inicio sugiere juegos de este servidor parecidos a los que ha descargado aquí o sigue. Solo usted los ve.",
+ "Show them again": "Volver a mostrarlas",
+ "Bring back {count} game put aside": "Recuperar {count} juego descartado",
+ "Bring back {count} games put aside": "Recuperar {count} juegos descartados",
+ "That game is not suggested to you any more.": "Ese juego ya no se le sugerirá.",
+ "Suggestions are off. My account brings them back.": "Las sugerencias están desactivadas. Puede recuperarlas en Mi cuenta.",
+ "Suggestions are on your home page again.": "Las sugerencias vuelven a estar en su página de inicio.",
+ "The games you put aside may be suggested again.": "Los juegos descartados pueden volver a sugerirse."
 }

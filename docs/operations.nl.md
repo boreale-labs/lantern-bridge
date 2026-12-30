@@ -747,6 +747,15 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   meldingen*. Veel bestanden die samen binnenkomen zijn één bericht, en een
   spel boven de strengste leeftijdsgrens, van het account of van zijn consoles,
   wordt nooit gemeld.
+- **Voor u.** De startpagina van `/account` stelt spellen op deze server voor
+  die lijken op wat iemand hier heeft gedownload of volgt, met de reden (*Omdat u
+  … hebt gedownload*). De gelijkenis komt van Atlas, dus het onderdeel heeft die
+  gegevens nodig. Het wordt op de brug berekend en alleen aan die persoon
+  getoond: u ziet het niet. Een spel dat de leeftijdsgrens verbergt, wordt nooit
+  voorgesteld of genoemd, en een spel dat iemand heeft, volgt of wenst ook niet.
+  Wat hun consoles over het spelen melden, wordt niet gelezen. Iedereen kan een
+  spel wegleggen (*Niets voor mij*) of het onderdeel verbergen, en beide
+  terughalen via *Mijn account*.
 - **De pagina van een game.** Op `/account` zegt die eerst welke van hun
   consoles de game heeft, in welke versie, en wat er nog te installeren is, dan
   de ruimte die hij inneemt en hoe lang een console zou wachten. Ze kent alleen
