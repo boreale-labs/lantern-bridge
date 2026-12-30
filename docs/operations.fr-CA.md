@@ -767,6 +767,15 @@ source, sa première lecture et son premier jumelage. Ensuite :
   *Mes notifications*. Beaucoup de fichiers arrivés ensemble font un seul
   message, et un jeu au-dessus de la limite d'âge la plus stricte, celle du
   compte ou de ses consoles, n'est jamais annoncé.
+- **Pour vous.** L'accueil de `/account` suggère des jeux de ce serveur proches
+  de ceux que la personne a téléchargés ici ou qu'elle suit, avec la raison
+  (*Parce que vous avez téléchargé …*). La proximité vient d'Atlas : la section
+  a besoin de ses données. Elle est calculée sur le pont et montrée à cette
+  seule personne : vous ne la voyez pas. Un jeu que sa limite d'âge cache n'est
+  jamais proposé ni nommé, pas plus qu'un jeu qu'elle a, suit ou souhaite. Ce
+  que ses consoles disent de ses parties n'est pas lu. Chacun peut écarter un
+  jeu (*Pas pour moi*) ou masquer la section, et revenir sur les deux depuis
+  *Mon compte*.
 - **La page d'un jeu.** Sur `/account`, elle dit d'abord laquelle de leurs
   consoles a le jeu, dans quelle version, et ce qui reste à installer, puis la
   place qu'il prend et combien de temps une console attendrait. Elle ne connaît

@@ -2526,5 +2526,13 @@
  "What it sends is not a list of files.": "O que ele envia não é uma lista de arquivos.",
  "The private key cannot be read: check its file.": "Não é possível ler a chave privada: verifique o arquivo.",
  "The source {name} waits for you before its files are read": "A fonte {name} aguarda você antes de os arquivos serem lidos",
- "Nothing is mounted and nothing is ever written there. The bridge first lists the files and shows how much there is: it reads them only once you say so.": "Nada é montado e nada é gravado lá. A ponte primeiro lista os arquivos e mostra o volume: só os lê quando você mandar."
+ "Nothing is mounted and nothing is ever written there. The bridge first lists the files and shows how much there is: it reads them only once you say so.": "Nada é montado e nada é gravado lá. A ponte primeiro lista os arquivos e mostra o volume: só os lê quando você mandar.",
+ "For you": "Para você",
+ "Games of this server like those you downloaded here or follow. Only you see this.": "Jogos deste servidor parecidos com os que você baixou aqui ou que segue. Só você vê isto.",
+ "Because you follow {game}": "Porque você segue {game}",
+ "Because you downloaded {game}": "Porque você baixou {game}",
+ "Hide this section": "Ocultar esta seção",
+ "Your home page suggests games of this server like those you downloaded here or follow. Only you see them.": "Sua página inicial sugere jogos deste servidor parecidos com os que você baixou aqui ou que segue. Só você os vê.",
+ "That game is not suggested to you any more.": "Esse jogo não é mais sugerido a você.",
+ "Suggestions are off. My account brings them back.": "As sugestões estão desativadas. Recupere-as em Minha conta."
 }

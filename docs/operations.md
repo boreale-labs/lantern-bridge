@@ -697,6 +697,14 @@ and its first pairing. Then:
   notifications*. Many files that arrive together are one message, and a game
   above the strictest age limit, of the account or of its consoles, is never
   told.
+- **For you.** The home page of `/account` suggests games of this server like
+  those the person downloaded here or follows, with the reason (*Because you
+  downloaded …*). The likeness comes from Atlas, so the section needs its data.
+  It is worked out on the bridge and shown to that person alone: you do not see
+  it. A game their age limit hides is never proposed nor named, and neither is
+  one they have, follow or wish for. What their consoles say they play is not
+  read. Each one can put a game aside (*Not for me*) or hide the section, and
+  bring both back from *My account*.
 - **The page of a game.** On `/account` it says first which of their consoles
   has the game, in which version, and what is left to install, then the space
   it takes and how long a console would wait. It knows only the consoles whose
