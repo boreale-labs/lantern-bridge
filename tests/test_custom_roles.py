@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from pathlib import Path
 from typing import Any
@@ -199,7 +200,7 @@ def test_unknown_keys_and_permissions_are_kept(tmp_path: Path) -> None:
     written = json.loads(file.read_text())
     assert written["note"] == "kept" and written["roles"][0]["colour"] == "teal"
     assert "moons.visit" in written["roles"][0]["permissions"]
-    assert file.stat().st_mode & 0o777 == 0o600
+    assert os.name == "nt" or file.stat().st_mode & 0o777 == 0o600  # Windows has no such modes
 
 
 def test_without_the_file_there_are_only_the_built_in_roles(tmp_path: Path) -> None:
