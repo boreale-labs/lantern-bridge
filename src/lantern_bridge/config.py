@@ -13,7 +13,7 @@ import re
 import tomllib
 from copy import deepcopy
 from dataclasses import dataclass, field, fields
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -585,6 +585,11 @@ def parse_mail(raw: object) -> MailPlan:
 
 #: What a console may say of itself (Lantern spec § 5.10); the bridge asks for all of it unless told otherwise.
 TELEMETRY_SECTIONS = ("system", "apps", "homebrew", "play", "transfers")
+#: What a server may do with them, and the four of which a document needs one (SPEC.md § 5.10).
+TELEMETRY_USES = ("view", "statistics", "messages", "rankings", "downloads", "history")
+TELEMETRY_MAIN_USES = TELEMETRY_USES[:4]
+#: What the owner may propose or require: a section or a use, in the order the pages show them.
+TELEMETRY_CHOICES = TELEMETRY_SECTIONS + TELEMETRY_USES
 #: How long a console's history may be kept, in days; 0 keeps it without an end.
 HISTORY_DAYS = (90, 730)
 #: The rankings of games (rankings.py), and how many accounts a game may be asked to have before it is in one.
@@ -606,12 +611,24 @@ class TelemetryPlan:
     rankings_accounts: int = 10  # how many accounts a game needs to be in one; a lower number is agreed to again
     rankings_kinds: tuple[str, ...] = RANKINGS  # the lists given
     rankings_without: tuple[str, ...] = ()  # the title ids that no list shows
+    # What this server asks for (SPEC.md § 5.10, "What a server asks for"): nothing unless its owner says so.
+    required: tuple[str, ...] = ()  # the sections and uses without which no console uses this server
+    proposed: tuple[str, ...] = ()  # those the apps may show already chosen, saying that the server proposes them
+    held_from: str | None = None  # a time in UTC: the consoles paired by then are held to `required` only from then
     # Everything this version does not know, kept to be written back.
     extra: dict[str, Any] = field(default_factory=dict, repr=False)
 
     def table(self) -> dict[str, Any]:
+        asks: dict[str, Any] = {}
+        if self.required:
+            asks["required"] = list(self.required)
+        if self.proposed:
+            asks["proposed"] = list(self.proposed)
+        if self.held_from:
+            asks["held_from"] = self.held_from
         return {
             **self.extra,
+            **asks,
             "enabled": self.enabled,
             "sections": list(self.sections),
             "days": self.days,
@@ -796,6 +813,11 @@ def parse_telemetry(raw: object) -> TelemetryPlan:
     without = raw.get("rankings_without", [])
     if not isinstance(without, list) or not all(isinstance(t, str) and _TITLE_ID.fullmatch(t) for t in without):
         raise ConfigError("`telemetry.rankings_without` must list title ids, of 16 hexadecimal digits")
+    required, proposed = (_choices(raw, name) for name in ("required", "proposed"))
+    if set(required) & set(proposed):
+        raise ConfigError("`telemetry.required` and `telemetry.proposed` must not name the same choice")
+    if required and not set(required) & set(TELEMETRY_MAIN_USES):
+        raise ConfigError(f"`telemetry.required` must name one of {', '.join(TELEMETRY_MAIN_USES)} at least")
     known = {f.name for f in fields(TelemetryPlan)} - {"extra"}
     extra = {k: v for k, v in raw.items() if k not in known}
     return TelemetryPlan(
@@ -809,8 +831,33 @@ def parse_telemetry(raw: object) -> TelemetryPlan:
         accounts,
         tuple(k for k in RANKINGS if k in kinds),
         tuple(dict.fromkeys(t.upper() for t in without)),
+        required,
+        proposed,
+        _held_from(raw.get("held_from")),
         extra=extra,
     )
+
+
+def _choices(raw: dict[str, Any], name: str) -> tuple[str, ...]:
+    said = raw.get(name, [])
+    if not isinstance(said, list) or any(c not in TELEMETRY_CHOICES for c in said):
+        raise ConfigError(f"`telemetry.{name}` must list some of {', '.join(TELEMETRY_CHOICES)}")
+    return tuple(c for c in TELEMETRY_CHOICES if c in said)
+
+
+def _held_from(said: object) -> str | None:
+    """`telemetry.held_from` as the file keeps it, a time in UTC to the second; None without one."""
+    if said is None or said == "":
+        return None
+    when = said if isinstance(said, datetime) else None
+    if isinstance(said, str):
+        try:
+            when = datetime.fromisoformat(said)
+        except ValueError:
+            when = None
+    if when is None or when.tzinfo is None:
+        raise ConfigError("`telemetry.held_from` must be a time with its zone, such as 2027-03-01T00:00:00Z")
+    return f"{when.astimezone(UTC):%Y-%m-%dT%H:%M:%SZ}"
 
 
 def parse_account_pages(raw: object) -> AccountPages:

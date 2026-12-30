@@ -129,6 +129,11 @@ class Device(BaseModel):
     name: str
     account: str
     state: Literal["active", "suspended"]
+    held: bool = Field(
+        default=False,
+        description="Whether it is held: it no longer shares what this server requires, and its app is refused "
+        "until its user agrees again. Nothing is erased, and its pairing stays.",
+    )
     scopes: list[str] = Field(description="What it may do, never more than its account.")
     rating_cap: AgeLimit | None = Field(default=None, description="Its own age limit: the stricter of the two holds.")
     app: App | None = Field(default=None, description="The app it was paired with, as it says it.")
@@ -184,6 +189,13 @@ class Pairing(BaseModel):
     app: App | None = None
     created: str
     expires: str
+    state: Literal["waiting", "seen"] = Field(
+        default="waiting", description="`seen` once somebody typed its code on a page of this server: it says so."
+    )
+    left: int = Field(default=0, description="The seconds left to its code.")
+    agreed: list[str] = Field(
+        default_factory=list, description="What this server requires that its user agreed to share, on the console."
+    )
 
 
 class Pairings(Listed):

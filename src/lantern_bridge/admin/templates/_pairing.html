@@ -1,12 +1,14 @@
-<article class="card glow pairing">
-  <h2>{{ p.device }}</h2>
+<article class="card glow pairing"{% if lefts is defined and p.id in lefts %} data-code-left="{{ lefts[p.id] }}" data-total="{{ code_life }}"{% endif %}{% if staged %} data-pairing-form{% endif %}>
+  {% if not staged %}<h2>{{ p.device }} {% if p.seen %}<span class="pill ok">{{ _("code typed") }}</span>{% else %}<span class="pill">{{ _("waiting") }}</span>{% endif %}</h2>{% endif %}
   <dl class="compare">
     <div><dt>{{ _("Code") }}</dt><dd><code class="code">{{ p.code }}</code></dd></div>
     <div><dt>{{ _("This server's key") }}</dt><dd>{% if server_key %}<code class="code">{{ server_key }}</code>{% else %}<span class="muted">{{ _("Not known here: name the certificate in the settings file (tls_certificate).") }}</span>{% endif %}</dd></div>
   </dl>
   <p class="note">{{ _("Approve only a device you have in front of you, whose screen shows this very code and this server's key.") }}</p>
   <p>{{ _("Asks for") }}: {{ rights(p.scopes) }}</p>
-  <p class="muted small">{{ _("asked") }} {{ p.created | stamp }} · {{ _("expires") }} {{ p.expires | stamp }}{% if p.key %} · {{ _("The device's own key") }} <code>{{ fingerprint(p.key) }}</code>{% endif %}</p>
+  {% if p.agreed and not staged %}<p class="agreed small">{{ icon("check", 16) }} {{ _("Its user agreed to share what this server requires:") }} {% for name in agreed_names(p.agreed) %}{{ _(name) }}{{ ", " if not loop.last }}{% endfor %}</p>{% endif %}
+  <p class="muted small">{{ _("asked") }} {{ p.created | stamp }} · {{ _("expires") }} {{ p.expires | stamp }}{% if lefts is defined and p.id in lefts %} · <span class="count">{{ _("Time left:") }} <span data-clock>{{ "%d:%02d" | format(lefts[p.id] // 60, lefts[p.id] % 60) }}</span></span>{% endif %}{% if p.key %} · {{ _("The device's own key") }} <code>{{ fingerprint(p.key) }}</code>{% endif %}</p>
+  <p class="error small" data-expired hidden>{{ _("Its code is over. Ask for a new one on the console.") }}</p>
   {% if not users %}<p class="small">{{ _("The account says whose console it is. “family” is created now: change it to give each person their own.") }}</p>{% endif %}
   <form method="post" action="/admin/pairings/{{ p.id }}" class="row">
     <input type="hidden" name="csrf" value="{{ session.csrf }}">{% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}

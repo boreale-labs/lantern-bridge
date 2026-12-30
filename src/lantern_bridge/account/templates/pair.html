@@ -1,14 +1,19 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Pair a device") }}{% endblock %}
 {% block body %}
-{% if entry %}
-<article class="card glow pairing">
+{% if stage and not entry %}
+{% include "_pairing_stage.html" %}
+<p class="row"><a class="button ghost" href="/account/pair">{{ _("Pair another device") }}</a><a class="button ghost" href="/account">{{ _("My devices") }}</a></p>
+{% elif entry %}
+{% include "_pairing_stage.html" %}
+<article class="card glow pairing" data-pairing-form>
   <h2>{{ entry.device }}</h2>
   <dl class="compare">
     <div><dt>{{ _("Code") }}</dt><dd><code class="code">{{ entry.code }}</code></dd></div>
     <div><dt>{{ _("This server's key") }}</dt><dd>{% if server_key %}<code class="code">{{ server_key }}</code>{% else %}<span class="muted">{{ _("Not known here. Ask the person who runs the server.") }}</span>{% endif %}</dd></div>
   </dl>
   <p class="note">{{ _("Approve only a device you have in front of you, whose screen shows this very code and this server's key.") }} {{ _("If somebody sent you this link or this code, refuse: you would open your account to their device.") }}</p>
+  {% if entry.agreed %}<p class="agreed small">{{ icon("check", 16) }} {{ _("You agreed on the device to share what this server requires:") }} {% for name in agreed_names(entry.agreed) %}{{ _(name) }}{{ ", " if not loop.last }}{% endfor %}</p>{% endif %}
   <form method="post" action="/account/pair">
     <input type="hidden" name="csrf" value="{{ session.csrf }}">
     <input type="hidden" name="code" value="{{ entry.code }}">
@@ -31,3 +36,4 @@
 </form>
 {% endif %}
 {% endblock %}
+{% block scripts %}{% if stage %}<script src="/account/static/pairing.js" defer></script>{% endif %}{% endblock %}

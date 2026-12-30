@@ -829,6 +829,22 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   vede in `/account/telemetry` ciò che le sue console hanno inviato e lo
   interrompe lì: una parte, un'app o tutto. Ciò che viene interrotto è
   cancellato qui subito.
+- **Cosa chiedi.** *Impostazioni › Cosa chiede questo server* dice, per ogni
+  cosa che una console può condividere, se è *Facoltativo* (l'app chiede e la
+  riga parte da No), *Proposto* (la riga parte da Sì e la persona può ancora
+  dire di no) o *Richiesto* (una console il cui utente rifiuta non si abbina,
+  e una che smette più tardi viene trattenuta finché il suo utente non accetta
+  di nuovo). All'inizio tutto è facoltativo. Una richiesta obbligatoria vale
+  solo insieme a *Vedere ogni console*, *Statistiche*, *Scrivere a console
+  scelte* o *Classifiche*. Puoi indicare un giorno fino al quale le console
+  già abbinate mantengono l'accesso; *Console* segnala quelle trattenute, e
+  trattenere non cancella nulla. Un'app più vecchia di questa scelta non può
+  più abbinarsi a un server che richiede qualcosa. Nel diritto europeo una
+  casella spuntata in anticipo non è un consenso, e non lo è nemmeno uno da
+  cui dipende l'accesso: di ciò che proponi o richiedi rispondi tu. Mentre un
+  dispositivo si abbina, la pagina in cui lo approvi mostra che cosa ha
+  accettato il suo utente, a che punto è l'abbinamento e il tempo che resta al
+  suo codice.
 - **Chi scarica che cosa.** *Statistiche* si apre su *Download*: quanto è
   partito da questo server, giorno per giorno; quali console hanno scaricato
   di più; a che ore e in quali giorni; verso quali reti e da quali fonti; e

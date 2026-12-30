@@ -276,17 +276,22 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
     await page.fill("input[name=name]", "boss");
     await page.fill("input[name=password]", PASSWORD);
     await page.locator("main").getByRole("button", { name: "Sign in" }).click();
-    const text = await page.locator("article.pairing").innerText();
+    const text = await page.locator("main").innerText(); // the device's name is on the followed pairing, above its card
     assert.ok(text.includes("Living room") && text.includes(asked.code) && text.includes("3F9A 1C07 B2E4 55D0"), text);
+    assert.equal(await page.locator("[data-pairing]").getAttribute("data-state"), "seen", "the device is told somebody looks");
     assert.ok(await noSideScroll(page), "the page scrolls sideways");
     assert.ok(await page.locator(".compare").evaluate((el) => el.scrollWidth <= el.clientWidth), "the key is cut");
     assert.equal((await poll()).status, 202, "looking approves nothing");
     await page.getByRole("button", { name: "Approve" }).click();
-    await page.waitForURL(/pairings/);
+    await page.waitForURL(/\/pair\?.*after=/); // the page stays on this pairing and follows it
+    const stage = page.locator("[data-pairing]");
+    assert.equal(await stage.getAttribute("data-state"), "approved");
+    assert.ok(await noSideScroll(page), "the followed pairing scrolls sideways");
     await new Promise((resolve) => setTimeout(resolve, asked.interval * 1000));
     const token = await poll();
     assert.equal(token.status, 200);
     assert.deepEqual((await token.json()).scopes, ["library"]);
+    await page.waitForFunction(() => document.querySelector("[data-pairing]").dataset.state === "taken", null, { timeout: 8000 });
   });
 
   await test(`${label}: a title page opens from the shelf`, size, async (page) => {

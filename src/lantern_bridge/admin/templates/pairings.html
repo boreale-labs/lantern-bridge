@@ -2,6 +2,7 @@
 {% block title %}{{ _("Pairings") }}{% endblock %}
 {% block body %}
 <div id="pairings" data-waiting="{{ waiting | length }}" hidden></div>
+{% if stage %}{% include "_pairing_stage.html" %}{% endif %}
 <p class="lede">{{ _("A device that asks to pair shows a code. Check that it is the code on its screen, then approve it for an account.") }}</p>
 <datalist id="users">{% for u in users %}<option value="{{ u }}">{% endfor %}</datalist>
 {% for p in waiting %}
@@ -11,3 +12,4 @@
 {% endfor %}
 <p class="dim">{{ _("An account that does not exist yet is created with the rights chosen here; one that exists keeps its own.") }}</p>
 {% endblock %}
+{% block scripts %}<script src="/admin/static/pairing.js" defer></script>{% endblock %}

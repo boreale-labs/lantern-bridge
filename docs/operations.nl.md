@@ -834,6 +834,22 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   apparaat. Iedereen ziet op `/account/telemetry` wat de eigen consoles hebben
   verzonden, en stopt het daar: een deel, een app of alles. Wat gestopt is,
   wordt hier meteen gewist.
+- **Wat u vraagt.** *Instellingen › Wat deze server vraagt* bepaalt voor alles
+  wat een console kan delen of het *Optioneel* is (de app vraagt het en de
+  regel begint op Nee), *Voorgesteld* (de regel begint op Ja en de persoon kan
+  nog steeds nee zeggen) of *Vereist* (een console waarvan de gebruiker
+  weigert, wordt niet gekoppeld, en een console die er later mee stopt, wordt
+  tegengehouden tot de gebruiker opnieuw instemt). In het begin is alles
+  optioneel. Iets vereisen geldt alleen samen met *Elke console zien*,
+  *Statistieken*, *Schrijven aan gekozen consoles* of *Ranglijsten*. U kunt
+  een dag opgeven tot wanneer de al gekoppelde consoles hun toegang houden;
+  *Consoles* markeert de tegengehouden consoles, en tegenhouden wist niets.
+  Een app die ouder is dan deze keuze kan niet meer koppelen met een server
+  die iets vereist. In het Europese recht is een vooraf aangevinkt vakje geen
+  toestemming, en evenmin een toestemming waarvan de toegang afhangt: voor wat
+  u voorstelt of vereist bent u zelf verantwoordelijk. Terwijl een apparaat
+  koppelt, toont de pagina waarop u het goedkeurt waarmee de gebruiker heeft
+  ingestemd, hoe ver de koppeling is en hoelang de code nog geldig is.
 - **Wie downloadt wat.** *Statistieken* opent op *Downloads*: hoeveel er van
   deze server is vertrokken, dag na dag; welke consoles het meest hebben
   gedownload; op welke uren en dagen; naar welke netwerken en uit welke

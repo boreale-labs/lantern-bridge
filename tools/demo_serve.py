@@ -14,7 +14,8 @@ DEMO_QUEUE=<number>, that many consoles wait their turn while three of them down
 DEMO_MIRRORS=1, three machines are mirrors, one of which stopped, and a fourth asks to be one. With
 DEMO_STANDBY=copies, runs, closed or back, the page of the standby shows that moment. DEMO_BRIDGES=1, two more made-up
 bridges run beside this one, linked with it: one of its own that gives and is given, and one of somebody else; with DEMO_BRIDGES=spent, the first
-had all it may take this month.
+had all it may take this month. DEMO_ASKS=1, the server requires and proposes choices of telemetry, and a console
+that agreed to them waits to be paired (its code is 7KQ2-M9XD).
 """
 
 from __future__ import annotations
@@ -111,7 +112,11 @@ def build(root: Path):  # type: ignore[no-untyped-def]
         admin_hosts=["127.0.0.1", "games.example.org"],
         tls_spki="3f9a1c07b2e455d0" + "ab" * 24,
         sources=[FolderSource("games", games), *linked],
-        telemetry=TelemetryPlan(rankings_accounts=3),
+        telemetry=TelemetryPlan(
+            rankings_accounts=3,
+            required=("system", "play", "view", "statistics") if "DEMO_ASKS" in os.environ else (),
+            proposed=("apps", "history") if "DEMO_ASKS" in os.environ else (),
+        ),
         networks={"192.168.20.0/24": "Club"} if "DEMO_NETWORK" in os.environ else {},
         limits=LimitsPlan(total_mbps=400, hours=[{"start": "18:00", "end": "23:00", "mbps": 160}], places={"Club": 200})
         if "DEMO_NETWORK" in os.environ
@@ -136,7 +141,21 @@ def build(root: Path):  # type: ignore[no-untyped-def]
         spare(app, os.environ["DEMO_STANDBY"])
     if linked:
         link(app, linked)
+    if "DEMO_ASKS" in os.environ:
+        asking(app)
     return app
+
+
+def asking(app) -> None:  # type: ignore[no-untyped-def]
+    """A console that agreed to what the server requires waits for its user, under a code the pictures can type."""
+    desk = app.state.admin_pages.lantern.desk
+    entry = desk.start(
+        TEXTS.get("pairing", "Living room Switch"),
+        ("library", "account"),
+        None,
+        agreed=("system", "play", "view", "statistics"),
+    )
+    entry.code = "7KQ2-M9XD"
 
 
 def waiting(app, count: int) -> None:  # type: ignore[no-untyped-def]
