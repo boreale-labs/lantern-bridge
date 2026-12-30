@@ -5570,5 +5570,14 @@
  "The owner of the bridge turns it on, in the backup settings.": "Владелец моста включает это в настройках резервного копирования.",
  "Backups are on.": "Резервное копирование включено.",
  "So that a broken disk does not take your settings with it.": "Чтобы сломанный диск не унёс с собой ваши настройки.",
- "A few steps to see your games on your console. You can leave this page and come back.": "Несколько шагов, чтобы увидеть игры на консоли. Можно уйти с этой страницы и вернуться."
+ "A few steps to see your games on your console. You can leave this page and come back.": "Несколько шагов, чтобы увидеть игры на консоли. Можно уйти с этой страницы и вернуться.",
+ "The game needs system {need} or later: this console is on {have}.": "Игре нужна система {need} или новее: на этой консоли {have}.",
+ "The update needs system {need} or later: this console is on {have}.": "Обновлению нужна система {need} или новее: на этой консоли {have}.",
+ "A DLC needs system {need} or later: this console is on {have}.": "Дополнению нужна система {need} или новее: на этой консоли {have}.",
+ "console runs a system older than this game asks": "консоль работает на системе старее, чем требует игра",
+ "consoles run a system older than this game asks": "консолей работают на системе старее, чем требует игра",
+ "of the {count} that says which system it runs": "из {count}, сообщившей версию своей системы",
+ "of the {count} that say which system they run": "из {count}, сообщивших версию своей системы",
+ "consoles run a system older than this game asks|few": "консоли работают на системе старее, чем требует игра",
+ "of the {count} that say which system they run|few": "из {count}, сообщивших версию своей системы"
 }

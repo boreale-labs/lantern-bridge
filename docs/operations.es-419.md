@@ -759,6 +759,10 @@ fuente, su primera lectura y su primera vinculación. Después:
   Lantern se lo dice. La tuya, en la biblioteca, dice cuántas consolas tienen el
   juego y cuántas lo descargaron en 30 días, nunca cuáles ni de quién, y lleva a
   su página en Atlas.
+  Una consola con un sistema más antiguo que lo que descargaría, el juego o
+  su actualización, se señala allí y junto al botón de envío, con las dos
+  versiones; la suya dice cuántas hay. Hace falta un paquete que indique o
+  implique un sistema y una consola que comparta el suyo.
 - **Enviar un juego a una consola.** En la página de un juego que usted tiene,
   *Enviar a una consola* deja elegir una de las consolas propias, o todas. La
   consola viene a buscar el juego la próxima vez que se abre su aplicación

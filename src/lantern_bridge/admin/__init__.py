@@ -101,6 +101,7 @@ from lantern_bridge import (
     tls,
     views,
 )
+from lantern_bridge.account import game
 from lantern_bridge.account.errors import PeopleSchemaError
 from lantern_bridge.actions import Refused as NotDone
 from lantern_bridge.admin import (
@@ -3104,7 +3105,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if records is not None and may(session.role, "GET", "/admin/statistics/games"):
             now, shelf = datetime.now(UTC), telemetry.Shelf.of(runtime.projection)
             units = fleet.units(records, "statistics", now, shelf, shared_downloads())
-            asked = title_page.demand(units, title.title_id, now)
+            offered = game.offer(title, runtime.projection.library.apps(), runtime.history)
+            asked = title_page.demand(units, title.title_id, now, offered)
         accounts, linked = admin.lantern.accounts, [share.account for share in runtime.shares.given()]
         return admin.page(
             request,

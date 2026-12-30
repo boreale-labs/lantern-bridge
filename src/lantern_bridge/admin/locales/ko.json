@@ -5457,5 +5457,12 @@
  "The owner of the bridge turns it on, in the backup settings.": "브리지 소유자가 백업 설정에서 켭니다.",
  "Backups are on.": "백업이 켜져 있습니다.",
  "So that a broken disk does not take your settings with it.": "디스크가 고장 나도 설정이 사라지지 않도록.",
- "A few steps to see your games on your console. You can leave this page and come back.": "본체에서 게임을 보기까지 몇 단계입니다. 이 페이지를 떠났다가 다시 올 수 있습니다."
+ "A few steps to see your games on your console. You can leave this page and come back.": "본체에서 게임을 보기까지 몇 단계입니다. 이 페이지를 떠났다가 다시 올 수 있습니다.",
+ "The game needs system {need} or later: this console is on {have}.": "이 게임에는 시스템 {need} 이상이 필요합니다. 이 본체는 {have}입니다.",
+ "The update needs system {need} or later: this console is on {have}.": "업데이트에는 시스템 {need} 이상이 필요합니다. 이 본체는 {have}입니다.",
+ "A DLC needs system {need} or later: this console is on {have}.": "DLC에는 시스템 {need} 이상이 필요합니다. 이 본체는 {have}입니다.",
+ "console runs a system older than this game asks": "대의 본체가 이 게임이 요구하는 것보다 낮은 시스템입니다",
+ "consoles run a system older than this game asks": "대의 본체가 이 게임이 요구하는 것보다 낮은 시스템입니다",
+ "of the {count} that says which system it runs": "시스템 버전을 알리는 {count}대 중",
+ "of the {count} that say which system they run": "시스템 버전을 알리는 {count}대 중"
 }

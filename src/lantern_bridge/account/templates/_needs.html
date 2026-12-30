@@ -1,0 +1,5 @@
+{# Why a console (`c`, a game.Console) cannot run what it would take of a game: its system is older. #}
+{% macro needs(c) %}{% set kind, need = c.needs %}
+{%- if kind == "base" %}{{ _("The game needs system {need} or later: this console is on {have}.", need=need, have=c.system) }}
+{%- elif kind == "update" %}{{ _("The update needs system {need} or later: this console is on {have}.", need=need, have=c.system) }}
+{%- else %}{{ _("A DLC needs system {need} or later: this console is on {have}.", need=need, have=c.system) }}{% endif %}{% endmacro %}

@@ -5457,5 +5457,12 @@
  "The owner of the bridge turns it on, in the backup settings.": "由橋接器擁有者在備份設定中開啟。",
  "Backups are on.": "備份已開啟。",
  "So that a broken disk does not take your settings with it.": "這樣即使磁碟故障，設定也不會遺失。",
- "A few steps to see your games on your console. You can leave this page and come back.": "只要幾個步驟就能在主機上看到你的遊戲。你可以離開此頁面，稍後再回來。"
+ "A few steps to see your games on your console. You can leave this page and come back.": "只要幾個步驟就能在主機上看到你的遊戲。你可以離開此頁面，稍後再回來。",
+ "The game needs system {need} or later: this console is on {have}.": "遊戲需要系統 {need} 或更新版本：此主機為 {have}。",
+ "The update needs system {need} or later: this console is on {have}.": "更新需要系統 {need} 或更新版本：此主機為 {have}。",
+ "A DLC needs system {need} or later: this console is on {have}.": "DLC 需要系統 {need} 或更新版本：此主機為 {have}。",
+ "console runs a system older than this game asks": "台主機的系統版本低於此遊戲的要求",
+ "consoles run a system older than this game asks": "台主機的系統版本低於此遊戲的要求",
+ "of the {count} that says which system it runs": "共 {count} 台回報了系統版本",
+ "of the {count} that say which system they run": "共 {count} 台回報了系統版本"
 }

@@ -5457,5 +5457,12 @@
  "The owner of the bridge turns it on, in the backup settings.": "Il proprietario del ponte lo attiva nelle impostazioni di backup.",
  "Backups are on.": "I backup sono attivi.",
  "So that a broken disk does not take your settings with it.": "Così un disco guasto non si porta via le tue impostazioni.",
- "A few steps to see your games on your console. You can leave this page and come back.": "Pochi passi per vedere i tuoi giochi sulla tua console. Puoi lasciare questa pagina e tornare."
+ "A few steps to see your games on your console. You can leave this page and come back.": "Pochi passi per vedere i tuoi giochi sulla tua console. Puoi lasciare questa pagina e tornare.",
+ "The game needs system {need} or later: this console is on {have}.": "Il gioco richiede il sistema {need} o successivo: questa console ha il {have}.",
+ "The update needs system {need} or later: this console is on {have}.": "L'aggiornamento richiede il sistema {need} o successivo: questa console ha il {have}.",
+ "A DLC needs system {need} or later: this console is on {have}.": "Un DLC richiede il sistema {need} o successivo: questa console ha il {have}.",
+ "console runs a system older than this game asks": "console ha un sistema più vecchio di quello che questo gioco richiede",
+ "consoles run a system older than this game asks": "console hanno un sistema più vecchio di quello che questo gioco richiede",
+ "of the {count} that says which system it runs": "su {count} che dice quale sistema ha",
+ "of the {count} that say which system they run": "su {count} che dicono quale sistema hanno"
 }

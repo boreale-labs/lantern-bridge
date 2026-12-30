@@ -5457,5 +5457,12 @@
  "The owner of the bridge turns it on, in the backup settings.": "ブリッジの所有者がバックアップの設定でオンにします。",
  "Backups are on.": "バックアップはオンです。",
  "So that a broken disk does not take your settings with it.": "ディスクが壊れても設定が失われないように。",
- "A few steps to see your games on your console. You can leave this page and come back.": "本体でゲームを表示するまで、あと少しの手順です。このページを離れて、あとで戻れます。"
+ "A few steps to see your games on your console. You can leave this page and come back.": "本体でゲームを表示するまで、あと少しの手順です。このページを離れて、あとで戻れます。",
+ "The game needs system {need} or later: this console is on {have}.": "このゲームにはシステム {need} 以降が必要です。この本体は {have} です。",
+ "The update needs system {need} or later: this console is on {have}.": "このアップデートにはシステム {need} 以降が必要です。この本体は {have} です。",
+ "A DLC needs system {need} or later: this console is on {have}.": "DLC にはシステム {need} 以降が必要です。この本体は {have} です。",
+ "console runs a system older than this game asks": "台の本体は、このゲームが求めるより古いシステムです",
+ "consoles run a system older than this game asks": "台の本体は、このゲームが求めるより古いシステムです",
+ "of the {count} that says which system it runs": "システムのバージョンを知らせている {count} 台のうち",
+ "of the {count} that say which system they run": "システムのバージョンを知らせている {count} 台のうち"
 }

@@ -2549,5 +2549,12 @@
  "Hide this section": "Ocultar esta seção",
  "Your home page suggests games of this server like those you downloaded here or follow. Only you see them.": "Sua página inicial sugere jogos deste servidor parecidos com os que você baixou aqui ou que segue. Só você os vê.",
  "That game is not suggested to you any more.": "Esse jogo não é mais sugerido a você.",
- "Suggestions are off. My account brings them back.": "As sugestões estão desativadas. Recupere-as em Minha conta."
+ "Suggestions are off. My account brings them back.": "As sugestões estão desativadas. Recupere-as em Minha conta.",
+ "The game needs system {need} or later: this console is on {have}.": "O jogo precisa do sistema {need} ou mais recente: este console está no {have}.",
+ "The update needs system {need} or later: this console is on {have}.": "A atualização precisa do sistema {need} ou mais recente: este console está no {have}.",
+ "A DLC needs system {need} or later: this console is on {have}.": "Um DLC precisa do sistema {need} ou mais recente: este console está no {have}.",
+ "console runs a system older than this game asks": "console tem um sistema mais antigo do que este jogo pede",
+ "consoles run a system older than this game asks": "consoles têm um sistema mais antigo do que este jogo pede",
+ "of the {count} that says which system it runs": "de {count} que informa qual sistema usa",
+ "of the {count} that say which system they run": "de {count} que informam qual sistema usam"
 }
