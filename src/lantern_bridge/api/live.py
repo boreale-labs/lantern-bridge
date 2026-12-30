@@ -13,8 +13,8 @@ but its place in that file, so what a client costs does not grow with what happe
 An id is a place in the file and the run it belongs to (`hook_store.Store.run`). One whose place is erased, or of
 another run, answers 410: events may have been missed, and the client is told rather than left to believe it has all.
 
-The token is looked at before each reading and every ``CHECK`` seconds: one that is revoked, by a page or from a
-terminal, loses its streams at once, even one that is stuck in the middle of a sending.
+The token is looked at after each reading, before anything of it is sent, and every ``CHECK`` seconds: one that is
+revoked, by a page or from a terminal, loses its streams at once, even one that is stuck in the middle of a sending.
 """
 
 from __future__ import annotations
@@ -278,12 +278,12 @@ class Live:
     # -- while they are open ---------------------------------------------------------------------------------------
 
     def read(self, stream: EventStream) -> tuple[list[Kept], int] | None:
-        """The next events of a stream and the place it is at then; None when it is over. The token comes first:
-        nothing is read for one that is revoked."""
+        """The next events of a stream and the place it is at then; None when it is over. The token is looked at once
+        they are read: whatever happened after it was revoked is found with a token that is no longer good."""
+        found = self.webhooks.store.follow(stream.run, stream.seq, stream.kinds, BATCH)
         if self.door.again(stream.caller) is None:
             self._over(stream, "closed: the token is no longer good")
             return None
-        found = self.webhooks.store.follow(stream.run, stream.seq, stream.kinds, BATCH)
         if found is None:
             self._over(stream, "closed: too far behind, events were erased")
         return found
