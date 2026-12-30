@@ -342,11 +342,10 @@ class BridgeAccounts(SqliteAccounts):
             self.diary.took(at, [(d.user, id_, d.device, took[id_]) for id_, d in whose.items()])
 
     def _sent(self, runtime: Runtime, transfer: Transfer) -> None:
-        """A request of a paired device is over: a line when it read a file of the library."""
+        """A request is over that read a file of the library: its game is dated (cleanup.py), and a paired device gets
+        a line in its account's activity."""
         if (
-            self.diary is None
-            or not self.diary.on
-            or transfer.method != "GET"
+            transfer.method != "GET"
             or transfer.status not in (200, 206)
             or not transfer.sent
             or _FILES not in transfer.path
@@ -359,6 +358,10 @@ class BridgeAccounts(SqliteAccounts):
             return
         if known is not None:
             what, part, held = known
+            if part != "homebrew":
+                runtime.history.sent_title(what)
+            if self.diary is None or not self.diary.on or not transfer.key.startswith("device:"):
+                return
             # Its account comes with it: this runs at the end of every piece, where the devices are not read again
             device = transfer.key.removeprefix("device:")
             self.diary.sent(transfer.account, device, what, part, transfer.sent, held=held, began=transfer.started)

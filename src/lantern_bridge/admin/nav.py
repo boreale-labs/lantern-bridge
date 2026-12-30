@@ -163,6 +163,7 @@ def build(role: str | None, developer: bool, _: Callable[..., str], *, far: bool
                     "library",
                     ("library", _("Library"), "library"),
                     ("homebrew", _("Homebrew"), "homebrew"),
+                    ("cleanup", _("Clean up"), "library/cleanup"),
                     # What a far source sent is only kept where there is one
                     *([("kept", _("Kept games"), "library/kept")] if far else []),
                 ),

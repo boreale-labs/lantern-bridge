@@ -121,6 +121,7 @@ PAGES = (
     "/library",
     "/library/0100000000000000",  # the page of one game
     "/library/kept",
+    "/library/cleanup",
     "/homebrew",
     "/app-backups",
     "/sources",
@@ -287,7 +288,7 @@ def prepare(
     runtime, accounts, store = app.state.runtime, app.state.accounts, app.state.admin
     while runtime.cycle(batch=5000):
         pass
-    if store.create(store.setup_code() or "", OPERATOR, PASSWORD) is not None:
+    if store.create(store.setup_code() or "", OPERATOR, PASSWORD, accounts) is not None:
         raise RuntimeError("the operator could not be made")
     accounts.create_user("probe", PRESETS["full"])
     devices, paired, rnd = [], [], random.Random(2)

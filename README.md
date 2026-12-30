@@ -52,6 +52,7 @@ The files of a source are not modified, unless a folder is opened to changes (`w
 
 ## Features
 
+- **Cleaning up**: [what your folders could do without](docs/administration.md#cleaning-up-the-folders) (old updates, duplicates, games nobody downloaded lately) and the room it would free, as a list to copy or export; nothing is deleted.
 - **Game sheets** you can [correct or complete](docs/administration.md#changing-the-sheet-of-a-game): what you write, the age rating you choose, and the covers and screenshots you send, go before every source, and one gesture brings the source's value back.
 - **Accounts and devices**: pairing by code, QR code or invitation; rights and an age limit per account; [the parents of a child](docs/administration.md#families), who set its age limit, pause it and answer what it asks for, from their own pages; each token bound to the device's key.
 - **Administration** at `/admin/`: library, sources, activity, logs, settings, one account for the administration and for playing, four roles and your own permission by permission, two-factor sign-in, passkeys, OpenID Connect or proxy sign-in. By default it answers the local network only.

@@ -29,6 +29,7 @@ from lantern_bridge import (
     ages,
     asking,
     associations,
+    cleanup,
     keeping,
     package_facts,
     remote,
@@ -257,6 +258,7 @@ class Runtime:
         self.index, self.index_aside = open_sound(state_dir / "index.sqlite3")
         package_facts.STORE = package_facts.Store(state_dir / "packages.sqlite3")
         self.associations = associations.STORE = associations.Store(state_dir / "associations.json")
+        self.cleanup_kept = cleanup.Kept(state_dir / "cleanup.json")
         self._unnamed_files: dict[str, dict[str, Entry]] = {}  # shop -> the files of its last list nothing identifies
         #: The files with a game chosen by hand that their source no longer lists: (source, path), as of its last read.
         self.away: set[tuple[str, str]] = set()

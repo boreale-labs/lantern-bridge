@@ -54,6 +54,7 @@ DATABASES = ("index.sqlite3", "activity.sqlite3", "statistics.sqlite3")
 #: The files the pages write in the state folder that no scan gives back.
 CHOICES = (
     "associations.json",
+    "cleanup.json",
     "message-templates.json",
     "pinned-games.json",
     "homebrew-choices.json",
