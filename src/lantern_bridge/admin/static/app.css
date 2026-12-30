@@ -1883,3 +1883,13 @@ form.aged{display:flex;flex-wrap:wrap;align-items:flex-end;gap:.8rem 1.4rem}form
   .home>section,.home :is(.first section,.beside>section),.services>section,.subjects section{padding:.8rem .7rem}
   .home .state time{white-space:normal}
 }
+
+/* The code of a device, typed or read with the camera (static/code.js) */
+.pairing-code input[name=code]{font:600 1.4rem var(--mono);letter-spacing:.12em;text-align:center}
+.pairing-code button[data-scan-open]{gap:.5rem}
+.pairing-code .scanner{display:grid;gap:.75rem;scroll-margin-bottom:calc(var(--below, 0px) + 1rem)}
+.pairing-code .scanner[hidden],.pairing-code [data-scan-open][hidden]{display:none}
+.pairing-code video{width:100%;aspect-ratio:1;max-height:45vh;object-fit:cover;border-radius:14px;background:var(--abyss)}
+.pairing-code [data-scan-said]{margin:0}
+.pairing-code [data-scan-said]:not(:has(span:not([hidden]))){display:none}
+.compare .read-at{display:block}

@@ -406,7 +406,8 @@ class Space:
             session=who[0] if who else None,
             account=who[1] if who else None,
             name=self.config.name,
-            server_key=tls.server_key(self.config),
+            server_key=tls.server_key(self.config) or self.runtime.serving_key.found,
+            key_read_at=self.runtime.serving_key.host if self.runtime.serving_key.found else "",
             lang=lang,
             htmllang=HTML_LANG[lang],
             mode=mode if mode in ("light", "dark") else "auto",
@@ -2885,6 +2886,12 @@ def mount(app: FastAPI, space: Space) -> None:
 
     # -- a device that waits --------------------------------------------------------------------
 
+    def as_admin(request: Request, who: tuple[PersonSession, User], entry: Pending | None) -> str:
+        """The administration's page of this pairing, for a person who could approve it there; "" for another."""
+        if entry is None or not space.may_here(request, who, "POST", f"/admin/pairings/{entry.id}"):
+            return ""
+        return f"/admin/pair?code={typed_code(entry.code)}&user={quote(who[1].name, safe='')}"
+
     def pair_page(
         request: Request,
         who: tuple[PersonSession, User],
@@ -2907,6 +2914,9 @@ def mount(app: FastAPI, space: Space) -> None:
             active="pair",
             entry=entry,
             stage=stage,
+            held=entry is not None and space.held_back(entry, who[1]),
+            as_admin=as_admin(request, who, entry),
+            **(admin.code_field(request) | ({"typed": ""} if status == 429 else {})),
             follow=f"/account/pair/state/{quote(stage.id, safe='')}" if stage is not None else "",
             grantable=space.grantable(entry, who[1]) if entry is not None else (),
             words=RIGHTS,
