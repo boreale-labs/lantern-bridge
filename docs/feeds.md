@@ -47,7 +47,7 @@ An online reader (one that runs on somebody else's server) sees the names of the
 
 ## What needs attention
 
-On *My account › My RSS feed* (`/admin/me/feed`), an operator makes the feed of what the home page of the administration would show them: a source that does not answer, a certificate that changed, a backup that failed or is missing, a disk nearly full, alerts or e-mails that do not leave, consoles, requests and messages that wait, API tokens that end soon, a newer version. Each operator has one, whatever their role.
+On *My account › Alerts by e-mail and RSS* (`/admin/me/feed`), an administrator makes the feed of what the home page of the administration would show them: a source that does not answer, a certificate that changed, a backup that failed or is missing, a disk nearly full, alerts or e-mails that do not leave, consoles, requests and messages that wait, API tokens that end soon, a newer version. Each operator has one, whatever their role.
 
 - **One entry for each problem**, however long it lasts and however often the bridge meets it. Its title starts with *Over:* once the problem is gone, and its text says how long it lasted. It ends five minutes after it was last met; one that comes back within the hour goes on in the same entry.
 - What waits for somebody is one entry with a number, for three requests or for a thousand. A number that moves does not mark the entry as new.

@@ -306,7 +306,7 @@ def test_an_operator_stops_it_and_the_rest_never_leaves(tmp_path: Path) -> None:
     assert _leave(app, box) == [] and _far(app, ident) == (1, 0, 0, 3)
     assert _events(app, "mailing_stopped") == [("", "by e-mail: 1 of 4", "boss")]
     page = _words(boss.get(SENT_PAGE).text)
-    assert "On their way" not in page and "An operator stopped these e-mails." in page and "Left out: 3" in page
+    assert "On their way" not in page and "An administrator stopped these e-mails." in page and "Left out: 3" in page
     boss.post(STOP, data={"csrf": _csrf(boss.get(SENT_PAGE).text), "id": ident})
     assert len(_events(app, "mailing_stopped")) == 1  # twice says it once
     assert b"moves" not in (tmp_path / "state" / FILE).read_bytes()

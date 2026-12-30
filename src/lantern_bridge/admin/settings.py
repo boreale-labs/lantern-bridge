@@ -133,8 +133,8 @@ ERASING = ("access", "cache", "messages", "telemetry")
 #: Who must use two-factor sign-in, in words.
 SECOND_SAID = {
     "nobody": "Whoever wants to",
-    "operators": "The operators",
-    "everyone": "The operators and the accounts",
+    "operators": "The administrators",
+    "everyone": "The administrators and the accounts",
 }
 
 #: Every page, in no order: `SUBJECTS` says where each one is found.
@@ -692,14 +692,14 @@ _ALL: tuple[Topic, ...] = (
         "feeds",
         "RSS feeds",
         "feed",
-        "What people and operators follow in a feed reader",
+        "What people and administrators follow in a feed reader",
         (
             Field(
                 "feeds",
                 "RSS feeds",
                 "feeds.enabled",
                 "On their own page, people make feeds of what comes to the library and of the answers to their "
-                "requests, for the feed reader they use. Operators make one of what needs attention.",
+                "requests, for the feed reader they use. Administrators make one of what needs attention.",
             ),
         ),
     ),
@@ -741,7 +741,7 @@ _ALL: tuple[Topic, ...] = (
                 "Who sees the status page",
                 "status_page",
                 "At /status, it says which services work and since when, without any address, file, version "
-                "or name. The operators always see it here, with the details.",
+                "or name. The administrators always see it here, with the details.",
             ),
         ),
     ),

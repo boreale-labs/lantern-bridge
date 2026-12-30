@@ -1,0 +1,56 @@
+{# The one frame of whoever is signed in, on every page of the bridge: the menu at the side, or on a phone a bar at the
+   bottom. The menu and the box of the person are popovers: they open, close with Escape and give the focus back without
+   script. base.html (administration) and account/templates/base.html set what it draws before they include it:
+   `frame_base` (whose forms these are), `menu` (admin/nav.py), `frame_current` (the key of the entry the page is in), `frame_leaf`
+   (whether it is that entry's first page), `frame_shortcuts` (the bar of a phone), `frame_more` (whether that bar has a Menu button),
+   `waits` (the dots of one's own entries), `frame_name`, `frame_role`, `personal` (whether one's own pages are open here), `frame_live`,
+   and `frame_back`, the address the language and the theme come back to. #}
+{% import "_parts.html" as parts with context %}
+{% from "_icons.html" import icon %}
+{% macro spot(item, size) %}<a href="{{ item.href }}"{% if item.key == frame_current %} aria-current="{{ 'page' if frame_leaf else 'true' }}"{% endif %}>{{ icon(item.icon, size) }}<span>{{ item.bar if size == 24 and item.bar else item.label }}</span>{% if item.own %}{% if waits.get(item.key) %}<span class="dot info">{{ waits[item.key] }}</span>{% endif %}{% else %}{{ parts.dot(item.marks) }}{% endif %}</a>{% endmacro %}
+<header class="phonebar">
+  <span class="brand"><img src="{{ frame_base }}/static/bridge.svg" alt="" width="28" height="28"><span>{{ name }}</span></span>
+  {% if frame_live %}<span class="livestate" data-livestate data-on="{{ _('live') }}" data-off="{{ _('reconnecting…') }}" role="status" hidden><span class="txt">{{ _("live") }}</span></span>{% endif %}
+  <button type="button" class="tap" data-palette-open aria-label="{{ _('Search') }}" hidden>{{ icon("search") }}</button>
+  <button type="button" class="tap" popovertarget="me" aria-label="{{ frame_name }}: {{ _('My account') }}"><span class="avatar" aria-hidden="true">{{ frame_name[:1] | upper }}</span></button>
+</header>
+<nav class="side" id="menu"{% if frame_live %} data-operator="{{ frame_name }}"{% endif %} aria-label="{{ _('Pages') }}" popover>
+  <div class="brand"><img src="{{ frame_base }}/static/bridge.svg" alt="" width="34" height="34"><span>{{ name }}{% if frame_live %}<small class="livestate" data-livestate data-on="{{ _('live') }}" data-off="{{ _('reconnecting…') }}" role="status" hidden><span class="txt">{{ _("live") }}</span></small>{% endif %}</span></div>
+  <button type="button" class="find" data-palette-open aria-keyshortcuts="Control+K Meta+K" hidden>{{ icon("search", 18) }}<span>{{ _("Search") }}</span><kbd class="key" aria-hidden="true"></kbd></button>
+  <div class="pages">
+    {% for group in menu.groups %}{% if group.label %}<h2 id="group-{{ loop.index }}">{{ group.label }}</h2>{% endif %}
+    <ul{% if group.label %} aria-labelledby="group-{{ loop.index }}"{% endif %}>
+      {% for item in group.entries %}<li>{{ spot(item, 20) }}</li>
+      {% endfor %}
+    </ul>
+    {% endfor %}
+  </div>
+  <button type="button" class="operator" popovertarget="me"><span class="avatar" aria-hidden="true">{{ frame_name[:1] | upper }}</span><span class="who">{{ frame_name }}{% if frame_role %}<small>{{ frame_role }}</small>{% endif %}</span>{{ icon("more", 18) }}</button>
+</nav>
+<div class="mebox" id="me" role="dialog" aria-label="{{ _('My account') }}" popover>
+  <p class="who">{{ frame_name }}{% if frame_role %}<small>{{ frame_role }}</small>{% endif %}</p>
+  {% if personal %}
+  <a href="/account/me">{{ icon("key") }}{{ _("My account") }}</a>
+  <a href="/account/notifications">{{ icon("bell") }}{{ _("My notifications") }}{% if waits.get("own-me") %}<span class="dot info">{{ waits["own-me"] }}</span>{% endif %}</a>
+  {% if menu.runs %}<a href="/admin/notifications">{{ icon("health") }}{{ _("Bridge alerts") }}{% if untold %}<span class="dot info">{{ untold }}</span>{% endif %}</a>{% endif %}
+  {% else %}
+  <a href="/admin/me">{{ icon("key") }}{{ _("My account") }}</a>
+  <a href="/admin/notifications">{{ icon("bell") }}{{ _("My notifications") }}{% if untold %}<span class="dot info">{{ untold }}</span>{% endif %}</a>
+  {% endif %}
+  <form method="post" action="{{ frame_base }}/theme">
+    <input type="hidden" name="next" value="{{ frame_back }}">
+    <div class="modes" role="group" aria-label="{{ _('Theme') }}">{% for value, label in (("auto", _("Automatic")), ("light", _("Light")), ("dark", _("Dark"))) %}<button name="theme" value="{{ value }}" aria-pressed="{{ 'true' if mode == value else 'false' }}">{{ icon(value, 18) }}{{ label }}</button>{% endfor %}</div>
+  </form>
+  <details class="langmenu" data-menu>
+    {% for code, label, flag in languages if code == lang %}<summary aria-label="{{ _('Language') }}: {{ label }}"><span class="flag" aria-hidden="true">{{ flag }}</span>{{ label }}</summary>{% endfor %}
+    <form method="post" action="{{ frame_base }}/lang" class="langs" aria-label="{{ _('Language') }}">
+      <input type="hidden" name="next" value="{{ frame_back }}">
+      {% for code, label, flag in languages %}<button name="lang" value="{{ code }}" lang="{{ code }}"{% if code == lang %} aria-current="true"{% endif %}><span class="flag" aria-hidden="true">{{ flag }}</span>{{ label }}</button>{% endfor %}
+    </form>
+  </details>
+  <form method="post" action="{{ frame_base }}/logout"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="signout">{{ icon("out") }}{{ _("Sign out") }}</button></form>
+</div>
+<nav class="tabbar" aria-label="{{ _('Shortcuts') }}">
+  {% for item in frame_shortcuts %}{{ spot(item, 24) }}{% endfor %}
+  {% if frame_more %}<button type="button" popovertarget="menu"{% if frame_current and frame_current not in frame_shortcuts | map(attribute="key") %} data-here{% endif %}>{{ icon("menu", 24) }}<span>{{ _("Menu") }}</span>{{ parts.dot(menu.rest(frame_shortcuts)) }}</button>{% endif %}
+</nav>

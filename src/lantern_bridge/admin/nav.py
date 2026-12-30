@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 JigSawFr
 # SPDX-License-Identifier: MIT
-"""The menu: what each role sees, in one place, so the templates only draw it.
+"""The menu: what each person sees, in one place, so the templates only draw it (_frame.html). One menu for every
+page of the bridge: what is one's own first (the places of account/places.py), then what one's roles open.
 
 Groups hold entries, an entry holds one page or several, shown as tabs under its title (the settings, which have too
 many for tabs, list theirs on their first page: settings.py). A page says which one it is
@@ -11,9 +12,10 @@ page: a `Tab` here, its rule in ``permissions.py``, its key for `active`; nothin
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
+from lantern_bridge.account.places import Places
 from lantern_bridge.admin import settings
 from lantern_bridge.admin.permissions import may
 
@@ -35,6 +37,8 @@ class Entry:
     label: str
     icon: str  # a name of _icons.html
     tabs: tuple[Tab, ...]  # never empty: the first is where the entry leads
+    own: bool = False  # one of the person's own pages: no right opens it, and its dot is drawn once, not followed
+    bar: str = ""  # its name in the bar of a phone, when the menu's does not fit there
 
     @property
     def href(self) -> str:
@@ -70,14 +74,23 @@ class Menu:
 
     @property
     def bar(self) -> list[Entry]:
+        """The shortcuts of a phone on the pages of the administration."""
         found = {entry.key: entry for entry in self.entries}
         return [found[key] for key in _BAR if key in found][:4]
 
     @property
-    def rest(self) -> str:
-        """The marks of what the bar does not show: they go on its Menu button."""
-        shown = self.bar
-        return " ".join(entry.marks for entry in self.entries if entry not in shown)
+    def own_bar(self) -> list[Entry]:
+        """The shortcuts of a phone on one's own pages."""
+        return [entry for entry in self.entries if entry.own]
+
+    @property
+    def runs(self) -> bool:
+        """Whether the menu holds pages that a right opens."""
+        return any(not entry.own for entry in self.entries)
+
+    def rest(self, shown: list[Entry]) -> str:
+        """The marks of what a bar does not show: they go on its Menu button."""
+        return " ".join(entry.marks for entry in self.entries if entry not in shown and not entry.own)
 
     def at(self, active: str) -> Entry | None:
         return next((entry for entry in self.entries if entry.holds(active)), None)
@@ -86,12 +99,36 @@ class Menu:
     def pages(self) -> list[dict[str, str]]:
         """Every page, for the search box: a tab says which entry it is in when its own name differs."""
         found = []
-        for entry in self.entries:
+        for entry in (e for e in self.entries if not e.own):  # one's own are listed by places.py
             for n, tab in enumerate(entry.tabs):
                 name, hint = (tab.label, entry.label) if n else (entry.label, tab.label)
                 hint = hint if hint != name else ""
                 found.append({"label": name, "hint": hint, "href": tab.href, "icon": entry.icon})
         return found
+
+
+def joined(menu: Menu, places: Places | None, _: Callable[..., str]) -> Menu:
+    """One menu from the two: a person's own places, then what their roles open. Somebody without a role has the first
+    part alone, without a heading, so nothing says there is another."""
+    if places is None:
+        return menu
+    own = tuple(
+        Entry(
+            f"own-{place.key}",
+            place.label,
+            place.icon,
+            tuple(Tab(f"own-{tab.key}", tab.label, tab.href) for tab in place.tabs),
+            own=True,
+        )
+        for place in places.all
+    )
+    if not menu.groups:
+        return Menu((Group("", own),))
+    # "Home" is the person's own: the page that sums up the bridge takes another name in the menu
+    first = menu.groups[0]
+    named = tuple(replace(e, label=_("Overview"), bar=e.label) if e.key == "home" else e for e in first.entries)
+    groups = (Group(_("My space"), own), Group(_("Administration"), named), *menu.groups[1:])
+    return Menu(groups, menu.deeds)
 
 
 def total(badges: Mapping[str, Mapping[str, Any]], marks: str) -> dict[str, Any] | None:

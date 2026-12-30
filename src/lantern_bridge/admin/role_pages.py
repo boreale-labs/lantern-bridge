@@ -77,7 +77,7 @@ AREAS: tuple[tuple[str, tuple[Permission, ...]], ...] = (
         (
             Permission(
                 "roles.manage",
-                _n("Manage the operators and the roles"),
+                _n("Manage the administrators and the roles"),
                 _n("Only up to their own rights."),
             ),
             Permission("sessions.manage", _n("End sessions")),

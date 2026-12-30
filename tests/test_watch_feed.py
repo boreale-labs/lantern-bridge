@@ -87,7 +87,7 @@ def _look(app: Any, at: float) -> None:
 def test_an_operator_makes_one_feed_renews_it_and_ends_it(tmp_path: Path) -> None:
     app = _app(tmp_path)
     boss = _boss(app)
-    assert 'href="/admin/me/feed"' in boss.get("/admin/me").text
+    assert 'href="/admin/me/feed"' in boss.get("/admin/me/alerts").text
     path = _made(boss)
     page = boss.get("/admin/me/feed").text
     assert path not in page and "Address made" in page and "never" in page  # shown once
@@ -137,7 +137,9 @@ def test_no_address_is_made_in_clear_nor_when_the_feeds_are_off(tmp_path: Path) 
     other.mkdir()
     off = _app(other, feeds=FeedsPlan(False))
     boss = _boss(off)
-    assert "/admin/me/feed" not in boss.get("/admin/me").text and "feeds are off" in boss.get("/admin/me/feed").text
+    assert (
+        "/admin/me/feed" not in boss.get("/admin/me/alerts").text and "feeds are off" in boss.get("/admin/me/feed").text
+    )
     assert _post(boss, "/admin/me/feed").status_code == 303 and off.state.accounts.feeds.everyone() == []
 
 
@@ -229,7 +231,7 @@ def test_it_does_not_need_the_pages_of_the_accounts(tmp_path: Path) -> None:
     app = _app(tmp_path, account_pages=AccountPages(enabled=False))
     boss = _boss(app)
     assert _read(app, _made(boss)) == []
-    assert "only the operators can make a feed" in boss.get("/admin/config/feeds").text
+    assert "only the administrators can make a feed" in boss.get("/admin/config/feeds").text
 
 
 def test_somebody_who_goes_loses_it_and_a_later_account_of_that_name_too(tmp_path: Path) -> None:

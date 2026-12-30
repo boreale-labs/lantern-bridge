@@ -2301,7 +2301,7 @@ const code = (secret, ahead) => { // RFC 6238, as an app computes it
 for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
   await test(`${label}: two-factor sign-in is turned on, asked for, replaced by a recovery code and turned off`, size, async (page) => {
     page.on("dialog", (dialog) => dialog.accept());
-    await page.goto(`${BASE}/me`);
+    await page.goto(BASE.replace(/\/admin$/, '/account/security'));
     await page.locator("#two-factor").getByRole("button", { name: "Turn on" }).click();
     await page.getByRole("img", { name: "QR code to add this account to an app" }).waitFor();
     assert.ok(await noSideScroll(page), "the setup scrolls sideways");
@@ -2338,7 +2338,7 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
     assert.ok(await noSideScroll(page), "what is told scrolls sideways");
     await page.getByRole("button", { name: "I have read it" }).click();
     await page.getByText("A recovery code opened your account").waitFor({ state: "detached" });
-    await page.goto(`${BASE}/me`);
+    await page.goto(BASE.replace(/\/admin$/, '/account/security'));
     await page.getByText("9 recovery codes left.").waitFor();
     await page.locator("#two-factor").getByRole("button", { name: "Turn off" }).click();
     await page.locator("dialog[open] button").filter({ hasText: "Turn off" }).click();
@@ -2373,7 +2373,7 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
     await page.fill("input[name=password]", PASSWORD);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await page.waitForURL(`${near}/`);
-    await page.goto(`${near}/me`);
+    await page.goto(near.replace(/\/admin$/, '/account/security'));
     const card = page.getByRole("region", { name: "Passkeys" });
     await card.getByRole("button", { name: "Add a passkey" }).click();
     const create = page.getByRole("button", { name: "Create the passkey" });
@@ -2408,7 +2408,7 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
     await page.waitForURL(`${near}/`);
     assert.ok((await held())[0].signCount >= 2);
 
-    await page.goto(`${near}/me`);
+    await page.goto(near.replace(/\/admin$/, '/account/security'));
     await card.getByText("last used on").waitFor();
     await card.locator("summary").click();
     await fits("the new name of a passkey");

@@ -31,7 +31,9 @@ from test_two_factor import Clock, _code, _events, _step, _turn_on, clock  # noq
 
 ADMIN = "https://bridge.lan"
 ME, SECURITY = "/admin/me/passkeys", "/account/security/passkeys"
-HOMES = {ME: "/admin/me", SECURITY: "/account/security"}
+#: Where each way's passkeys are listed: one account, one Security page. BACK: where its forms lead back to.
+HOMES = {ME: "/account/security", SECURITY: "/account/security"}
+BACK = {ME: "/admin/me", SECURITY: "/account/security"}
 
 
 def _boss(app: Any) -> TestClient:
@@ -115,12 +117,12 @@ def test_a_passkey_is_added_and_signs_in_alone(tmp_path: Path, base: str, root: 
     page = client.get(HOMES[base]).text
     assert "Add a passkey" in page and "data-passkeys-known" not in page
     done = _add(client, base, manager)
-    assert done.status_code == 303 and done.headers["location"] == f"{HOMES[base]}?m=passkey_added", done.text
+    assert done.status_code == 303 and done.headers["location"] == f"{BACK[base]}?m=passkey_added", done.text
     page = client.get(HOMES[base]).text
     assert "<strong>1Password</strong>" in page and "never used yet" in page
     known = json.loads(html.unescape(re.findall(r'data-passkeys-known="([^"]+)"', page)[0]))
     assert known["allAcceptedCredentialIds"] == list(manager.held) and name not in json.dumps(known)
-    assert client.get(base).headers["location"] == HOMES[base]  # another one asks for a start again
+    assert client.get(base).headers["location"] == BACK[base]  # another one asks for a start again
 
     client.cookies.clear()
     page = client.get(f"{root}/login").text
@@ -227,7 +229,8 @@ def test_where_none_can_be_made_the_page_says_why(tmp_path: Path) -> None:
     assert _post(client, f"{ME}/start", "/admin/me").headers["location"] == "/admin/me"
     number = _browser(app, "https://192.168.1.2:8443", "192.168.1.9")
     number.post("/admin/login", data={"name": "boss", "password": PASSWORD})
-    assert "You are at 192.168.1.2:8443" in number.get("/admin/me").text
+    assert number.get("/admin/me").headers["location"] == "/account/me"
+    assert "You are at 192.168.1.2:8443" in number.get("/account/security").text
     assert number.get("/admin/login/passkey").status_code == 404
     assert number.get("/.well-known/passkey-endpoints").status_code == 404
 
@@ -322,9 +325,9 @@ def test_a_passkey_stands_for_the_password_and_the_code(tmp_path: Path, clock: C
     app = _bridge(tmp_path)
     boss, manager = _boss(app), Manager()
     _add(boss, ME, manager)
-    secret, _ = _turn_on(boss, "/admin/me/two-factor", clock, "/admin/me")
+    secret, _ = _turn_on(boss, "/admin/me/two-factor", clock, "/admin/")
     assert _enter(boss, "/admin", manager).headers["location"] == "/admin/"
-    assert boss.get("/admin/me").status_code == 200
+    assert boss.get("/account/security").status_code == 200
     boss.cookies.clear()
     boss.post("/admin/login?to=password", data={"name": "boss", "password": PASSWORD})
     page = boss.get("/admin/login/code").text

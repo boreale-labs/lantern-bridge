@@ -228,7 +228,10 @@ def test_one_session_opens_the_administration_and_the_accounts_own_pages(tmp_pat
     mine = boss.get("/account")  # the same browser: no second sign-in
     assert mine.status_code == 200 and "boss" in mine.text and 'href="/admin/"' in mine.text
     assert 'href="/account"' in boss.get("/admin/").text  # and the way back
-    assert _post(boss, "/admin/logout", "/admin/me").status_code == 303
+    assert boss.get("/admin/me").headers["location"] == "/account/me"  # one account, one page about it
+    assert boss.get("/admin/me?m=passkey_added").headers["location"] == "/account/security?m=passkey_added"
+    assert "Change my password" not in boss.get("/admin/me/alerts").text
+    assert _post(boss, "/admin/logout", "/admin/me/alerts").status_code == 303
     assert boss.get("/admin/").headers["location"] == "/admin/login"
     assert boss.get("/account").headers["location"] == "/account/login"
     assert boss.post("/account/login", data={"name": "boss", "password": PASSWORD}).status_code == 200

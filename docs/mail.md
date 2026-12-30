@@ -198,8 +198,8 @@ read, and it never learns of a complaint: look at that mailbox now and then.
 
 ## When something is wrong
 
-An operator may be told by e-mail of what the home page lists under *Needs attention*. Under your name, *My account ›
-E-mail address*: type an address, then the code of eight digits that arrives there (it serves for 30 minutes, with five tries in ten). There is no link
+An operator may be told by e-mail of what the home page lists under *Needs attention*. On *My account ›
+Alerts by e-mail and RSS*, under *E-mail address*: type an address, then the code of eight digits that arrives there (it serves for 30 minutes, with five tries in ten). There is no link
 to press, and this address never gives a new password: whoever reads the mailbox opens nothing.
 
 What is urgent is then on *At once* (a source down, a disk nearly full, a failed backup, a damaged index) and the rest in

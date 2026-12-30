@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% set parent = ("/admin/me", _("My account")) %}
+{% set parent = ("/admin/me/alerts", _("Alerts by e-mail and RSS")) if personal else ("/admin/me", _("My account")) %}
 {% block title %}{{ _("My RSS feed") }}{% endblock %}
 {% block body %}
 <p class="lede">{{ _("What needs attention on the bridge, in the feed reader you use.") }}</p>

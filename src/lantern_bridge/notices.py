@@ -260,7 +260,7 @@ SUBJECTS: tuple[Subject, ...] = (
     Subject(
         "security",
         OPERATOR,
-        "A new browser on your operator account, or a change to how you sign in",
+        "A new browser that opens the administration, or a change to how you sign in",
         "Something new uses your account.",
         "{count} new things use your account.",
         "/admin/notifications",

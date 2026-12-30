@@ -822,9 +822,9 @@ div.level{flex-wrap:wrap}.level>label{flex:1 1 9rem;min-width:0;display:flex;gap
 :root[data-theme="light"] .mebox{box-shadow:0 18px 40px -16px rgb(15 27 48 / .35)}
 .mebox .who{margin:0;padding:.4rem .6rem .6rem}
 .mebox form{margin:0}
-.mebox>a,.mebox .signout,.mebox .switch,.mebox .langmenu summary{display:flex;align-items:center;justify-content:flex-start;gap:.7rem;width:100%;min-height:44px;padding:.4rem .6rem;border:0;border-radius:10px;background:none;color:var(--snow);font:500 .95rem var(--body);text-decoration:none}
-.mebox>a:hover,.mebox .signout:hover,.mebox .switch:hover,.mebox .langmenu summary:hover{background:var(--hover);box-shadow:none}
-.mebox .signout .i,.mebox .switch .i{margin:0}
+.mebox>a,.mebox .signout,.mebox .langmenu summary{display:flex;align-items:center;justify-content:flex-start;gap:.7rem;width:100%;min-height:44px;padding:.4rem .6rem;border:0;border-radius:10px;background:none;color:var(--snow);font:500 .95rem var(--body);text-decoration:none}
+.mebox>a:hover,.mebox .signout:hover,.mebox .langmenu summary:hover{background:var(--hover);box-shadow:none}
+.mebox .signout .i{margin:0}
 .modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.25rem;margin:.4rem 0!important;padding:.25rem;border:1px solid var(--line);border-radius:12px}
 .modes button{display:grid;justify-items:center;gap:.2rem;min-height:52px;padding:.35rem .2rem;border:0;border-radius:9px;background:none;color:var(--mist);font:500 .8rem/1.2 var(--body)}
 .modes button .i{margin:0}
@@ -1243,11 +1243,12 @@ html:not(.js) [data-copy-text]{display:none}
   .askbox .row>button{flex:1 1 auto}.listbar.headless .order{display:grid;flex:0 1 9.5rem;gap:.28rem}
 }
 @media (forced-colors:active){.askbox{border:1px solid CanvasText}}
-/* a person with every page: their links do not fit beside the name in most languages, so they take a row of their own */
-@media (min-width:40.01rem){.bar:has(nav a:nth-child(8)){row-gap:.2rem}.bar:has(nav a:nth-child(8)) nav{order:3;flex:0 0 100%;margin-left:-.5rem}.bar:has(nav a:nth-child(8)) .tools{margin-left:auto}}
 
 /* -- the people's own pages (account/templates) -------------------------------------------------------------------- */
 .signed main{padding-top:1.5rem;overflow-wrap:break-word}
+.app.signed main,.app.signed footer{width:100%;max-width:72rem;margin-inline:auto}
+/* the pages of a person beside the menu: the drawing keeps to the column, and what has no bar above it starts lower */
+@media (min-width:60rem){.app.signed main{padding-top:4rem}.app.signed .rise .land{left:calc(50% - 50vw + 7.75rem);width:calc(100vw - 15.5rem)}.app.signed .rise .place .wide{width:min(70rem,100vw - 20.5rem)}}
 .own-device h3{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .7rem;margin:0;font-size:1.1rem;overflow-wrap:anywhere}
 .own-device>p{margin:.3rem 0}
 fieldset.group{min-width:0;margin:1.2rem 0;padding:0;border:0}fieldset.group legend{padding:0;margin-bottom:.4rem;font-weight:600}
@@ -1578,15 +1579,7 @@ table.keeps progress.mini{margin-inline-start:auto}
 @media (max-width:40rem){.picked{align-items:center;text-align:center;gap:1rem}.picked .about{justify-items:center;width:100%}.picked .do{width:100%}.picked .do form,.picked button{width:100%}}
 
 [data-folds]{display:none}@media (max-width:40rem){[data-folds]:not([hidden]){display:inline-flex}}
-/* -- the four places of the people's pages (account/places.py): in the bar of a wide screen, at the bottom of a phone ---- */
-.spots{display:flex;flex-wrap:wrap;gap:.25rem;margin-inline-start:auto}
-.spots a{display:inline-flex;align-items:center;gap:.5rem;min-height:44px;padding:0 1rem;border-radius:999px;color:var(--snow);text-decoration:none;font-weight:600}
-.spots a:hover{background:var(--hover)}.spots .i{margin:0}.spots a[aria-current]{background:var(--night);box-shadow:inset 0 0 0 1px var(--line)}
 .signed .tabs{margin-top:-.1rem}
-@media (max-width:59.99rem){
-  :root:has(body.signed .tabbar){--below:min(4rem,84px);scroll-padding-bottom:var(--below)}
-  .signed:has(.tabbar){padding-bottom:var(--below)}.signed .spots{display:none}
-}
 .looks{display:flex;flex-wrap:wrap;align-items:center;gap:.8rem 1.5rem;overflow:visible}.looks .modes{width:min(20rem,100%)}.looks>form{flex:0 1 20rem}.looks .langmenu summary{min-height:44px}.looks .langs{right:auto;left:0}.looks .langmenu summary .lc{display:inline}
 .topics.mine{margin-top:4.5rem}.leave{margin:1.5rem 0}
 .heads{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.2rem 1rem;margin-top:2rem}.heads h2{margin:0}.heads a{display:inline-flex;align-items:center;min-height:44px}
@@ -1738,7 +1731,6 @@ button.ghost.bell[aria-pressed="true"]{border-color:var(--aurora);background:col
 .firsts li:first-child::before{border-color:var(--aurora);color:var(--aurora)}
 .source .rare{margin-top:.3rem}.source .rare .deeds{padding:.3rem 0 .4rem}
 .own .and{margin:.3rem 0 0}.own .and:empty{display:none}
-.top .seek{flex:none;width:44px;min-height:44px;margin-inline-start:.25rem;padding:0;border:0;border-radius:50%;background:none;color:var(--snow)}.top .seek:hover{background:var(--hover);box-shadow:none}.top .seek .i{margin:0}.signed .top .bar:has(.seek){flex-wrap:nowrap}.top .tap.switch{flex:none;display:flex;align-items:center;justify-content:center;gap:.4rem;min-width:44px;min-height:44px;padding:0 .7rem;border:1px solid var(--line);border-radius:999px;color:var(--snow);font:500 .9rem var(--body);text-decoration:none}@media (max-width:74rem){.top .tap.switch{padding:0;border:0}.top .tap.switch span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}.top .tap.switch:hover{background:var(--hover)}.top .tap.switch .i{margin:0}
 /* -- the homebrew sources: a square icon, the risks before anything else, then the level ------------------------------ */
 .cover.brew{aspect-ratio:1;border-radius:22%}.cover.brew.big{width:min(9rem,30vw)}.cover.brew:has(img){background-image:none}
 .cover.brew:has(img[hidden]){background-image:linear-gradient(155deg,hsl(var(--h) 85% 55% / .85),hsl(var(--h2) 70% 30% / .9) 70%)}

@@ -65,7 +65,8 @@ KINDS = {
     ),
     "code": Kind(
         "Confirm your address",
-        "The operator {account} of {server} asks to use this address. Type this code on the page of their account.",
+        "The administrator {account} of {server} asks to use this address. "
+        "Type this code on the page of their account.",
         after="The code serves once, for 30 minutes. If you did not ask for this, do nothing: this address will not be "
         "used.",
         footer=_STRANGER,

@@ -242,7 +242,11 @@ def test_the_page_of_a_game_follows_it_and_its_series(tmp_path: Path) -> None:
     for title_id, words in ((MOSS, "Updates and DLC of this game"), (MAZE, "This game, once it is here")):
         path = f"/account/game?platform=switch&title_id={title_id}"
         page = lea.get(path).text
-        assert words in page and "New games of the series Moss" in page and 'aria-pressed="true"' not in page
+        assert (
+            words in page
+            and "New games of the series Moss" in page
+            and 'aria-pressed="true"' not in page.split("<main", 1)[1].split("</main>", 1)[0]
+        )
         fields = {"platform": "switch", "ids": title_id}
         done = _post(lea, "/account/game/follow", do=f"yes:game:{title_id}", **fields)
         assert done.headers["location"].endswith("&m=followed#content")
