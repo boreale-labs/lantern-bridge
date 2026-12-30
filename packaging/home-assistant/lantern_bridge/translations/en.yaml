@@ -1,0 +1,2 @@
+network:
+  8080/tcp: The administration pages and the address devices use

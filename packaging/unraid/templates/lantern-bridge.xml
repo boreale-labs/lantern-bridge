@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Container version="2">
+  <Name>lantern-bridge</Name>
+  <Repository>ghcr.io/boreale-labs/lantern-bridge:latest</Repository>
+  <Registry>https://github.com/boreale-labs/lantern-bridge/pkgs/container/lantern-bridge</Registry>
+  <Network>bridge</Network>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/boreale-labs/lantern-bridge/issues</Support>
+  <Project>https://bridge.lantern.boreale.dev/</Project>
+  <Overview>Presents the game library you already have (plain folders, Tinfoil, Ownfoil, AeroFoil or RomM) as a Lantern server, with accounts, paired devices and administration pages. After the first start, open the WebUI and enter the one-time setup code printed in the container's log. Consoles only accept https addresses: put a reverse proxy in front of it. The administration pages answer to the local network only.</Overview>
+  <Category>MediaServer:Other Tools:Utilities</Category>
+  <WebUI>http://[IP]:[PORT:8080]/admin/</WebUI>
+  <Icon>https://raw.githubusercontent.com/boreale-labs/lantern-bridge/main/src/lantern_bridge/admin/static/icon-512.png</Icon>
+  <!-- Runs as Unraid's nobody:users, so that it can write its appdata folder, and writes nowhere else -->
+  <ExtraParams>--user 99:100 --read-only --tmpfs /tmp --cap-drop=ALL --security-opt=no-new-privileges</ExtraParams>
+  <Config Name="Web port" Target="8080" Default="8080" Mode="tcp" Description="The administration pages and the address devices use." Type="Port" Display="always" Required="true" Mask="false">8080</Config>
+  <Config Name="Appdata" Target="/config" Default="/mnt/user/appdata/lantern-bridge" Mode="rw" Description="Settings, accounts, pairings and the index." Type="Path" Display="advanced" Required="true" Mask="false">/mnt/user/appdata/lantern-bridge</Config>
+  <Config Name="Games" Target="/games" Default="" Mode="ro" Description="Your folder of games, mounted read-only." Type="Path" Display="always" Required="true" Mask="false"></Config>
+</Container>

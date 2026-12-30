@@ -1,0 +1,68 @@
+name: lantern-bridge
+services:
+  # CasaOS creates the app's folder as root and the bridge runs as uid 10001: the folder is handed
+  # over before it starts
+  permissions:
+    image: ghcr.io/boreale-labs/lantern-bridge:0.1.0 # x-release-please-version
+    user: "0:0"
+    entrypoint: ["sh", "-c", "chown -R 10001:10001 /config && chmod 0700 /config"]
+    network_mode: none
+    restart: "no"
+    volumes:
+      - /DATA/AppData/$AppID/config:/config
+  lantern-bridge:
+    image: ghcr.io/boreale-labs/lantern-bridge:0.1.0 # x-release-please-version
+    restart: unless-stopped
+    depends_on:
+      permissions:
+        condition: service_completed_successfully
+    ports:
+      - target: 8080
+        published: "8080"
+        protocol: tcp
+    volumes:
+      - /DATA/AppData/$AppID/config:/config
+      - /DATA/Media/Games:/games:ro
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+x-casaos:
+  id: dev.boreale.lantern-bridge
+  main: lantern-bridge
+  index: /admin/
+  port_map: "8080"
+  scheme: http
+  icon: https://raw.githubusercontent.com/boreale-labs/lantern-bridge/main/src/lantern_bridge/admin/static/icon-512.png
+  title:
+    en_US: Lantern Bridge
+  tagline:
+    en_US: Your game library as a Lantern server
+    fr_FR: Votre ludothèque en serveur Lantern
+  description:
+    en_US: >-
+      Presents the game library you already have (plain folders, Tinfoil, Ownfoil, AeroFoil or RomM)
+      as a Lantern server, with accounts, paired devices and administration pages. Consoles only
+      accept https addresses: put a reverse proxy in front of it.
+    fr_FR: >-
+      Présente la ludothèque que vous avez déjà (dossiers, Tinfoil, Ownfoil, AeroFoil ou RomM) en
+      serveur Lantern, avec des comptes, des appareils appairés et des pages d'administration. Les
+      consoles n'acceptent que des adresses https : placez un reverse proxy devant.
+  tips:
+    before_install:
+      en_US: >-
+        Put your games in /DATA/Media/Games, or change that folder. After the first start, open the
+        app and enter the one-time setup code printed in its log.
+      fr_FR: >-
+        Placez vos jeux dans /DATA/Media/Games, ou changez ce dossier. Au premier démarrage, ouvrez
+        l'application et saisissez le code à usage unique écrit dans son journal.
+  author: JigSawFr
+  developer: Boréale
+  category: Media
+  architectures:
+    - amd64
+    - arm64
+  version: "0.1.0" # x-release-please-version
+  website: https://bridge.lantern.boreale.dev/
+  repo: https://github.com/boreale-labs/lantern-bridge
+  support: https://github.com/boreale-labs/lantern-bridge/issues

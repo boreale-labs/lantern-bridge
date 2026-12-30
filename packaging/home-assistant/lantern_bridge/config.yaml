@@ -1,0 +1,22 @@
+name: Lantern Bridge
+version: "0.1.0" # x-release-please-version
+slug: lantern_bridge
+description: Your game library as a Lantern server, with accounts, paired devices and administration pages.
+url: https://bridge.lantern.boreale.dev/
+arch:
+  - aarch64
+  - amd64
+stage: experimental
+ports:
+  8080/tcp: 8080
+webui: "http://[HOST]:[PORT:8080]/admin/"
+map:
+  - type: media
+    read_only: true
+  - type: share
+    read_only: true
+# The index and the accounts are SQLite files: copied while the app is stopped
+backup: cold
+# Games kept from shops: read again from them, and far too large for a backup
+backup_exclude:
+  - "cache/**"

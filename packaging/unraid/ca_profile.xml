@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CommunityApplications>
+  <Profile>Docker templates for the apps of Boréale (https://boreale.dev), starting with Lantern Bridge. Questions and problems: the issues of each app's repository.</Profile>
+  <Icon>https://raw.githubusercontent.com/boreale-labs/lantern-bridge/main/src/lantern_bridge/admin/static/icon-512.png</Icon>
+  <WebPage>https://bridge.lantern.boreale.dev/</WebPage>
+</CommunityApplications>

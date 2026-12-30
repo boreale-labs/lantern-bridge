@@ -2,7 +2,7 @@
 # one branch protection requires. `changes` reads which files a pull request
 # or a push changes (.github/scripts/changes.sh); each part is a reusable
 # workflow (python.yml, macos.yml, docker.yml, release-check.yml, browser.yml,
-# workflows.yml) that runs when its files changed, and reuse.yml always.
+# workflows.yml, packaging.yml) that runs when its files changed, and reuse.yml always.
 # A pull request and a push to main run a smaller matrix (`full: false`: the
 # newest and the oldest Python on Linux, the amd64 image, no Windows and no
 # macOS); the whole one runs every night, on demand, on a pull request
@@ -42,6 +42,7 @@ jobs:
       browser: ${{ steps.files.outputs.browser }}
       release: ${{ steps.files.outputs.release }}
       workflows: ${{ steps.files.outputs.workflows }}
+      packaging: ${{ steps.files.outputs.packaging }}
       full: ${{ steps.full.outputs.full }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -124,12 +125,19 @@ jobs:
       contents: read
     uses: ./.github/workflows/browser.yml
 
+  packaging:
+    needs: changes
+    if: needs.changes.outputs.packaging == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/packaging.yml
+
   # The one check branch protection requires: a part skipped for want of a
   # change passes
   all-green:
     name: all green
     if: always()
-    needs: [ changes, python, reuse, workflows, docker, release-check, browser ]
+    needs: [ changes, python, reuse, workflows, docker, release-check, browser, packaging ]
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions: {}
@@ -137,7 +145,7 @@ jobs:
       - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
           jobs: ${{ toJSON(needs) }}
-          allowed-skips: python, workflows, docker, release-check, browser
+          allowed-skips: python, workflows, docker, release-check, browser, packaging
 
   # The `dev` image: main, once everything above is green, when what the image
   # is built from changed. Never from a pull request.

@@ -1,0 +1,37 @@
+app_version: 0.1.0 # x-release-please-version
+capabilities: []
+categories:
+- games
+changelog_url: https://github.com/boreale-labs/lantern-bridge/releases
+date_added: '2026-12-30'
+description: Lantern Bridge presents the game library you already have as a Lantern server, with accounts, paired devices and administration pages.
+home: https://bridge.lantern.boreale.dev
+host_mounts: []
+icon: https://media.sys.truenas.net/apps/lantern-bridge/icons/icon.png
+keywords:
+- lantern
+- games
+- library
+lib_version: 2.4.0
+lib_version_hash: ''
+maintainers:
+# TrueNAS asks for its own address here: written on the day the entry is offered (packaging/README.md)
+- email: dev@example.org
+  name: truenas
+  url: https://www.truenas.com/
+name: lantern-bridge
+risks:
+- key: host_network
+  label: Host Networking
+run_as_context:
+- description: Container [lantern-bridge] can run as any non-root user and group.
+  gid: 568
+  group_name: Host group is [apps]
+  uid: 568
+  user_name: Host user is [apps]
+screenshots: []
+sources:
+- https://github.com/boreale-labs/lantern-bridge
+title: Lantern Bridge
+train: community
+version: 1.0.0

@@ -29,7 +29,13 @@
       "package-name": "lantern-bridge",
       "changelog-path": "CHANGELOG.md",
       "extra-files": [
-        { "type": "generic", "path": "src/lantern_bridge/_version.py" }
+        { "type": "generic", "path": "src/lantern_bridge/_version.py" },
+        { "type": "generic", "path": "packaging/casaos/Apps/LanternBridge/docker-compose.yml" },
+        { "type": "generic", "path": "packaging/home-assistant/lantern_bridge/config.yaml" },
+        { "type": "generic", "path": "packaging/truenas/ix-dev/community/lantern-bridge/app.yaml" },
+        { "type": "generic", "path": "packaging/truenas/ix-dev/community/lantern-bridge/ix_values.yaml" },
+        { "type": "generic", "path": "packaging/umbrel/lantern-bridge/docker-compose.yml" },
+        { "type": "generic", "path": "packaging/umbrel/lantern-bridge/umbrel-app.yml" }
       ]
     }
   }

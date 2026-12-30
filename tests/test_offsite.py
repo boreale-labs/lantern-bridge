@@ -255,7 +255,8 @@ def test_a_new_machine_restores_from_the_destination(
     assert sender is not None and held.run_once() is not None
     held.refresh_access()
     assert sender.run_once()
-    shutil.rmtree(tmp_path / "state")  # the machine died
+    # The machine died. Windows keeps the files this process still holds open: the restore reads none of them
+    shutil.rmtree(tmp_path / "state", ignore_errors=True)
     monkeypatch.setattr("lantern_bridge.twins.look", lambda *_, **__: None)
     monkeypatch.setattr("lantern_bridge.addresses.judge", _agreeing(addresses.judge))
     monkeypatch.setenv("LANTERN_BRIDGE_REMOTE_SECRET", SECRET)
