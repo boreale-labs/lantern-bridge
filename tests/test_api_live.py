@@ -26,6 +26,7 @@ import uvicorn
 from lantern.uid import new_uid
 
 from lantern_bridge.api import BASE, live
+from lantern_bridge.api.door import Caller
 from lantern_bridge.api.live import EventStream, Live, chosen
 from lantern_bridge.api.rights import RIGHTS
 from lantern_bridge.api.tokens import FILE, TokenStore
@@ -324,6 +325,27 @@ def test_a_revoked_token_loses_its_streams_and_the_others_do_not(bridge: Bridge)
         assert "token" in goes.over()
         assert time.monotonic() - began < 3
         assert stays.next()["event"] == "backup.done"
+
+
+def test_what_happens_after_a_revocation_is_never_sent_even_in_the_middle_of_a_reading(
+    bridge: Bridge, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(live, "CHECK", 60.0)  # the readings alone
+    door = bridge.live.door
+    look, looks = door.again, []
+
+    def again(caller: Caller) -> Caller | None:
+        found = look(caller)
+        looks.append(found)
+        if len(looks) == 1:  # it was good when it was looked at, and is revoked right after
+            bridge.tokens.revoke(caller.token.id)
+            bridge.tell("backup.done")
+        return found
+
+    monkeypatch.setattr(door, "again", again)
+    with bridge.follow(bridge.token()) as reader:
+        assert "token" in reader.over()
+    assert looks[0] is not None and looks[-1] is None
 
 
 def test_a_token_that_expires_loses_its_stream_though_nothing_happens(bridge: Bridge) -> None:
