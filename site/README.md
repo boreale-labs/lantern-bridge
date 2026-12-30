@@ -36,7 +36,7 @@ Draw them again when one of those changes (Playwright for Python, and the packag
 
 ## The screenshots
 
-A change to the library, a person's games, the page of a game, the games sent, an invitation or the sent messages takes them again, in every language and
+A change to the library, a person's games, the page of a game, the games sent, an invitation or the roles takes them again, in every language and
 both themes, whole and cut for a phone:
 
 ```bash

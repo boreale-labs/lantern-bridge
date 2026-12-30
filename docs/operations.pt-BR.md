@@ -498,38 +498,37 @@ A primeira inicialização grava no log um **código de configuração** de uso 
 proprietário. `/admin/start` guia uma ponte vazia pela primeira fonte, pela
 primeira leitura e pelo primeiro pareamento. Depois:
 
-- **Funções.** Somente leitura vê *Início*, a biblioteca e a atividade;
-  gestor adiciona o diário, os dispositivos e as contas; administrador adiciona
-  as fontes, as configurações, os logs e a página do desenvolvedor; proprietário
-  adiciona os operadores, o backup e a exportação e importação das
-  configurações. Dê a cada pessoa a função mais baixa de que ela precisa e
-  remova os operadores que você não usa mais.
-  O proprietário também pode criar outros papéis com as permissões escolhidas
-  (*Configurações › Papéis*) e dá-los a operadores ou aos grupos de um login
-  único; ninguém dá um direito que não tem.
+- **Funções.** Somente leitura vê *Início*, a biblioteca e a atividade; gestor
+  adiciona o diário, os dispositivos e as contas; administrador adiciona as
+  fontes, as configurações, os logs e a página do desenvolvedor; proprietário
+  adiciona a criação e atribuição de funções, o backup e a exportação e
+  importação das configurações. Dê a cada conta a função mais baixa de que ela
+  precisa e retire a função de quem não precisa mais dela. O proprietário também
+  pode criar outros papéis com as permissões escolhidas (*Configurações ›
+  Papéis*) e dá-los a contas ou aos grupos de um login único; ninguém dá um
+  direito que não tem.
 - **Sessões.** *Configurações › Sessões* lista quem está conectado e de onde. Encerre uma
   sessão que você não reconheça; uma sessão termina sozinha após 30 minutos de
   inatividade (8 horas no máximo).
 - **Limites de login.** Cinco senhas erradas em cinco minutos a partir de um
   endereço, ou trinta em quinze minutos para um nome, bloqueiam novas tentativas
   por um tempo; o diário registra o bloqueio sem o endereço.
-- **Autenticação de dois fatores.** Cada pessoa pode ativá-la para si, em
-  *A minha conta* ou *Segurança*: depois da senha, as páginas pedem um código de
+- **Autenticação de dois fatores.** Cada pessoa pode ativá-la para si, em *A
+  minha conta* ou *Segurança*: depois da senha, as páginas pedem um código de
   seis dígitos de um app autenticador ou de um gerenciador de senhas como o
   1Password. Dez códigos de recuperação, mostrados uma só vez, substituem um
   celular perdido. *Configurações › Autenticação de dois fatores* a torna
-  obrigatória para os operadores, ou para todos, após os dias indicados
-  (`[two_factor]`). Os consoles e os tokens da API não são afetados. Uma
-  alteração importante (operadores, acesso, tokens, backup) pede de novo a
-  senha ou o código dez minutos depois do login. Para quem perdeu tudo, o
-  proprietário redefine um operador em *Operadores* e um administrador
-  redefine uma conta na aba *Acesso*; a partir da máquina, `lantern-bridge
-  operator reset-two-factor <nome>` e `lantern-bridge account reset-two-factor
-  <nome>`. O relógio da máquina precisa estar certo. Os segredos são selados
-  com `seal.key`, ao lado das configurações e em nenhum backup;
-  `LANTERN_BRIDGE_SEAL_KEY` indica outro arquivo (32 bytes aleatórios em
-  base64) para guardar a chave em outro lugar. Sem ela os códigos deixam de
-  funcionar, e os de recuperação continuam valendo.
+  obrigatória para as contas com uma função, ou para todos, após os dias
+  indicados (`[two_factor]`). Os consoles e os tokens da API não são afetados.
+  Uma alteração importante (funções, acesso, tokens, backup) pede de novo a
+  senha ou o código dez minutos depois do login. Para quem perdeu tudo, um
+  administrador redefine a conta na aba *Acesso* (alguém que não tenha menos
+  direitos do que ela, quando ela tem uma função); a partir da máquina,
+  `lantern-bridge account reset-two-factor <nome>`. O relógio da máquina precisa
+  estar certo. Os segredos são selados com `seal.key`, ao lado das configurações
+  e em nenhum backup; `LANTERN_BRIDGE_SEAL_KEY` indica outro arquivo (32 bytes
+  aleatórios em base64) para guardar a chave em outro lugar. Sem ela os códigos
+  deixam de funcionar, e os de recuperação continuam valendo.
 - **Chaves de acesso (passkeys).** Nas mesmas páginas, cada pessoa pode
   adicionar chaves de acesso: elas fazem o login com a digital, o rosto ou um
   PIN, sem senha nem código, e um gerenciador de senhas como o 1Password as
@@ -547,6 +546,10 @@ primeira leitura e pelo primeiro pareamento. Depois:
   `<public_url>/admin/login/oidc/callback`. Mapeie os grupos do provedor para
   funções em `[sign_in.roles]` e defina `local = false` quando todas as pessoas
   fizerem login por fora, para que nenhum formulário de senha seja oferecido.
+  Quem vem de fora entra com a função dos seus grupos; a página da conta permite
+  criar uma conta, ligada ao que o provedor ou o proxy diz sobre a pessoa e
+  nunca a um nome, e uma conta que já existe é ligada pela sua página de
+  *Segurança*.
 - **O diário** registra as alterações (quem, o quê, quando) sem caminhos nem
   segredos. Exporte-o pelas páginas (`/admin/activity/export`) quando precisar
   guardá-lo. Ele fica na página *Activity*, abaixo do que está em andamento, e
@@ -590,7 +593,8 @@ primeira leitura e pelo primeiro pareamento. Depois:
   serviço, desde quando, e os incidentes recentes, sem endereço, arquivo, versão
   nem nome. Quem fez login em uma conta pode vê-la; *Configurações › Acesso*
   (`status_page`: `accounts`, `everyone` ou `admins`) abre a página para todos
-  ou a reserva aos operadores, que a têm com os detalhes em *Estado e logs*.
+  ou a reserva aos administradores, que a têm com os detalhes em *Estado e
+  logs*.
 - **Atividade.** `[account_pages]` contém `activity_days` (30 por padrão, de 0
   a 90; 0 não guarda nada) e `enabled` (`false` fecha as páginas). De cada
   download, a lista contém também as versões e quando cada uma foi baixada pela
@@ -601,12 +605,12 @@ primeira leitura e pelo primeiro pareamento. Depois:
   consoles dela receberam, a que velocidade e o que os travou do lado do
   servidor, em 24 horas, 7 dias ou todo o tempo guardado; apagar a atividade
   também apaga isto.
-- **Uma cópia dos seus dados.** *Baixar uma cópia*, na página da pessoa, dá
-  tudo o que a ponte guarda sobre a conta em um arquivo ZIP: dispositivos,
-  atividade, mensagens, solicitações, backups de saves, backups de apps e
-  telemetria. Não contém senhas nem códigos, nem nomeia nenhum operador.
-  Contém o último endereço de rede de cada dispositivo, e todas as pessoas que
-  compartilham a conta podem baixá-lo.
+- **Uma cópia dos seus dados.** *Baixar uma cópia*, na página da pessoa, dá tudo
+  o que a ponte guarda sobre a conta em um arquivo ZIP: dispositivos, atividade,
+  mensagens, solicitações, backups de saves, backups de apps e telemetria. Não
+  contém senhas nem códigos, nem nomeia nenhum administrador. Contém o último
+  endereço de rede de cada dispositivo, e todas as pessoas que compartilham a
+  conta podem baixá-lo.
 - **No console.** Um app Lantern que pede a permissão `account` mostra a mesma
   conta, os mesmos dispositivos e a mesma atividade, e pode apagar a atividade.
   *Completo* e *Criança* têm essa permissão; *Convidado* não. Um dispositivo
@@ -620,9 +624,8 @@ primeira leitura e pelo primeiro pareamento. Depois:
 
 - **O que são.** Uma pessoa escreve para você pelo aplicativo Lantern ou por
   `/account`, e você responde em *Mensagens*. Você também pode anunciar algo a
-  todas as contas. Os administradores e o proprietário leem estas conversas;
-  os gestores e os operadores somente leitura, não. Cada conta vê apenas a
-  sua.
+  todas as contas. Os administradores e o proprietário leem estas conversas; os
+  gestores e as contas somente leitura, não. Cada conta vê apenas a sua.
 - **Mais do que texto.** Uma mensagem pode ter um título, palavras em negrito,
   listas, uma imagem e uma prioridade, e aparecer na lista, como notificação,
   como banner ou em tela cheia. Até três botões abrem um jogo, uma atualização,
@@ -1025,14 +1028,14 @@ não existe enquanto a ponte tiver lugar. Quando disserem que esperam muito:
   *Notificações* de `/account` para as pessoas que você hospeda. Cada uma escolhe
   o que lhe é comunicado, e se chega aos seus dispositivos ou fica nessa página.
   Nada está ativo até que a pessoa ative.
-- **O que pode ser comunicado.** Às pessoas: uma mensagem, a resposta a um pedido,
-  jogos novos, um novo dispositivo ou navegador na conta. Aos operadores, conforme
-  a função: uma fonte fora do ar ou de volta, um disco que enche, um backup que
-  falhou, um índice danificado, logins bloqueados, um novo login, um dispositivo
-  para parear, mensagens, pedidos, conversões, uma versão mais recente da ponte. O
-  texto na tela não nomeia ninguém nem nenhum jogo; os nomes ficam na página, por
-  30 dias. A resposta a um pedido também pode chegar aos consoles, como uma mensagem
-  silenciosa no app Lantern.
+- **O que pode ser comunicado.** Às pessoas: uma mensagem, a resposta a um
+  pedido, jogos novos, um novo dispositivo ou navegador na conta. Aos
+  administradores, conforme a função: uma fonte fora do ar ou de volta, um disco
+  que enche, um backup que falhou, um índice danificado, logins bloqueados, um
+  novo login, um dispositivo para parear, mensagens, pedidos, conversões, uma
+  versão mais recente da ponte. O texto na tela não nomeia ninguém nem nenhum
+  jogo; os nomes ficam na página, por 30 dias. A resposta a um pedido também
+  pode chegar aos consoles, como uma mensagem silenciosa no app Lantern.
 - **É preciso HTTPS.** Os navegadores só aceitam notificações de um endereço
   `https://` com um certificado em que confiam. Em `http://` ou em um endereço IP,
   a página diz isso em vez de mostrar um botão que falha.
@@ -1052,14 +1055,14 @@ não existe enquanto a ponte tiver lugar. Quando disserem que esperam muito:
   quem escolheu as mensagens na hora recebe então o texto. A página diz antes
   quantos são e quantos dias leva; *Mensagens enviadas* mostra em que ponto está
   o envio e o interrompe.
-- **Quando algo dá errado.** Um operador é avisado uma vez quando um problema
-  começa e outra quando termina: na hora para um disco quase cheio, um backup que
-  falhou ou um índice danificado, depois de dez minutos para uma fonte que não
-  responde. Uma falha breve não avisa ninguém. Para receber por e-mail, cada
-  operador informa um endereço na página da sua conta e digita o código recebido:
-  o que é urgente chega então na hora, o resto em um resumo diário, e *Minhas
-  notificações* muda os dois. Quando é o e-mail que não funciona, os dispositivos
-  são avisados.
+- **Quando algo dá errado.** Um administrador é avisado uma vez quando um
+  problema começa e outra quando termina: na hora para um disco quase cheio, um
+  backup que falhou ou um índice danificado, depois de dez minutos para uma
+  fonte que não responde. Uma falha breve não avisa ninguém. Para receber por
+  e-mail, cada administrador informa um endereço em *Minha conta › Alertas por
+  e-mail e RSS* e digita o código recebido: o que é urgente chega então na hora,
+  o resto em um resumo diário, e *Alertas da ponte* muda os dois. Quando é o
+  e-mail que não funciona, os dispositivos são avisados.
 - **O que sai da ponte.** A notificação passa, criptografada, pelo serviço de envio
   do navegador (Google, Mozilla, Apple ou Microsoft): a ponte precisa alcançá-lo
   pela Internet. Os dispositivos ficam em `push.sqlite3`, as escolhas em

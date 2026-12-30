@@ -416,6 +416,12 @@ def people(app) -> None:  # type: ignore[no-untyped-def]
         made = accounts.create_user(name, ())
         held.give(made, (role,))
         assert held.set_password(made, PASSWORD, None) is None
+    if "DEMO_ROLE" in os.environ:  # one made here, for the site's picture of the roles (tools/site_shots.mjs)
+        assert (
+            held.roles.create(TEXTS["role"], ("library.view", "library.manage", "requests.manage", "news.publish"))
+            is None
+        )
+        held.give(accounts.user("alba"), ("observer", TEXTS["role"]))
     accounts.create_user("noah", presets.PRESETS["full"])
     accounts.create_user("mia", presets.PRESETS["child"])
     accounts.update_user("mia", rating_cap=presets.cap_from("child", "10", False)[0])

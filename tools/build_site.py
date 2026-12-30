@@ -209,7 +209,7 @@ def shot(name: str, alt: str, language: str, root: str) -> str:
     )
 
 
-MORE = ("brew", "requests", "send", "queue", "stats", "alerts", "mail", "self")
+MORE = ("msg", "brew", "requests", "send", "queue", "stats", "alerts", "mail", "self")
 HOME_QUESTIONS = ("q_server", "q_open", "q_change", "q_apps", "q_net")
 SEND_QUESTIONS = ("send_off", "send_auto", "send_none", "send_age", "send_atlas")
 SEVERAL_QUESTIONS = ("several_auto", "several_keep", "several_fast", "several_tried")
@@ -248,7 +248,7 @@ def home_values(language: str, catalog: dict, root: str) -> dict:
         "path": path_of_a_game(language, catalog, root),
         **{
             f"shot_{name}": shot(name, catalog[f"{key}_alt"], language, root)
-            for name, key in (("library", "lib"), ("player", "ply"), ("invitation", "inv"), ("messages", "msg"))
+            for name, key in (("library", "lib"), ("player", "ply"), ("invitation", "inv"), ("roles", "roles"))
         },
         "more": landscape.rows(
             [

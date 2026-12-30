@@ -520,35 +520,34 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
 - **Rollen.** Alleen-lezen ziet *Start*, de bibliotheek en de activiteit;
   manager voegt het logboek, de apparaten en de accounts toe; beheerder voegt de
   bronnen, de instellingen, de logs en de ontwikkelaarspagina toe; eigenaar
-  voegt de operators, de back-up en het exporteren en importeren van
-  instellingen toe. Geef iedereen de laagste rol die nodig is en verwijder
-  operators die je niet meer gebruikt.
-  De eigenaar kan ook andere rollen maken uit gekozen machtigingen
-  (*Instellingen › Rollen*) en ze aan operators of aan de groepen van een single
-  sign-on geven; niemand geeft een recht dat hij zelf niet heeft.
+  voegt het maken en toekennen van rollen, de back-up en het exporteren en
+  importeren van instellingen toe. Geef elk account de laagste rol die nodig is
+  en neem de rol weer af van wie haar niet meer nodig heeft. De eigenaar kan ook
+  andere rollen maken uit gekozen machtigingen (*Instellingen › Rollen*) en ze
+  aan accounts of aan de groepen van een single sign-on geven; niemand geeft een
+  recht dat hij zelf niet heeft.
 - **Sessies.** *Instellingen › Sessies* toont wie waarvandaan is aangemeld. Beëindig
   een sessie die je niet herkent; een sessie eindigt vanzelf na 30 minuten
   inactiviteit (hoogstens 8 uur).
 - **Aanmeldlimieten.** Vijf foute wachtwoorden in vijf minuten vanaf één adres,
   of dertig in vijftien minuten voor één naam, blokkeren verdere pogingen een
   tijdje; het logboek noteert de blokkering zonder het adres.
-- **Tweestapsverificatie.** Iedereen kan ze voor zichzelf inschakelen, via
-  *Mijn account* of *Beveiliging*: na het wachtwoord vragen de pagina's om een
-  code van zes cijfers uit een authenticator-app of een wachtwoordmanager
-  zoals 1Password. Tien herstelcodes, één keer getoond, vervangen een verloren
+- **Tweestapsverificatie.** Iedereen kan ze voor zichzelf inschakelen, via *Mijn
+  account* of *Beveiliging*: na het wachtwoord vragen de pagina's om een code
+  van zes cijfers uit een authenticator-app of een wachtwoordmanager zoals
+  1Password. Tien herstelcodes, één keer getoond, vervangen een verloren
   telefoon. *Instellingen › Tweestapsverificatie* maakt ze verplicht voor de
-  operators, of voor iedereen, na het opgegeven aantal dagen (`[two_factor]`).
-  Consoles en API-tokens vallen erbuiten. Een belangrijke wijziging
-  (operators, toegang, tokens, back-up) vraagt tien minuten na het aanmelden
-  opnieuw om het wachtwoord of de code. Voor wie alles kwijt is, reset de
-  eigenaar een operator onder *Operators* en een beheerder een account op het
-  tabblad *Toegang*; vanaf de machine `lantern-bridge operator
-  reset-two-factor <naam>` en `lantern-bridge account reset-two-factor
-  <naam>`. De klok van de machine moet juist staan. De geheimen zijn verzegeld
-  met `seal.key`, naast de instellingen en in geen enkele back-up;
-  `LANTERN_BRIDGE_SEAL_KEY` noemt een ander bestand (32 willekeurige bytes in
-  base64) om de sleutel elders te bewaren. Zonder die sleutel werken de codes
-  niet meer, de herstelcodes nog wel.
+  accounts met een rol, of voor iedereen, na het opgegeven aantal dagen
+  (`[two_factor]`). Consoles en API-tokens vallen erbuiten. Een belangrijke
+  wijziging (rollen, toegang, tokens, back-up) vraagt tien minuten na het
+  aanmelden opnieuw om het wachtwoord of de code. Voor wie alles kwijt is, reset
+  een beheerder het account op het tabblad *Toegang* (iemand die niet minder mag
+  dan dat account, als het een rol heeft); vanaf de machine `lantern-bridge
+  account reset-two-factor <naam>`. De klok van de machine moet juist staan. De
+  geheimen zijn verzegeld met `seal.key`, naast de instellingen en in geen
+  enkele back-up; `LANTERN_BRIDGE_SEAL_KEY` noemt een ander bestand (32
+  willekeurige bytes in base64) om de sleutel elders te bewaren. Zonder die
+  sleutel werken de codes niet meer, de herstelcodes nog wel.
 - **Passkeys.** Op dezelfde pagina's kan iedereen passkeys toevoegen: daarmee
   meld je je aan met een vingerafdruk, een gezicht of een pincode, zonder
   wachtwoord of code, en een wachtwoordmanager zoals 1Password bewaart ze op
@@ -564,8 +563,12 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   starten). Met OpenID Connect stel je `[sign_in.oidc]` in met `issuer`,
   `client_id`, `secret_env` en `public_url`; het redirectadres bij de provider
   is `<public_url>/admin/login/oidc/callback`. Koppel de groepen van de provider
-  aan rollen in `[sign_in.roles]`, en stel `local = false` in zodra iedereen zich
-  van buitenaf aanmeldt, zodat er geen wachtwoordformulier wordt aangeboden.
+  aan rollen in `[sign_in.roles]`, en stel `local = false` in zodra iedereen
+  zich van buitenaf aanmeldt, zodat er geen wachtwoordformulier wordt
+  aangeboden. Wie van buiten komt, komt binnen met de rol van zijn groepen; via
+  *Mijn account* maakt die persoon een eigen account, gekoppeld aan wat de
+  provider of de proxy over die persoon zegt en nooit aan een naam, en een
+  bestaand account koppel je op de pagina *Beveiliging* ervan.
 - **Het logboek** registreert wijzigingen (wie, wat, wanneer) zonder paden of
   geheimen. Exporteer het vanaf de pagina's (`/admin/activity/export`) als je
   het moet bewaren. Het staat op de pagina *Activiteit*, onder wat er bezig
@@ -612,7 +615,7 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   wanneer, en de recente storingen, zonder adres, bestand, versie of naam. Wie
   bij een account is ingelogd, ziet haar; *Instellingen › Toegang*
   (`status_page`: `accounts`, `everyone` of `admins`) opent haar voor iedereen
-  of houdt haar voor de operators, die haar met de details onder *Status en
+  of houdt haar voor de beheerders, die haar met de details onder *Status en
   logs* hebben.
 - **Activiteit.** `[account_pages]` bevat `activity_days` (standaard 30, van 0
   tot 90; 0 bewaart niets) en `enabled` (`false` sluit de pagina's). Van elke
@@ -627,9 +630,9 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
 - **Een kopie van de eigen gegevens.** *Een kopie downloaden*, op hun pagina,
   geeft alles wat de bridge over het account bewaart in een ZIP-bestand:
   apparaten, activiteit, berichten, verzoeken, back-ups van savegames,
-  app-back-ups en telemetrie. Er staat geen wachtwoord of code in, en geen
-  naam van een operator. Het laatste netwerkadres van elk apparaat staat er
-  wel in, en iedereen die het account deelt, kan het downloaden.
+  app-back-ups en telemetrie. Er staat geen wachtwoord of code in, en geen naam
+  van een beheerder. Het laatste netwerkadres van elk apparaat staat er wel in,
+  en iedereen die het account deelt, kan het downloaden.
 - **Op de console.** Een Lantern-app die om het recht `account` vraagt, toont
   hetzelfde account, dezelfde apparaten en dezelfde activiteit, en kan de
   activiteit wissen. *Volledig* en *Kind* hebben dit recht, *Gast* niet. Een
@@ -644,8 +647,7 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
 - **Wat het is.** Iemand schrijft u vanuit de eigen Lantern-app of vanaf
   `/account`, en u antwoordt in *Berichten*. U kunt ook iets aan alle accounts
   aankondigen. De beheerders en de eigenaar lezen deze gesprekken; de managers
-  en de alleen-lezen-operators niet. Elk account ziet alleen het eigen
-  gesprek.
+  en de alleen-lezen-accounts niet. Elk account ziet alleen het eigen gesprek.
 - **Meer dan tekst.** Een bericht kan een titel, vette woorden, lijsten, een
   afbeelding en een prioriteit hebben, en in de lijst, als melding, als banner
   of op het volledige scherm verschijnen. Tot drie knoppen openen een spel, een
@@ -1063,13 +1065,13 @@ zolang de bridge ruimte heeft. Als iemand zegt lang te wachten:
   *Meldingen* van `/account` voor de mensen die je host. Iedereen kiest zelf wat
   er gemeld wordt, en of het naar de eigen apparaten gaat of op die pagina
   blijft. Niets staat aan totdat iemand het aanzet.
-- **Wat er gemeld kan worden.** Mensen: een bericht, het antwoord op een verzoek,
-  nieuwe spellen, een nieuw apparaat of een nieuwe browser op hun account.
-  Operators, naargelang hun rol: een bron die uitvalt of terug is, een schijf die
-  volloopt, een mislukte back-up, een beschadigde index, geblokkeerde
+- **Wat er gemeld kan worden.** Mensen: een bericht, het antwoord op een
+  verzoek, nieuwe spellen, een nieuw apparaat of een nieuwe browser op hun
+  account. Beheerders, naargelang hun rol: een bron die uitvalt of terug is, een
+  schijf die volloopt, een mislukte back-up, een beschadigde index, geblokkeerde
   aanmeldingen, een nieuwe aanmelding, een te koppelen apparaat, berichten,
-  verzoeken, conversies, een nieuwere bridge. De tekst op het scherm noemt niemand
-  en geen spel; de namen staan 30 dagen op de pagina. Het antwoord op
+  verzoeken, conversies, een nieuwere bridge. De tekst op het scherm noemt
+  niemand en geen spel; de namen staan 30 dagen op de pagina. Het antwoord op
   een verzoek kan ook op hun consoles verschijnen, als een stil bericht in de
   Lantern-app.
 - **HTTPS is nodig.** Browsers aanvaarden meldingen alleen van een
@@ -1091,13 +1093,14 @@ zolang de bridge ruimte heeft. Als iemand zegt lang te wachten:
   e-mail* aan: wie berichten meteen koos, krijgt dan de tekst zelf. De pagina
   zegt vooraf hoeveel mensen dat zijn en hoeveel dagen het duurt; *Verzonden
   berichten* zegt hoe ver het is en stopt het.
-- **Als er iets mis is.** Een operator krijgt één melding als een probleem begint
-  en één als het voorbij is: meteen bij een bijna volle schijf, een mislukte
-  back-up of een beschadigde index, na tien minuten bij een bron die niet
-  antwoordt. Een korte onderbreking meldt niets. Voor e-mail geeft elke operator
-  een adres op onder *Mijn account* en typt de ontvangen code: wat dringend is,
-  komt dan meteen, de rest in een dagelijks overzicht, en *Mijn meldingen* wijzigt
-  beide. Als juist de e-mail niet werkt, gaat de melding naar hun apparaten.
+- **Als er iets mis is.** Een beheerder krijgt één melding als een probleem
+  begint en één als het voorbij is: meteen bij een bijna volle schijf, een
+  mislukte back-up of een beschadigde index, na tien minuten bij een bron die
+  niet antwoordt. Een korte onderbreking meldt niets. Voor e-mail geeft elke
+  beheerder een adres op onder *Mijn account › Meldingen per e-mail en RSS* en
+  typt de ontvangen code: wat dringend is, komt dan meteen, de rest in een
+  dagelijks overzicht, en *Bridge-meldingen* wijzigt beide. Als juist de e-mail
+  niet werkt, gaat de melding naar hun apparaten.
 - **Wat de bridge verlaat.** De melding gaat versleuteld via de pushdienst van de
   browser (Google, Mozilla, Apple of Microsoft): de bridge moet die via internet
   kunnen bereiken. De apparaten staan in `push.sqlite3`, de keuzes in

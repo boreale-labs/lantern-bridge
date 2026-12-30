@@ -514,15 +514,15 @@ solo uso (busca `setup code`). Ingrésalo junto con el nombre y una contraseña
 segura para el propietario. `/admin/start` guía un puente vacío por su primera
 fuente, su primera lectura y su primera vinculación. Después:
 
-- **Roles.** Solo lectura ve *Inicio*, la biblioteca y la actividad;
-  gestor agrega el historial, los dispositivos y las cuentas; administrador
-  agrega las fuentes, la configuración, los registros y la página de
-  desarrollador; propietario agrega los operadores, el respaldo y la exportación
-  e importación de la configuración. Dale a cada persona el rol más bajo que
-  necesite y quita los operadores que ya no uses.
-  El propietario también puede crear otros roles con los permisos elegidos
-  (*Ajustes › Roles*) y darlos a operadores o a los grupos de un inicio de
-  sesión único; nadie da un derecho que no tiene.
+- **Roles.** Solo lectura ve *Inicio*, la biblioteca y la actividad; gestor
+  agrega el historial, los dispositivos y las cuentas; administrador agrega las
+  fuentes, la configuración, los registros y la página de desarrollador;
+  propietario agrega la creación y asignación de roles, el respaldo y la
+  exportación e importación de la configuración. Dale a cada cuenta el rol más
+  bajo que necesite y quítale el rol a quien ya no lo necesite. El propietario
+  también puede crear otros roles con los permisos elegidos (*Ajustes › Roles*)
+  y darlos a cuentas o a los grupos de un inicio de sesión único; nadie da un
+  derecho que no tiene.
 - **Sesiones.** *Ajustes › Sesiones* muestra quién tiene la sesión iniciada y
   desde dónde. Cierra las sesiones que no reconozcas; una sesión termina sola
   después de 30 minutos de inactividad (8 horas como máximo).
@@ -535,19 +535,18 @@ fuente, su primera lectura y su primera vinculación. Después:
   de seis dígitos de una aplicación de autenticación o de un gestor de
   contraseñas como 1Password. Diez códigos de recuperación, mostrados una sola
   vez, sustituyen a un teléfono perdido. *Ajustes › Verificación en dos pasos*
-  la hace obligatoria para los operadores, o para todos, pasados los días
-  indicados (`[two_factor]`). Las consolas y los tokens de la API no se ven
-  afectados. Un cambio importante (operadores, acceso, tokens, copia de
-  seguridad) vuelve a pedir la contraseña o el código diez minutos después de
-  iniciar sesión. Para quien lo ha perdido todo, el propietario restablece a
-  un operador en *Operadores* y un administrador restablece una cuenta en su
-  pestaña *Acceso*; desde la máquina, `lantern-bridge operator
-  reset-two-factor <nombre>` y `lantern-bridge account reset-two-factor
+  la hace obligatoria para las cuentas con un rol, o para todos, pasados los
+  días indicados (`[two_factor]`). Las consolas y los tokens de la API no se ven
+  afectados. Un cambio importante (roles, acceso, tokens, copia de seguridad)
+  vuelve a pedir la contraseña o el código diez minutos después de iniciar
+  sesión. Para quien lo ha perdido todo, un administrador restablece la cuenta
+  en su pestaña *Acceso* (alguien que no tenga menos permisos que ella, cuando
+  tiene un rol); desde la máquina, `lantern-bridge account reset-two-factor
   <nombre>`. El reloj de la máquina debe estar en hora. Los secretos se sellan
   con `seal.key`, junto a los ajustes y en ninguna copia de seguridad;
-  `LANTERN_BRIDGE_SEAL_KEY` indica otro archivo (32 bytes aleatorios en
-  base64) para guardar la clave en otro lugar. Sin ella los códigos dejan de
-  funcionar, y los de recuperación siguen sirviendo.
+  `LANTERN_BRIDGE_SEAL_KEY` indica otro archivo (32 bytes aleatorios en base64)
+  para guardar la clave en otro lugar. Sin ella los códigos dejan de funcionar,
+  y los de recuperación siguen sirviendo.
 - **Llaves de acceso (passkeys).** En las mismas páginas, cada persona puede
   agregar llaves de acceso: inician sesión con la huella, el rostro o un PIN,
   sin contraseña ni código, y un gestor de contraseñas como 1Password las
@@ -565,7 +564,10 @@ fuente, su primera lectura y su primera vinculación. Después:
   proveedor es `<public_url>/admin/login/oidc/callback`. Asigna los grupos del
   proveedor a roles en `[sign_in.roles]` y define `local = false` cuando todas
   las personas inicien sesión desde fuera, para que no se ofrezca ningún
-  formulario de contraseña.
+  formulario de contraseña. Quien viene de fuera entra con el rol de sus grupos;
+  *Mi cuenta* le permite crear su cuenta, ligada a lo que el proveedor o el
+  proxy dice de esa persona y nunca a un nombre, y una cuenta que ya existe se
+  liga desde su página *Seguridad*.
 - **El historial** registra los cambios (quién, qué, cuándo) sin rutas ni
   secretos. Expórtalo desde las páginas (`/admin/activity/export`) cuando
   necesites conservarlo. Está en la página *Actividad*, debajo de lo que está
@@ -611,8 +613,8 @@ fuente, su primera lectura y su primera vinculación. Después:
   cada servicio, desde cuándo, y los incidentes recientes, sin dirección,
   archivo, versión ni nombre. La ve quien haya iniciado sesión en una cuenta;
   *Ajustes › Acceso* (`status_page`: `accounts`, `everyone` o `admins`) la abre
-  a todo el mundo o la reserva a los operadores, que la tienen con los detalles
-  en *Estado y registros*.
+  a todo el mundo o la reserva a los administradores, que la tienen con los
+  detalles en *Estado y registros*.
 - **Actividad.** `[account_pages]` contiene `activity_days` (30 de forma
   predeterminada, de 0 a 90; 0 no guarda nada) y `enabled` (`false` cierra las
   páginas). De cada descarga, la lista contiene también las versiones y cuándo
@@ -626,9 +628,9 @@ fuente, su primera lectura y su primera vinculación. Después:
 - **Una copia de sus datos.** *Descargar una copia*, en su página, da todo lo
   que el puente guarda sobre la cuenta en un archivo ZIP: dispositivos,
   actividad, mensajes, solicitudes, copias de partidas, copias de apps y
-  telemetría. No contiene contraseñas ni códigos, ni nombra a ningún operador.
-  Sí contiene la última dirección de red de cada dispositivo, y todas las
-  personas que comparten la cuenta pueden descargarlo.
+  telemetría. No contiene contraseñas ni códigos, ni nombra a ningún
+  administrador. Sí contiene la última dirección de red de cada dispositivo, y
+  todas las personas que comparten la cuenta pueden descargarlo.
 - **En la consola.** Una app Lantern que pide el permiso `account` muestra la
   misma cuenta, los mismos dispositivos y la misma actividad, y puede borrar la
   actividad. *Completo* e *Infantil* tienen este permiso; *Invitado* no. Un
@@ -644,8 +646,8 @@ fuente, su primera lectura y su primera vinculación. Después:
 - **Qué son.** Una persona le escribe desde su aplicación Lantern o desde
   `/account`, y usted responde en *Mensajes*. También puede anunciar algo a
   todas las cuentas. Los administradores y el propietario leen estas
-  conversaciones; los gestores y los operadores de solo lectura, no. Cada
-  cuenta solo ve la suya.
+  conversaciones; los gestores y las cuentas de solo lectura, no. Cada cuenta
+  solo ve la suya.
 - **Más que texto.** Un mensaje puede tener un título, palabras en negrita,
   listas, una imagen y una prioridad, y mostrarse en la lista, como
   notificación, como banner o a pantalla completa. Hasta tres botones abren un
@@ -1060,9 +1062,9 @@ mientras al puente le quede lugar. Cuando te digan que esperan mucho:
   página. Nada está activado hasta que lo activa.
 - **Qué se puede comunicar.** A las personas: un mensaje, la respuesta a una
   solicitud, juegos nuevos, un dispositivo o navegador nuevo en su cuenta. A los
-  operadores, según su rol: una fuente caída o recuperada, un disco que se llena,
-  un respaldo fallido, un índice dañado, inicios de sesión bloqueados, un inicio
-  de sesión nuevo, un dispositivo por emparejar, mensajes, solicitudes,
+  administradores, según su rol: una fuente caída o recuperada, un disco que se
+  llena, un respaldo fallido, un índice dañado, inicios de sesión bloqueados, un
+  inicio de sesión nuevo, un dispositivo por emparejar, mensajes, solicitudes,
   conversiones, una versión más reciente del puente. El texto en pantalla no
   nombra a nadie ni ningún juego; los nombres están en la página, 30 días. La
   respuesta a una solicitud también puede llegar a sus consolas, como un mensaje
@@ -1086,14 +1088,14 @@ mientras al puente le quede lugar. Cuando te digan que esperan mucho:
   quienes eligieron los mensajes al momento reciben entonces el texto. La página
   dice antes cuántos son y cuántos días hacen falta, y *Mensajes enviados* dice
   por dónde va el envío y lo detiene.
-- **Cuando algo anda mal.** Se avisa a cada operador una vez cuando empieza un
-  problema y otra cuando termina: al momento si el disco está casi lleno, falla un
-  respaldo o el índice está dañado; a los diez minutos si una fuente no responde.
-  Un corte breve no avisa a nadie. Para recibirlo por correo, cada operador indica
-  una dirección en *Mi cuenta* y escribe el código recibido: lo urgente llega
-  entonces al momento, el resto en un resumen diario, y *Mis notificaciones*
-  cambia ambas cosas. Cuando lo que falla es el correo, se avisa a sus
-  dispositivos.
+- **Cuando algo anda mal.** Se avisa a cada administrador una vez cuando empieza
+  un problema y otra cuando termina: al momento si el disco está casi lleno,
+  falla un respaldo o el índice está dañado; a los diez minutos si una fuente no
+  responde. Un corte breve no avisa a nadie. Para recibirlo por correo, cada
+  administrador indica una dirección en *Mi cuenta › Avisos por correo y RSS* y
+  escribe el código recibido: lo urgente llega entonces al momento, el resto en
+  un resumen diario, y *Avisos del puente* cambia ambas cosas. Cuando lo que
+  falla es el correo, se avisa a sus dispositivos.
 - **Qué sale del puente.** La notificación pasa, cifrada, por el servicio de envío
   del navegador (Google, Mozilla, Apple o Microsoft): el puente debe poder
   alcanzarlo por Internet. Los dispositivos están en `push.sqlite3`, las

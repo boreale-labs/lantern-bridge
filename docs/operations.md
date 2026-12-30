@@ -484,14 +484,14 @@ The first start writes a one-time **setup code** to the log (look for
 `/admin/start` walks an empty bridge through its first source, its first read
 and its first pairing. Then:
 
-- **Roles.** Read-only sees *Home*, the library and the activity;
-  manager adds the journal, the devices and the accounts; administrator adds
-  the sources, the settings, the logs and the developer page; owner adds the
-  operators, the backup and the export and import of settings. Give each
-  person the lowest role they need, and remove operators you no longer use.
-  The owner can also make other roles from chosen permissions (*Settings ›
-  Roles*), and give them to operators or to the groups of a single sign-on;
-  nobody gives a right they do not have.
+- **Roles.** Read-only sees *Home*, the library and the activity; manager adds
+  the journal, the devices and the accounts; administrator adds the sources, the
+  settings, the logs and the developer page; owner adds making and giving roles,
+  the backup and the export and import of settings. Give each account the lowest
+  role it needs, and take a role back from whoever no longer needs it. The owner
+  can also make other roles from chosen permissions (*Settings › Roles*), and
+  give them to accounts or to the groups of a single sign-on; nobody gives a
+  right they do not have.
 - **Sessions.** *Settings › Sessions* lists who is signed in, from where. End a
   session you do not recognise; a session ends by itself after 30 idle
   minutes (8 hours at most).
@@ -499,18 +499,18 @@ and its first pairing. Then:
   or thirty in fifteen minutes for one name, block further attempts for a
   while; the journal logs the block without the address.
 - **Two-factor sign-in.** Everybody can turn it on for themselves, from *My
-  account* or *Security*: after the password, the pages ask for a six-digit
-  code from an authenticator app or a password manager such as 1Password. Ten
-  recovery codes, shown once, stand in for a lost phone. *Settings ›
-  Two-factor sign-in* makes it compulsory for the operators, or for everyone,
+  account* or *Security*: after the password, the pages ask for a six-digit code
+  from an authenticator app or a password manager such as 1Password. Ten
+  recovery codes, shown once, stand in for a lost phone. *Settings › Two-factor
+  sign-in* makes it compulsory for the accounts with a role, or for everyone,
   after the days you give (`[two_factor]`). Consoles and API tokens are not
-  concerned. A change that matters (operators, access, tokens, backup) asks
-  for the password or the code again ten minutes after the sign-in. For
-  somebody who lost everything, an administrator resets the account on its
-  *Access* tab (somebody who holds no less than it, when it has a role); from
-  the machine, `lantern-bridge account reset-two-factor <name>`. The clock of the machine has to be right.
-  The secrets are sealed with `seal.key`, beside the settings and in no
-  backup; `LANTERN_BRIDGE_SEAL_KEY` names another file (32 random bytes in
+  concerned. A change that matters (roles, access, tokens, backup) asks for the
+  password or the code again ten minutes after the sign-in. For somebody who
+  lost everything, an administrator resets the account on its *Access* tab
+  (somebody who holds no less than it, when it has a role); from the machine,
+  `lantern-bridge account reset-two-factor <name>`. The clock of the machine has
+  to be right. The secrets are sealed with `seal.key`, beside the settings and
+  in no backup; `LANTERN_BRIDGE_SEAL_KEY` names another file (32 random bytes in
   base64) to keep it elsewhere. Without its key the codes no longer work, and
   the recovery codes still do.
 - **Passkeys.** On the same pages, everybody can add passkeys: they sign in
@@ -575,7 +575,8 @@ and its first pairing. Then:
   service, since when, and the recent incidents, with no address, file, version
   or name. Those who signed in to an account see it; *Settings › Access*
   (`status_page`: `accounts`, `everyone` or `admins`) opens it to everyone or
-  keeps it for the operators, who have it with the details in *Health and logs*.
+  keeps it for the administrators, who have it with the details in *Health and
+  logs*.
 - **Activity.** `[account_pages]` holds `activity_days` (30 by default, 0 to
   90; 0 keeps nothing) and `enabled` (`false` closes the pages). For each
   download, the list also holds the versions and when each was last downloaded;
@@ -586,10 +587,10 @@ and its first pairing. Then:
   how fast, and what of the server held them back, over 24 hours, 7 days or as
   long as the activity is kept; their *Erase my activity* erases it too.
 - **A copy of their data.** *Download a copy*, on their page, gives everything
-  the bridge keeps about the account in a ZIP file: devices, activity,
-  messages, requests, save backups, app backups and telemetry. It holds no
-  password and no code, and names no operator. It does hold the last network
-  address of each device, and everybody who shares the account can take it.
+  the bridge keeps about the account in a ZIP file: devices, activity, messages,
+  requests, save backups, app backups and telemetry. It holds no password and no
+  code, and names no administrator. It does hold the last network address of
+  each device, and everybody who shares the account can take it.
 - **On the console.** A Lantern app that asks for the right `account` shows the
   same account, devices and activity, and can erase the activity. *Full* and
   *Child* have this right; *Guest* does not. A device paired before its app
@@ -602,9 +603,8 @@ and its first pairing. Then:
 
 - **What they are.** A person writes to you from their Lantern app or from
   `/account`, and you answer in *Messages*. You can also announce something to
-  every account. The administrators and the owner read these conversations;
-  the managers and the read-only operators do not. Each account sees only its
-  own.
+  every account. The administrators and the owner read these conversations; the
+  managers and the read-only accounts do not. Each account sees only its own.
 - **Beyond the text.** A message can have a title, bold words, lists, an image
   and a priority, and be shown in the list, as a notification, as a banner or on
   the full screen. Up to three buttons open a game, an update, a homebrew, a
@@ -993,12 +993,12 @@ bridge has room. When people say they wait long:
   themselves what they are told, and whether it goes to their devices or stays
   on that page. Nothing is on until they turn it on.
 - **What they can be told.** People: a message, the answer to a request, new
-  games, a new device or browser on their account. Operators, by their role: a
-  source down or back, a disk that fills up, a failed backup, a damaged index,
-  blocked sign-ins, a new sign-in, a device to pair, messages, requests,
+  games, a new device or browser on their account. Administrators, by their
+  role: a source down or back, a disk that fills up, a failed backup, a damaged
+  index, blocked sign-ins, a new sign-in, a device to pair, messages, requests,
   conversions, a newer bridge. The message on the screen names nobody and no
-  game; the names are on the page, for 30 days. The answer to a request can also be written
-  to their consoles, as a quiet message in the Lantern app.
+  game; the names are on the page, for 30 days. The answer to a request can also
+  be written to their consoles, as a quiet message in the Lantern app.
 - **HTTPS is needed.** Browsers accept notifications only from an `https://`
   address whose certificate they trust. On `http://` or on an IP address the
   page says so instead of offering a button that fails.
@@ -1017,14 +1017,14 @@ bridge has room. When people say they wait long:
   those who chose messages at once then get the text itself. The page says
   beforehand how many they are and how many days it takes, and *Messages sent*
   says how far it is and stops it.
-- **When something is wrong.** An operator is told once when a problem begins and
-  once when it is over: at once for a disk that is nearly full, a failed backup or
-  a damaged index, after ten minutes for a source that does not answer. One that
-  only blinks tells nobody. To get this by e-mail, each operator gives an address
-  on *My account › Alerts by e-mail and RSS* and types the code sent there: what is
-  urgent then comes at once, the rest in a daily summary, and *Bridge alerts*
-  changes both. When it
-  is e-mail that does not work, their devices are told instead.
+- **When something is wrong.** An administrator is told once when a problem
+  begins and once when it is over: at once for a disk that is nearly full, a
+  failed backup or a damaged index, after ten minutes for a source that does not
+  answer. One that only blinks tells nobody. To get this by e-mail, each
+  administrator gives an address on *My account › Alerts by e-mail and RSS* and
+  types the code sent there: what is urgent then comes at once, the rest in a
+  daily summary, and *Bridge alerts* changes both. When it is e-mail that does
+  not work, their devices are told instead.
 - **What leaves the bridge.** The notification goes, encrypted, through the push
   service of the browser (Google, Mozilla, Apple or Microsoft): the bridge must
   reach it over the Internet. The devices are in `push.sqlite3`, the choices in

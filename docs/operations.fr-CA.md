@@ -536,14 +536,14 @@ source, sa première lecture et son premier jumelage. Ensuite :
 
 - **Rôles.** Le rôle lecture seule voit *Accueil*, la bibliothèque et
   l'activité; le gestionnaire ajoute le journal, les appareils et les comptes;
-  l'administrateur ajoute les sources, les réglages, les journaux techniques et la
-  page développeur; le propriétaire ajoute les opérateurs, la sauvegarde ainsi que
-  l'exportation et l'importation des réglages. Attribuez à chaque personne le rôle
-  le moins élevé dont elle a besoin, et retirez les opérateurs que vous n'utilisez
-  plus.
-  Le propriétaire peut aussi créer d'autres rôles à partir des permissions
-  choisies (*Réglages › Rôles*), et les attribuer à des opérateurs ou aux
-  groupes d'une authentification unique; nul ne donne un droit qu'il n'a pas.
+  l'administrateur ajoute les sources, les réglages, les journaux techniques et
+  la page développeur; le propriétaire ajoute la création et l'attribution des
+  rôles, la sauvegarde ainsi que l'exportation et l'importation des réglages.
+  Attribuez à chaque compte le rôle le moins élevé dont il a besoin, et retirez
+  son rôle à qui n'en a plus besoin. Le propriétaire peut aussi créer d'autres
+  rôles à partir des permissions choisies (*Réglages › Rôles*), et les attribuer
+  à des comptes ou aux groupes d'une authentification unique; nul ne donne un
+  droit qu'il n'a pas.
 - **Sessions.** *Réglages › Sessions* indique qui est connecté et à partir d'où.
   Mettez fin à toute session que vous ne reconnaissez pas; une session se termine
   d'elle-même après 30 minutes d'inactivité (8 heures au maximum).
@@ -551,24 +551,23 @@ source, sa première lecture et son premier jumelage. Ensuite :
   d'une même adresse, ou trente en quinze minutes pour un même nom, bloquent les
   tentatives suivantes pendant un certain temps; le journal consigne le blocage
   sans l'adresse.
-- **Double authentification.** Chacun peut l'activer pour soi, dans *Mon
-  compte* ou *Sécurité* : après le mot de passe, les pages demandent un code à
-  six chiffres d'une application d'authentification ou d'un gestionnaire de
-  mots de passe comme 1Password. Dix codes de secours, montrés une fois,
-  remplacent un téléphone perdu. *Réglages › Double authentification* la rend
-  obligatoire pour les opérateurs, ou pour tout le monde, après le délai que
-  vous donnez (`[two_factor]`). Les consoles et les jetons de l'API ne sont
-  pas concernés. Un changement important (opérateurs, accès, jetons,
-  sauvegarde) redemande le mot de passe ou le code dix minutes après la
-  connexion. Pour qui a tout perdu, le propriétaire réinitialise un opérateur
-  dans *Opérateurs*, un administrateur réinitialise un compte dans son onglet
-  *Accès* ; depuis la machine, `lantern-bridge operator reset-two-factor
-  <nom>` et `lantern-bridge account reset-two-factor <nom>`. L'horloge de la
-  machine doit être à l'heure. Les secrets sont scellés avec `seal.key`, à
-  côté des réglages et dans aucune sauvegarde ; `LANTERN_BRIDGE_SEAL_KEY`
-  nomme un autre fichier (32 octets aléatoires en base64) pour la garder
-  ailleurs. Sans sa clé, les codes ne marchent plus, et les codes de secours
-  marchent encore.
+- **Double authentification.** Chacun peut l'activer pour soi, dans *Mon compte*
+  ou *Sécurité* : après le mot de passe, les pages demandent un code à six
+  chiffres d'une application d'authentification ou d'un gestionnaire de mots de
+  passe comme 1Password. Dix codes de secours, montrés une fois, remplacent un
+  téléphone perdu. *Réglages › Double authentification* la rend obligatoire pour
+  les comptes qui ont un rôle, ou pour tout le monde, après le délai que vous
+  donnez (`[two_factor]`). Les consoles et les jetons de l'API ne sont pas
+  concernés. Un changement important (rôles, accès, jetons, sauvegarde)
+  redemande le mot de passe ou le code dix minutes après la connexion. Pour qui
+  a tout perdu, un administrateur réinitialise le compte dans son onglet *Accès*
+  (quelqu'un qui n'a pas moins de droits que lui, quand ce compte a un rôle) ;
+  depuis la machine, `lantern-bridge account reset-two-factor <nom>`. L'horloge
+  de la machine doit être à l'heure. Les secrets sont scellés avec `seal.key`, à
+  côté des réglages et dans aucune sauvegarde ; `LANTERN_BRIDGE_SEAL_KEY` nomme
+  un autre fichier (32 octets aléatoires en base64) pour la garder ailleurs.
+  Sans sa clé, les codes ne marchent plus, et les codes de secours marchent
+  encore.
 - **Clés d'accès (passkeys).** Dans les mêmes pages, chacun peut ajouter des
   clés d'accès : elles connectent avec une empreinte, un visage ou un code
   PIN, sans mot de passe ni code, et un gestionnaire de mots de passe comme
@@ -587,7 +586,10 @@ source, sa première lecture et son premier jumelage. Ensuite :
   chez le fournisseur est `<public_url>/admin/login/oidc/callback`. Associez les
   groupes du fournisseur à des rôles dans `[sign_in.roles]`, et définissez
   `local = false` une fois que tout le monde se connecte par l'extérieur, afin
-  qu'aucun formulaire de mot de passe ne soit proposé.
+  qu'aucun formulaire de mot de passe ne soit proposé. Une personne venue de
+  l'extérieur entre avec le rôle de ses groupes ; *Mon compte* lui permet de
+  créer son compte, lié à ce que le fournisseur ou le mandataire dit d'elle et
+  jamais à un nom, et un compte qui existe se lie depuis sa page *Sécurité*.
 - **Le journal** consigne les changements (qui, quoi, quand) sans chemins ni
   secrets. Exportez-le à partir des pages (`/admin/activity/export`) lorsque
   vous devez le conserver. Il est sur la page *Activité*, sous ce qui est en
@@ -633,8 +635,8 @@ source, sa première lecture et son premier jumelage. Ensuite :
   service, depuis quand, et les incidents récents, sans adresse, fichier,
   version ni nom. Toute personne connectée à un compte la voit ; *Réglages ›
   Accès* (`status_page` : `accounts`, `everyone` ou `admins`) l'ouvre à tout le
-  monde ou la garde pour les opérateurs, qui l'ont avec les détails dans *Santé
-  et journaux*.
+  monde ou la garde pour les administrateurs, qui l'ont avec les détails dans
+  *Santé et journaux*.
 - **Activité.** `[account_pages]` contient `activity_days` (30 par défaut, de 0
   à 90 ; 0 ne garde rien) et `enabled` (`false` ferme les pages). Pour chaque
   téléchargement, la liste contient aussi les versions et la date du dernier
@@ -645,12 +647,12 @@ source, sa première lecture et son premier jumelage. Ensuite :
   La même page montre à chaque personne combien ses consoles ont reçu, à quelle
   vitesse, et ce qui les a retenues du côté du serveur, sur 24 heures, 7 jours
   ou toute la durée gardée ; *Effacer mon activité* l'efface aussi.
-- **Une copie de leurs données.** *Télécharger une copie*, sur leur page,
-  donne tout ce que le pont garde sur le compte dans un fichier ZIP :
-  appareils, activité, messages, demandes, sauvegardes de parties, sauvegardes
-  d'apps et télémétrie. Il ne contient ni mot de passe ni code, et ne nomme
-  aucun opérateur. Il contient la dernière adresse réseau de chaque appareil,
-  et toutes les personnes qui partagent le compte peuvent le prendre.
+- **Une copie de leurs données.** *Télécharger une copie*, sur leur page, donne
+  tout ce que le pont garde sur le compte dans un fichier ZIP : appareils,
+  activité, messages, demandes, sauvegardes de parties, sauvegardes d'apps et
+  télémétrie. Il ne contient ni mot de passe ni code, et ne nomme aucun
+  administrateur. Il contient la dernière adresse réseau de chaque appareil, et
+  toutes les personnes qui partagent le compte peuvent le prendre.
 - **Sur la console.** Une app Lantern qui demande le droit `account` montre le
   même compte, les mêmes appareils et la même activité, et peut effacer
   l'activité. *Complet* et *Enfant* ont ce droit, pas *Invité*. Un appareil
@@ -665,8 +667,8 @@ source, sa première lecture et son premier jumelage. Ensuite :
 - **Ce que c'est.** Une personne vous écrit depuis son app Lantern ou depuis
   `/account`, et vous répondez dans *Messages*. Vous pouvez aussi annoncer
   quelque chose à tous les comptes. Les administrateurs et le propriétaire
-  lisent ces conversations ; les gestionnaires et les opérateurs en lecture
-  seule, non. Chaque compte ne voit que la sienne.
+  lisent ces conversations ; les gestionnaires et les comptes en lecture seule,
+  non. Chaque compte ne voit que la sienne.
 - **Au-delà du texte.** Un message peut avoir un titre, des mots en gras, des
   listes, une image et une priorité, et s'afficher dans la liste, en
   notification, en bannière ou en plein écran. Jusqu'à trois boutons ouvrent un
@@ -1092,13 +1094,14 @@ en a pas tant que le pont a de la place. Quand on vous dit attendre longtemps :
   *Notifications* de `/account` pour les personnes que vous hébergez. Chacun choisit
   pour soi ce qui lui est dit, et si cela va sur ses appareils ou reste sur cette page.
   Rien n'est activé avant qu'il l'active.
-- **Ce qui peut être dit.** Aux personnes : un message, la réponse à une demande, de
-  nouveaux jeux, un nouvel appareil ou navigateur sur leur compte. Aux opérateurs, selon
-  leur rôle : une source en panne ou revenue, un disque qui se remplit, une sauvegarde
-  ratée, un index abîmé, des connexions bloquées, une nouvelle connexion, un appareil à
-  associer, les messages, les demandes, les conversions, une version plus récente du
-  pont. Le message à l'écran ne nomme personne ni aucun jeu; les noms sont sur la page,
-  pendant 30 jours. La réponse à une demande peut aussi s'afficher sur leurs consoles, en
+- **Ce qui peut être dit.** Aux personnes : un message, la réponse à une
+  demande, de nouveaux jeux, un nouvel appareil ou navigateur sur leur compte.
+  Aux administrateurs, selon leur rôle : une source en panne ou revenue, un
+  disque qui se remplit, une sauvegarde ratée, un index abîmé, des connexions
+  bloquées, une nouvelle connexion, un appareil à associer, les messages, les
+  demandes, les conversions, une version plus récente du pont. Le message à
+  l'écran ne nomme personne ni aucun jeu; les noms sont sur la page, pendant 30
+  jours. La réponse à une demande peut aussi s'afficher sur leurs consoles, en
   message discret dans l'app Lantern.
 - **HTTPS est nécessaire.** Les navigateurs n'acceptent les notifications que d'une
   adresse `https://` dont ils reconnaissent le certificat. En `http://` ou sur une adresse
@@ -1120,15 +1123,15 @@ en a pas tant que le pont a de la place. Quand on vous dit attendre longtemps :
   par e-mail* : ceux qui ont choisi les messages tout de suite en reçoivent
   alors le texte. La page dit d'avance combien ils sont et combien de jours il
   faut; *Messages envoyés* dit où en est l'envoi et l'arrête.
-- **Quand quelque chose ne va pas.** Un opérateur est prévenu une fois quand un
-  problème commence et une fois quand il est fini : tout de suite pour un disque
-  presque plein, une sauvegarde ratée ou un index abîmé, au bout de dix minutes
-  pour une source qui ne répond pas. Une simple coupure brève ne prévient
-  personne. Pour le recevoir par courriel, chaque opérateur donne une adresse dans
-  *Mon compte* et tape le code reçu : ce qui est urgent arrive alors tout de
-  suite, le reste dans un résumé quotidien, et *Mes notifications* change les
-  deux. Quand c'est le courriel qui ne marche pas, ses appareils sont prévenus à la
-  place.
+- **Quand quelque chose ne va pas.** Un administrateur est prévenu une fois
+  quand un problème commence et une fois quand il est fini : tout de suite pour
+  un disque presque plein, une sauvegarde ratée ou un index abîmé, au bout de
+  dix minutes pour une source qui ne répond pas. Une simple coupure brève ne
+  prévient personne. Pour le recevoir par courriel, chaque administrateur donne
+  une adresse dans *Mon compte › Alertes par e-mail et RSS* et tape le code reçu
+  : ce qui est urgent arrive alors tout de suite, le reste dans un résumé
+  quotidien, et *Alertes du pont* change les deux. Quand c'est le courriel qui
+  ne marche pas, ses appareils sont prévenus à la place.
 - **Ce qui sort du pont.** La notification part, chiffrée, par le service d'envoi du
   navigateur (Google, Mozilla, Apple ou Microsoft) : le pont doit pouvoir le joindre par
   Internet. Les appareils sont dans `push.sqlite3`, les choix dans `notices.sqlite3`, la
