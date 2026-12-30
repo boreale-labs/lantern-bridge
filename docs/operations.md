@@ -698,13 +698,11 @@ and its first pairing. Then:
   above the strictest age limit, of the account or of its consoles, is never
   told.
 - **For you.** The home page of `/account` suggests games of this server like
-  those the person downloaded here or follows, with the reason (*Because you
-  downloaded …*). The likeness comes from Atlas, so the section needs its data.
-  It is worked out on the bridge and shown to that person alone: you do not see
-  it. A game their age limit hides is never proposed nor named, and neither is
-  one they have, follow or wish for. What their consoles say they play is not
-  read. Each one can put a game aside (*Not for me*) or hide the section, and
-  bring both back from *My account*.
+  those the person plays, downloaded here or follows, with the reason. It reckons as the apps do on a console: likeness (Atlas), series, studio, genres, and how well known and liked a game is. What they play and have comes from the telemetry
+  their consoles share, never from an app that only agreed to the rankings,
+  and not once you turn telemetry off. Only that person sees the list. A game
+  their age limit hides is never proposed nor named. They can put a game aside
+  or hide the section.
 - **The page of a game.** On `/account` it says first which of their consoles
   has the game, in which version, and what is left to install, then the space
   it takes and how long a console would wait. It knows only the consoles whose

@@ -161,7 +161,7 @@ def test_the_library_says_an_update_exists_and_the_pages_show_it(tmp_path: Path)
 def test_the_games_like_one_its_renown_and_its_stores_are_read_and_kept_small(tmp_path: Path) -> None:
     close = [[BARE, 90], ["nope", 3], [QUEST, 2], *([[f"0100ABCD{n:04X}0000", 1] for n in range(20)])]
     assert parse_similar({"schema": 1, "games": {QUEST: close, BARE: "no"}}) == {
-        QUEST: bytes.fromhex("".join([BARE, QUEST, *(f"0100ABCD{n:04X}0000" for n in range(10))]))
+        QUEST: bytes.fromhex("".join([BARE + "5A", QUEST + "02", *(f"0100ABCD{n:04X}000001" for n in range(10))]))
     }
     assert parse_popular({"schema": 1, "games": {QUEST: [70, 5000, 80], BARE: [0, 1], EDITION: ["x", 1]}}) == {
         QUEST: (70, 999)
@@ -184,10 +184,10 @@ def test_the_pages_of_a_game_show_what_atlas_adds(tmp_path: Path) -> None:
     client, runtime = _shelf(tmp_path)
     runtime.atlas = runtime.projection.atlas = _atlas(tmp_path, {**FILES, **SHEETS})
     runtime.atlas.refresh()
-    runtime.atlas.sides["similar"].data[BARE] = bytes.fromhex(QUEST)
+    runtime.atlas.sides["similar"].data[BARE] = bytes.fromhex(QUEST + "5A")
     page = client.get(f"/admin/library/{BARE}").text
     assert "日本語" in page and "Games like it, here" not in page  # QUEST is not in this library
-    runtime.atlas.sides["similar"].data[BARE] = bytes.fromhex(BARE)  # itself is never one
+    runtime.atlas.sides["similar"].data[BARE] = bytes.fromhex(BARE + "5A")  # itself is never one
     assert "Games like it, here" not in client.get(f"/admin/library/{BARE}").text
 
 

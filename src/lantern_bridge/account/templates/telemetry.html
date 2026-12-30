@@ -2,6 +2,7 @@
 {% block title %}{{ _("Telemetry") }}{% endblock %}
 {% block body %}
 <p class="lede">{{ _("What your consoles say of themselves to this server, because you agreed to it in an app: their system, their games, their homebrew, the time played by week and how fast they download from here.") }}</p>
+<p class="note plain">{{ _("The games you play and have, as your consoles say them, also serve the suggestions of your home page, which only you see.") }}</p>
 <p class="note plain">{{ _("The people who run this server read it, with the name of your account and of your device. Everybody who uses this account sees this page.") }}</p>
 {% if on or downloads %}<details class="more"><summary>{{ _("What else it may be used for, if you agreed to it") }}</summary>
 {% if on %}<p class="muted">{{ _("If you agreed to it, your consoles are also counted with the others. These counts name nobody; the server keeps them for {days} days, even after you stop or erase.", days=keep) }}</p>{% endif %}

@@ -298,21 +298,27 @@ def parse_versions(document: object) -> dict[str, dict[str, Any]] | None:
 
 
 def parse_similar(document: object) -> dict[str, bytes] | None:
-    """``similar.json``: title id → the ids of the games most like it, the closest first, eight bytes each (the
-    file lists some 15 000 games: as text they would weigh several times more in memory)."""
+    """``similar.json``: title id → the games most like it, the closest first, nine bytes each: the id, then how
+    much alike out of 100, 0 when not said (the file lists some 15 000 games: as text they would weigh several times
+    more in memory)."""
     found = _games_of(document, lambda raw: isinstance(raw, list))
     if found is None:
         return None
     out: dict[str, bytes] = {}
     for title_id, listed in found.items():
         ids = [
-            bytes.fromhex(item[0])
+            bytes.fromhex(item[0]) + bytes([_likeness(item)])
             for item in listed
             if isinstance(item, list) and item and isinstance(item[0], str) and _ID.fullmatch(item[0])
         ]
         if ids:
             out[title_id] = b"".join(ids[:SIMILAR])
     return out
+
+
+def _likeness(item: list[object]) -> int:
+    score = item[1] if len(item) > 1 else 0
+    return max(0, min(100, score)) if isinstance(score, int) and not isinstance(score, bool) else 0
 
 
 def parse_popular(document: object) -> dict[str, tuple[int, int]] | None:
@@ -606,10 +612,14 @@ class Atlas:
             found = data.get(canonical)
         return found
 
+    def alike(self, title_id: str) -> list[tuple[str, int]]:
+        """The games most like this one, the closest first, each with how much alike out of 100."""
+        packed = self._side("similar", title_id) or b""
+        return [(packed[i : i + 8].hex().upper(), packed[i + 8]) for i in range(0, len(packed), 9)]
+
     def similar(self, title_id: str) -> list[str]:
         """The ids of the games most like this one, the closest first."""
-        packed = self._side("similar", title_id) or b""
-        return [packed[i : i + 8].hex().upper() for i in range(0, len(packed), 8)]
+        return [one for one, _ in self.alike(title_id)]
 
     def popularity(self, title_id: str) -> tuple[int, int] | None:
         """(renown from 1 to 100, how much more it was read this week in percent)."""

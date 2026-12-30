@@ -31,7 +31,7 @@
 </div>
 {% if suggestions is not none %}<h2>{{ _("Suggestions") }}</h2>
 <div class="card">
-  <p>{{ _("Your home page suggests games of this server like those you downloaded here or follow. Only you see them.") }}</p>
+  <p>{{ _("Your home page suggests games of this server like those you play, downloaded here or follow. Only you see them.") }}</p>
   <form method="post" action="/account/for-you" class="row">
     <input type="hidden" name="csrf" value="{{ session.csrf }}">
     {% if suggestions[0] %}<button class="ghost" name="do" value="on">{{ _("Show them again") }}</button>{% else %}<button class="ghost" name="do" value="off">{{ _("Hide this section") }}</button>{% endif %}

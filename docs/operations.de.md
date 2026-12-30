@@ -778,16 +778,14 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   jede Person unter *Meine Benachrichtigungen*. Viele Dateien, die zusammen
   eintreffen, sind eine Nachricht, und ein Spiel über der strengsten
   Altersgrenze, der des Kontos oder seiner Konsolen, wird nie gemeldet.
-- **Für Sie.** Die Startseite von `/account` schlägt Spiele dieses Servers vor,
-  die denen ähneln, die die Person hier heruntergeladen hat oder verfolgt, mit
-  Begründung (*Weil Sie … heruntergeladen haben*). Die Ähnlichkeit kommt von
-  Atlas, der Bereich braucht also dessen Daten. Er wird auf der Bridge berechnet
-  und nur dieser Person gezeigt: Sie sehen ihn nicht. Ein Spiel, das die
-  Altersgrenze verbirgt, wird nie vorgeschlagen oder genannt, ebenso wenig eines,
-  das die Person hat, verfolgt oder sich wünscht. Was ihre Konsolen über ihr
-  Spielen sagen, wird nicht gelesen. Jeder kann ein Spiel aussortieren (*Nichts
-  für mich*) oder den Bereich ausblenden und beides unter *Mein Konto*
-  zurückholen.
+- **Für Sie.** Die Startseite von `/account` schlägt Spiele dieses Servers
+  vor, die denen ähneln, die die Person spielt, hier heruntergeladen hat oder
+  verfolgt, mit Begründung. Gerechnet wird wie in den Apps auf der Konsole: Ähnlichkeit (Atlas), Reihe, Studio, Genres, Bekanntheit und Wertungen. Was sie spielt
+  und hat, stammt aus der Telemetrie, die ihre Konsolen teilen, nie von einer
+  App, der nur die Ranglisten erlaubt wurden, und nicht mehr, sobald Sie die
+  Telemetrie ausschalten. Nur diese Person sieht die Liste. Ein Spiel, das die
+  Altersgrenze verbirgt, wird nie vorgeschlagen oder genannt. Sie kann ein
+  Spiel aussortieren oder den Bereich ausblenden.
 - **Die Seite eines Spiels.** Unter `/account` sagt sie zuerst, welche der
   eigenen Konsolen das Spiel hat, in welcher Version, und was noch zu
   installieren ist, dann den Platz, den es braucht, und wie lange eine Konsole

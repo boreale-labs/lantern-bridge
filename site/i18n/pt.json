@@ -128,7 +128,7 @@
   "more_send_t": "Um jogo enviado para uma consola",
   "more_send_x": "No telemóvel, os seus jogadores escolhem um jogo e uma das suas consolas, ou todas. A consola vem buscá-lo da próxima vez que a sua aplicação Lantern estiver aberta, se essa aplicação o souber fazer, e pergunta primeiro.",
   "more_foryou_t": "Jogos para cada jogador",
-  "more_foryou_x": "Na sua página, cada jogador encontra jogos do seu servidor parecidos com os que transferiu ou segue, com o motivo. O limite de idade aplica-se, e só ele vê a lista. Precisa dos dados do Atlas.",
+  "more_foryou_x": "Na sua página, cada jogador encontra jogos do seu servidor parecidos com os que joga, transferiu ou segue, com o motivo. O limite de idade aplica-se, e só ele vê a lista. Precisa dos dados do Atlas.",
   "more_queue_t": "Uma fila quando há muita gente",
   "more_queue_x": "Muitas consolas ao mesmo tempo? Aquelas cuja aplicação sabe esperar vão à vez, a boa velocidade, em vez de se arrastarem todas. Cada jogador vê o seu lugar, e pode deixar alguém passar à frente.",
   "more_stats_t": "Estatísticas, se concordarem",

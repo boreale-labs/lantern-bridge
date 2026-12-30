@@ -21,9 +21,9 @@ import secrets
 import sqlite3
 import time
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from functools import partial
 from importlib import resources
 from typing import Any
@@ -80,6 +80,7 @@ from lantern_bridge.admin.i18n import HTML_LANG, LANGUAGES, NAMES, counter, flag
 from lantern_bridge.api import BASE as API_BASE
 from lantern_bridge.api.tokens import LIFETIMES, MAX_MEMBER, TokenError, TokensOff
 from lantern_bridge.app_backups import app_names
+from lantern_bridge.atlas import genres_of
 from lantern_bridge.catalog import BUZZ, PRESS, TRENDING, TitleInfo
 from lantern_bridge.config import ATLAS_SITE, TELEMETRY_SECTIONS, parse_mailbox
 from lantern_bridge.feeds import routes as feeds
@@ -560,22 +561,79 @@ class Space:
         off, hidden = self.people.suggestions(user)
         if off:
             return []
-        taken = [x.title_id for x in self.activity(user) if x.kind == "download" and x.title_id is not None]
+        downloaded = [x.title_id for x in self.activity(user) if x.kind == "download" and x.title_id is not None]
         followed = [f.id for f in self.notices.store.follows(reader_of(user)) if f.what == GAME]
-        if not taken and not followed:
-            return []
-        has, store = set(hidden), self.accounts.sync
+        played, installed = self.plays(user)
+        wished, store = set(), self.accounts.sync
         if store is not None:
-            has |= {w.title_id for w in wish_list.wishes(store, user.name) if w.platform == "switch"}
-            has |= facts_of.installed(store.read(user.name, "installed", None)[2])
+            wished = {w.title_id for w in wish_list.wishes(store, user.name) if w.platform == "switch"}
+            installed |= facts_of.installed(store.read(user.name, "installed", None)[2])
+        if not (played or downloaded or followed or installed):
+            return []
+        shelf = self.shelves.of(user).titles
         return picks.choose(
-            self.shelves.of(user).titles,
-            atlas.similar,
+            shelf,
+            partial(self._facts_of, user, shelf),
+            atlas.alike,
             self.admin.events.shelf.same,
-            taken=taken,
-            followed=followed,
-            has=has,
+            played=played,
+            owned=[*downloaded, *followed, *sorted(installed)],
+            has=wished,
+            unwanted=hidden,
+            today=date.today(),
         )
+
+    def _facts_of(self, user: User, shelf: Mapping[str, TitleInfo], title_id: str) -> picks.Facts | None:
+        """What the suggestions may know of a game, None when this account is not to be told of it."""
+        atlas, title = self.runtime.projection.atlas, shelf.get(title_id)
+        if atlas is None or (title is None and self.hides(user, title_id)):
+            return None
+        known = atlas.get(title_id)
+        name = title.name if title is not None else self.runtime.atlas_name(title_id)
+        if not name:
+            return None
+        if known is None:
+            return picks.Facts(name, title.genres if title is not None else ())
+        votes = []
+        if (total := known.positive + known.negative) >= 50:
+            votes.append(known.positive / total)
+        if known.igdb_rating is not None and known.igdb_votes >= 20:
+            votes.append(known.igdb_rating / 100)
+        renown = atlas.popularity(title_id)
+        try:
+            release = date.fromisoformat(known.release or "")
+        except ValueError:
+            release = None
+        return picks.Facts(
+            name,
+            title.genres if title is not None else genres_of(known.genres),
+            atlas.series(title_id),
+            known.developers,
+            renown[0] if renown else 0,
+            known.critics or 0,
+            sum(votes) / len(votes) if votes else None,
+            release,
+        )
+
+    def plays(self, user: User) -> tuple[dict[str, int], set[str]]:
+        """The minutes of each game in the last weeks, and the games installed, as the person's consoles say them.
+
+        Nothing while the server takes no telemetry (L-5.10-5), nor from an app whose person only agreed to the
+        rankings, which read it for nothing else (L-5.10-44)."""
+        records = self.lantern.telemetry
+        minutes: Counter[str] = Counter()
+        installed: set[str] = set()
+        if records is None or not records.settings.uses:
+            return {}, installed
+        said = own(records, self.runtime.projection, user.name, partial(self.hides, user))
+        for entry, sheet in said:
+            if not set(entry.uses) & {"view", "statistics", "messages"}:
+                continue
+            for item in sheet.games or ():
+                minutes[item.id] += item.minutes or 0
+                if item.version is not None:
+                    installed.add(item.id)
+        return {k: v for k, v in minutes.items() if v}, installed
 
     def following(self, user: User) -> list[dict[str, Any]]:
         """What they follow, the latest first. A game their age limit hides is shown as one that is not here."""
