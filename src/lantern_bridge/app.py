@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
+import json
 import logging
 import sqlite3
 import time
@@ -18,29 +19,30 @@ from functools import partial
 from importlib import resources
 from math import ceil
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse, Response
 from lantern import ratings
-from lantern._base import JSONObject
+from lantern._base import JSONObject, JSONValue
 from lantern.grants import make_grant
-from lantern.models import App
+from lantern.models import App, Title
 from lantern.server import LanternApp, ServerRequest, ServerResponse, SqliteAccounts
 from lantern.server.accounts import AccountError, Device, utc
-from lantern.server.events import NewEvent, Recorded
+from lantern.server.events import LibraryChange, NewEvent, Recorded
 from lantern.server.fastapi import include
-from lantern.server.http import ProblemError, not_found
+from lantern.server.http import ProblemError, json_response, not_found, platform_of
 from lantern.server.library import Account, Library
 from lantern.server.message_parts import MessageParts
 from lantern.server.messages import MessageLimits
 from lantern.server.pairing import PairingDesk, Pending
 from lantern.server.rankings import Download, Rankings
 from lantern.server.title_requests import RequestAnswers, StoredRequest
+from lantern.server.views import View
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from lantern_bridge import channel, closing, health, links, passes, rankings, speeds, takeover, twins
+from lantern_bridge import channel, closing, health, links, passes, rankings, reaging, speeds, takeover, twins
 from lantern_bridge.about import server_about
 from lantern_bridge.account import pages as own_pages
 from lantern_bridge.account.store import PeopleStore
@@ -250,14 +252,13 @@ def _wire_sights(runtime: Runtime, lantern: _Server, accounts: BridgeAccounts, s
         lantern.view_changed(None if everybody else [share.account for share in runtime.shares.given()])
 
     def reaged() -> None:
-        """Who has an age limit reads the library again: what was hidden from them, or shown, may not be."""
-        limited = [user.name for user in accounts.users() if accounts.strictest_cap(user) is not None]
-        if limited:
-            lantern.view_changed(limited)
+        """Who has an age limit asks what changed: what was hidden from them, or shown, may not be."""
+        lantern.look_again([user.name for user in accounts.users() if accounts.strictest_cap(user) is not None])
 
     lantern.view = sights.view
     runtime.projection.moved = moved
     runtime.projection.reaged = reaged
+    accounts.capped = lambda name: lantern.look_again([name])
     try:
         runtime.shares.settle([user.name for user in accounts.users()], runtime.friends)
     except OSError as error:
@@ -391,6 +392,91 @@ class _Server(LanternApp):
         if view is not None and not (isinstance(view, Sight) and view.sees(place)):
             return True
         return self.runtime.projection.hides(place.title_id, account.rating_cap)
+
+    # What an age limit shows and hides is told as a change, without the library being read again (`reaging.py`).
+
+    def account_of(self, token: str) -> Account | None:
+        account = super().account_of(token)
+        if account is not None and account.device is not None:
+            self.runtime.projection.history.saw(account.device, account.rating_cap)
+        return account
+
+    def look_again(self, users: Sequence[str]) -> None:
+        """Those of these accounts that listen ask what changed: nothing of the library did, for the others."""
+        if self.hub is None or not users:
+            return
+        changes = [LibraryChange(family, "switch") for family in ("apps", "titles")]  # the bridge's games
+        news = [NewEvent("library", {"schema": 1}, "library", user, changes=changes) for user in users]
+        self.hub.emit_all(news, self._token_at)
+
+    def _ungated(self, account: Account) -> View | None:
+        """What the caller is shown of the library whatever the age of its games."""
+        view = self.view_of(account)
+        return dataclasses.replace(view, limited=False) if isinstance(view, Sight) else view
+
+    def _lent(self, title_id: str) -> bool:
+        projection = self.runtime.projection
+        places = projection.of_title.get(title_id)
+        return bool(places) and all(place.holders <= projection.friends for place in places or ())
+
+    def _app_changes(
+        self, account: Account, since: str, platform: str | None
+    ) -> tuple[list[JSONValue], list[JSONValue]]:
+        added, removed = super()._app_changes(account, since, platform)
+        journal = self.library.journal()
+        if journal is None or not self._may(account, "changes") or platform not in (None, "switch"):
+            return added, removed
+        after = self.since.position("s", since, journal.epoch, journal.oldest(), journal.position())
+        history, cap = self.runtime.projection.history, account.rating_cap
+        old_cap, recapped = history.limits(account.device, after, cap)
+        if cap is None and old_cap is None:
+            return added, removed
+        apps = {app.id: app for app in self.library.apps()}
+        view = self._ungated(account)
+        sent = {app["id"] for app in added if isinstance(app, dict)}
+        for app_id in apps if recapped else history.changed("app", after):
+            app, ages = apps.get(app_id), history.ages("app", app_id, after)
+            if app is None or ages is None or (view is not None and not view.app(app)):
+                continue
+            lent = self._lent(app.title_id)
+            was, now = reaging.hidden(ages[0], old_cap, lent=lent), reaging.hidden(ages[1], cap, lent=lent)
+            if now and not was:
+                removed.append(app_id)
+            elif was and not now and app_id not in sent:
+                added.append(app.to_json())
+        return added, removed
+
+    def h_title_changes(self, request: ServerRequest, account: Account, args: Sequence[str]) -> ServerResponse:
+        answer = super().h_title_changes(request, account, args)
+        since, journal = request.query.get("since"), self.library.journal()
+        if since is None or journal is None or answer.status != 200 or platform_of(request) not in (None, "switch"):
+            return answer
+        after = self.since.position("t", since, journal.epoch, journal.oldest(), journal.position())
+        history, cap = self.runtime.projection.history, account.rating_cap
+        old_cap, recapped = history.limits(account.device, after, cap)
+        if cap is None and old_cap is None:
+            return answer
+        titles = {t.title_id: t for t in self.library.titles(request.languages)}
+        view = self._ungated(account)
+        lost: list[str] = []
+        gained: list[Title] = []
+        for title_id in titles if recapped else history.changed("title", after):
+            title, ages = titles.get(title_id), history.ages("title", title_id, after)
+            if title is None or ages is None or (view is not None and not view.title("switch", title_id)):
+                continue
+            lent = self._lent(title_id)
+            was, now = reaging.hidden(ages[0], old_cap, lent=lent), reaging.hidden(ages[1], cap, lent=lent)
+            if now and not was:
+                lost.append(title_id)
+            elif was and not now:
+                gained.append(title)
+        if not lost and not gained:
+            return answer
+        doc = json.loads(cast("bytes", answer.body))  # a JSON answer is made whole
+        sent = {sheet["title_id"] for sheet in doc["titles"]}
+        doc["titles"] += self._sheets(account, request.languages, [t for t in gained if t.title_id not in sent])
+        doc["removed"] += [{"platform": "switch", "title_id": title_id} for title_id in lost]
+        return json_response(request, doc)
 
     def h_account_sign_out(self, request: ServerRequest, account: Account, args: Sequence[str]) -> ServerResponse:
         answer = super().h_account_sign_out(request, account, args)

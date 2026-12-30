@@ -68,9 +68,10 @@ def test_the_rating_written_here_decides_who_sees_the_game_at_once(tmp_path: Pat
     assert [(r.system, r.rating) for r in bridge.runtime.projection.title(FROST).ratings] == [("PEGI", "7")]
     assert bridge.runtime.projection.provenance[FROST]["ratings"] == "custom"
     again = bridge.consoles["kid"].get(f"{V1}/changes", params={"platform": "switch", "since": since})
-    assert again.status_code == 410, "a console with a limit reads the library again"
+    assert again.status_code == 200, "nothing is read again"
+    assert [a["title_id"] for a in again.json()["added"]] == [FROST] and again.json()["removed"] == []
     other = bridge.consoles["grown"].get(f"{V1}/changes", params={"platform": "switch", "since": grown})
-    assert other.status_code == 200, "one with none does not have to"
+    assert other.json()["added"] == other.json()["removed"] == [], "one with no limit has nothing to learn"
     event = bridge.runtime.history.events()[0]
     assert event.kind == "sheet_edited" and event.actor == "boss" and "ratings" in event.detail
 
@@ -84,7 +85,8 @@ def test_the_rating_written_here_decides_who_sees_the_game_at_once(tmp_path: Pat
     saved = boss.post(f"/admin/library/{MOSS}/sheet", data={"csrf": token, "ratings": "ESRB:M"})
     assert saved.status_code == 303 and not _sees(bridge, MOSS, files[MOSS])
     told = bridge.consoles["kid"].get(f"{V1}/changes", params={"platform": "switch", "since": since})
-    assert told.status_code == 410
+    moss = bridge.apps("grown")[MOSS]["id"]
+    assert told.json()["removed"] == [moss] and told.json()["added"] == []
 
     assert boss.post(page, data={"csrf": token, "ratings": "PEGI:7", "revert": "ratings"}).status_code == 303
     assert not _sees(bridge, FROST, files[FROST]), "back to the sources' 18"
