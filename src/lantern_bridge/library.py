@@ -13,12 +13,14 @@ import logging
 import os
 import re
 import sys
+import threading
 import time
 from collections import OrderedDict
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
+from typing import cast
 
 from lantern import ratings as age_ratings
 from lantern._generated.models import (
@@ -40,6 +42,7 @@ from lantern.server.file_index import Row, SqliteIndex
 from lantern.server.files import FileRef
 from lantern.server.library import MemoryLibrary
 
+from lantern_bridge import sheet_edits, sheet_images
 from lantern_bridge.ages import Ages
 from lantern_bridge.atlas import Atlas, Entry, Summary, genres_of
 from lantern_bridge.atlas_images import AtlasImages
@@ -211,6 +214,9 @@ class Projection:
         self.replaced: Callable[[str, str], object] = lambda _source, _path: None
         #: What is read at the shops goes through it: it keeps to a limit (pacing.Valve).
         self.slowed: Callable[[Iterator[bytes]], Iterator[bytes]] = lambda pieces: pieces
+        self.edits: sheet_edits.Store | None = None  # what an administrator wrote in place of the sources
+        self.own_images: sheet_images.Folder | None = None  # where the images an administrator put are
+        self._titling = threading.RLock()  # the pass and a change by hand do not make sheets at once
         self.atlas: Atlas | None = None  # what Atlas says of a game, when the setting is on
         self.sheets: dict[str, dict[str, Sheet]] = {}  # source -> title id -> what the source says of the game
         self._ages = ages
@@ -678,8 +684,31 @@ class Projection:
             return None
         return self._pictures.get((source, picture.address))
 
-    def _title(self, title_id: str, name: str) -> tuple[Title, dict[str, str]]:
+    def _own(self, kept: sheet_edits.Kept) -> Image | None:
+        """An image an administrator put, as the library serves it; None when its file is not there."""
+        ref = self.own_images.ref(kept.file) if self.own_images is not None else None
+        if ref is None:
+            return None
+        if self.library.media(kept.file) is None:  # the same bytes a source gave serve as well
+            self.library.add_media(ref, kept.file.rpartition(".")[2])
+        url = f"{self.library.base}/v1/media/{kept.file}"
+        return Image(url=url, width=kept.width, height=kept.height, sha256=ref.sha256)
+
+    def forget_own(self, names: Collection[str]) -> None:
+        """Stop serving the files of these images put by hand: nothing shows them any more."""
+        folder = self.own_images
+        if folder is None:
+            return
+        with self.library._lock:  # the SDK has no call to stop serving an image: its table is edited under its lock
+            for name in names:
+                held = self.library._media.get(name)
+                if held is not None and held.path == str(folder.folder / name):
+                    del self.library._media[name]
+
+    def _title(self, title_id: str, name: str, own: bool = True) -> tuple[Title, dict[str, str]]:
         """The sheet of a title, field by field, and where each field comes from.
+
+        What an administrator wrote (`sheet_edits`) goes before everything, unless `own` is False.
 
         The order of a text of the game (SPEC.md § 7.1): the sources that have a sheet, as the configuration
         orders them, then Atlas, then the name the files give. A field empty at one level comes from the next, so a
@@ -692,8 +721,18 @@ class Projection:
         asked = self.sheet_id(title_id)
         known = self.atlas.get(asked) if self.atlas is not None else None
         origin: dict[str, str] = {}
+        custom: Mapping[str, sheet_edits.Value] = self.edits.get(title_id) if own and self.edits is not None else {}
+
+        put = self.edits.images(title_id) if own and self.edits is not None else {}
+        mine_shown = {field: [image for k in kept if (image := self._own(k))] for field, kept in put.items()}
 
         def pick[T](field: str, *levels: tuple[str, T | None]) -> T | None:
+            if held := mine_shown.get(field):
+                origin[field] = "upload"
+                return cast("T", held if field == "screenshots" else held[0])
+            if (written := custom.get(field)) is not None and field != "players":
+                origin[field] = "custom"
+                return cast("T", list(written) if isinstance(written, tuple) else written)
             for label, value in levels:
                 if value:
                     origin[field] = label
@@ -727,6 +766,10 @@ class Projection:
             origin["players"] = "atlas"
         if (count := pick("players", *((label, sheet.players) for label, _, sheet in found))) is not None:
             players = Players(min=count[0], max=count[1], online=players.online if players is not None else None)
+        if (mine := custom.get("players")) is not None:
+            fewest, most = cast("tuple[int, int]", mine)
+            players = Players(min=fewest, max=most, online=players.online if players is not None else None)
+            origin["players"] = "custom"
         if known is not None and known.qid:
             origin["atlas"] = "atlas"
         icon = pick("icon", *((label, self._image(source, sheet.icon)) for label, source, sheet in found))
@@ -908,6 +951,12 @@ class Projection:
         if any(i.sha256 == image.sha256 for i in held):
             return
         name = image.url.rsplit("/", 1)[-1]
+        if self.edits is not None and self.own_images is not None and name in self.edits.image_names():
+            if (mine := self.own_images.ref(name)) is not None:  # the same bytes were put by hand: theirs serve on
+                self.library.add_media(mine, name.rpartition(".")[2])
+            if self.shop_images is not None:
+                self.shop_images.drop(name)
+            return
         with self.library._lock:  # the SDK has no call to stop serving an image: its table is edited under its lock
             self.library._media.pop(name, None)
         if self.shop_images is not None:
@@ -1023,7 +1072,57 @@ class Projection:
             for name in names:
                 self.library._media.pop(name, None)
 
+    def _file_name(self, title_id: str) -> str | None:
+        """The name the files of a served title give it: the base game's when it is here."""
+        here = [identity for _, identity in list(self._shown.values()) if identity.title_id == title_id]
+        return min(here, key=lambda identity: identity.priority).name if here else None
+
+    def unedited(self, title_id: str) -> tuple[Title, dict[str, str]] | None:
+        """The sheet a served title would have with nothing written by an administrator, and where each field comes
+        from."""
+        name = self._file_name(title_id)
+        return self._title(title_id, name, own=False) if name is not None else None
+
+    def retitle(self, title_id: str) -> None:
+        """Makes one sheet again, at once: what was written for it changed."""
+        with self._titling:
+            name = self._file_name(title_id)
+            if name is None or title_id not in self._titles:
+                return
+            if self._set_title(title_id, name):
+                self.edition += 1
+                self._change = object()
+
+    def _set_title(self, title_id: str, name: str) -> bool:
+        """Gives the library the sheet of a title; whether it changed."""
+        title, origin = self._title(title_id, name)
+        self.provenance[title_id] = origin
+        held = self._titles.get(title_id)
+        if held is not None and held != title and replace(held, popularity=title.popularity) == title:
+            # A figure that moves every day is not a change of the sheet (SPEC.md § 7.1): the sheet says the new
+            # one from now on, and no console is told to read the whole library again (§ 7.3).
+            held.popularity = title.popularity
+            return False
+        if held == title:
+            return False
+        try:
+            self.library.add_title(title)
+        except ValueError as error:
+            log.warning("the sheet of %s is refused (%s); it keeps to the name", title_id, error)
+            title = Title(platform="switch", title_id=title_id, name=name)
+            self.provenance[title_id] = {"name": "filename"}
+            try:
+                self.library.add_title(title)
+            except ValueError:
+                return False
+        self._titles[title_id] = title
+        return True
+
     def _refresh_titles(self) -> bool:
+        with self._titling:
+            return self._make_titles()
+
+    def _make_titles(self) -> bool:
         """One title sheet for each title id an app belongs to (SPEC.md § 7.1): the base game names it. Whether a sheet
         changed."""
         changed = False
@@ -1037,25 +1136,5 @@ class Projection:
             self.provenance.pop(title_id, None)
             changed = True
         for title_id, name in wanted.items():
-            title, origin = self._title(title_id, name)
-            self.provenance[title_id] = origin
-            held = self._titles.get(title_id)
-            if held is not None and held != title and replace(held, popularity=title.popularity) == title:
-                # A figure that moves every day is not a change of the sheet (SPEC.md § 7.1): the sheet says the new
-                # one from now on, and no console is told to read the whole library again (§ 7.3).
-                held.popularity = title.popularity
-                continue
-            if held != title:
-                try:
-                    self.library.add_title(title)
-                except ValueError as error:
-                    log.warning("the sheet of %s is refused (%s); it keeps to the name", title_id, error)
-                    title = Title(platform="switch", title_id=title_id, name=name)
-                    self.provenance[title_id] = {"name": "filename"}
-                    try:
-                        self.library.add_title(title)
-                    except ValueError:
-                        continue
-                self._titles[title_id] = title
-                changed = True
+            changed = self._set_title(title_id, name) or changed
         return changed

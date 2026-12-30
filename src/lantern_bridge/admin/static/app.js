@@ -1223,6 +1223,16 @@
     });
   });
 
+  // -- a field can start from what the sources say ---------------------------------------------------------
+  document.addEventListener("click", (e) => {
+    const fill = e.target.closest && e.target.closest("[data-fill]");
+    const field = fill && document.getElementById(fill.dataset.fill);
+    if (!field) return;
+    field.value = fill.dataset.text;
+    field.focus();
+    fill.hidden = true;
+  });
+
   // -- a password can be looked at, a form is sent once ---------------------------------------------------
   for (const toggle of document.querySelectorAll("[data-reveal]")) {
     const input = toggle.previousElementSibling;

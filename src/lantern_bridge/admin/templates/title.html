@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_standing.html" import standing %}
+{% from "_origin.html" import origin_of with context %}
 {% set parent = ("/admin/library", _("Library")) %}
 {% block title %}{{ title.name }}{% endblock %}
 {% block head %}<p class="crumb"><a href="{{ parent[0] }}">{{ icon("back", 16) }}{{ parent[1] }}</a></p>{% endblock %}
@@ -14,6 +15,7 @@
     <p class="muted">{{ [sheet.developer, sheet.publisher if sheet.publisher != sheet.developer else none, sheet.release[:4] if sheet.release else none] | select | join(" · ") }}</p>{% endif %}
     <p class="say">{% if title.pending %}{{ _n("{count} file waiting", "{count} files waiting", title.pending) }}{% elif issues %}<a href="#check">{{ _n("{count} thing to check", "{count} things to check", issues | length) }}</a>{% elif title.update_exists %}{{ _("{version} is out", version=version_of(title.known.version)) }}{% elif not title.count("base") %}{{ _("Update or DLC without its game") }}{% elif title.known %}{{ _("The newest version is here") }}{% else %}{{ _("On this server") }}{% endif %}</p>
     <p class="holds">{% for kind, n, what in [("base", title.count("base"), _n("game", "games", title.count("base"))), ("update", title.count("update"), _n("update", "updates", title.count("update"))), ("dlc", title.count("dlc"), "DLC")] if n %}<a href="#{{ kind }}">{{ n | number }} {{ what }}</a> · {% endfor %}{{ title.size | size }}</p>
+    {% if sheet and can("/admin/library/" ~ title.title_id ~ "/sheet", "POST") %}<p><a class="button ghost small" href="/admin/library/{{ title.title_id }}/sheet">{{ _("Change the sheet") }}</a></p>{% endif %}
     <p class="dim"><code>{{ title.title_id }}</code> <button type="button" class="link" data-copy-text="{{ title.title_id }}">{{ _("Copy") }}</button></p>
     <p class="badges">{% for c in title.consoles if c %}<span class="badge">{{ "Switch 2" if c == "switch2" else "Switch 1" }}</span>{% endfor %}{% if sheet %}{% for r in sheet.ratings or [] %}<span class="badge">{{ r.system }} {{ r.rating }}</span>{% endfor %}{% for g in (sheet.genres or []) + (sheet.tags or []) %}<span class="badge">{{ g | genre }}</span>{% endfor %}{% endif %}</p>
   </div>
@@ -195,7 +197,7 @@
 {% if provenance %}
 <details class="fold provenance"><summary>{{ _("Where the sheet comes from") }}</summary>
   <dl class="facts-list">
-    {% for field, origin in provenance.items() | sort %}<dt>{{ field_labels.get(field, field) }}</dt><dd>{% if origin == "atlas" %}Atlas{% elif origin == "wikipedia" %}Atlas · Wikipedia{% elif origin == "nlib" %}Nlib · eShop{% elif origin == "titledb" %}Atlas · titledb{% elif origin == "filename" %}{{ _("File name") }}{% else %}{{ origin.removeprefix("source:") }}{% endif %}</dd>{% endfor %}
+    {% for field, origin in provenance.items() | sort %}<dt>{{ field_labels.get(field, field) }}</dt><dd>{{ origin_of(origin) }}</dd>{% endfor %}
   </dl>
 </details>
 {% endif %}

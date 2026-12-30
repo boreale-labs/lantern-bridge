@@ -47,7 +47,7 @@ from typing import Any
 from lantern.server.accounts import utc
 from lantern.server.sync import new_generation
 
-from lantern_bridge import __version__, age, sealing
+from lantern_bridge import __version__, age, sealing, sheet_images
 from lantern_bridge.about import KEPT
 from lantern_bridge.backup import CONFIG, MANIFEST, MAX_BYTES, BackupError, _copy_database
 from lantern_bridge.config import Config, ConfigError, load, parse_text
@@ -113,6 +113,7 @@ DOCUMENTS = (
     "messages-handled.json",
     "news.json",
     "associations.json",
+    "sheet-edits.json",
     "message-templates.json",
     "pinned-games.json",
     "homebrew-choices.json",
@@ -128,6 +129,8 @@ DOCUMENTS = (
 #: by an index. What is still being sent (`saves/uploads`) is not one.
 APP_BACKUPS = "app-backups"
 FOLDERS = {"saves": "archives", APP_BACKUPS: "data"}
+#: The images put by hand on the sheets: a folder of files named by content, with no index of its own.
+IMAGES = sheet_images.FOLDER
 KEY = sealing.FILE
 #: Who may come in, and with what.
 ACCESS_DATABASES, ACCESS_DOCUMENTS = (ACCOUNTS, TOKENS, FEEDS), (PEOPLE, ADMIN, ROLES, SHARES, FAMILY)
@@ -331,6 +334,11 @@ def make(
                 for name in _files(state_dir, folder):
                     with contextlib.suppress(FileNotFoundError):  # erased meanwhile
                         archive.write(state_dir / name, name, zipfile.ZIP_STORED)  # they are sealed or packed already
+            with contextlib.suppress(OSError):
+                for path in sorted((state_dir / IMAGES).iterdir()):
+                    if sheet_images.NAME.fullmatch(path.name):
+                        with contextlib.suppress(FileNotFoundError):  # taken off meanwhile
+                            archive.write(path, f"{IMAGES}/{path.name}", zipfile.ZIP_STORED)
 
         return _write(dest, public, fill)
 
@@ -402,7 +410,11 @@ def sealed(path: Path) -> bool:
 
 def _known(name: str) -> bool:
     """Whether a member is one of those a copy holds. Nothing else is ever written to disk."""
-    if name in {MANIFEST, CONFIG, KEY, *DATABASES, *DOCUMENTS} or KEPT.fullmatch(name):
+    if (
+        name in {MANIFEST, CONFIG, KEY, *DATABASES, *DOCUMENTS}
+        or KEPT.fullmatch(name)
+        or sheet_images.KEPT.fullmatch(name)
+    ):
         return True
     parts = PurePosixPath(name).parts
     if "/".join(parts) != name or not parts or parts[0] not in FOLDERS:
@@ -775,7 +787,7 @@ def _swap(stage: Path, state_dir: Path, config_path: Path, key: Path) -> None:
     failure half-way puts everything back."""
     moves: list[tuple[Path, Path]] = []  # what to put, where
     away: list[Path] = []
-    for name in (CONFIG, KEY, *DATABASES, OFFLINE, *DOCUMENTS, *FOLDERS):
+    for name in (CONFIG, KEY, *DATABASES, OFFLINE, *DOCUMENTS, *FOLDERS, IMAGES):
         target = config_path if name == CONFIG else key if name == KEY else state_dir / name
         source = stage / name
         if source.exists():

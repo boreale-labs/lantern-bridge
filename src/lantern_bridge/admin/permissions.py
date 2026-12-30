@@ -35,6 +35,7 @@ _ADMIN = _MANAGER | {
     "accounts.advanced_rights",  # the scopes that reach further than playing (`presets.ADVANCED_SCOPES`)
     "statistics.curate",
     "library.manage",
+    "sheets.edit",  # what is written in place of what the sources say of a game
     "homebrew.manage",
     "sources.manage",
     "settings.manage",
@@ -65,6 +66,7 @@ PERMISSIONS: frozenset[str] = frozenset(_OWNER)
 #: What a permission cannot be used without: a role holding it holds these too.
 _NEEDS = {
     "library.manage": ("library.view",),
+    "sheets.edit": ("library.view",),
     "statistics.curate": ("statistics.view",),
     "accounts.logins": ("accounts.manage",),
     "accounts.advanced_rights": ("accounts.manage",),
@@ -151,6 +153,7 @@ _RULES: tuple[tuple[re.Pattern[str], str, bool], ...] = tuple(
             "dashboard.view",
             True,
         ),
+        (r"/admin/library/[^/]+/sheet", "sheets.edit", False),
         (r"/admin/library(/.*)?", "library.view", True),
         (r"/admin/(library/.+|scan)", "library.manage", False),
         (r"/admin/homebrew(/.*)?", "homebrew.manage", False),

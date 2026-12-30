@@ -44,7 +44,7 @@ from jinja2 import Environment, PackageLoader, select_autoescape
 from lantern import ratings
 from lantern import signatures as sig
 from lantern._base import DocumentError
-from lantern.models import AppBackup
+from lantern.models import AppBackup, Title
 from lantern.server import LanternApp
 from lantern.server.accounts import ACCOUNT_NAME, UNSET, Device, Invitation, User, parse_time, typed_code
 from lantern.server.http import ProblemError, ServerResponse
@@ -75,6 +75,7 @@ from lantern_bridge import (
     keeping,
     links,
     moving,
+    multipart,
     nearby,
     notice_pages,
     outbox,
@@ -87,6 +88,8 @@ from lantern_bridge import (
     releases,
     reminders,
     selfcheck,
+    sheet_edits,
+    sheet_images,
     speeds,
     targeting,
     telemetry,
@@ -185,6 +188,7 @@ from lantern_bridge.connections import SIGNIN
 from lantern_bridge.delivery import Delivery
 from lantern_bridge.downloads import USE as DOWNLOADS
 from lantern_bridge.downloads import Downloads
+from lantern_bridge.finding import plain
 from lantern_bridge.game_requests import DECLINED, DONE, OPEN, REASON_BYTES
 from lantern_bridge.hashing import sha_instructions, workers
 from lantern_bridge.history import MAX_EVENTS, Event
@@ -229,6 +233,21 @@ if TYPE_CHECKING:
 log = logging.getLogger("lantern_bridge.admin")
 
 _BODY_LIMIT = 8192
+_SHEET_LIMIT = 64 * 1024  # a summary and a description of 4 KiB each, as a form sends them
+_SHEET_FORM = re.compile(r"/admin/library/[^/]+/sheet")
+#: The most the form of a sheet weighs with its images.
+_SHEET_UPLOAD = 40 << 20
+_SHEET_UNWRITTEN = "The sheet cannot be written."
+#: Why an image is refused, in the words of the page.
+_IMAGE_PROBLEMS = {
+    "type": "This is not a PNG, a JPEG or a GIF.",
+    "broken": "This file is damaged or cut short.",
+    "size": "An image is 8 MiB at most.",
+    "dimensions": "An image is 4096 pixels a side at most.",
+    "full": "The images put here already take 512 MiB together: take some off first.",
+    "together": "The images are too large together: send 40 MiB at most at a time.",
+    "shots": "A game has 8 screenshots at most.",
+}
 _TOO_QUIET = "A quiet message tells nobody it is there: choose another priority, or leave the e-mail out."
 #: The answer to a game names the request of each person who asked for it: some 17 bytes each, so more than 7,000.
 _ANSWER_LIMIT = 128 << 10
@@ -339,6 +358,8 @@ BAD_KEY = "This is not a recovery key, or a letter of it is wrong."
 _NOT_KEPT = "This could not be saved: the disk of the server does not take it."
 _DONE = {
     "player_tied": "Your player account is ready.",
+    "sheet_saved": "The sheet is saved.",
+    "sheet_same": "Nothing changed.",
     "player_untied": "Your player account is no longer tied to yours.",
     "work_begun": "The server is in maintenance.",
     "work_planned": "The maintenance is planned.",
@@ -617,6 +638,16 @@ _SHEET_FIELDS = {
     "ratings": "Age ratings",
     "atlas": "Wikidata item",
 }
+
+
+def _sheet_said(title: Title, field: str) -> str:
+    """A field of a sheet as the form of the changed sheets writes it; empty when the sheet does not say it."""
+    value = getattr(title, field)
+    if not value:
+        return ""
+    if field == "players":
+        return sheet_edits.written(field, (value.min, value.max))
+    return value if isinstance(value, str) else ", ".join(value)
 
 
 class Admin:
@@ -1101,7 +1132,7 @@ class Admin:
             picked = shots[int(kind[5:])]
         ref = projection.library.media(picked.url.rsplit("/", 1)[-1]) if picked is not None else None
         data = ref.data if ref is not None else None
-        if ref is not None and data is None and ref.path and ref.size <= (4 << 20):  # an Atlas image, kept in a file
+        if ref is not None and data is None and ref.path and ref.size <= sheet_images.MAX_IMAGE:  # kept in a file
             try:
                 data = await asyncio.to_thread(Path(ref.path).read_bytes)
             except OSError:
@@ -1433,12 +1464,31 @@ class Admin:
             limit = _ANSWER_LIMIT
         elif _COMPOSER.fullmatch(path) is not None:
             limit = composer.FORM_LIMIT
+        elif _SHEET_FORM.fullmatch(path) is not None:
+            limit = _SHEET_LIMIT
+            kind = request.headers.get("content-type", "")
+            if kind.startswith("multipart/form-data"):
+                return await self.upload(request, kind)
         body = b""
         async for chunk in request.stream():
             body += chunk
             if len(body) > limit:
                 return {}
         return {k: v[0] for k, v in parse_qs(body.decode("utf-8", "replace")).items()}
+
+    async def upload(self, request: Request, content_type: str) -> dict[str, str]:
+        """The form of a sheet that brings images: its fields, and its files in `request.state.files`. Past the limit,
+        what follows is read and let go, and `request.state.too_big` says so: the fields, sent first, are still
+        read."""
+        body = bytearray()
+        request.state.too_big = False
+        async for chunk in request.stream():
+            room = _SHEET_UPLOAD - len(body)
+            request.state.too_big = request.state.too_big or len(chunk) > room
+            body += chunk[:room]
+        fields, files = multipart.read(bytes(body), content_type)
+        request.state.files = files
+        return fields
 
     def token(self, request: Request) -> str | None:
         """The cookie that holds the session of this request: the account's, or the one opened from outside."""
@@ -3017,6 +3067,149 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if fields.get("back") == "kept":
             return back_to_list(fields, "/admin/library/kept", done)
         return RedirectResponse(f"/admin/library/{ident}?m={done}", status_code=303, headers=_HEADERS)
+
+    def sheet_form(
+        request: Request,
+        session: Session,
+        title_id: str,
+        typed: Mapping[str, str] | None = None,
+        wrong: str | None = None,
+        *,
+        bad_image: tuple[str, str] | None = None,
+    ) -> Response:
+        """The form of what is written in place of what the sources say of a game."""
+        runtime = admin.runtime
+        title = runtime.browser.catalog().titles.get(title_id.upper())
+        sources = runtime.projection.unedited(title.title_id) if title is not None else None
+        if title is None or sources is None:
+            return admin.page(request, "missing.html", session, status=404, active="library", title_id=title_id[:32])
+        t = admin.tr(request)
+        said, origin = sources
+        mine = runtime.sheet_edits.get(title.title_id)
+        rows = []
+        for name in sheet_edits.FIELDS:
+            original = _sheet_said(said, name)
+            shown = original
+            if name == "genres":
+                shown = ", ".join(str(t(words.GENRES[g])) if g in words.GENRES else g for g in said.genres or [])
+            elif name == "languages":
+                shown = ", ".join(words.tongue(tag) for tag in said.languages or [])
+            kept = sheet_edits.written(name, mine[name]) if name in mine else ""
+            rows.append(
+                {
+                    "name": name,
+                    "label": t(_SHEET_FIELDS[name]),
+                    "mine": name in mine,
+                    "typed": typed.get(name, "") if typed is not None else kept,
+                    "original": original,
+                    "shown": shown,
+                    "origin": origin.get(name, ""),
+                }
+            )
+        ticked = next(r["typed"] for r in rows if r["name"] == "genres")
+        served = runtime.projection.title(title.title_id)
+        put = runtime.sheet_edits.images(title.title_id)
+        sheet_images_of = {
+            "icon": served.icon if served is not None else None,
+            "banner": served.banner if served is not None else None,
+        }
+        shots = (served.screenshots or []) if served is not None else []
+        provenance = runtime.projection.provenance.get(title.title_id, {})
+        pictures = [
+            {
+                "name": name,
+                "label": t(_SHEET_FIELDS[name]),
+                "mine": name in put,
+                "has": bool(shots if name == "screenshots" else sheet_images_of[name]),
+                "origin": provenance.get(name, ""),
+                "shots": len(shots),
+                "files": [k.file for k in put.get(name, ())],
+                "problem": t(_IMAGE_PROBLEMS[bad_image[1]]) if bad_image and bad_image[0] == name else None,
+            }
+            for name in sheet_edits.IMAGE_FIELDS
+        ]
+        done = _DONE.get(request.query_params.get("m", ""))
+        return admin.page(
+            request,
+            "sheet.html",
+            session,
+            status=400 if wrong or bad_image else 200,
+            active="library",
+            title=title,
+            rows=rows,
+            pictures=pictures,
+            labels={k: t(v) for k, v in _SHEET_FIELDS.items()},
+            genre_choices=sorted(
+                ((g, str(t(words.GENRES[g]))) for g in sheet_edits.GENRES), key=lambda one: plain(one[1])
+            ),
+            chosen={g.strip() for g in str(ticked).split(",")},
+            wrong=wrong,
+            locked=runtime.sheet_edits.locked is not None,
+            any_mine=bool(mine or put),
+            message=t(done) if done else None,
+        )
+
+    @router.get("/library/{title_id}/sheet")
+    async def title_edit(title_id: str, request: Request) -> Response:
+        session, _, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        return await apart(partial(sheet_form, request, session, title_id))
+
+    @router.post("/library/{title_id}/sheet")
+    async def title_edit_save(title_id: str, request: Request) -> Response:
+        """Saves what is written for a game. `revert`: a field to leave to the sources again, `*` for all of them."""
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        runtime, ident, revert = admin.runtime, title_id.upper(), fields.get("revert", "")
+        if ident not in runtime.browser.catalog().titles:
+            return await apart(partial(sheet_form, request, session, title_id))
+        typed = {name: fields.get(name, "") for name in sheet_edits.FIELDS}
+        typed["genres"] = ", ".join(g for g in sheet_edits.GENRES if fields.get(f"genre_{g}"))
+        values: dict[str, sheet_edits.Value] = {}
+        uploads: dict[str, list[sheet_images.Cleaned]] = {}
+        drop: set[str] = set(sheet_edits.IMAGE_FIELDS) if revert == "*" else set()
+
+        async def refused_image(field: str, why: str) -> Response:
+            return await apart(partial(sheet_form, request, session, title_id, typed, bad_image=(field, why)))
+
+        if revert != "*":
+            if getattr(request.state, "too_big", False):
+                return await refused_image("screenshots", "together")
+            drop |= {key.removeprefix("drop_") for key in fields if key.startswith("drop_")}
+            if revert in sheet_edits.IMAGE_FIELDS:
+                drop.add(revert)
+            for field, data in getattr(request.state, "files", []):
+                if field not in sheet_edits.IMAGE_FIELDS or field == revert:
+                    continue
+                try:
+                    uploads.setdefault(field, []).append(await run_in_threadpool(sheet_images.clean, data))
+                except sheet_images.ImageProblem as problem:
+                    return await refused_image(field, problem.why)
+            for name in sheet_edits.FIELDS:
+                if name == revert:
+                    continue
+                try:
+                    value = sheet_edits.parse(name, typed[name])
+                except sheet_edits.EditError:
+                    return await apart(partial(sheet_form, request, session, title_id, typed, name))
+                if value is not None:
+                    values[name] = value
+        try:
+            changed = await run_in_threadpool(
+                partial(runtime.edit_sheet, ident, values, actor=session.name, uploads=uploads, drop=drop)
+            )
+        except sheet_images.ImageProblem as problem:
+            return await refused_image(next(iter(uploads)), problem.why)
+        except sheet_edits.EditError:
+            return await refused_image("screenshots", "shots")
+        except OSError as error:
+            log.warning("a changed sheet cannot be written: %s", error.strerror or error)
+            return Response(admin.tr(request)(_SHEET_UNWRITTEN), 500, headers=_HEADERS)
+        done = "sheet_saved" if changed else "sheet_same"
+        where = f"/library/{ident}/sheet" if revert else f"/library/{ident}"
+        return redirect(f"{where}?m={done}", request)
 
     @router.get("/library/{title_id}")
     async def title_sheet(title_id: str, request: Request) -> Response:
