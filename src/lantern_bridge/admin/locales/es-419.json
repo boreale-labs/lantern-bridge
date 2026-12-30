@@ -181,5 +181,6 @@
  "Manage the sources": "Administrar las fuentes",
  "Manage the standby": "Administrar el relevo",
  "Manage the waiting line": "Administrar la cola de espera",
- "Manage what the apps keep": "Administrar lo que guardan las aplicaciones"
+ "Manage what the apps keep": "Administrar lo que guardan las aplicaciones",
+ "For the Switch games no library describes. The bridge asks Nlib (api.nlib.cc), a service that is not ours, one game at a time, then serves the screenshots from here: Nlib learns which games you have, no console or phone ever calls it. Turned off, what was read is removed.": "Para los juegos de Switch que ninguna biblioteca describe. El puente consulta Nlib (api.nlib.cc), un servicio que no es nuestro, un juego a la vez, y luego sirve las capturas desde aquí: Nlib sabe qué juegos tienes, ninguna consola ni ningún teléfono lo llama nunca. Al desactivarlo, se elimina lo que se había leído."
 }

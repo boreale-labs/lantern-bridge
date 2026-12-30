@@ -2777,6 +2777,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             popular=atlas.popularity(title.title_id) if atlas is not None else None,
             trending=TRENDING,
             stores=atlas.stores(title.title_id) if atlas is not None else (),
+            wiki=atlas.summary(title.title_id, admin.lang(request)) if atlas is not None else None,
             alike=close,
             alike_icons=icons_of(t.title_id for t in close),
             far=runtime.cache is not None and runtime.config.cache.enabled and runtime.keeper.holds(title.title_id),
@@ -4005,7 +4006,11 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 "mirrored": mirrors is not None and mirrors.any(),
             }
         elif key == "atlas":
-            extra = {"atlas_info": admin.runtime.atlas, "images_info": admin.runtime.atlas_images}
+            extra = {
+                "atlas_info": admin.runtime.atlas,
+                "images_info": admin.runtime.atlas_images,
+                "nlib_info": admin.runtime.nlib,
+            }
         elif key == "mail":
             extra = mailing(request, file)
         elif key == "integrations":

@@ -510,6 +510,15 @@ _ALL: tuple[Topic, ...] = (
                 "no console or phone ever calls IGDB.",
             ),
             Field("atlas_images_mib", "Largest size of the images (MiB)", "atlas_images_mib", "", 16, 10240),
+            Field(
+                "nlib",
+                "Screenshots and description from the eShop",
+                "nlib",
+                "For the Switch games no library describes. The bridge asks Nlib (api.nlib.cc), a service that is not "
+                "ours, one game at a time, then serves the screenshots from here: Nlib learns which games you have, "
+                "no console or phone ever calls it. Turned off, what was read is removed.",
+            ),
+            Field("nlib_mib", "Largest size of the screenshots (MiB)", "nlib_mib", "", 16, 102400),
         ),
     ),
     Topic(
@@ -1165,6 +1174,8 @@ def _limits(config: Config, f: Mapping[str, str]) -> None:
 def _atlas(config: Config, f: Mapping[str, str]) -> None:
     config.atlas, config.atlas_images = "atlas" in f, "atlas_images" in f
     config.atlas_images_mib = number(f, "atlas_images_mib", config.atlas_images_mib)
+    config.nlib = "nlib" in f
+    config.nlib_mib = number(f, "nlib_mib", config.nlib_mib)
 
 
 def _notifications(config: Config, f: Mapping[str, str]) -> None:

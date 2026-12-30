@@ -1150,6 +1150,12 @@ class Config:
     # origin (the client never calls IGDB). Needs `atlas`. The images stay in a folder of at most this many MiB.
     atlas_images: bool = True
     atlas_images_mib: int = 512
+    # True: the bridge asks Nlib (api.nlib.cc) for the eShop's description and screenshots of each Switch game it
+    # serves and no source describes, one game at a time, and serves them from its own origin. Off by default: a
+    # third party then learns which games the library holds. The screenshots stay in a folder of at most this
+    # many MiB; with the setting off the folder is removed.
+    nlib: bool = False
+    nlib_mib: int = 1024
     # True: /metrics answers, in the Prometheus text format, to addresses of the local network. Off by default.
     metrics: bool = False
     # Networks (`192.168.1.0/24`) the administration pages answer to, instead of every private address. Empty: the
@@ -1257,6 +1263,8 @@ class Config:
         data["atlas"] = self.atlas
         data["atlas_images"] = self.atlas_images
         data["atlas_images_mib"] = self.atlas_images_mib
+        data["nlib"] = self.nlib
+        data["nlib_mib"] = self.nlib_mib
         data["metrics"] = self.metrics
         data["status_page"] = self.status_page
         data["update_check"] = self.update_check
@@ -1664,6 +1672,8 @@ def _parse(data: dict[str, Any]) -> Config:
         "atlas",
         "atlas_images",
         "atlas_images_mib",
+        "nlib",
+        "nlib_mib",
         "metrics",
         "update_check",
         "announce",
@@ -1735,6 +1745,12 @@ def _parse(data: dict[str, Any]) -> Config:
         or not 16 <= atlas_images_mib <= 10240
     ):
         raise ConfigError("`atlas_images_mib` must be a whole number between 16 and 10240")
+    nlib = data.get("nlib", False)
+    if not isinstance(nlib, bool):
+        raise ConfigError("`nlib` must be true or false")
+    nlib_mib = data.get("nlib_mib", 1024)
+    if not isinstance(nlib_mib, int) or isinstance(nlib_mib, bool) or not 16 <= nlib_mib <= 102400:
+        raise ConfigError("`nlib_mib` must be a whole number between 16 and 102400")
     metrics = data.get("metrics", False)
     if not isinstance(metrics, bool):
         raise ConfigError("`metrics` must be true or false")
@@ -1928,6 +1944,8 @@ def _parse(data: dict[str, Any]) -> Config:
         atlas=atlas,
         atlas_images=atlas_images,
         atlas_images_mib=atlas_images_mib,
+        nlib=nlib,
+        nlib_mib=nlib_mib,
         metrics=metrics,
         mqtt=mqtt,
         backup=backup,

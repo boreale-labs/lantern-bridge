@@ -142,7 +142,7 @@
   "q_change_q": "Verandert de bridge mijn bibliotheek?",
   "q_change_a": "Nee. Hij leest je spellen alleen, en je kunt de mappen alleen-lezen koppelen. De enige server waar hij naar schrijft is AeroFoil: de saves, cheats en verzoeken die een app stuurt.",
   "q_net_q": "Maakt hij verbinding buiten mijn netwerk?",
-  "q_net_a": "Met vier dingen, en elk kan uit: één keer per dag een openbare spellenlijst van Atlas, de hoezen van je spellen van de afbeeldingsserver van IGDB, één keer per dag de homebrewlijst van Bivouac, en dagelijks de nieuwste versie op GitHub. Er wordt niets over jou verstuurd en niets installeert zichzelf.",
+  "q_net_a": "Met vier dingen, en elk kan uit: één keer per dag een openbare spellenlijst van Atlas, de hoezen van je spellen van de afbeeldingsserver van IGDB, één keer per dag de homebrewlijst van Bivouac, en dagelijks de nieuwste versie op GitHub. Een vijfde staat uit tot je het inschakelt: de schermafbeeldingen en de beschrijving uit de eShop van je Switch-games, game voor game opgevraagd bij Nlib. Er wordt niets over jou verstuurd en niets installeert zichzelf.",
   "end_title": "Je server is klaar. De bridge bijna.",
   "end_text": "Volg het project om te weten wanneer de eerste versie uitkomt. Haast? Aan de slag gebruikt het ontwikkelimage, dat stuk kan gaan.",
   "end_code": "Broncode",

@@ -619,6 +619,8 @@ class Space:
                 "edition": runtime.projection.beside(t.title_id) if "switch2" in t.consoles else None,
                 "trend": popular[1] if popular is not None and popular[1] >= TRENDING else None,
                 "stores": atlas.stores(t.title_id) if atlas is not None else (),
+                # asked by the page, in its language: the first lines of the game's Wikipedia page
+                "wiki": partial(atlas.summary, t.title_id) if atlas is not None else None,
                 "alike": title_page.alike(close, shelf, (t.title_id, *near)),
                 "offer": offered,
                 "on": facts_of.consoles(

@@ -6308,6 +6308,32 @@
             ],
             "title": "Images Mib",
             "description": "The most room these images take."
+          },
+          "nlib": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nlib",
+            "description": "Whether the eShop's description and screenshots of the Switch games are read at Nlib, a third party that then learns which games the library holds. Off by default."
+          },
+          "nlib_mib": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 102400.0,
+                "minimum": 16.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nlib Mib",
+            "description": "The most room these screenshots take."
           }
         },
         "additionalProperties": false,

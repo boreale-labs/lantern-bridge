@@ -174,6 +174,12 @@ class AtlasSettings(Topic):
     enabled: bool | None = Field(None, description="Whether Atlas completes the games.")
     images: bool | None = Field(None, description="Whether its covers and artworks are served from here.")
     images_mib: int | None = _within("atlas_images_mib", description="The most room these images take.")
+    nlib: bool | None = Field(
+        None,
+        description="Whether the eShop's description and screenshots of the Switch games are read at Nlib, "
+        "a third party that then learns which games the library holds. Off by default.",
+    )
+    nlib_mib: int | None = _within("nlib_mib", description="The most room these screenshots take.")
 
 
 class MailChange(Topic):
@@ -379,6 +385,8 @@ KEYS = {
     "atlas.enabled": "atlas",
     "atlas.images": "atlas_images",
     "atlas.images_mib": "atlas_images_mib",
+    "atlas.nlib": "nlib",
+    "atlas.nlib_mib": "nlib_mib",
     "mail.chosen_a_day": "mail.chosen_a_day",
     "integrations.metrics": "metrics",
     "feeds.enabled": "feeds.enabled",

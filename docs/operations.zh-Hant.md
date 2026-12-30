@@ -60,6 +60,8 @@
   `raw.githubusercontent.com` 送出一次 `GET` 請求；若橋接器不得聯繫你的來源以外的
   任何對象，請設定 `atlas = false`。在 *設定 › 遊戲 › 遊戲詳細資料* 中可以立即重新讀取。
   橋接器每天還會讀取一次 Bivouac 的 homebrew 清單：在*Homebrew*中點選*關閉*即可停止。
+  eShop 的截圖與介紹（`nlib`）預設關閉：開啟後，對於沒有任何來源提供介紹的 Switch 遊戲，
+  橋接器會逐一向 `api.nlib.cc` 查詢。
 
 ### Docker 後方的服務廣播
 
