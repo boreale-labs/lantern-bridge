@@ -326,7 +326,12 @@ class Runtime:
         )
         #: Makes the backups, those the API asks for included; `backups` is the same one, when there is a schedule.
         self.archiver = Scheduled(
-            config.backup, state_dir, config_path or state_dir / "config.toml", self.history.event
+            config.backup,
+            state_dir,
+            config_path or state_dir / "config.toml",
+            self.history.event,
+            uid=config.uid,
+            own_names=config.admin_hosts,
         )
         self.backups = self.archiver if config.backup.enabled else None
         #: The sources not read yet since a restoration: what they bring then is no news, it was told of before.

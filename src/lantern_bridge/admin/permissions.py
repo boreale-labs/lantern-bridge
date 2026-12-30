@@ -175,7 +175,7 @@ _CONFIRMED = tuple(
         r"/admin/me/feed(/renew)?",
         r"/admin/me/email",
         r"/admin/roles(/.*)?",
-        r"/admin/config/(access|two-factor|import|backup(/(key|key/new|copy|check))?|undo)",
+        r"/admin/config/(access|two-factor|import|backup(/(key|key/new|copy|check|offsite(/(trust|check|remove))?))?|undo)",
         # The tokens of the API, and where the webhooks send
         r"/admin/config/api(/new)?",
         r"/admin/config/webhooks(/[^/]+/(edit|allow|secret))?",

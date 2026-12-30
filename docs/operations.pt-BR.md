@@ -202,6 +202,8 @@ outra máquina e nenhum console precisa parear de novo.
 - **Não contém:** os jogos, `prod.keys`, o certificado do seu proxy reverso, as
   variáveis de ambiente e o que a ponte baixa ou mede de novo.
 
+**Fora da máquina.** *Configurações › Backup › Uma cópia fora desta máquina* também envia cada cópia completa para S3, WebDAV (Nextcloud) ou SFTP, selada, e a relê. Em uma máquina nova, `lantern-bridge restore --from <endereço>` vai buscá-la: veja [a documentação](administration.md#a-copy-off-this-machine) (em inglês).
+
 ## 3. Integridade do índice
 
 O índice (`index.sqlite3`) guarda os hashes; recalcular os hashes de uma

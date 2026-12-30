@@ -101,6 +101,9 @@ def _games(state: Mapping[str, Any], size: Callable[[float], str], duration: Cal
 
 def _backup(runtime: Runtime, checks: Mapping[str, str]) -> Line:
     name, href, schedule = "Backup", "/admin/config/backup", runtime.backups
+    sender = runtime.archiver.sender
+    if sender is not None and sender.error:
+        return Line(name, WAIT, "the copy did not leave this machine", href=href)
     if schedule is None:
         return Line(name, OFF, "not scheduled", href=href)
     if schedule.error:

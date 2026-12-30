@@ -39,7 +39,7 @@ CALM = (0.0, 3600.0, 6 * 3600.0, 86400.0)
 _DAY = 86400.0
 #: The keys of the problems that are told under a subject of their own (notice_events.py).
 ELSEWHERE = ("pairings", "requests", "messages", "missed", "update")
-_BACKUP_FAILS = ("The scheduled backup failed", "The last backup is old")
+_BACKUP_FAILS = ("The scheduled backup failed", "The last backup is old", "The copy did not leave this machine")
 
 
 def subject_of(seen: Seen) -> str:

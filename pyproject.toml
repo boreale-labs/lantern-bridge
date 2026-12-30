@@ -33,6 +33,7 @@ classifiers = [
 # consoles' signatures in C: with many consoles, the processor gives in before the line.
 dependencies = [
     "argon2-cffi>=23.1",
+    "asyncssh>=2.21",
     "dnspython>=2.7",
     "httptools>=0.6.4",
     "httpx>=0.27",

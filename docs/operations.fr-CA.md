@@ -216,6 +216,8 @@ nouveau.
 - **Pas dedans :** les jeux, `prod.keys`, le certificat de votre proxy inverse, les
   variables d'environnement, et ce que le pont retélécharge ou mesure de nouveau.
 
+**Hors de la machine.** *Réglages › Sauvegarde › Une copie hors de cette machine* envoie aussi chaque copie complète sur S3, WebDAV (Nextcloud) ou SFTP, scellée, et la relit. Sur une machine neuve, `lantern-bridge restore --from <adresse>` va la chercher : voir [la documentation](administration.md#a-copy-off-this-machine) (en anglais).
+
 ## 3. Intégrité de l'index
 
 L'index (`index.sqlite3`) contient les empreintes; recalculer celles d'une grande

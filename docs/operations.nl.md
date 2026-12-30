@@ -209,6 +209,8 @@ koppelen.
 - **Zit er niet in:** de spellen, `prod.keys`, het certificaat van uw reverse
   proxy, de omgevingsvariabelen en wat de bridge opnieuw downloadt of meet.
 
+**Buiten de machine.** *Instellingen › Back-up › Een kopie buiten deze machine* stuurt elke volledige kopie ook verzegeld naar S3, WebDAV (Nextcloud) of SFTP en leest haar terug. Op een nieuwe machine haalt `lantern-bridge restore --from <adres>` haar op: zie [de documentatie](administration.md#a-copy-off-this-machine) (Engels).
+
 ## 3. Integriteit van de index
 
 De index (`index.sqlite3`) bevat de hashes; een grote bibliotheek opnieuw hashen
