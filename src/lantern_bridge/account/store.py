@@ -48,6 +48,7 @@ from lantern_bridge.sealing import Sealer
 from lantern_bridge.second import Gate, Second
 
 SCHEMA = 1
+HIDDEN_MOST = 500  # suggestions a person put aside, the oldest forgotten beyond
 #: The cookie of a session, sent to every page of the bridge: the account's own and the administration's.
 COOKIE = "lb_signed"
 SESSION_SECONDS = 24 * 3600
@@ -449,6 +450,43 @@ class PeopleStore(Keyring[User]):
                 return False
             self._write(data, kept)
             return True
+
+    # -- the suggestions of their home page (picks.py) --------------------------
+
+    def suggestions(self, user: User) -> tuple[bool, tuple[str, ...]]:
+        """Whether this person put the section away, and the games they said no to."""
+        try:
+            entry = self._of(self._entries(self._read()), user) or {}
+        except PeopleSchemaError:
+            return True, ()  # what they chose cannot be known: nothing is proposed
+        found = entry.get("suggestions")
+        if not isinstance(found, dict):
+            return False, ()
+        hidden = found.get("hidden")
+        ids = hidden if isinstance(hidden, list) else []
+        return bool(found.get("off")), tuple(i for i in ids if isinstance(i, str))
+
+    def suggest(self, user: User, *, off: bool | None = None, hide: str = "", again: bool = False) -> None:
+        """Puts the section away or back (`off`), a game aside (`hide`), or all of those back (`again`)."""
+        with self._lock:
+            data = self._read()
+            entries = [e for e in self._entries(data) if e["name"] != user.name or e.get("created") == user.created]
+            entry = self._of(entries, user)
+            if entry is None:
+                entry = {"name": user.name, "created": user.created, "stamp": secrets.token_hex(8)}
+                entries.append(entry)
+            found = entry.get("suggestions")
+            found = dict(found) if isinstance(found, dict) else {}
+            if off is not None:
+                found["off"] = off
+            if hide:
+                before = found.get("hidden")
+                before = before if isinstance(before, list) else []
+                found["hidden"] = [*(i for i in before if i != hide), hide][-HIDDEN_MOST:]
+            if again:
+                found.pop("hidden", None)
+            entry["suggestions"] = found
+            self._write(data, entries)
 
     # -- the first access ------------------------------------------------------
 

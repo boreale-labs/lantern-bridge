@@ -729,6 +729,14 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   *As minhas notificações*. Muitos ficheiros que chegam juntos são uma só
   mensagem, e um jogo acima do limite de idade mais rigoroso, da conta ou das
   suas consolas, nunca é anunciado.
+- **Para si.** A página inicial de `/account` sugere jogos deste servidor
+  parecidos com os que a pessoa transferiu aqui ou segue, com o motivo (*Porque
+  transferiu …*). A semelhança vem do Atlas, por isso a secção precisa dos seus
+  dados. É calculada na ponte e mostrada só a essa pessoa: você não a vê. Um jogo
+  que o limite de idade esconde nunca é proposto nem nomeado, nem um que a pessoa
+  tem, segue ou deseja. O que as consolas dela dizem das partidas não é lido.
+  Cada um pode pôr um jogo de lado (*Não é para mim*) ou ocultar a secção, e
+  recuperar ambos em *A minha conta*.
 - **A página de um jogo.** Em `/account`, diz primeiro qual das suas consolas
   tem o jogo, em que versão, e o que falta instalar; depois, o espaço que ocupa
   e quanto tempo uma consola esperaria. Só conhece as consolas cuja app Lantern

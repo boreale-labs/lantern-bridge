@@ -41,7 +41,7 @@ from lantern.server.pairing import Limiter, Pending
 from lantern.server.title_requests import StoredRequest
 
 from lantern_bridge import composer, console_history, kept_lists, links, notice_pages, tls, wish_list
-from lantern_bridge.account import export, family_pages, own_network, places, sends
+from lantern_bridge.account import export, family_pages, own_network, picks, places, sends
 from lantern_bridge.account import find as finding
 from lantern_bridge.account import game as facts_of
 from lantern_bridge.account.diary import Line
@@ -158,6 +158,10 @@ FOUND, FOUND_SERIES = 20, 8
 PARTS = {"base": "Game", "update": "Update", "dlc": "DLC", "homebrew": "Homebrew"}
 _DONE = {
     "renamed": "Device changed.",
+    "pick_hidden": "That game is not suggested to you any more.",
+    "picks_off": "Suggestions are off. My account brings them back.",
+    "picks_on": "Suggestions are on your home page again.",
+    "picks_again": "The games you put aside may be suggested again.",
     "list_erased": "The list is erased here. The site still has it in the browsers where you used it.",
     "pass_used": "It has a fast pass: it goes before the others, this time.",
     "pass_late": "No pass was used: its turn came, or none is left.",
@@ -547,6 +551,31 @@ class Space:
             "series": kinds[:FOUND_SERIES],
             "more": len(found) > FOUND or len(kinds) > FOUND_SERIES,
         }
+
+    def picked(self, user: User) -> list[picks.Pick]:
+        """What their home page proposes to them (picks.py)."""
+        atlas = self.runtime.projection.atlas
+        if atlas is None or not self.browses(user):
+            return []
+        off, hidden = self.people.suggestions(user)
+        if off:
+            return []
+        taken = [x.title_id for x in self.activity(user) if x.kind == "download" and x.title_id is not None]
+        followed = [f.id for f in self.notices.store.follows(reader_of(user)) if f.what == GAME]
+        if not taken and not followed:
+            return []
+        has, store = set(hidden), self.accounts.sync
+        if store is not None:
+            has |= {w.title_id for w in wish_list.wishes(store, user.name) if w.platform == "switch"}
+            has |= facts_of.installed(store.read(user.name, "installed", None)[2])
+        return picks.choose(
+            self.shelves.of(user).titles,
+            atlas.similar,
+            self.admin.events.shelf.same,
+            taken=taken,
+            followed=followed,
+            has=has,
+        )
 
     def following(self, user: User) -> list[dict[str, Any]]:
         """What they follow, the latest first. A game their age limit hides is shown as one that is not here."""
@@ -1376,6 +1405,7 @@ def mount(app: FastAPI, space: Space) -> None:
         new = space.shelves.new(who[1]) if space.browses(who[1]) else {}
         titles = space.shelves.of(who[1]).titles if new else {}
         fresh = [(titles[k], v) for k, v in list(new.items())[:_NEW]]
+        picked = space.picked(who[1])
         return space.page(
             request,
             "account.html",
@@ -1389,7 +1419,8 @@ def mount(app: FastAPI, space: Space) -> None:
             motd=space.config.motd,
             fresh=fresh,
             wanting=[(c, n) for c in family_pages.children(space, who[1]) if (n := family_pages.waiting(space, c))],
-            icons=space.icons([one[0] for one in fresh]),
+            picked=picked,
+            icons=space.icons([*(one[0] for one in fresh), *(one.title for one in picked)]),
             error=error,
         )
 
@@ -1406,6 +1437,7 @@ def mount(app: FastAPI, space: Space) -> None:
             who,
             active="me",
             rights=[RIGHTS.get(s, s) for s in who[1].scopes],
+            suggestions=space.people.suggestions(who[1]) if space.browses(who[1]) else None,
             age=cap.age if cap is not None else None,
             site_lists=await asyncio.to_thread(accounts.lists.of, who[1]) if accounts.lists is not None else [],
         )
@@ -1478,6 +1510,24 @@ def mount(app: FastAPI, space: Space) -> None:
         if request.query_params.get("fragment") == "line":
             return space.page(request, "_own_line.html", who, **await asyncio.to_thread(space.in_line, who[1]))
         return account_page(request, who)
+
+    @router.post("/for-you")
+    async def for_you(request: Request) -> Response:
+        """A suggestion put aside, or the whole section; and back."""
+        who, fields, refused = await authed(request)
+        if refused is not None or who is None:
+            return refused or redirect("/login")
+        do, _, ident = fields.get("do", "").partition(":")
+        if do == "hide" and game_id(ident):
+            space.people.suggest(who[1], hide=ident)
+            return redirect("?m=pick_hidden")
+        if do == "off":
+            space.people.suggest(who[1], off=True)
+            return redirect("?m=picks_off")
+        if do in ("on", "again"):
+            space.people.suggest(who[1], off=False, again=do == "again")
+            return redirect("/me?m=picks_on" if do == "on" else "/me?m=picks_again")
+        return Response("Bad request.", 400, headers=_HEADERS)
 
     @router.post("/line/{device_id}/pass")
     async def use_pass(device_id: str, request: Request) -> Response:

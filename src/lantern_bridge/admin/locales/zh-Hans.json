@@ -5393,5 +5393,21 @@
  "The key of this SFTP server is not known yet: compare its fingerprint, then trust it.": "尚不认识这台 SFTP 服务器的密钥：请先核对指纹，再信任它。",
  "The source {name} waits for you before its files are read": "来源 {name} 在读取文件前等待你的同意",
  "This changed since the page was shown: look again.": "页面显示后情况已变化：请重新查看。",
- "Send the login of this source there from now on?": "从现在起将此来源的登录信息发送到那里吗？"
+ "Send the login of this source there from now on?": "从现在起将此来源的登录信息发送到那里吗？",
+ "For you": "为您推荐",
+ "Hide this section": "隐藏此栏目",
+ "Games of this server like those you downloaded here or follow. Only you see this.": "本服务器上与您在此下载过或正在关注的游戏相似的游戏。仅您可见。",
+ "Because you follow {game}": "因为您关注了 {game}",
+ "Because you downloaded {game}": "因为您下载过 {game}",
+ "Not for me: {game}": "不感兴趣：{game}",
+ "Not for me": "不感兴趣",
+ "Suggestions": "推荐",
+ "Your home page suggests games of this server like those you downloaded here or follow. Only you see them.": "您的主页会推荐本服务器上与您在此下载过或正在关注的游戏相似的游戏。仅您可见。",
+ "Show them again": "重新显示",
+ "Bring back {count} game put aside": "恢复 {count} 个已排除的游戏",
+ "Bring back {count} games put aside": "恢复 {count} 个已排除的游戏",
+ "That game is not suggested to you any more.": "以后不再向您推荐该游戏。",
+ "Suggestions are off. My account brings them back.": "推荐已关闭。可在“我的账户”中重新开启。",
+ "Suggestions are on your home page again.": "推荐已重新显示在您的主页上。",
+ "The games you put aside may be suggested again.": "已排除的游戏可能会再次被推荐。"
 }

@@ -5393,5 +5393,21 @@
  "The key of this SFTP server is not known yet: compare its fingerprint, then trust it.": "De sleutel van deze SFTP-server is nog niet bekend: vergelijk de vingerafdruk en vertrouw hem dan.",
  "The source {name} waits for you before its files are read": "De bron {name} wacht op jou voordat de bestanden worden gelezen",
  "This changed since the page was shown: look again.": "Dit is veranderd sinds de pagina werd getoond: kijk opnieuw.",
- "Send the login of this source there from now on?": "De inloggegevens van deze bron voortaan daarheen sturen?"
+ "Send the login of this source there from now on?": "De inloggegevens van deze bron voortaan daarheen sturen?",
+ "For you": "Voor u",
+ "Hide this section": "Dit onderdeel verbergen",
+ "Games of this server like those you downloaded here or follow. Only you see this.": "Spellen op deze server die lijken op wat u hier hebt gedownload of volgt. Alleen u ziet dit.",
+ "Because you follow {game}": "Omdat u {game} volgt",
+ "Because you downloaded {game}": "Omdat u {game} hebt gedownload",
+ "Not for me: {game}": "Niets voor mij: {game}",
+ "Not for me": "Niets voor mij",
+ "Suggestions": "Suggesties",
+ "Your home page suggests games of this server like those you downloaded here or follow. Only you see them.": "Uw startpagina stelt spellen op deze server voor die lijken op wat u hier hebt gedownload of volgt. Alleen u ziet ze.",
+ "Show them again": "Weer tonen",
+ "Bring back {count} game put aside": "{count} weggelegd spel terughalen",
+ "Bring back {count} games put aside": "{count} weggelegde spellen terughalen",
+ "That game is not suggested to you any more.": "Dat spel wordt u niet meer voorgesteld.",
+ "Suggestions are off. My account brings them back.": "De suggesties staan uit. Via Mijn account haalt u ze terug.",
+ "Suggestions are on your home page again.": "De suggesties staan weer op uw startpagina.",
+ "The games you put aside may be suggested again.": "De weggelegde spellen kunnen weer worden voorgesteld."
 }
