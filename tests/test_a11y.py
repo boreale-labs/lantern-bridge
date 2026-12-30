@@ -42,6 +42,13 @@ def test_the_button_text_is_readable_on_its_fill() -> None:
     assert _ratio(colours["abyss"], colours["snow"]) >= 7
 
 
+def test_the_main_action_is_readable_in_both_themes() -> None:
+    for theme in (CSS[CSS.index(":root{") :], CSS[CSS.index(':root[data-theme="light"]{') :]):
+        colours = dict(re.findall(r"--(primary|on-primary):(#[0-9a-fA-F]{3,6})", theme[: theme.index("}")]))
+        fill, text = (c if len(c) == 7 else "#" + "".join(x * 2 for x in c[1:]) for c in colours.values())
+        assert _ratio(fill, text) >= 4.5, colours
+
+
 def test_the_stylesheet_keeps_focus_motion_and_colour_modes() -> None:
     assert ":focus-visible{outline" in CSS
     assert "prefers-reduced-motion:no-preference" in CSS and "prefers-reduced-motion:reduce" in CSS

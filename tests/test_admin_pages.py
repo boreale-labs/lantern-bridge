@@ -40,6 +40,10 @@ def test_the_pages_stand_in_the_landscape_and_serve_their_own_fonts_and_pictures
     assert "font-src 'self'" in page.headers["content-security-policy"]
     css = client.get("/admin/static/app.css")
     assert css.status_code == 200 and '<div class="sky" aria-hidden="true"></div>' in page.text
+    assert '<script src="/admin/static/sky.js" defer></script>' in page.text  # brought to life by a file of ours
+    for pages in ("admin", "account"):
+        reply = client.get(f"/{pages}/static/sky.js")
+        assert reply.status_code == 200 and reply.headers["content-type"].startswith("text/javascript"), pages
     pictures = set(re.findall(r'url\("([^"]+\.webp)"\)', css.text))
     assert pictures == {"night.webp", "night-phone.webp", "dawn.webp", "dawn-phone.webp"}
     for picture in pictures:

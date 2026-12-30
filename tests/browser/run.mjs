@@ -2613,6 +2613,46 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
   });
 }
 
+// -- the living landscape (static/sky.js) and the frame at the widths between a phone and a wide screen ----------
+const pictured = (page) => page.evaluate(() => document.querySelector(".sky canvas").toDataURL());
+const later = (page) => page.waitForTimeout(600);
+await test("the sky lives behind a page, holds still for less motion and stops with a hidden tab", { width: 1440, height: 900 }, async (page) => {
+  await page.goto(`${BASE}/library`);
+  const sky = page.locator(".sky.live");
+  assert.equal(await sky.evaluate((el) => getComputedStyle(el).position), "fixed", "behind the whole window");
+  assert.equal(await sky.evaluate((el) => el.clientHeight), 900);
+  const first = await pictured(page);
+  await later(page);
+  assert.notEqual(await pictured(page), first, "it moves");
+  await page.evaluate(() => { Object.defineProperty(document, "hidden", { configurable: true, get: () => true }); document.dispatchEvent(new Event("visibilitychange")); });
+  const hidden = await pictured(page);
+  await later(page);
+  assert.equal(await pictured(page), hidden, "nothing is drawn while the tab is hidden");
+  await page.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event("visibilitychange")); });
+  await later(page);
+  assert.notEqual(await pictured(page), hidden, "and it goes on");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await later(page);
+  const still = await pictured(page);
+  await later(page);
+  assert.equal(await pictured(page), still, "one still picture");
+  await page.goto(`${BASE}/`);
+  assert.equal(await page.locator(".sky.live.scene canvas").count(), 1, "a page with a scene keeps the lake under it");
+  assert.ok(await noSideScroll(page));
+});
+for (const [width, side, bar] of [[390, 0, true], [900, 70, false], [1440, 248, false], [3440, 300, false]]) {
+  await test(`the menu and the sky fit ${width} px`, { width, height: 900 }, async (page) => {
+    await page.goto(`${BASE}/config`);
+    assert.equal(await page.locator(".tabbar").isVisible(), bar);
+    if (side) {
+      const found = (await page.locator("nav.side").boundingBox()).width;
+      assert.ok(found >= side * 0.95 && found <= side * 1.5, `menu ${found} px wide`);
+      assert.equal(await page.locator(".side li a[aria-current]").getAttribute("title"), "Settings");
+    }
+    assert.ok(await noSideScroll(page));
+  });
+}
+
 await browser.close();
 server.kill();
 process.exit(failed ? 1 : 0);
