@@ -209,7 +209,7 @@ def shot(name: str, alt: str, language: str, root: str) -> str:
     )
 
 
-MORE = ("msg", "brew", "requests", "send", "queue", "stats", "alerts", "mail", "self")
+MORE = ("msg", "brew", "requests", "send", "foryou", "queue", "stats", "alerts", "mail", "self")
 HOME_QUESTIONS = ("q_server", "q_open", "q_change", "q_apps", "q_net")
 SEND_QUESTIONS = ("send_off", "send_auto", "send_none", "send_age", "send_atlas")
 SEVERAL_QUESTIONS = ("several_auto", "several_keep", "several_fast", "several_tried")

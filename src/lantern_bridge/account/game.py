@@ -150,6 +150,18 @@ def title_of(app_id: str) -> str | None:
     return f"{(number & ~0xFFF) - 0x1000:016X}" if len(app_id) == 16 and number >= 0x1000 else None
 
 
+def installed(items: Iterable[Synced]) -> set[str]:
+    """The games the consoles keep with the account as installed."""
+    out: set[str] = set()
+    for item in items:
+        apps = item.value.get("apps") if isinstance(item.value, dict) else None
+        for app in apps if isinstance(apps, list) else ():
+            ident = app.get("app_id") if isinstance(app, dict) else None
+            if isinstance(ident, str) and (title := game_of(ident)) is not None:
+                out.add(title)
+    return out
+
+
 def _newest(files: Iterable[FileInfo]) -> dict[str, FileInfo]:
     """The newest file of each application, among those a console can take."""
     out: dict[str, FileInfo] = {}

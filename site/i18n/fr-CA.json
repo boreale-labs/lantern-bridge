@@ -127,6 +127,8 @@
   "more_requests_x": "Vos joueurs demandent un jeu. Vous répondez, et ils le voient, sur leur console aussi.",
   "more_send_t": "Un jeu envoyé à une console",
   "more_send_x": "Depuis leur cellulaire, vos joueurs choisissent un jeu et une de leurs consoles, ou toutes. La console vient le chercher à la prochaine ouverture de son app Lantern, si cette app sait le faire, et demande d'abord.",
+  "more_foryou_t": "Des jeux pour chaque joueur",
+  "more_foryou_x": "Sur sa page, chacun trouve des jeux de votre serveur proches de ceux qu’il a téléchargés ou qu’il suit, avec la raison. Sa limite d’âge s’applique, et lui seul voit la liste. Il faut les données d’Atlas.",
   "more_queue_t": "Une file quand il y a du monde",
   "more_queue_x": "Beaucoup de consoles à la fois ? Celles dont l'application sait attendre passent à tour de rôle, à bonne vitesse, au lieu de se traîner toutes. Chaque joueur voit sa place, et vous pouvez faire passer quelqu'un devant.",
   "more_stats_t": "Des statistiques, avec leur accord",

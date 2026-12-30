@@ -741,6 +741,15 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   in *Le mie notifiche*. Molti file arrivati insieme sono un solo messaggio, e
   un gioco oltre il limite di età più severo, dell'account o delle sue console,
   non viene mai annunciato.
+- **Per lei.** La pagina iniziale di `/account` suggerisce giochi di questo
+  server simili a quelli che la persona ha scaricato qui o segue, con il motivo
+  (*Perché ha scaricato …*). La somiglianza viene da Atlas, quindi la sezione ha
+  bisogno dei suoi dati. È calcolata sul ponte e mostrata solo a quella persona:
+  lei non la vede. Un gioco nascosto dal limite di età non è mai proposto né
+  nominato, e nemmeno uno che la persona ha, segue o desidera. Ciò che le sue
+  console dicono delle partite non viene letto. Ognuno può scartare un gioco
+  (*Non fa per me*) o nascondere la sezione, e recuperare entrambi da *Il mio
+  account*.
 - **La pagina di un gioco.** Su `/account` dice prima quale delle loro console
   ha il gioco, in quale versione, e che cosa resta da installare, poi lo spazio
   che occupa e quanto aspetterebbe una console. Conosce solo le console la cui
