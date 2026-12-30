@@ -251,6 +251,8 @@ class Store:
                 self._missing[file] = (size, mtime_ns)
                 return False, None
             facts = Facts.load(row[2]) if row[2] else None
+            if facts is not None and facts.tickets and facts.min_system is None:
+                return False, None  # read before its key generation was known: read it once more
             self._memory[file] = (size, mtime_ns, facts)
             return True, facts
 

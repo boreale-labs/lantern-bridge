@@ -18,15 +18,18 @@ from lantern.server.line import QueuePlace
 from lantern.sync import Item, ms
 
 from lantern_bridge.account import game
-from lantern_bridge.admin import title_page
+from lantern_bridge.admin import presets, title_page
 from lantern_bridge.atlas import Atlas
 from lantern_bridge.catalog import FileInfo, TitleInfo
 from lantern_bridge.conditions import Log
+from lantern_bridge.config import FolderSource, TelemetryPlan
 from lantern_bridge.fleet import Held
 from lantern_bridge.telemetry import Item as Told
 from lantern_bridge.telemetry import Sheet
-from test_account_pages import _bridge, _operator, _pair, _signed
+from test_account_pages import _bridge, _console, _operator, _pair, _signed
 from test_admin import _colleague
+from test_package import NCA, pfs0
+from test_telemetry import _send
 
 GAME, UPDATE, OTHER = "0100ABCD00020000", "0100ABCD00020800", "0100ABCD00030000"
 DLC = ("0100ABCD00021001", "0100ABCD00021002")
@@ -213,7 +216,8 @@ def test_an_age_limit_hides_the_consoles_that_have_it_too(tmp_path: Path) -> Non
 class Unit:
     """What `demand` reads of a console."""
 
-    def __init__(self, titles: dict[str, Held] | None, *took: datetime) -> None:
+    def __init__(self, titles: dict[str, Held] | None, *took: datetime, system: str | None = None) -> None:
+        self.sheet = SimpleNamespace(model="Switch" if system else None, version=system)
         self.titles = titles
         self.taken = Took(took) if took or titles is None else None
 
@@ -236,6 +240,15 @@ def test_how_much_a_game_is_asked_for() -> None:
     ]
     found = title_page.demand(units, GAME, now)
     assert (found.taken, found.sharing, found.have, found.late, found.listing) == (1, 3, 2, 1, 3)
+    assert (found.older, found.telling) == (0, 0)
+    told: list[Any] = [
+        Unit({GAME: Held(None, "1.0", True)}, system="17.0.1"),  # behind: it would take the update
+        Unit({GAME: Held(None, "1.2", False)}, system="17.0.1"),  # up to date: nothing to take
+        Unit({OTHER: Held(None, "1.0", True)}, system="17.0.1"),  # it would take the game
+        Unit(None, system="19.0.0"),
+    ]
+    found = title_page.demand(told, GAME, now, _offer(*FULL))
+    assert (found.older, found.telling) == (2, 4)
 
 
 def test_the_operator_reads_counts_and_no_name(tmp_path: Path) -> None:
@@ -321,3 +334,50 @@ def test_a_person_reads_what_atlas_says_of_a_game_and_finds_those_like_it(tmp_pa
     assert "Read 45% more this week" in page and "Games like it, here" in page and OTHER in page
     sheet = _operator(app).get(SHEET).text
     assert "27 reviews, OpenCritic" in sheet and "72 / 100" in sheet and "Games like it, here" in sheet
+
+
+def test_a_console_on_an_older_system_is_told_what_asks_for_more() -> None:
+    offer = _offer(*FULL)  # the game asks 9.0.0, its update 18.1.0, the DLC nothing
+    assert [p.system for p in offer.parts] == ["9.0.0", "18.1.0", None]
+    assert game.too_old(offer, "17.0.1") == ("update", "18.1.0")
+    assert game.too_old(offer, "8.0.0") == ("update", "18.1.0")
+    assert game.too_old(offer, "18.1.0") is None
+    assert game.too_old(offer, "8.0.0", ("base",)) == ("base", "9.0.0")
+    assert game.too_old(offer, "") is None
+    names = ["Attic", "Bedroom", "Club", "Den", "Garage"]
+    old = Sheet([], model="Switch", version="17.0.1", games=[], listed=True)
+    bare = Sheet([], model="Switch", version="17.0.1")  # its system, not its games
+    new = Sheet([], model="Switch 2", version="23.0.1", games=[], listed=True)
+    other = Sheet([], model="PlayStation 5", version="9.0")
+    on = game.consoles(
+        GAME,
+        offer,
+        [_device(n) for n in names],
+        [("d_Attic", old), ("d_Bedroom", new), ("d_Club", other), ("d_Den", bare), ("d_Garage", bare)],
+        [_says("Den", (GAME, 131072)), _says("Garage", (GAME, 65536))],
+        names={},
+        platform=set(),
+    )
+    needs = {c.name: c.needs for c in on.rows}
+    assert needs["Attic"] == ("update", "18.1.0")  # it has nothing of the game, and is told before it takes it
+    assert "Bedroom" not in needs and "Club" not in needs
+    assert needs["Den"] is None  # up to date: only the DLC is left, and they ask for nothing
+    assert needs["Garage"] == ("update", "18.1.0") and on.without == 2  # Attic has it not, and is listed to be told
+
+
+def test_the_page_says_a_console_is_too_old_for_the_game(tmp_path: Path) -> None:
+    games = tmp_path / "games"
+    games.mkdir()
+    asked = (
+        b"<ContentMeta><Type>Application</Type><Id>0x%s</Id><Version>0</Version>"
+        b"<RequiredSystemVersion>%d</RequiredSystemVersion></ContentMeta>" % (GAME.lower().encode(), 22 << 26)
+    )
+    app = _bridge(tmp_path, sources=[FolderSource("games", games)], telemetry=TelemetryPlan(enabled=True))
+    # over the plain file of the same name that the bridge of the tests is given
+    (games / f"Moss Garden [{GAME}][v0].nsp").write_bytes(pfs0([("a.cnmt.xml", asked), ("x.nca", NCA)]))
+    app.state.runtime.cycle(batch=50)
+    token = _pair(app, "lea", "Bedroom", presets.PRESETS["full"])
+    sent = _send(_console(app, token), system={"model": "switch", "version": "21.2.0"})
+    assert sent.status_code == 201, sent.text
+    page = _signed(app).get(PAGE).text
+    assert "The game needs system 22.0.0 or later: this console is on 21.2.0." in page

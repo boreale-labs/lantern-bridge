@@ -709,6 +709,10 @@ and its first pairing. Then:
   Lantern app tells it. Yours, in *Library*, says how many consoles have the
   game and how many downloaded it over 30 days, never which ones nor whose,
   and *From Atlas* leads to its page there.
+  A console on a system older than what it would take, the game or its
+  update, is said so there and beside the button that sends it, with both
+  versions; yours says how many of them there are. It takes a package that
+  states or implies a system and a console that shares which one it runs.
 - **Sending a game to a console.** On the page of a game you have, *Send to a
   console* lets a person choose one of their own consoles, or all of them. The
   console comes for the game the next time its Lantern app is open, and asks

@@ -754,6 +754,10 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   app Lantern glielo dice. La tua, nella libreria, dice quante console hanno il
   gioco e quante l'hanno scaricato in 30 giorni, mai quali né di chi, e porta
   alla sua pagina su Atlas.
+  Una console con un sistema più vecchio di ciò che scaricherebbe, il gioco
+  o il suo aggiornamento, viene segnalata lì e accanto al pulsante di invio,
+  con le due versioni; la sua dice quante sono. Servono un pacchetto che
+  indichi o implichi un sistema e una console che condivida il proprio.
 - **Inviare un gioco a una console.** Nella pagina di un gioco che ha, *Invia
   a una console* fa scegliere una delle proprie console, o tutte. La console
   viene a prendere il gioco la prossima volta che la sua app Lantern è aperta,

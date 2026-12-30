@@ -1,4 +1,7 @@
 {
+ "Games of this server like those you play, downloaded here or follow. Only you see this.": "Jogos deste servidor parecidos com os que você joga, baixou aqui ou segue. Só você vê isto.",
+ "Your home page suggests games of this server like those you play, downloaded here or follow. Only you see them.": "Sua página inicial sugere jogos deste servidor parecidos com os que você joga, baixou aqui ou segue. Só você os vê.",
+ "The games you play and have, as your consoles say them, also serve the suggestions of your home page, which only you see.": "Os jogos que você joga e tem, como seus consoles informam, também servem às sugestões da sua página inicial, que só você vê.",
  "What you write here is shown instead of what the sources say, on these pages and on the consoles. An empty field keeps to the sources. Reading a source or Atlas again does not change what you wrote.": "O que você escrever aqui é mostrado no lugar do que dizem as fontes, nestas páginas e nos consoles. Um campo vazio segue as fontes. Reler uma fonte ou o Atlas não altera o que você escreveu.",
  "The file of the changed sheets cannot be used: nothing can be saved. The logs say why.": "O arquivo das fichas alteradas não pode ser usado: nada pode ser salvo. Os registros explicam por quê.",
  "Not saved. Correct this field: {field}": "Não foi salvo. Corrija este campo: {field}",
@@ -2546,7 +2549,11 @@
  "Hide this section": "Ocultar esta seção",
  "That game is not suggested to you any more.": "Esse jogo não é mais sugerido a você.",
  "Suggestions are off. My account brings them back.": "As sugestões estão desativadas. Recupere-as em Minha conta.",
- "Games of this server like those you play, downloaded here or follow. Only you see this.": "Jogos deste servidor parecidos com os que você joga, baixou aqui ou segue. Só você vê isto.",
- "Your home page suggests games of this server like those you play, downloaded here or follow. Only you see them.": "Sua página inicial sugere jogos deste servidor parecidos com os que você joga, baixou aqui ou segue. Só você os vê.",
- "The games you play and have, as your consoles say them, also serve the suggestions of your home page, which only you see.": "Os jogos que você joga e tem, como seus consoles informam, também servem às sugestões da sua página inicial, que só você vê."
+ "The game needs system {need} or later: this console is on {have}.": "O jogo precisa do sistema {need} ou mais recente: este console está no {have}.",
+ "The update needs system {need} or later: this console is on {have}.": "A atualização precisa do sistema {need} ou mais recente: este console está no {have}.",
+ "A DLC needs system {need} or later: this console is on {have}.": "Um DLC precisa do sistema {need} ou mais recente: este console está no {have}.",
+ "console runs a system older than this game asks": "console tem um sistema mais antigo do que este jogo pede",
+ "consoles run a system older than this game asks": "consoles têm um sistema mais antigo do que este jogo pede",
+ "of the {count} that says which system it runs": "de {count} que informa qual sistema usa",
+ "of the {count} that say which system they run": "de {count} que informam qual sistema usam"
 }

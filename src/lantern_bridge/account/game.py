@@ -27,7 +27,7 @@ from lantern_bridge.arrivals import game_of
 from lantern_bridge.catalog import FileInfo, TitleInfo
 from lantern_bridge.history import History
 from lantern_bridge.identify import edition_title
-from lantern_bridge.telemetry import Item, Sheet
+from lantern_bridge.telemetry import MODELS, Item, Sheet
 
 #: Consoles shown at once, and those that unfold after them; beyond, they are only counted.
 SHOWN, UNFOLDED = 5, 60
@@ -45,6 +45,7 @@ class Part:
     room: int  # on the console, `exact` or at least
     exact: bool
     day: str  # when it came here; empty when nobody noted it
+    system: str | None = None  # the oldest system its package asks for, when it says one
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,13 +103,15 @@ class Console:
     place: QueuePlace | None = None  # in the waiting line, for this game
     there: bool = True  # whether the line hears it
     took: str | None = None  # when it last downloaded it here
+    system: str | None = None  # the system it says it runs
+    needs: tuple[str, str] | None = None  # the part it would take that asks for a newer one, and which
 
     @property
     def rank(self) -> int:
         """What there is to do first, then what is under way, then what is as it should be."""
         if self.place is not None:
             return 0
-        return 1 if self.late else 2 if self.coming else 3 if self.lacks else 4 if self.version is not None else 5
+        return 1 if self.late else 2 if self.coming else 3 if self.lacks or self.needs else 4 if self.version else 5
 
 
 @dataclass(slots=True)
@@ -148,6 +151,44 @@ def title_of(app_id: str) -> str | None:
     except ValueError:
         return None
     return f"{(number & ~0xFFF) - 0x1000:016X}" if len(app_id) == 16 and number >= 0x1000 else None
+
+
+def dotted(version: str) -> tuple[int, ...]:
+    """A dotted version as numbers, to compare; empty when it is not one."""
+    parts = version.split(".")
+    return tuple(int(n) for n in parts) if all(n.isdecimal() for n in parts) else ()
+
+
+def _highest(files: Iterable[FileInfo]) -> FileInfo | None:
+    """The file that asks for the newest system, among those that say one."""
+    return max((f for f in files if f.system and dotted(f.system)), key=lambda f: dotted(f.system or ""), default=None)
+
+
+def too_old(offered: Offer, have: str, kinds: Collection[str] = KINDS) -> tuple[str, str] | None:
+    """Among the parts a console on system `have` would take, the one that asks for the newest system it does not
+    run: (kind, version). None when it runs them all, or when one side says nothing."""
+    if not (mine := dotted(have)):
+        return None
+    above = [
+        (p.kind, p.system)
+        for p in offered.parts
+        if p.kind in kinds and p.system is not None and dotted(p.system) > mine
+    ]
+    return max(above, key=lambda one: dotted(one[1]), default=None)
+
+
+def systems(
+    sheets: Iterable[tuple[str, Sheet]], devices: Iterable[Device], platform: Collection[str]
+) -> dict[str, str]:
+    """By device, the system its apps said it runs: the newest, when several say one. Only Switch consoles: another
+    machine numbers its systems otherwise."""
+    known = {d.id for d in devices}
+    out: dict[str, str] = {}
+    for ident, sheet in sheets:
+        switch = sheet.model in MODELS.values() or (sheet.model is None and ident in platform)
+        if ident in known and switch and sheet.version and dotted(sheet.version) > dotted(out.get(ident, "0")):
+            out[ident] = sheet.version
+    return out
 
 
 def installed(items: Iterable[Synced]) -> set[str]:
@@ -200,10 +241,10 @@ def offer(title: TitleInfo, apps: Iterable[App], history: History) -> Offer:
                 sum(f.size if room is None else room for f, room in zip(found.values(), rooms, strict=True)),
                 None not in rooms,
                 datetime.fromtimestamp(max(dates)).strftime("%Y-%m-%d") if dates else "",
+                asks.system if (asks := _highest(found.values())) is not None else None,
             )
         )
-    systems = [(tuple(int(n) for n in f.system.split(".") if n.isdigit()), f) for f in files if f.system]
-    needs = max(systems, key=lambda one: one[0])[1] if systems else None
+    needs = _highest(files)
     return Offer(
         tuple(parts),
         title.latest,
@@ -252,6 +293,9 @@ def consoles(
 ) -> Consoles:
     """Where the game stands on the consoles of a person.
 
+    A console that would have to take a part asking for a newer system than the one it says it runs is told so
+    (`needs`), and listed even when it has nothing of the game.
+
     `sheets`: what their apps said, each with the id of its device; `installed`: what they keep with the account;
     `names`: how the game writes its versions; `platform`: the devices known to be consoles, for those that say
     nothing; `coming`: those the game was sent to; `places`: those that wait for it; `lines`: the person's own
@@ -262,6 +306,8 @@ def consoles(
             found = next((i for i in sheet.games or () if i.id == title_id and i.version is not None), None)
             if told.get(ident, (None, 0))[0] is None:
                 told[ident] = found, sheet.weeks
+    sheets = list(sheets)
+    running = systems(sheets, devices, platform)
     synced, took = _synced(installed, title_id), dict[str, str]()
     for line in lines:  # the newest first
         if line.kind == "download" and line.title_id == title_id:
@@ -283,10 +329,21 @@ def consoles(
             one.lacks = len(offered.addons - addons)
         if one.version is None and not says:
             one.took = took.get(device.device)
-        if one.version is not None or one.coming or one.place is not None or one.took is not None:
-            out.rows.append(one)
-        elif says:
+        one.system = running.get(device.id)
+        if one.system is not None:
+            # one that has the game takes what it lacks; the others, and one that does not say, take everything
+            takes = set(KINDS)
+            if one.version is not None:
+                takes = {"update", "base"} if one.late else set[str]()
+                if one.late and any(p.kind == "update" for p in offered.parts):
+                    takes = {"update"}
+                if one.lacks:
+                    takes.add("dlc")
+            one.needs = too_old(offered, one.system, takes)
+        if one.version is None and says:
             out.without += 1
+        if one.version is not None or one.coming or one.place is not None or one.took is not None or one.needs:
+            out.rows.append(one)
         if not says and (device.id in platform or one.took is not None):
             out.silent += 1
     out.rows.sort(key=lambda c: (c.rank, -c.minutes, c.name.casefold(), c.id))

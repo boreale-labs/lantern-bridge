@@ -1,13 +1,17 @@
 {# Sending a game to one's own consoles, on the page of the game (sends.py): one button for who has one console, else a list
    to choose from. Nothing is sent without a press here (`data-wait`: see game.html). #}
 {% from "_icons.html" import icon %}
+{% from "_needs.html" import needs with context %}
 {% set s = g.send %}
+{# the consoles of this person that run a system older than what they would take #}
+{% set old = {} %}{% if g.on %}{% for c in g.on.rows %}{% if c.needs %}{% set _x = old.update({c.id: c}) %}{% endif %}{% endfor %}{% endif %}
 {% macro what() %}<input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="platform" value="{{ platform }}"><input type="hidden" name="ids" value="{{ ids }}"><input type="hidden" name="id" value="{{ g.id }}"><input type="hidden" name="draw" value="{{ s.draw }}">{% endmacro %}
 {% macro last(place) %}{% if place.online %}{{ _("online") }}{% elif place.last %}{{ (_("Last used {when}") | escape).format(when=place.last | stamp) }}{% else %}{{ _("not used yet") }}{% endif %}{% endmacro %}
 {% macro light(place) %}<span class="lit{% if not place.online %} no{% endif %}" aria-hidden="true"></span>{% endmacro %}
 {% if s %}
 <div class="sendto"{% if loop.first %} id="send"{% endif %}>
 {% if s.one and s.one.free %}
+  {% if s.one.id in old %}<p class="too-old">{{ needs(old[s.one.id]) }}</p>{% endif %}
   <form method="post" action="/account/game/send">{{ what() }}<button class="sender" name="to.{{ s.one.id }}" value="1" data-wait>{{ icon("send", 18) }}<span>{{ _("Send to {console}", console=s.one.name) }}</span></button></form>
   <p class="dim small">{{ _("It comes for the game by itself the next time its Lantern app is open.") if s.one.accept == "auto" else _("It asks you there the next time its Lantern app is open.") }}</p>
 {% elif s.one %}
@@ -23,7 +27,7 @@
     </form>{% endif %}
     <form method="post" action="/account/game/send">{{ what() }}<input type="hidden" name="console" value="{{ s.text }}">
       {% if s.rows %}<ul>
-      {% for p in s.rows %}<li{% if not p.free %} class="off"{% endif %}><label><input type="checkbox"{% if p.free %} name="to.{{ p.id }}" value="1"{% if loop.first %} checked{% endif %}{% else %} disabled{% endif %}><span class="who"><strong dir="auto">{{ p.name }}</strong><small>{% if p.free %}{{ last(p) }}{% else %}{{ _(why[p.state]) }}{% endif %}</small></span>{{ light(p) }}</label></li>
+      {% for p in s.rows %}<li{% if not p.free %} class="off"{% endif %}><label><input type="checkbox"{% if p.free %} name="to.{{ p.id }}" value="1"{% if loop.first %} checked{% endif %}{% else %} disabled{% endif %}><span class="who"><strong dir="auto">{{ p.name }}</strong><small>{% if p.free %}{{ last(p) }}{% else %}{{ _(why[p.state]) }}{% endif %}</small>{% if p.id in old %}<small class="too-old">{{ needs(old[p.id]) }}</small>{% endif %}</span>{{ light(p) }}</label></li>
       {% endfor %}
       </ul>{% else %}<p class="muted">{{ _("No console of yours has this name.") }}</p>{% endif %}
       {% if s.more %}<p class="muted small">{{ _n("{count} more console: search for its name.", "{count} more consoles: search for their name.", s.more) }}</p>{% endif %}
