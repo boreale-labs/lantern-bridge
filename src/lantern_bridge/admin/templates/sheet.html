@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "_origin.html" import origin_of with context %}
+{% set parent = ("/admin/library/" ~ title.title_id, title.name) %}
+{% block title %}{{ _("Change the sheet") }}{% endblock %}
+{% block head %}<p class="crumb"><a href="{{ parent[0] }}">{{ icon("back", 16) }}<bdi>{{ parent[1] }}</bdi></a></p>{% endblock %}
+{% block body %}
+<p class="muted">{{ _("What you write here is shown instead of what the sources say, on these pages and on the consoles. An empty field keeps to the sources. Reading a source or Atlas again does not change what you wrote.") }}</p>
+{% if locked %}<p class="error">{{ _("The file of the changed sheets cannot be used: nothing can be saved. The logs say why.") }}</p>{% endif %}
+{% if wrong %}<p class="error" id="e-sheet" role="alert">{{ _("Not saved. Correct this field: {field}", field=labels[wrong]) }}</p>{% endif %}
+<form method="post" action="/admin/library/{{ title.title_id }}/sheet" class="stack sheet-edit">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <button class="sr" tabindex="-1" aria-hidden="true">{{ _("Save") }}</button>
+  {% for f in rows %}
+  <div class="field{% if f.mine %} mine{% endif %}"{% if f.name == "genres" %} role="group" aria-labelledby="l-genres"{% endif %}>
+    <div class="head">
+      {% if f.name == "genres" %}<span class="name" id="l-genres">{{ f.label }}</span>{% else %}<label class="name" for="f-{{ f.name }}">{{ f.label }}</label>{% endif %}
+      {% if f.mine %}<span class="badge">{{ _("Written here") }}</span>
+      <button class="link" name="revert" value="{{ f.name }}">{{ _("Back to the sources") }}</button>{% elif f.original and f.name != "genres" and not f.typed %}<button type="button" class="link" data-fill="f-{{ f.name }}" data-text="{{ f.original }}">{{ _("Start from it") }}</button>{% endif %}
+    </div>
+    {% if f.name == "genres" %}
+    <div class="kinds">
+      {% for key, label in genre_choices %}<label class="check"><input type="checkbox" name="genre_{{ key }}"{% if key in chosen %} checked{% endif %}> {{ label }}</label>{% endfor %}
+    </div>
+    {% elif f.name in ("summary", "description") %}
+    <textarea id="f-{{ f.name }}" name="{{ f.name }}" rows="{{ 3 if f.name == "summary" else 8 }}" maxlength="4096" dir="auto"{% if wrong == f.name %} aria-invalid="true" aria-describedby="e-sheet"{% endif %}>{{ f.typed }}</textarea>
+    {% else %}
+    <input id="f-{{ f.name }}" name="{{ f.name }}" value="{{ f.typed }}" dir="auto" autocomplete="off"{% if wrong == f.name %} aria-invalid="true" aria-describedby="e-sheet"{% endif %}{% if f.name == "release" %} placeholder="2026-03-21" maxlength="10"{% elif f.name == "players" %} placeholder="1-4" maxlength="9"{% elif f.name == "languages" %} placeholder="en, fr, ja"{% endif %}>
+    {% endif %}
+    {% if f.name in ("tags", "languages") %}<p class="dim small">{{ _("Separated by commas.") }}</p>{% endif %}
+    <p class="dim small from">{% if f.shown %}{{ _("From {source}:", source=origin_of(f.origin)) }} <bdi>{{ f.shown }}</bdi>{% else %}{{ _("No source says it.") }}{% endif %}</p>
+  </div>
+  {% endfor %}
+  <div class="row">
+    <button{% if locked %} disabled{% endif %}>{{ _("Save") }}</button>
+    <a class="button ghost" href="/admin/library/{{ title.title_id }}">{{ _("Cancel") }}</a>
+    {% if any_mine %}<button class="danger small" name="revert" value="*" data-confirm="{{ _('Remove everything written here for this game?') }}">{{ _("Remove all changes") }}</button>{% endif %}
+  </div>
+</form>
+{% endblock %}

@@ -13,7 +13,7 @@ import sqlite3
 import threading
 import time
 from collections import deque
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from functools import partial
 from itertools import islice
@@ -24,7 +24,7 @@ from lantern.homebrew import packages_of
 from lantern.server import MemoryLibrary
 from lantern.server.file_index import Entry, Row, SyncResult
 
-from lantern_bridge import __version__, ages, asking, associations, keeping, package_facts, shop_headers
+from lantern_bridge import __version__, ages, asking, associations, keeping, package_facts, sheet_edits, shop_headers
 from lantern_bridge import nlib as nlib_store
 from lantern_bridge.account.diary import Diary
 from lantern_bridge.ages import Ages
@@ -285,6 +285,8 @@ class Runtime:
             friends=self.friends,
             ages=Ages(state_dir / ages.FILE),
         )
+        self.sheet_edits = sheet_edits.Store(state_dir / sheet_edits.FILE)
+        self.projection.edits = self.sheet_edits
         self.projection.shop_images = ShopImages(state_dir / "shop-images")
         self.browser = Browser(self.index, self.projection)
         self.atlas = Atlas(state_dir / "atlas.json") if config.atlas else None
@@ -832,6 +834,18 @@ class Runtime:
         self.history.event("association_removed", one.identity.title_id, f"{source}: {one.app_id}", actor=actor)
         self._read_again(source)
         return True
+
+    def edit_sheet(self, title_id: str, values: Mapping[str, sheet_edits.Value], actor: str = "") -> list[str]:
+        """Keeps what an administrator writes for a game, in place of all that was written for it before, and serves
+        it at once; returns the fields that changed. Raises `OSError` when that cannot be kept."""
+        changed = self.sheet_edits.put(title_id, values)
+        if changed:
+            log.info("the sheet of %s was changed by hand: %s", title_id, ", ".join(changed))
+            self.history.event("sheet_edited", title_id, ", ".join(changed), actor=actor)
+            self.projection.retitle(title_id)
+            self.browser.forget()
+            self.pulse.bump()
+        return changed
 
     def _read_again(self, source: str) -> None:
         self.browser.forget()
