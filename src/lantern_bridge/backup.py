@@ -43,6 +43,8 @@ from lantern_bridge import __version__
 from lantern_bridge.about import KEPT
 from lantern_bridge.config import BackupPlan, ConfigError, load
 from lantern_bridge.copies import Record
+from lantern_bridge.sheet_images import FOLDER as IMAGES
+from lantern_bridge.sheet_images import KEPT as IMAGE
 
 log = logging.getLogger("lantern_bridge.backup")
 
@@ -59,7 +61,8 @@ CHOICES = (
 )
 MANIFEST = "manifest.json"
 CONFIG = "config.toml"
-#: What an archive may hold (and the logo, `about.KEPT`), nothing else is written to disk.
+#: What an archive may hold (and the logo, `about.KEPT`, and the images put by hand, `sheet_images.KEPT`), nothing else
+#: is written to disk.
 NAMES = frozenset({MANIFEST, CONFIG, *CHOICES, *DATABASES})
 #: The most an archive may unpack to (a sanity limit against a bad file, not a limit of the bridge).
 MAX_BYTES = 64 << 30
@@ -113,6 +116,13 @@ def make(state_dir: Path, config_path: Path, dest: Path, now: float | None = Non
             with contextlib.suppress(FileNotFoundError):  # written whole then renamed: always consistent
                 archive.write(state_dir / name, name)
                 names.append(name)
+        with contextlib.suppress(FileNotFoundError):
+            for path in sorted((state_dir / IMAGES).iterdir()):
+                name = f"{IMAGES}/{path.name}"
+                if IMAGE.fullmatch(name):
+                    with contextlib.suppress(FileNotFoundError):  # taken off meanwhile
+                        archive.write(path, name, zipfile.ZIP_STORED)
+                        names.append(name)
     return names
 
 
@@ -121,7 +131,7 @@ def _validated(archive: zipfile.ZipFile) -> dict[str, zipfile.ZipInfo]:
     infos = {i.filename: i for i in archive.infolist()}
     if MANIFEST not in infos or CONFIG not in infos:
         raise BackupError("not a lantern-bridge backup: no manifest or no settings")
-    if unknown := sorted(n for n in infos if n not in NAMES and not KEPT.fullmatch(n)):
+    if unknown := sorted(n for n in infos if n not in NAMES and not KEPT.fullmatch(n) and not IMAGE.fullmatch(n)):
         raise BackupError(f"the archive holds files this version does not restore: {', '.join(unknown)}")
     if sum(i.file_size for i in infos.values()) > MAX_BYTES:
         raise BackupError("the archive is too large to be a backup")
@@ -147,6 +157,10 @@ def _validated(archive: zipfile.ZipFile) -> dict[str, zipfile.ZipInfo]:
 
 def _logos(infos: dict[str, zipfile.ZipInfo]) -> list[str]:
     return [name for name in infos if KEPT.fullmatch(name)]
+
+
+def _images(infos: dict[str, zipfile.ZipInfo]) -> list[str]:
+    return [name for name in infos if IMAGE.fullmatch(name)]
 
 
 def _open(archive_path: Path) -> zipfile.ZipFile:
@@ -179,7 +193,9 @@ def verify(archive_path: Path) -> list[str]:
                     raise BackupError(f"{name} cannot be read: {error}") from error
                 if result is None or result[0] != "ok":
                     raise BackupError(f"{name} fails its integrity check")
-        return [name for name in (MANIFEST, CONFIG, *CHOICES, *DATABASES, *_logos(infos)) if name in infos]
+        return [
+            name for name in (MANIFEST, CONFIG, *CHOICES, *DATABASES, *_logos(infos), *_images(infos)) if name in infos
+        ]
 
 
 def restore(archive_path: Path, state_dir: Path, config_path: Path) -> list[str]:
@@ -187,7 +203,7 @@ def restore(archive_path: Path, state_dir: Path, config_path: Path) -> list[str]
     with _open(archive_path) as archive:
         infos = _validated(archive)
         done: list[str] = []
-        for name in (CONFIG, *CHOICES, *DATABASES, *_logos(infos)):
+        for name in (CONFIG, *CHOICES, *DATABASES, *_logos(infos), *_images(infos)):
             if name not in infos:
                 continue
             # the logo goes beside the settings that name it
@@ -202,7 +218,7 @@ def restore(archive_path: Path, state_dir: Path, config_path: Path) -> list[str]
                 os.fdopen(os.open(staging, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as out,
             ):
                 shutil.copyfileobj(source, out)
-            if target.exists() and not KEPT.fullmatch(name):  # a logo is named by its bytes: the same one
+            if target.exists() and not KEPT.fullmatch(name) and not IMAGE.fullmatch(name):  # named by bytes: the same
                 os.replace(target, target.with_name(f"{target.name}.before-restore"))
             os.replace(staging, target)
             for suffix in ("-wal", "-shm"):  # a leftover journal of the old database would be replayed on the new

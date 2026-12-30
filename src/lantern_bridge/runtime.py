@@ -13,7 +13,7 @@ import sqlite3
 import threading
 import time
 from collections import deque
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from functools import partial
 from itertools import islice
@@ -24,7 +24,17 @@ from lantern.homebrew import packages_of
 from lantern.server import MemoryLibrary
 from lantern.server.file_index import Entry, Row, SyncResult
 
-from lantern_bridge import __version__, ages, asking, associations, keeping, package_facts, sheet_edits, shop_headers
+from lantern_bridge import (
+    __version__,
+    ages,
+    asking,
+    associations,
+    keeping,
+    package_facts,
+    sheet_edits,
+    sheet_images,
+    shop_headers,
+)
 from lantern_bridge import nlib as nlib_store
 from lantern_bridge.account.diary import Diary
 from lantern_bridge.ages import Ages
@@ -285,8 +295,11 @@ class Runtime:
             friends=self.friends,
             ages=Ages(state_dir / ages.FILE),
         )
+        self._editing = threading.Lock()  # one change of a sheet at a time: its files and its list go together
         self.sheet_edits = sheet_edits.Store(state_dir / sheet_edits.FILE)
         self.projection.edits = self.sheet_edits
+        self.sheet_images = sheet_images.Folder(state_dir / sheet_images.FOLDER)
+        self.projection.own_images = self.sheet_images
         self.projection.shop_images = ShopImages(state_dir / "shop-images")
         self.browser = Browser(self.index, self.projection)
         self.atlas = Atlas(state_dir / "atlas.json") if config.atlas else None
@@ -835,17 +848,60 @@ class Runtime:
         self._read_again(source)
         return True
 
-    def edit_sheet(self, title_id: str, values: Mapping[str, sheet_edits.Value], actor: str = "") -> list[str]:
+    def edit_sheet(
+        self,
+        title_id: str,
+        values: Mapping[str, sheet_edits.Value],
+        actor: str = "",
+        *,
+        uploads: Mapping[str, list[sheet_images.Cleaned]] | None = None,
+        drop: Collection[str] = (),
+    ) -> list[str]:
         """Keeps what an administrator writes for a game, in place of all that was written for it before, and serves
-        it at once; returns the fields that changed. Raises `OSError` when that cannot be kept."""
-        changed = self.sheet_edits.put(title_id, values)
-        if changed:
-            log.info("the sheet of %s was changed by hand: %s", title_id, ", ".join(changed))
-            self.history.event("sheet_edited", title_id, ", ".join(changed), actor=actor)
-            self.projection.retitle(title_id)
-            self.browser.forget()
-            self.pulse.bump()
-        return changed
+        it at once; returns the fields that changed.
+
+        `uploads` holds new images by field: an icon or a banner takes the place of the one put before, screenshots
+        are added to those put before. `drop` names what goes: a field of images, or the file of one screenshot.
+
+        Raises `ImageProblem("full")`, `EditError("screenshots")` for too many of them, and `OSError` when that cannot
+        be kept; nothing changes then."""
+        with self._editing:
+            before = self.sheet_edits.images(title_id)
+            images = {f: k for f, k in before.items() if f not in drop}
+            images["screenshots"] = tuple(k for k in images.get("screenshots", ()) if k.file not in drop)
+            new = uploads or {}
+            if len(images["screenshots"]) + len(new.get("screenshots", ())) > sheet_edits.MAX_SHOTS:
+                raise sheet_edits.EditError("screenshots")
+            held = self.sheet_edits.image_names()
+            written: list[str] = []
+            try:
+                for slot, sent in new.items():
+                    kept = []
+                    for image in sent:
+                        name = self.sheet_images.keep(image)
+                        written.append(name)
+                        kept.append(sheet_edits.Kept(name, image.width, image.height))
+                    if slot == "screenshots":
+                        both = (*images[slot], *kept)
+                        images[slot] = tuple({k.file: k for k in both}.values())
+                    elif kept:
+                        images[slot] = (kept[-1],)
+                changed = self.sheet_edits.put(title_id, values, images)
+            except (OSError, ValueError):
+                for name in set(written) - held:
+                    self.sheet_images.drop(name)
+                raise
+            unused = (held | set(written)) - self.sheet_edits.image_names()
+            if changed:
+                log.info("the sheet of %s was changed by hand: %s", title_id, ", ".join(changed))
+                self.history.event("sheet_edited", title_id, ", ".join(changed), actor=actor)
+                self.projection.retitle(title_id)
+                self.browser.forget()
+                self.pulse.bump()
+            self.projection.forget_own(unused)
+            for name in unused:
+                self.sheet_images.drop(name)
+            return changed
 
     def _read_again(self, source: str) -> None:
         self.browser.forget()
