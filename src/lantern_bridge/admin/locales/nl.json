@@ -5307,5 +5307,18 @@
  "{count} choice proposed": "{count} keuze voorgesteld",
  "{count} choices proposed": "{count} keuzes voorgesteld",
  "Everything is optional": "Alles is optioneel",
- "Held": "Tegengehouden"
+ "Held": "Tegengehouden",
+ "Sheet": "Gamefiche",
+ "Changed by hand": "Met de hand gewijzigd",
+ "Something missing": "Er ontbreekt iets",
+ "No icon": "Zonder pictogram",
+ "No banner": "Zonder banner",
+ "No screenshots": "Zonder schermafbeeldingen",
+ "No description": "Zonder beschrijving",
+ "No publisher": "Zonder uitgever",
+ "No release date": "Zonder releasedatum",
+ "No genre": "Zonder genre",
+ "No age rating": "Zonder leeftijdsclassificatie",
+ "Write their texts, put their images, choose their age rating.": "Hun teksten schrijven, hun afbeeldingen plaatsen, hun leeftijdsclassificatie kiezen.",
+ "It can change what everyone reads of a game, and lower its age rating.": "Het kan veranderen wat iedereen over een game leest en de leeftijdsclassificatie verlagen."
 }

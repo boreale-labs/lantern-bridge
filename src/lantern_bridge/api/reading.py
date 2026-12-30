@@ -34,7 +34,7 @@ from lantern.server.http import ProblemError, bad_request, not_found
 from lantern.server.paging import SortKey
 from lantern.text import caseless
 
-from lantern_bridge import health
+from lantern_bridge import health, sheet_edits
 from lantern_bridge.accounts import BridgeAccounts
 from lantern_bridge.admin import words
 from lantern_bridge.api.answers import (
@@ -378,6 +378,26 @@ def _add_library(routes: Routes, reader: Reader) -> None:
                 "game. Not for a member."
             ),
         ] = None,
+        sheet: Annotated[
+            Literal[
+                "edited",
+                "incomplete",
+                "no_icon",
+                "no_banner",
+                "no_screenshots",
+                "no_description",
+                "no_publisher",
+                "no_release",
+                "no_genres",
+                "no_age",
+            ]
+            | None,
+            Query(
+                description="By the sheet of the game: `edited`, something of it was written by hand; `incomplete`, "
+                "it lacks an icon, screenshots, a description, a publisher, a release date, a genre or an age rating; "
+                "`no_…`, it lacks that one. Not for a member."
+            ),
+        ] = None,
         cursor: Cursor = None,
         page_size: Size = None,
     ) -> Titles:
@@ -388,13 +408,17 @@ def _add_library(routes: Routes, reader: Reader) -> None:
         """
         account = account_of(request)
         inside = account is None
-        if not inside and (source or state):
-            raise ProblemError(403, "forbidden", "A member's token does not narrow by source nor by state.")
+        if not inside and (source or state or sheet):
+            raise ProblemError(403, "forbidden", "A member's token does not narrow by source, state nor sheet.")
         library, limit = reader.shelves.now(), reader.limit(account)
         allowed = allows(runtime, limit)
         shelf = library.whole if inside else library.offered
         mirrors = runtime.mirrors if state == "unmirrored" else None
         left = mirrors.coverage() if mirrors is not None and mirrors.any() else None
+        among = None
+        if sheet:
+            ids = [t.title_id for t in shelf.titles]
+            among = sheet_edits.narrowed(sheet, ids, runtime.sheet_edits, runtime.projection.title)
         wanted = chooser(
             q=q,
             kind=type or "",
@@ -404,12 +428,15 @@ def _add_library(routes: Routes, reader: Reader) -> None:
             console=console or "",
             flagged=library.flagged if state == "check" else (),
             alone=left.alone if left is not None else (),
+            among=among,
         )
         titles: Iterable[TitleInfo] = shelf.titles
         if limit is not None and limit.sight is not None:  # a filter sees no more than the reader does
             titles = (limit.trim(t) for t in titles if allowed(t.title_id))
         found = [t for t in titles if wanted(t) and allowed(t.title_id)]
-        items, said = reader.cut(request, found, _by_name, cursor, page_size, q, type, genre, console, source, state)
+        items, said = reader.cut(
+            request, found, _by_name, cursor, page_size, q, type, genre, console, source, state, sheet
+        )
         return Titles(
             items=[TitleLine(**_title(t, shelf, inside), files=len(t.files) if inside else None) for t in items], **said
         )

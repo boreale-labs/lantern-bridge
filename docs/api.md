@@ -4,7 +4,7 @@ For a script, an automation or another tool. It is the bridge's own, under
 `/api/bridge/v1`, beside the Lantern protocol the consoles speak
 (`/api/lantern`). Today it reads the state of the bridge, the library, the
 journal and the statistics, gives the events as they happen,
-[acts on the library](#act-on-the-library), [manages the accounts, the
+[acts on the library](#act-on-the-library), [changes the sheets of games](#change-the-sheets), [manages the accounts, the
 consoles, the game requests and the messages](#manage-the-people), and
 [changes the settings and makes backups](#change-the-settings). The form of `v1` may still change until a release holds it.
 
@@ -62,7 +62,7 @@ in between. `GET /token` says when the one in use ends.
 | `automation` | the same, and `status.run` |
 
 The other rights are given one by one with `--right`: `journal.read`,
-`statistics.read`, `library.write`, `files.delete`, `people.read`,
+`statistics.read`, `library.write`, `sheets.write`, `files.delete`, `people.read`,
 `people.write`, `people.delete`, `requests.write`, `messages.read`,
 `messages.send`, `settings.read`, `settings.write`, `maintenance.write`.
 
@@ -93,8 +93,9 @@ curl -H "Authorization: Bearer $TOKEN" http://bridge.lan:8080/api/bridge/v1/stat
 | `GET /status` | `status.read` | health, what the library offers, hashing still to do, a newer release |
 | `GET /events` | by event | [what happens, as it happens](#follow-what-happens) |
 | `GET /token` | any token | what this token may do now, and when it ends |
-| `GET /library/titles` | `library.read` | the titles by name; narrow with `q`, `type`, `genre`, `console`, `source`, `state` |
+| `GET /library/titles` | `library.read` | the titles by name; narrow with `q`, `type` (`base`, `update`, `dlc`), `genre`, `console` (`switch1`, `switch2`), `source`, `state` (`pending`, `hashed`, `check`, `unmirrored`), `sheet` ([by what its sheet holds](#change-the-sheets)); not `source`, `state` nor `sheet` for a member |
 | `GET /library/titles/{id}` | `library.read` | a title and its files |
+| `GET /library/titles/{id}/sheet` | `library.read` | [its sheet](#change-the-sheets): what was written by hand, what the sources say, what is missing |
 | `GET /library/arrivals` | `library.read` | the versions by the date they came, the last first; `since` |
 | `GET /library/homebrew` | `library.read` | the homebrew the bridge follows |
 | `GET /library/issues` | `library.read` | doubles, an add-on without its game, a name that says another game |
@@ -151,8 +152,8 @@ curl -H "Authorization: Bearer $TOKEN" http://bridge.lan:8080/api/bridge/v1/stat
 | 409 | `not_accepted` | nobody accepted this mirror, or its address changed since |
 | 409 | `not_ready` | nothing can be converted now: no tool, no keys, or 50 conversions already waiting |
 | 410 | `gone` | the `Last-Event-ID` of a stream is too old: events may be missing |
-| 408 | `too_slow` | the body of a request did not come within 15 seconds |
-| 413 | `too_large` | the body of a request is over 64 KiB |
+| 408 | `too_slow` | the body of a request did not come within 15 seconds (60 for an image) |
+| 413 | `too_large` | the body of a request is over 64 KiB, or an image over 8 MiB |
 | 429 | `slow_down` | one of [the limits](#how-much-it-may-be-asked), too many streams, a source that is already being tried, or a backup less than ten minutes after the last; `Retry-After` says when to come back |
 | 500 | `not_done` | the disk or the settings refused the change |
 | 503 | `unavailable` | the bridge has too much to do (`Retry-After`); the file of the tokens or of the events cannot be read, or a newer bridge wrote it; or the settings were changed at that moment |
@@ -263,6 +264,47 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/jso
   events start again, as after any change of the settings.
 
 No member's token opens any of these.
+
+## Change the sheets
+
+What [the page](administration.md#changing-the-sheet-of-a-game) does. A token needs `sheets.write` to write; no member's token opens these.
+
+| Address | Right | What it does |
+| --- | --- | --- |
+| `GET /library/titles/{id}/sheet` | `library.read` | the sheet: `mine` (written by hand), `sources` (what they say without it), `origin` of each field shown, `images`, `missing` |
+| `PATCH /library/titles/{id}/sheet` | `sheets.write` | writes `name`, `summary`, `description`, `developer`, `publisher`, `release`, `genres`, `tags`, `languages`, `players`, `ratings` |
+| `DELETE /library/titles/{id}/sheet` | `sheets.write` | leaves the whole sheet to the sources again, images included |
+| `PUT /library/titles/{id}/sheet/images/{kind}` | `sheets.write` | puts the `icon` or the `banner`; the body is the image |
+| `POST /library/titles/{id}/sheet/images/screenshots` | `sheets.write` | adds one screenshot, 8 at most; the body is the image |
+| `DELETE /library/titles/{id}/sheet/images/{kind}` | `sheets.write` | removes the `icon`, the `banner` or all the `screenshots` put by hand |
+| `DELETE /library/titles/{id}/sheet/images/screenshots/{file}` | `sheets.write` | removes one, by the `file` the sheet lists |
+
+```sh
+curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"name": "Moss Garden", "genres": ["puzzle"], "players": {"min": 1, "max": 4}}' \
+  "$BRIDGE/library/titles/0100ABCD00020000/sheet"
+curl -X PUT -H "Authorization: Bearer $TOKEN" --data-binary @icon.png \
+  "$BRIDGE/library/titles/0100ABCD00020000/sheet/images/icon"
+```
+
+- **Only what is given changes.** `null`, or an empty text or list, leaves that
+  field to the sources again. `release` is a day (`2026-12-24`), `ratings` one
+  rating (`PEGI:12`, `ESRB:E10+`…), `players` a `min` and a `max`.
+- **A lower age rating than the sources' is said twice**: give it again in
+  `confirm`, or the answer is `409`, `to_confirm`, and nothing of the request is
+  kept.
+- **An image is judged by its bytes**: a PNG, a JPEG or a GIF, 8 MiB and 4096
+  pixels a side at most (`413`, `400`), 512 MiB for all of them together (`409`).
+  It comes within 60 seconds.
+- Each write answers with the sheet, and `changed` names what it changed: asked
+  twice, it is empty. The journal has a line with `API: ` and the name of the token.
+
+**To find what to complete**, `GET /library/titles?sheet=incomplete`: the games
+that lack an icon, screenshots, a description, a publisher, a release date, a
+genre or an age rating. `sheet=edited` lists those with something written by
+hand, and `no_icon`, `no_banner`, `no_screenshots`, `no_description`,
+`no_publisher`, `no_release`, `no_genres`, `no_age` those that lack that one. A
+game none of whose files is offered yet has no sheet, and none of these lists it.
 
 ## Put the bridge in maintenance
 

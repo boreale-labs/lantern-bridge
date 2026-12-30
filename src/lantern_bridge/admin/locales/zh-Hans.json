@@ -5307,5 +5307,18 @@
  "{count} choice proposed": "{count} 项建议",
  "{count} choices proposed": "{count} 项建议",
  "Everything is optional": "全部可选",
- "Held": "已暂缓"
+ "Held": "已暂缓",
+ "Sheet": "游戏信息",
+ "Changed by hand": "手动修改过",
+ "Something missing": "有缺失",
+ "No icon": "缺图标",
+ "No banner": "缺横幅",
+ "No screenshots": "缺截图",
+ "No description": "缺简介",
+ "No publisher": "缺发行商",
+ "No release date": "缺发行日期",
+ "No genre": "缺类型",
+ "No age rating": "缺年龄分级",
+ "Write their texts, put their images, choose their age rating.": "撰写游戏文字、添加图片、选择年龄分级。",
+ "It can change what everyone reads of a game, and lower its age rating.": "它可以更改所有人看到的游戏信息，并降低其年龄分级。"
 }

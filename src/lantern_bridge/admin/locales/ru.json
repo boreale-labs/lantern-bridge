@@ -5419,5 +5419,18 @@
  "{count} consoles are paired now.|few": "Сейчас сопряжены {count} консоли.",
  "{count} are held: they do not share what is required.|few": "Удерживаются {count} консоли: они не передают то, что требуется.",
  "{count} choices required|few": "{count} обязательных пункта",
- "{count} choices proposed|few": "{count} предлагаемых пункта"
+ "{count} choices proposed|few": "{count} предлагаемых пункта",
+ "Sheet": "Карточка",
+ "Changed by hand": "Изменена вручную",
+ "Something missing": "Чего-то не хватает",
+ "No icon": "Без значка",
+ "No banner": "Без баннера",
+ "No screenshots": "Без скриншотов",
+ "No description": "Без описания",
+ "No publisher": "Без издателя",
+ "No release date": "Без даты выхода",
+ "No genre": "Без жанра",
+ "No age rating": "Без возрастного рейтинга",
+ "Write their texts, put their images, choose their age rating.": "Писать их тексты, добавлять их изображения, выбирать возрастной рейтинг.",
+ "It can change what everyone reads of a game, and lower its age rating.": "Он может изменить то, что все читают об игре, и понизить её возрастной рейтинг."
 }
