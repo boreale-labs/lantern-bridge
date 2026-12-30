@@ -528,7 +528,10 @@ and its first pairing. Then:
   `client_id`, `secret_env` and `public_url`; the provider's redirect address
   is `<public_url>/admin/login/oidc/callback`. Map the provider's groups to
   roles in `[sign_in.roles]`, and set `local = false` once every person signs
-  in from outside, so no password form is offered.
+  in from outside, so no password form is offered. A person from outside
+  gets in with the role of their groups; *My account* lets them make their
+  account, tied to who the provider or the proxy says they are and never to
+  a name, and an account that exists is tied from its *Security* page.
 - **The journal** records changes (who, what, when) without paths or secrets.
   Export it from the pages (`/admin/activity/export`) when you need to keep
   it. It is on the *Activity* page, under what is going on, and six filters

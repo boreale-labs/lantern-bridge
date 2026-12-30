@@ -4,6 +4,22 @@
 <p class="lede">{{ session.name }} · {{ roles[session.role] if session.role in roles else session.role }}</p>
 {% if session.source != "local" %}
 <div class="card"><p>{{ _("Your password is managed by your single sign-on.") }}</p></div>
+{% if own_account %}
+<form method="post" action="/admin/me/account" class="card" id="account">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <h2>{{ _("Your account on this bridge") }}</h2>
+  <p>{{ _("Your single sign-on lets you in, but you have no account here yet. Make yours: what you choose here, your consoles and your games then go with it, and your single sign-on opens it. Your rights stay those of your groups.") }}</p>
+  <div class="form-grid">
+    <label>{{ _("Account name") }} <input name="name" value="{{ own_account.suggested }}" maxlength="64" pattern="[A-Za-z0-9._\-]+" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
+  </div>
+  <button>{{ _("Make my account") }}</button>
+  <p class="dim small">{{ _("You already have an account here? Sign in to it with its password, then tie it to your single sign-on from its Security page.") }}</p>
+</form>
+{% endif %}
+{% elif session.outside and not has_password %}
+<div class="card"><p>{{ _("Your password is managed by your single sign-on.") }}</p></div>
+{% include "_passkeys.html" %}
+{% include "_second.html" %}
 {% else %}
 <form method="post" action="/admin/me" class="card" id="change-password">
   <input type="hidden" name="csrf" value="{{ session.csrf }}">

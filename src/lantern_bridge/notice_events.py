@@ -135,7 +135,7 @@ class Events:
         user = self.accounts.user(who.name)
         if user is None or user.created != who.created or user.state != "active":
             return None
-        return self.operators.people.granted(user)
+        return self.operators.people.standing(user)
 
     def may(self, who: Reader, key: str | None) -> bool:
         """Whether they may know of it now: a right taken back silences it at once. None: whether they are there."""

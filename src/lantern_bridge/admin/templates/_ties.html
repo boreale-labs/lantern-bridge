@@ -1,0 +1,35 @@
+{# The ties of an account to somebody from outside: the single sign-on and the trusted proxy. On the Security page of
+   the account; `access` is its way in, `oidc` whether a provider is set up, `proxy_says` who the proxy names now. #}
+{% if access.sso is not none or access.proxy is not none or oidc or proxy_says %}
+<section class="card" aria-labelledby="ties">
+  <h2 id="ties">{{ _("Single sign-on") }}</h2>
+  {% set other = access.password or access.passkeys %}
+  {% if access.sso is not none %}
+  <p><span class="pill ok">{{ oidc_label or _("Single sign-on") }}</span> {{ _("This account is tied to {name}.", name=access.sso) }}</p>
+  {% if other %}<form method="post" action="/account/security/sso/remove">
+    <input type="hidden" name="csrf" value="{{ session.csrf }}">
+    <button class="ghost" data-confirm="{{ _('Remove this tie? Your single sign-on no longer opens this account.') }}">{{ _("Remove this tie") }}</button>
+  </form>{% endif %}
+  {% elif oidc %}
+  <p>{{ _("Tie this account to your single sign-on to open it without its password. You sign in there once, and it is done.") }}</p>
+  <form method="post" action="/account/security/sso">
+    <input type="hidden" name="csrf" value="{{ session.csrf }}">
+    <button class="ghost">{% if oidc_label %}{{ _("Tie to {name}", name=oidc_label) }}{% else %}{{ _("Tie to my single sign-on") }}{% endif %}</button>
+  </form>
+  {% endif %}
+  {% if access.proxy is not none %}
+  <p><span class="pill ok">{{ _("Proxy") }}</span> {{ _("This account is tied to {name}.", name=access.proxy) }}</p>
+  {% if other %}<form method="post" action="/account/security/proxy/remove">
+    <input type="hidden" name="csrf" value="{{ session.csrf }}">
+    <button class="ghost" data-confirm="{{ _('Remove this tie? Your single sign-on no longer opens this account.') }}">{{ _("Remove this tie") }}</button>
+  </form>{% endif %}
+  {% elif proxy_says %}
+  <p>{{ _("The proxy in front of this server says you are {name}. Tie this account to that name, and the proxy opens it for you.", name=proxy_says) }}</p>
+  <form method="post" action="/account/security/proxy">
+    <input type="hidden" name="csrf" value="{{ session.csrf }}">
+    <button class="ghost">{{ _("Tie to {name}", name=proxy_says) }}</button>
+  </form>
+  {% endif %}
+  {% if (access.sso is not none or access.proxy is not none) and not other %}<p class="dim small">{{ _("It is the only way in to this account: a tie is removed once the account has a password or a passkey.") }}</p>{% endif %}
+</section>
+{% endif %}

@@ -59,7 +59,7 @@ ROLES_NOT_WRITTEN = "The roles could not be kept: the logs of the bridge say why
 def outranks(runtime: Runtime, user: User, role: str | None) -> bool:
     """Whether this account holds, by its roles, something that who asks with `role` does not."""
     people = runtime.people
-    target = people.granted(user) if people is not None else None
+    target = people.standing(user) if people is not None else None
     if people is None or target is None:
         return False
     return not covers(people.roles.resolve(role), target)
@@ -134,7 +134,7 @@ def set_roles(
         raise Refused("role", NO_SUCH_ROLE)
     if role is not None:
         by = people.roles.resolve(role) or Granted((), ())
-        if not covers(by, people.granted(user)):  # nobody touches someone stronger
+        if not covers(by, people.standing(user)):  # nobody touches someone stronger
             raise Refused("protected", STRONGER)
         if any(not covers(by, people.roles.resolve(name)) for name in set(wanted) ^ set(before)):
             raise Refused("protected", BEYOND)  # nor gives, nor takes away, what they do not hold
@@ -166,7 +166,7 @@ def set_password_for(runtime: Runtime, user: User, password: str, *, role: str |
     if role is not None:
         if not people.roles_of(user):
             raise Refused("roles", NO_ROLE_NO_WORD)
-        if not covers(people.roles.resolve(role) or Granted((), ()), people.granted(user)):
+        if not covers(people.roles.resolve(role) or Granted((), ()), people.standing(user)):
             raise Refused("protected", STRONGER)
     try:
         problem = people.set_password(user, password, None)
@@ -362,6 +362,49 @@ def add_account(
         raise Refused("exists", error.detail) from None
     log.info("account %s added", name)
     runtime.history.event("account_added", name, actor=actor)
+    return user
+
+
+def own_account(
+    accounts: Accounts,
+    runtime: Runtime,
+    name: str,
+    *,
+    sso: tuple[str, str, str] | None = None,
+    proxy: str | None = None,
+    actor: str = "",
+) -> User:
+    """The account somebody a single sign-on (`sso`: issuer, subject, name) or a trusted proxy (`proxy`: the name it
+    gives) makes for themselves, tied to them. It holds no right of a console and no role: what their groups give
+    stays on their sessions, so making it gives and takes nothing. Never an account that exists, whatever its name.
+    Refused `name`, `exists`, `tied` or `not_done`."""
+    from lantern_bridge.account.store import TIED_ELSEWHERE  # here: that module reads the administration's
+
+    people = runtime.people
+    if people is None or (sso is None) == (proxy is None):
+        raise Refused("not_done", ROLES_NOT_WRITTEN)
+    if not ACCOUNT_NAME.match(name):
+        raise Refused("name", "An account name is letters, digits, - _ and . (64 at most).")
+    # a name somebody who ran the bridge before still types to sign in is theirs
+    if twin(accounts, name) or name.lower() in {old.lower() for old in people.renamed()}:
+        raise Refused("exists", "An account has that name already.")
+    if (people.tied(sso[0], sso[1]) if sso is not None else people.proxied(proxy or "")) is not None:
+        raise Refused("tied", TIED_ELSEWHERE)
+    try:
+        user = accounts.create_user(name, ())
+    except AccountError as error:
+        raise Refused("exists", error.detail) from None
+    try:
+        problem = people.tie(user, sso=sso, proxy=proxy)
+    except (OSError, RuntimeError) as error:
+        log.error("%s could not be written: %s", people.path.name, error)
+        problem = ROLES_NOT_WRITTEN
+    if problem is not None:  # nothing is left of an account nobody could open
+        accounts.delete_user(user.name)
+        raise Refused("tied" if problem != ROLES_NOT_WRITTEN else "not_done", problem)
+    log.info("account %s added by its own person, who comes from outside", name)
+    runtime.history.event("account_added", name, actor=actor)
+    runtime.history.event("account_tied", name, "proxy" if proxy is not None else "single sign-on", actor=actor)
     return user
 
 

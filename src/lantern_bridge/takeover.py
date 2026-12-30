@@ -40,6 +40,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from lantern_bridge.family import Family
+from lantern_bridge.moving import follow
 from lantern_bridge.sealing import Sealer, SealError
 
 if TYPE_CHECKING:
@@ -189,44 +190,6 @@ def _entry_for(
     return entry, lost
 
 
-def _rekey(path: Path, statement: str, values: tuple[Any, ...]) -> None:
-    with contextlib.closing(sqlite3.connect(path, timeout=5)) as db, db:
-        db.execute(statement, values)
-
-
-def _follow(state: Path, old: tuple[str, str], new: tuple[str, str]) -> None:
-    """What was kept under an operator's name is kept under the account's. A file that is not there, or a table of
-    another version, is left: these are choices one makes again, never a right."""
-    for file in ("notices.sqlite3", "push.sqlite3", "mail.sqlite3", "feeds.sqlite3", "outbox.sqlite3"):
-        path = state / file
-        if not path.exists():
-            continue
-        try:
-            with contextlib.closing(sqlite3.connect(path, timeout=5)) as db:
-                tables = [row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
-                columns = {t: {row[1] for row in db.execute(f'PRAGMA table_info("{t}")')} for t in tables}
-            for table, has in columns.items():
-                if file == "mail.sqlite3" and {"name", "created"} <= has:
-                    statement = f'UPDATE OR REPLACE "{table}" SET name = ?, created = ? WHERE name = ? AND created = ?'  # noqa: S608 (a table this file names)
-                    _rekey(path, statement, (f"@operator/{new[0]}", new[1], f"@operator/{old[0]}", old[1]))
-                elif file == "feeds.sqlite3" and {"account", "account_created", "kind"} <= has:
-                    statement = (
-                        f'UPDATE OR REPLACE "{table}" SET account = ?, account_created = ? '  # noqa: S608
-                        "WHERE kind = 'watch' AND account = ? AND account_created = ?"
-                    )
-                    _rekey(path, statement, (*new, *old))
-                elif file == "outbox.sqlite3" and "owner" in has and old[0] != new[0]:
-                    _rekey(path, f'UPDATE "{table}" SET owner = ? WHERE owner = ?', (new[0], old[0]))  # noqa: S608
-                elif file in ("notices.sqlite3", "push.sqlite3") and {"kind", "name", "created"} <= has:
-                    statement = (
-                        f'UPDATE OR REPLACE "{table}" SET name = ?, created = ? '  # noqa: S608
-                        "WHERE kind = 'operator' AND name = ? AND created = ?"
-                    )
-                    _rekey(path, statement, (*new, *old))
-        except sqlite3.Error as error:
-            log.warning("what %s kept for an operator did not follow to their account: %s", file, type(error).__name__)
-
-
 def take_over(state: Path, accounts: Accounts, people: PeopleStore) -> list[Moved]:
     """Makes accounts of the operators of ``admin.json`` and erases it; what became of each. Nothing when there is no
     such file. TakeoverError: nothing can be read or written, and everything is left as it is."""
@@ -277,7 +240,7 @@ def take_over(state: Path, accounts: Accounts, people: PeopleStore) -> list[Move
         if pairs:
             people._write(document, entries)
     for old, user, _ in pairs:
-        _follow(state, (str(old["name"]), str(float(old.get("created") or 0))), (user.name, user.created))
+        follow(state, (str(old["name"]), str(float(old.get("created") or 0))), (user.name, user.created))
     _note(state, moved)
     path.unlink()
     for one in moved:

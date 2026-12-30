@@ -93,6 +93,7 @@
   <form method="post" action="/admin/messages/outbox/stop"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="id" value="{{ row.item.id }}"><button class="ghost">{{ _("Cancel the sending") }}<span class="left" data-left aria-hidden="true"></span></button></form>
 </div>{% endfor %}
 {% if was_named %}<p class="note" role="status">{{ _("Your name to sign in is now {name}: {old} belongs to another account of this bridge. Your password has not changed.", name=session.name, old=was_named) }}</p>{% endif %}
+{% if no_account %}<p class="note" role="status">{{ _("Your single sign-on lets you in, but you have no account on this bridge yet.") }} <a href="/admin/me#account">{{ _("Make my account") }}</a></p>{% endif %}
 {% if session %}{% include "_told.html" %}{% endif %}
 {% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}

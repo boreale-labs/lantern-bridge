@@ -428,7 +428,7 @@ def problems_of(facts: Mapping[str, str]) -> list[str]:
 
 
 #: What `facts["what"]` says when the way in to an account changed, under the subject `security`; its own sentence.
-WAY_IN = ("second_on", "second_off", "second_reset", "passkey_added", "passkey_removed")
+WAY_IN = ("second_on", "second_off", "second_reset", "passkey_added", "passkey_removed", "tied", "untied")
 _WAY_IN = "How you sign in to your account changed."
 _WAY_IN_PAGES = {ACCOUNT: "/account/security", OPERATOR: "/admin/me"}
 
@@ -970,6 +970,11 @@ class NoticeStore:
     def vouch(self, name: str, source: str, role: str, now: float) -> None:
         with self._write() as db:
             db.execute("INSERT OR REPLACE INTO vouched VALUES (?,?,?,?)", (name, source, role, now))
+
+    def unvouch(self, name: str, source: str) -> None:
+        """Forgets what a provider said of somebody who has an account now: their roles are read there."""
+        with self._write() as db:
+            db.execute("DELETE FROM vouched WHERE name = ? AND source = ?", (name, source))
 
     def vouched(self, name: str, source: str, now: float) -> str | None:
         """The role a provider gave at the last sign-in; None when that is too long ago to hold."""

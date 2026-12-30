@@ -3,7 +3,7 @@
 {% block title %}{{ _("Security") }}{% endblock %}
 {% block body %}
 {% if made %}{{ keys.given(made, secret, api.address, own=true) }}{% endif %}
-{% if access.sso is not none %}<div class="card"><h2>{{ _("Single sign-on") }}</h2><p>{{ _("This account is tied to {name}.", name=access.sso) }}</p></div>{% endif %}
+{% include "shared/_ties.html" %}
 {% if access.password %}
 <form method="post" action="/account/security/password" class="card" id="change-password">
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
