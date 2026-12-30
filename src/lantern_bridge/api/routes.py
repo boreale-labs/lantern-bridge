@@ -29,7 +29,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import Message
 
 from lantern_bridge import build as this_build
-from lantern_bridge import health
+from lantern_bridge import health, sheet_images
 from lantern_bridge.admin import netguard
 from lantern_bridge.api import BASE
 from lantern_bridge.api.door import Caller, Door, Gate, problem
@@ -51,6 +51,8 @@ MOST_BODY = 64 << 10
 _KEPT = ("ETag", "Cache-Control", "Vary", "RateLimit-Policy", "RateLimit")
 #: Seconds it may take to come.
 BODY_TIME = 15.0
+#: The seconds an image has to come.
+UPLOAD_TIME = 60.0
 
 
 def stamp(seconds: float) -> str:
@@ -148,20 +150,20 @@ class Event(Document):
 # -- the routes --------------------------------------------------------------------------------------
 
 
-async def _bounded(request: Request) -> Request:
-    """The request with its body read, never past `MOST_BODY`."""
-    body = b""
+async def _bounded(request: Request, most: int = MOST_BODY, seconds: float | None = None) -> Request:
+    """The request with its body read, never past `most` bytes."""
+    read, seconds = bytearray(), BODY_TIME if seconds is None else seconds
     try:
-        async with asyncio.timeout(BODY_TIME):
+        async with asyncio.timeout(seconds):
             async for chunk in request.stream():
-                body += chunk
-                if len(body) > MOST_BODY:
-                    raise ProblemError(413, "too_large", f"The body of a request is {MOST_BODY} bytes at most.")
+                read += chunk
+                if len(read) > most:
+                    raise ProblemError(413, "too_large", f"The body of this request is {most} bytes at most.")
     except TimeoutError:
         raise ProblemError(
-            408, "too_slow", f"The body of a request has {BODY_TIME:.0f} seconds to come.", title="Too slow"
+            408, "too_slow", f"The body of this request has {seconds:.0f} seconds to come.", title="Too slow"
         ) from None
-    given = False
+    body, given = bytes(read), False
 
     async def receive() -> Message:
         nonlocal given
@@ -191,7 +193,7 @@ class _Route(APIRoute):
 
     check: Callable[[Request], Caller] | None = None
     right: str | None = None
-    members = heavy = False
+    members = heavy = upload = False
     turns: Callable[[str], AbstractAsyncContextManager[None]]
 
     def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
@@ -207,8 +209,10 @@ class _Route(APIRoute):
                     raise ProblemError(400, "bad_request", f"{name[:32]!a}: this address has no such filter.")
                 if len(request.query_params.getlist(name)) > 1:
                     raise ProblemError(400, "bad_request", f"{name}: give it once.")
-            whole = request if request.method == "GET" else await _bounded(request)
+            whole = request if request.method == "GET" or self.upload else await _bounded(request)
             async with self.turns(caller.token.id):
+                if self.upload:  # an image is read in its turn: only a few are held at once
+                    whole = await _bounded(request, sheet_images.MAX_IMAGE, UPLOAD_TIME)
                 answer = await handler(whole)
             answer.headers.update(caller.counted.headers())
             if isinstance(answer, EventStream):
@@ -223,6 +227,15 @@ class _Route(APIRoute):
             return Response(status_code=304, headers={k: answer.headers[k] for k in _KEPT if k in answer.headers})
 
         return guarded
+
+
+_IMAGE_BODY = {
+    "required": True,
+    "description": "The bytes of the image, which are what says its type.",
+    "content": {
+        kind: {"schema": {"type": "string", "format": "binary"}} for kind in sorted(sheet_images.TYPES.values())
+    },
+}
 
 
 class Routes:
@@ -242,11 +255,13 @@ class Routes:
         stream: bool = False,
         heavy: bool = False,
         status: int = 200,
+        upload: bool = False,
     ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
         """A route. `right`: the one it asks for, or None for one any good token opens. `members`: see
         `Door.needs`. `stream`: it answers events, whose data are of this model. `heavy`: it makes the
         bridge work long, or reaches many at once, and a token has few of them a minute. `status`: 202 for what
-        goes on after the answer. The function's name is the operation's, the first line of its text the summary."""
+        goes on after the answer. `upload`: its body is an image, and not a document. The function's name is the
+        operation's, the first line of its text the summary."""
 
         def added(function: Callable[..., Any]) -> Callable[..., Any]:
             summary, _, more = (function.__doc__ or "").strip().partition("\n")
@@ -273,13 +288,14 @@ class Routes:
                 response_model_exclude_none=True,
                 responses={"default": {"model": Problem, "description": "An error."}}
                 | ({200: {"model": model, "description": "The events, as they happen."}} if stream else {}),
-                openapi_extra={"security": [{"token": [right] if right is not None else []}]},
+                openapi_extra={"security": [{"token": [right] if right is not None else []}]}
+                | ({"requestBody": _IMAGE_BODY} if upload else {}),
             )
             route = self.app.router.routes[-1]
             assert isinstance(route, _Route)  # noqa: S101
             route.check = self.door.needs(right, members=members, heavy=heavy)
             route.turns = self.door.limits.turns.turn
-            route.right, route.members, route.heavy = right, members, heavy
+            route.right, route.members, route.heavy, route.upload = right, members, heavy, upload
             return function
 
         return added
@@ -402,6 +418,7 @@ def build(runtime: Runtime, door: Door, live: Live, admin: Admin, accounts: Brid
         people,
         reading,
         settings,
+        sheets,
         webhooks,
         writing,
     )  # they are written with what is above
@@ -414,6 +431,7 @@ def build(runtime: Runtime, door: Door, live: Live, admin: Admin, accounts: Brid
     _add_routes(routes, runtime, live)
     reader = reading.add_routes(routes, runtime, accounts, lambda: Pages(door.tokens.cursor_key))
     writing.add_routes(routes, reader, admin)
+    sheets.add_routes(routes, reader)
     kept.add_routes(routes, reader)
     people.add_routes(routes, reader, admin, accounts)
     settings.add_routes(routes, runtime, admin)

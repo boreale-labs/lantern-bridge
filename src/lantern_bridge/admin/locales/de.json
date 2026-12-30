@@ -5307,5 +5307,18 @@
  "{count} choice proposed": "{count} Auswahl vorgeschlagen",
  "{count} choices proposed": "{count} Auswahlen vorgeschlagen",
  "Everything is optional": "Alles ist optional",
- "Held": "Zurückgehalten"
+ "Held": "Zurückgehalten",
+ "Sheet": "Eintrag",
+ "Changed by hand": "Von Hand geändert",
+ "Something missing": "Etwas fehlt",
+ "No icon": "Ohne Symbol",
+ "No banner": "Ohne Banner",
+ "No screenshots": "Ohne Screenshots",
+ "No description": "Ohne Beschreibung",
+ "No publisher": "Ohne Publisher",
+ "No release date": "Ohne Erscheinungsdatum",
+ "No genre": "Ohne Genre",
+ "No age rating": "Ohne Altersfreigabe",
+ "Write their texts, put their images, choose their age rating.": "Ihre Texte schreiben, ihre Bilder einsetzen, ihre Altersfreigabe wählen.",
+ "It can change what everyone reads of a game, and lower its age rating.": "Er kann ändern, was alle über ein Spiel lesen, und seine Altersfreigabe senken."
 }

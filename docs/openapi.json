@@ -266,6 +266,36 @@
             "description": "`check`: something is to be looked at, see the issues. `unmirrored`: no mirror has the game. Not for a member."
           },
           {
+            "name": "sheet",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "edited",
+                    "incomplete",
+                    "no_icon",
+                    "no_banner",
+                    "no_screenshots",
+                    "no_description",
+                    "no_publisher",
+                    "no_release",
+                    "no_genres",
+                    "no_age"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "By the sheet of the game: `edited`, something of it was written by hand; `incomplete`, it lacks an icon, screenshots, a description, a publisher, a release date, a genre or an age rating; `no_…`, it lacks that one. Not for a member.",
+              "title": "Sheet"
+            },
+            "description": "By the sheet of the game: `edited`, something of it was written by hand; `incomplete`, it lacks an icon, screenshots, a description, a publisher, a release date, a genre or an age rating; `no_…`, it lacks that one. Not for a member."
+          },
+          {
             "name": "cursor",
             "in": "query",
             "required": false,
@@ -2158,6 +2188,423 @@
           {
             "token": [
               "library.write"
+            ]
+          }
+        ]
+      }
+    },
+    "/library/titles/{title_id}/sheet": {
+      "get": {
+        "summary": "The sheet of a game, field by field",
+        "description": "What was written by hand, what the sources say without it, where each field shown comes from, and what the sheet lacks.\n\nRight: `library.read`.",
+        "operationId": "get_sheet",
+        "parameters": [
+          {
+            "name": "title_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Title Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sheet"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "library.read"
+            ]
+          }
+        ]
+      },
+      "patch": {
+        "summary": "Writes texts and the age rating of a game",
+        "description": "A field written goes before every source; one that is `null` or empty goes back to them. An age rating lower than the sources' opens the game to more people: give it again in `confirm`, or the answer is 409.\n\nRight: `sheets.write`.",
+        "operationId": "change_sheet",
+        "parameters": [
+          {
+            "name": "title_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Title Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Change"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sheet"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "sheets.write"
+            ]
+          }
+        ]
+      },
+      "delete": {
+        "summary": "Leaves a whole sheet to the sources again, its images included",
+        "description": "Right: `sheets.write`.",
+        "operationId": "revert_sheet",
+        "parameters": [
+          {
+            "name": "title_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Title Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sheet"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "sheets.write"
+            ]
+          }
+        ]
+      }
+    },
+    "/library/titles/{title_id}/sheet/images/{kind}": {
+      "put": {
+        "summary": "Puts the icon or the banner of a game",
+        "description": "The body is the image itself: a PNG, a JPEG or a GIF of 8 MiB and 4096 pixels a side at most. It takes the place of the one of the sources, and of one put before.\n\nRight: `sheets.write`.",
+        "operationId": "put_image",
+        "parameters": [
+          {
+            "name": "title_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Title Id"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "icon",
+                "banner"
+              ],
+              "type": "string",
+              "title": "Kind"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sheet"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "sheets.write"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "The bytes of the image, which are what says its type.",
+          "content": {
+            "image/gif": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/jpeg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Removes the images of one kind put by hand: those of the sources come back",
+        "description": "Right: `sheets.write`.",
+        "operationId": "revert_images",
+        "parameters": [
+          {
+            "name": "title_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Title Id"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "icon",
+                "banner",
+                "screenshots"
+              ],
+              "type": "string",
+              "title": "Kind"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sheet"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "sheets.write"
+            ]
+          }
+        ]
+      }
+    },
+    "/library/titles/{title_id}/sheet/images/screenshots": {
+      "post": {
+        "summary": "Adds a screenshot to a game",
+        "description": "The body is the image itself, as for an icon. Those put by hand take the place of the sources', eight at most; the same image sent twice is one.\n\nRight: `sheets.write`.",
+        "operationId": "add_screenshot",
+        "parameters": [
+          {
+            "name": "title_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Title Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sheet"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "sheets.write"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "The bytes of the image, which are what says its type.",
+          "content": {
+            "image/gif": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/jpeg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/library/titles/{title_id}/sheet/images/screenshots/{file}": {
+      "delete": {
+        "summary": "Removes one screenshot put by hand",
+        "description": "Right: `sheets.write`.",
+        "operationId": "remove_screenshot",
+        "parameters": [
+          {
+            "name": "title_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Title Id"
+            }
+          },
+          {
+            "name": "file",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "File"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sheet"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "sheets.write"
             ]
           }
         ]
@@ -6662,6 +7109,155 @@
         "type": "object",
         "title": "CacheSettings"
       },
+      "Change": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "developer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Developer"
+          },
+          "publisher": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publisher"
+          },
+          "release": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release"
+          },
+          "genres": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Genres"
+          },
+          "tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tags"
+          },
+          "languages": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Languages"
+          },
+          "players": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlayerCount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ratings": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ratings"
+          },
+          "confirm": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirm",
+            "description": "The rating again, when it is lower than the sources'."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Change",
+        "description": "The fields to write. One left out stays as it is; `null`, or an empty one, goes back to the sources."
+      },
       "Check": {
         "properties": {
           "kind": {
@@ -8435,6 +9031,26 @@
           "items"
         ],
         "title": "IgnoredList"
+      },
+      "Images": {
+        "properties": {
+          "icon": {
+            "$ref": "#/components/schemas/Slot"
+          },
+          "banner": {
+            "$ref": "#/components/schemas/Slot"
+          },
+          "screenshots": {
+            "$ref": "#/components/schemas/Slot"
+          }
+        },
+        "type": "object",
+        "required": [
+          "icon",
+          "banner",
+          "screenshots"
+        ],
+        "title": "Images"
       },
       "IntegrationsChange": {
         "properties": {
@@ -10877,6 +11493,30 @@
         "type": "object",
         "title": "PickupsSettings"
       },
+      "Picture": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "title": "File",
+            "description": "Its name, to remove one screenshot."
+          },
+          "width": {
+            "type": "integer",
+            "title": "Width"
+          },
+          "height": {
+            "type": "integer",
+            "title": "Height"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file",
+          "width",
+          "height"
+        ],
+        "title": "Picture"
+      },
       "Pin": {
         "properties": {
           "schema": {
@@ -11137,6 +11777,30 @@
         "type": "object",
         "title": "Plan",
         "description": "A maintenance to plan, whole: what is left out takes its usual value, not the one of before."
+      },
+      "PlayerCount": {
+        "properties": {
+          "min": {
+            "type": "integer",
+            "title": "Min"
+          },
+          "max": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max"
+          }
+        },
+        "type": "object",
+        "required": [
+          "min"
+        ],
+        "title": "PlayerCount"
       },
       "Problem": {
         "properties": {
@@ -12087,6 +12751,146 @@
         "type": "object",
         "title": "RequestsSettings"
       },
+      "Said": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "developer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Developer"
+          },
+          "publisher": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publisher"
+          },
+          "release": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release",
+            "description": "A day, as `2026-12-24`."
+          },
+          "genres": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Genres"
+          },
+          "tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tags"
+          },
+          "languages": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Languages"
+          },
+          "players": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlayerCount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ratings": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ratings",
+            "description": "Every rating of the sources, as `PEGI:12`."
+          }
+        },
+        "type": "object",
+        "title": "Said"
+      },
       "Settings": {
         "properties": {
           "schema": {
@@ -12520,6 +13324,102 @@
           "others"
         ],
         "title": "Shares"
+      },
+      "Sheet": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "The name the game shows."
+          },
+          "mine": {
+            "$ref": "#/components/schemas/Written",
+            "description": "What was written by hand: it goes before the sources."
+          },
+          "sources": {
+            "$ref": "#/components/schemas/Said",
+            "description": "What the sheet would say with nothing written by hand."
+          },
+          "origin": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Origin",
+            "description": "Where each field shown comes from: `custom` or `upload` (put by hand), `source:…`, `atlas`, `nlib`, `filename`…"
+          },
+          "images": {
+            "$ref": "#/components/schemas/Images"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing",
+            "description": "What the sheet shown lacks: `icon`, `banner`, `screenshots`, `description`, `publisher`, `release`, `genres`, `age`."
+          },
+          "changed": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed",
+            "description": "After a write: the fields it changed."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "mine",
+          "sources",
+          "origin",
+          "images",
+          "missing"
+        ],
+        "title": "Sheet",
+        "description": "The sheet of a game: what was written by hand, and what the sources say without it."
+      },
+      "Slot": {
+        "properties": {
+          "mine": {
+            "items": {
+              "$ref": "#/components/schemas/Picture"
+            },
+            "type": "array",
+            "title": "Mine",
+            "description": "Those put by hand; they take the place of those of the sources."
+          },
+          "shown": {
+            "type": "integer",
+            "title": "Shown",
+            "description": "How many the game shows now, whoever gave them."
+          }
+        },
+        "type": "object",
+        "required": [
+          "mine",
+          "shown"
+        ],
+        "title": "Slot"
       },
       "SourceCatalog": {
         "properties": {
@@ -14493,6 +15393,143 @@
           "items"
         ],
         "title": "WebhookList"
+      },
+      "Written": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "developer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Developer"
+          },
+          "publisher": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publisher"
+          },
+          "release": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release",
+            "description": "A day, as `2026-12-24`."
+          },
+          "genres": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Genres"
+          },
+          "tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tags"
+          },
+          "languages": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Languages"
+          },
+          "players": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlayerCount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ratings": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ratings",
+            "description": "The one rating chosen, as `PEGI:12`."
+          }
+        },
+        "type": "object",
+        "title": "Written"
       }
     },
     "securitySchemes": {
