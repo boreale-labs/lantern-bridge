@@ -565,7 +565,7 @@ await test("the journal follows the server: a new line slides in by itself", { w
 await test("settings: a box finds a setting on any page, and leads to it", { width: 1280, height: 800 }, async (page) => {
   await page.goto(`${BASE}/config`);
   assert.equal(await page.locator(".subjects section").count(), 9, "nine subjects");
-  assert.equal(await page.locator(".subjects li").count(), 29, "a page a topic, but for the kept games: no source is far");
+  assert.equal(await page.locator(".subjects li").count(), 30, "a page a topic, but for the kept games: no source is far");
   await page.fill("#q", "webhook");
   await page.waitForFunction(() => document.querySelectorAll("#results .topics li").length === 2); // the page, and the secret of Resend's
   assert.ok(await page.locator("#results a[href*='/config/mail']").isVisible(), "a setting of another page is found by its name");
@@ -1402,7 +1402,8 @@ for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "no
       assert.ok(text.includes(asked.code) && text.includes("3F9A 1C07 B2E4 55D0"), text);
       await own.getByLabel("Back up and restore saves").uncheck();
       await own.getByRole("button", { name: "Approve" }).click();
-      await landed(own, /\/account\?m=paired$/);
+      await landed(own, /\/pair\?m=paired&after=/); // the page stays on the pairing and follows it
+      assert.equal(await own.locator("[data-pairing]").getAttribute("data-state"), "approved");
       await new Promise((resolve) => setTimeout(resolve, asked.interval * 1000));
       const token = await (await fetch(new URL(asked.poll, origin))).json();
       assert.deepEqual(token.scopes, ["library", "pickups"]);
