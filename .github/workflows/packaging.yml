@@ -1,0 +1,72 @@
+# The catalog entries (packaging/): each one checked by its catalog's own tool,
+# where it has one, then run as that catalog would run it, with the image built
+# from this checkout (tools/packaging_check.py). Nothing is sent to a catalog.
+# The catalogs' repositories are read at a pinned commit: raised by hand, when
+# an entry is offered or a catalog's rules change.
+name: packaging
+
+# Called by ci.yml
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  entry:
+    name: ${{ matrix.target }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: unraid
+          - target: truenas
+            catalog: truenas/apps
+            ref: 781e4a32d05cfc4a1b3c0cd4a5b8cf5b401bd76b
+          - target: casaos
+            catalog: IceWhaleTech/CasaOS-AppStore
+            ref: 09c77501816a8a841ce200c5ad099903cc277d52
+          - target: umbrel
+            catalog: getumbrel/umbrel-apps
+            ref: ff60d755b0ffb700c2d1e3d75774ea6fbd972fab
+          - target: home-assistant
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # sdk/: the Lantern SDK, the dependency (not its own submodules)
+          submodules: true
+      - name: The catalog
+        if: matrix.catalog
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ matrix.catalog }}
+          ref: ${{ matrix.ref }}
+          path: .catalog
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      # What the catalogs' scripts import
+      - if: matrix.target == 'truenas' || matrix.target == 'casaos'
+        run: python -m pip install --quiet PyYAML==6.0.3
+      - if: matrix.target == 'umbrel'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Home Assistant's add-on linter
+        if: matrix.target == 'home-assistant'
+        uses: frenck/action-addon-linter@479f4f053b96ed00a83ce2c7d8f858e22475aa98 # v2.21.3
+        with:
+          path: packaging/home-assistant/lantern_bridge
+      - name: Build
+        # The catalog's checkout stays out of the image: .dockerignore lists what goes in
+        run: docker buildx build --load --tag lantern-bridge:ci .
+      - name: Try the entry
+        env:
+          TARGET: ${{ matrix.target }}
+          CATALOG: ${{ matrix.catalog && '.catalog' || '' }}
+        run: python tools/packaging_check.py "$TARGET" ${CATALOG:+--catalog "$CATALOG"}

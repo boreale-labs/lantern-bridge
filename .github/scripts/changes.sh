@@ -14,7 +14,7 @@ set -euo pipefail
 
 event=$1
 before=${2:-}
-parts=(python docker browser release workflows)
+parts=(python docker browser release workflows packaging)
 
 all() {
   for part in "${parts[@]}"; do echo "$part=true"; done
@@ -51,6 +51,7 @@ declare -A pattern=(
   [browser]="^src/|^tests/browser/|^(pyproject\.toml|uv\.lock)$|^sdk$|^\.github/workflows/browser\.yml$"
   [release]="^src/|^tools/|^(Dockerfile|\.dockerignore|pyproject\.toml|uv\.lock)$|^sdk$|^(release-please-config|\.release-please-manifest)\.json$|^\.github/workflows/(release[^/]*|macos)\.yml$"
   [workflows]='^\.github/|^Dockerfile$|^tools/zizmor-requirements\.txt$'
+  [packaging]="^packaging/|^tools/packaging_check\.py$|^(Dockerfile|\.dockerignore)$|^\.github/workflows/packaging\.yml$"
 )
 for part in "${parts[@]}"; do
   if grep -qE "${pattern[$part]}" <<< "$files"; then echo "$part=true"; else echo "$part=false"; fi

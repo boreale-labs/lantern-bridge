@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Umbrel serves the app, https included, from its own network: the bridge has to believe the
+# scheme and the client's address it forwards, or a device's signature never matches and every
+# visitor looks local. Written before the first start only; the bridge owns the file afterwards.
+set -euo pipefail
+
+config="$(readlink -f "$(dirname "${BASH_SOURCE[0]}")/..")/data/config/config.toml"
+if [[ ! -e "$config" ]]; then
+  printf 'schema = 1\ntrusted_proxies = ["10.21.0.0/16"]\n' > "$config"
+  chown 1000:1000 "$config"
+  chmod 0600 "$config"
+fi

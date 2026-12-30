@@ -1,0 +1,48 @@
+manifestVersion: 2.0
+id: lantern-bridge
+storage:
+  dataRoot: data
+folderAccess:
+  - id: games
+    name: Games
+    note: Select the folder of your games. The app sees it as /games, read-only.
+    mounts:
+      - service: server
+        targetPath: /games
+        readOnly: true
+category: media
+name: Lantern Bridge
+version: "0.1.0" # x-release-please-version
+tagline: Your game library as a Lantern server
+description: >-
+  Presents the game library you already have (plain folders, Tinfoil, Ownfoil, AeroFoil or RomM) as a
+  Lantern server, with accounts, paired devices and administration pages.
+
+
+  On the first start, open the app and enter the one-time setup code printed in its logs.
+
+
+  Consoles only accept https addresses, and are asked once whether they recognise the server's key.
+
+
+  Lantern Bridge includes no games: you add your own files.
+releaseNotes: ""
+
+developer: Boréale
+website: https://bridge.lantern.boreale.dev/
+dependencies: []
+repo: https://github.com/boreale-labs/lantern-bridge
+support: https://github.com/boreale-labs/lantern-bridge/issues
+
+port: 38470
+gallery: []
+path: "/admin/"
+
+defaultUsername: ""
+defaultPassword: ""
+
+permissions:
+  - STORAGE_DOWNLOADS
+
+submitter: JigSawFr
+submission: https://github.com/boreale-labs/lantern-bridge

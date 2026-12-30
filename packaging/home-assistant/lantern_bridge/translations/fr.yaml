@@ -1,0 +1,2 @@
+network:
+  8080/tcp: Les pages d'administration et l'adresse que les appareils utilisent
