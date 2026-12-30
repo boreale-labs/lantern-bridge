@@ -326,8 +326,9 @@ def _grouped(lines: dict[str, str], dry_run: bool) -> Grouped:
 # -- the consoles ----------------------------------------------------------------------------------------
 
 
-def _device(runtime: Runtime, found: sdk.Device) -> dict[str, Any]:
+def _device(runtime: Runtime, found: sdk.Device, held: Collection[str] = ()) -> dict[str, Any]:
     return {
+        "held": found.id in held,
         "id": found.id,
         "name": found.device,
         "account": found.user,
@@ -354,6 +355,9 @@ def _add_devices(routes: Routes, reader: Reader, admin: Admin, accounts: BridgeA
         if found is None:
             raise not_found("No such console.")
         return found
+
+    def sheet(found: sdk.Device) -> dict[str, Any]:
+        return _device(runtime, found, {d.id for d in lantern.held_devices(found.user)})
 
     def mine(device_id: str) -> sdk.Device:
         """A console a token may change."""
@@ -394,12 +398,13 @@ def _add_devices(routes: Routes, reader: Reader, admin: Admin, accounts: BridgeA
             and idle(d)
         ]
         items, said = reader.cut(request, found, _by_owner, cursor, page_size, q, account, state, idle_since)
-        return Devices(items=[Device(**_device(runtime, d)) for d in items], **said)
+        held = {d.id for d in lantern.held_devices(account)}
+        return Devices(items=[Device(**_device(runtime, d, held)) for d in items], **said)
 
     @routes.add("GET", "/devices/{device_id}", "people.read", DeviceSheet)
     def get_device(device_id: Named) -> DeviceSheet:
         """A console."""
-        return DeviceSheet(**_device(runtime, known(device_id)))
+        return DeviceSheet(**sheet(known(device_id)))
 
     @routes.add("PATCH", "/devices/{device_id}", "people.write", DeviceSheet)
     def change_device(request: Request, device_id: Named, asked: DeviceChange) -> DeviceSheet:
@@ -418,7 +423,7 @@ def _add_devices(routes: Routes, reader: Reader, admin: Admin, accounts: BridgeA
             people.limit_device(accounts, runtime, found, scopes=scopes, rating_cap=cap, actor=by)
             if asked.state is not None:
                 people.suspend_devices(lantern, runtime, [device_id], asked.state == "suspended", actor=by)
-        return DeviceSheet(**_device(runtime, known(device_id)))
+        return DeviceSheet(**sheet(known(device_id)))
 
     @routes.add("DELETE", "/devices/{device_id}", "people.write", DeviceGone)
     def revoke_device(request: Request, device_id: Named) -> DeviceGone:
@@ -503,6 +508,9 @@ def _add_pairings(routes: Routes, reader: Reader, admin: Admin, accounts: Bridge
                     app=_app(e.app),
                     created=e.created,
                     expires=e.expires,
+                    state="seen" if e.seen else "waiting",
+                    left=desk.left(e),
+                    agreed=list(e.agreed),
                 )
                 for e in items
             ],

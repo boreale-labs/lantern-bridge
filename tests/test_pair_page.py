@@ -87,7 +87,7 @@ def test_the_qr_code_leads_to_a_page_that_approves_the_device(tmp_path: Path) ->
     assert _collect(client, asked) == 202  # opening the page approved nothing (L-5.2-11)
     action, fields = _form(page.text)
     done = client.post(action, data={**fields, "decision": "approve"}, follow_redirects=True)
-    assert done.status_code == 200 and "Approved: the device connects" in done.text
+    assert done.status_code == 200 and 'data-state="approved"' in done.text
 
 
 def test_the_device_gets_its_token_after_the_page_approved_it(tmp_path: Path) -> None:

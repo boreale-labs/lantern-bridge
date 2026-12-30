@@ -7049,6 +7049,12 @@
             ],
             "title": "State"
           },
+          "held": {
+            "type": "boolean",
+            "title": "Held",
+            "description": "Whether it is held: it no longer shares what this server requires, and its app is refused until its user agrees again. Nothing is erased, and its pairing stays.",
+            "default": false
+          },
           "scopes": {
             "items": {
               "type": "string"
@@ -7286,6 +7292,12 @@
               "suspended"
             ],
             "title": "State"
+          },
+          "held": {
+            "type": "boolean",
+            "title": "Held",
+            "description": "Whether it is held: it no longer shares what this server requires, and its app is refused until its user agrees again. Nothing is erased, and its pairing stays.",
+            "default": false
           },
           "scopes": {
             "items": {
@@ -10769,6 +10781,30 @@
           "expires": {
             "type": "string",
             "title": "Expires"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "seen"
+            ],
+            "title": "State",
+            "description": "`seen` once somebody typed its code on a page of this server: it says so.",
+            "default": "waiting"
+          },
+          "left": {
+            "type": "integer",
+            "title": "Left",
+            "description": "The seconds left to its code.",
+            "default": 0
+          },
+          "agreed": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Agreed",
+            "description": "What this server requires that its user agreed to share, on the console."
           }
         },
         "type": "object",
@@ -13520,6 +13556,75 @@
             ],
             "title": "History Days",
             "description": "From 90 to 730, or 0 for no end."
+          },
+          "required": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "system",
+                    "apps",
+                    "homebrew",
+                    "play",
+                    "transfers",
+                    "view",
+                    "statistics",
+                    "messages",
+                    "rankings",
+                    "downloads",
+                    "history"
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Required",
+            "description": "The sections and uses without which no console uses this server: one of `view`, `statistics`, `messages` and `rankings` at least, or none. An app that does not know of it can no longer pair. What this server does not offer is not asked for."
+          },
+          "proposed": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "system",
+                    "apps",
+                    "homebrew",
+                    "play",
+                    "transfers",
+                    "view",
+                    "statistics",
+                    "messages",
+                    "rankings",
+                    "downloads",
+                    "history"
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposed",
+            "description": "Those the apps may show already chosen, saying that this server proposes them."
+          },
+          "held_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Held From",
+            "description": "A time with its zone: the consoles paired by then are held to what is required only from then. `null` holds them at once."
           }
         },
         "additionalProperties": false,

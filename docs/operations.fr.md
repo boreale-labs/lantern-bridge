@@ -826,6 +826,22 @@ son premier appairage. Ensuite :
   voit dans `/account/telemetry` ce que ses consoles ont envoyé, et l'arrête
   là : une partie, une app ou tout. Ce qui est arrêté est effacé ici tout de
   suite.
+- **Ce que vous demandez.** *Réglages › Ce que ce serveur demande* dit, pour
+  chaque chose qu'une console peut partager, si elle est *Facultatif* (l'app
+  demande, et la ligne commence à Non), *Proposé* (la ligne commence à Oui, et
+  la personne peut encore dire non) ou *Exigé* (une console dont l'utilisateur
+  refuse ne s'appaire pas, et celle qui arrête plus tard est retenue jusqu'à
+  ce qu'il accepte à nouveau). Tout est facultatif au départ. Une exigence ne
+  tient qu'avec l'un de *Voir chaque console*, *Statistiques*, *Écrire à des
+  consoles choisies* ou *Classements*. Vous pouvez donner un jour jusqu'auquel
+  les consoles déjà appairées gardent leur accès ; *Consoles* signale celles
+  qui sont retenues, et retenir n'efface rien. Une app plus ancienne que ce
+  choix ne peut plus s'appairer avec un serveur qui exige quelque chose. En
+  droit européen, une case cochée d'avance n'est pas un consentement, pas plus
+  qu'un consentement dont dépend l'accès : ce que vous proposez ou exigez
+  relève de votre responsabilité. Pendant qu'un appareil s'appaire, la page où
+  vous l'approuvez montre ce que son utilisateur a accepté, où en est
+  l'appairage et le temps qui reste à son code.
 - **Qui télécharge quoi.** *Statistiques* s'ouvre sur *Téléchargements* :
   combien est parti de ce serveur, jour après jour ; quelles consoles ont le
   plus pris ; à quelles heures et quels jours ; vers quels réseaux et depuis

@@ -831,6 +831,22 @@ su primera fuente, su primera lectura y su primera vinculación. Después:
   dispositivo, con el nombre de la cuenta y el del dispositivo. Cada persona
   ve en `/account/telemetry` lo que enviaron sus consolas, y lo detiene allí:
   una parte, una app o todo. Lo que se detiene se borra aquí de inmediato.
+- **Lo que usted pide.** *Ajustes › Lo que pide este servidor* indica, para
+  cada cosa que una consola puede compartir, si es *Opcional* (la aplicación
+  pregunta y la línea empieza en No), *Propuesto* (la línea empieza en Sí y la
+  persona aún puede decir que no) o *Exigido* (una consola cuyo usuario lo
+  rechace no se vincula, y una que deje de hacerlo después queda retenida
+  hasta que su usuario vuelva a aceptar). Al principio todo es opcional.
+  Exigir solo vale junto con *Ver cada consola*, *Estadísticas*, *Escribir a
+  consolas elegidas* o *Clasificaciones*. Puede indicar un día hasta el cual
+  las consolas ya vinculadas conservan su acceso; *Consolas* señala las
+  retenidas, y retener no borra nada. Una aplicación anterior a esta opción ya
+  no puede vincularse con un servidor que exige algo. En el derecho europeo,
+  una casilla marcada de antemano no es un consentimiento, como tampoco lo es
+  uno del que dependa el acceso: lo que proponga o exija es responsabilidad
+  suya. Mientras un dispositivo se vincula, la página donde usted lo aprueba
+  muestra lo que su usuario aceptó, en qué punto está la vinculación y el
+  tiempo que le queda a su código.
 - **Quién descarga qué.** *Estadísticas* se abre en *Descargas*: cuánto salió
   de este servidor, día a día; qué consolas descargaron más; a qué horas y qué
   días; hacia qué redes y desde qué fuentes; y lo que falta: los juegos que se

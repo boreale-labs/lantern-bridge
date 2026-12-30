@@ -19,6 +19,7 @@ from pathlib import Path
 from lantern.links import server_address, site_origin_ok
 
 from lantern_bridge import rankings
+from lantern_bridge import telemetry as shared
 from lantern_bridge.api.rights import MEMBER_RIGHTS
 from lantern_bridge.config import (
     ACTIVITY_DAYS,
@@ -41,6 +42,7 @@ from lantern_bridge.config import (
     SECOND_FOR,
     SITES_MOST,
     STATUS_READERS,
+    TELEMETRY_MAIN_USES,
     TELEMETRY_SECTIONS,
     About,
     BackupPlan,
@@ -954,6 +956,29 @@ _ALL: tuple[Topic, ...] = (
         ),
     ),
     Topic(
+        "asks",
+        "What this server asks for",
+        "health",
+        "What the apps offer already chosen, and what a console must share to use this server",
+        (
+            Field(
+                "telemetry_asks",
+                "What each choice is",
+                "telemetry.required",
+                "Optional: the app asks, and the line starts at No. Proposed: the line starts at Yes, and says that "
+                "this server proposes it. Required: a console whose user refuses it does not pair, and one that "
+                "stops it later is held until its user agrees again.",
+            ),
+            Field(
+                "telemetry_held_from",
+                "The consoles already paired keep their access until",
+                "telemetry.held_from",
+                "Their apps ask for what is newly required and say this day. Past it, at midnight UTC, a console "
+                "that has not agreed is held. Without a day, it is held at once.",
+            ),
+        ),
+    ),
+    Topic(
         "rankings",
         "Rankings",
         "ranking",
@@ -1031,14 +1056,14 @@ SUBJECTS: tuple[Subject, ...] = (
     _subject("Alerts and e-mail", "bell", "notifications", "mail"),
     _subject("Access and security", "key", "access", "two-factor", "roles", "sessions"),
     _subject("What people can do", "messages", "messages", "requests", "pickups"),
-    _subject("What the consoles share", "statistics", "telemetry", "rankings", "app-backups"),
+    _subject("What the consoles share", "statistics", "telemetry", "asks", "rankings", "app-backups"),
     _subject("Backup and transfer", "archive", "backup", "transfer"),
 )
 
 TOPICS: dict[str, Topic] = {topic.key: topic for subject in SUBJECTS for topic in subject.topics}
 #: What only counts with a shop or a slow folder among the sources, and what only counts with the telemetry.
 _FAR = frozenset({"cache", "remote_rate", "limit_shops"})
-_COUNTED = frozenset(field.name for field in TOPICS["rankings"].fields)
+_COUNTED = frozenset(field.name for topic in ("rankings", "asks") for field in TOPICS[topic].fields)
 
 
 def needless(config: Config, *, far: bool) -> frozenset[str]:
@@ -1054,6 +1079,9 @@ _BY_KEY = {field.key: (topic, field) for topic in TOPICS.values() for field in t
 #: Changed from the statistics, not from a page of the settings: only its name is needed, for what changed.
 _WITHOUT = Field("", "Games removed from the rankings", "telemetry.rankings_without")
 _BY_KEY[_WITHOUT.key] = (Topic("", _WITHOUT.label, "", ""), _WITHOUT)
+#: Set by the same control as what is required: only its name is needed too.
+_PROPOSED = Field("", "Proposed", "telemetry.proposed")
+_BY_KEY[_PROPOSED.key] = (TOPICS["asks"], _PROPOSED)
 
 
 # -- what the forms change ------------------------------------------------------------------------------------
@@ -1371,6 +1399,99 @@ def _telemetry(config: Config, f: Mapping[str, str]) -> None:
     )
 
 
+#: The three things a choice of telemetry may be, as the form says them.
+ASKS = ("optional", "proposed", "required")
+#: What each choice is, in a few words, beside its name.
+ASK_HINTS = {
+    "system": "Model, system version and custom firmware",
+    "apps": "The games installed, and their versions",
+    "homebrew": "The homebrew installed",
+    "play": "The time played, by game and by week",
+    "transfers": "How fast it downloads from here",
+    "view": "You read the page of each console, with its account",
+    "statistics": "It is counted in the statistics",
+    "messages": "It may be chosen for a message by what it shares",
+    "rankings": "Its games count in the lists every account sees",
+    "downloads": "What it downloaded here is read with the rest",
+    "history": "What changed is kept day by day",
+}
+
+
+@dataclass(frozen=True, slots=True)
+class Ask:
+    choice: str
+    label: str
+    hint: str
+    now: str  # of ASKS
+    main: bool  # one of the uses a document needs
+
+
+def ask_rows(config: Config, typed: Mapping[str, str] | None = None) -> tuple[list[Ask], list[Ask]]:
+    """The lines of the page: the sections, then the uses; `typed`, what a refused form held."""
+    required, proposed = asked(config)
+
+    def row(choice: str) -> Ask:
+        now = "required" if choice in required else "proposed" if choice in proposed else "optional"
+        if typed is not None:
+            now = typed.get(f"ask_{choice}", "optional")
+        label = shared.SECTION_NAMES.get(choice) or shared.USE_NAMES[choice]
+        return Ask(choice, label, ASK_HINTS[choice], now if now in ASKS else "optional", choice in TELEMETRY_MAIN_USES)
+
+    offered = asking(config)
+    sections = [row(c) for c in offered if c in TELEMETRY_SECTIONS]
+    return sections, [row(c) for c in offered if c not in TELEMETRY_SECTIONS]
+
+
+def ask_gone(config: Config) -> list[str]:
+    """What the file requires or proposes that is no longer asked for, because the server stopped offering it."""
+    required, proposed = asked(config)
+    plan = config.telemetry
+    return [c for c in (*plan.required, *plan.proposed) if c not in required and c not in proposed]
+
+
+def asking(config: Config) -> tuple[str, ...]:
+    """The sections and the uses this server offers, which its owner may propose or require: none with the telemetry
+    off."""
+    plan = config.telemetry
+    days = config.account_pages.activity_days if config.account_pages.enabled else 0
+    uses = shared.offered(plan, messages=config.messages.enabled, activity_days=days)
+    return (*plan.sections, *uses) if plan.enabled else ()
+
+
+def asked(config: Config) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """What is required and proposed now, as the apps are told (`telemetry.asked`)."""
+    offered = asking(config)
+    return shared.asked(config.telemetry, [c for c in offered if c not in config.telemetry.sections])
+
+
+def _asks(config: Config, f: Mapping[str, str]) -> None:
+    offered = asking(config)
+    said = {choice: f.get(f"ask_{choice}", "optional") for choice in offered}
+    if not set(said.values()) <= set(ASKS):
+        raise Refused("telemetry_asks", "Choose one of the three for each line.")
+    required = [choice for choice, what in said.items() if what == "required"]
+    if required and not set(required) & set(TELEMETRY_MAIN_USES):
+        raise Refused(
+            "telemetry_asks",
+            "Also require one of these: See each console, Statistics, Write to chosen consoles or Rankings. A console "
+            "shares nothing unless its user agrees to one of them.",
+        )
+    day = f.get("telemetry_held_from", "").strip()
+    try:
+        until = date.fromisoformat(day) if day and required else None
+    except ValueError:
+        raise Refused("telemetry_held_from", "Write a day, such as 2027-03-01.") from None
+    kept = {k: v for k, v in config.telemetry.table().items() if k not in ("required", "proposed", "held_from")}
+    config.telemetry = parse_telemetry(
+        {
+            **kept,
+            "required": required,
+            "proposed": [choice for choice, what in said.items() if what == "proposed"],
+            "held_from": f"{until.isoformat()}T00:00:00Z" if until is not None else None,
+        }
+    )
+
+
 #: The numbers of accounts offered for the rankings: for whom, what it lets others guess, and `wait` for a risky one.
 LEVELS = (
     (
@@ -1453,6 +1574,7 @@ EDITS: dict[str, Callable[[Config, Mapping[str, str]], None]] = {
     "sites": _sites,
     "app-backups": _app_backups,
     "telemetry": _telemetry,
+    "asks": _asks,
     "rankings": _rankings,
     "backup": _backup,
 }
@@ -1522,6 +1644,7 @@ def states(
         else switch(False),
         "app-backups": switch(config.app_backups.enabled),
         "telemetry": switch(config.telemetry.enabled),
+        "asks": _asks_said(config, t, n),
         "rankings": switch(config.telemetry.enabled and bool(rankings.given(config.telemetry, days))),
         "backup": (every, "") if config.backup.enabled else switch(False),
     }
@@ -1532,6 +1655,15 @@ def states(
     if stuck:
         said["webhooks"] = (t("to check"), "wait")
     return said
+
+
+def _asks_said(config: Config, t: Callable[..., str], n: Callable[..., str]) -> tuple[str, str]:
+    required, proposed = asked(config)
+    if required:
+        return n("{count} choice required", "{count} choices required", len(required)), ""
+    if proposed:
+        return n("{count} choice proposed", "{count} choices proposed", len(proposed)), ""
+    return t("Everything is optional"), ""
 
 
 @dataclass(frozen=True, slots=True)

@@ -1,9 +1,13 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Pair a device") }}{% endblock %}
 {% block body %}
-{% if entry %}
+{% if stage and not entry %}
+{% include "_pairing_stage.html" %}
+<p class="row"><a class="button ghost" href="/admin/pairings">{{ _("Pairings") }}</a><a class="button ghost" href="/admin/devices">{{ _("Consoles") }}</a></p>
+{% elif entry %}
+{% include "_pairing_stage.html" %}
 <datalist id="users">{% for u in users %}<option value="{{ u }}">{% endfor %}</datalist>
-{% with p = entry %}{% include "_pairing.html" %}{% endwith %}
+{% with p = entry, back = "pair", staged = true %}{% include "_pairing.html" %}{% endwith %}
 <p class="dim">{{ _("An account that does not exist yet is created with the rights chosen here; one that exists keeps its own.") }}</p>
 {% else %}
 <p class="lede">{{ _("Type the code the device shows.") }}</p>
@@ -13,3 +17,4 @@
 </form>
 {% endif %}
 {% endblock %}
+{% block scripts %}{% if stage %}<script src="/admin/static/pairing.js" defer></script>{% endif %}{% endblock %}

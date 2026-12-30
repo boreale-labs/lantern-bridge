@@ -22,7 +22,7 @@ import sqlite3
 import time
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from functools import partial
 from pathlib import Path
 from typing import Any, cast
@@ -34,7 +34,7 @@ from lantern.server.sqlite_telemetry import SqliteTelemetry, TelemetrySchemaErro
 from lantern.server.telemetry import StoredTelemetry, TelemetryHistory, TelemetryRecords, TelemetrySettings, compact
 from lantern.telemetry import MAIN_USES, week_of, week_start
 
-from lantern_bridge.config import TELEMETRY_SECTIONS, TelemetryPlan
+from lantern_bridge.config import TELEMETRY_MAIN_USES, TELEMETRY_SECTIONS, TelemetryPlan
 from lantern_bridge.library import Projection
 from lantern_bridge.rankings import PLATFORM, given
 from lantern_bridge.speeds import SECTION as SPEEDS
@@ -67,26 +67,64 @@ MODELS = {
 CUSTOM = {"atmosphere": "Atmosphère"}
 
 
+#: The words of the pages for what a server does with it (translated there).
+USE_NAMES = {
+    "view": "See each console",
+    "statistics": "Statistics",
+    "messages": "Write to chosen consoles",
+    "rankings": "Rankings",
+    "downloads": "Downloads",
+    "history": "History",
+}
+
+
+def offered(plan: TelemetryPlan, *, messages: bool, activity_days: int) -> tuple[str, ...]:
+    """The uses this server names to the apps, in the text's order; none with the telemetry off. `messages` and
+    `activity_days`: see `settings_of`."""
+    if not plan.enabled:
+        return ()
+    more = {
+        "messages": messages and plan.messages,
+        "rankings": bool(given(plan, activity_days)),
+        "downloads": activity_days > 0,
+        "history": plan.history,
+    }
+    return (*USES, *(use for use, on in more.items() if on))
+
+
+def asked(plan: TelemetryPlan, uses: Sequence[str]) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """What the owner requires and proposes that still stands: a choice the server no longer offers is not asked for
+    (the page says so), and nothing is required once none of the four uses a document needs is among them."""
+    there = {*plan.sections, *uses}
+    required = tuple(c for c in plan.required if c in there)
+    if not set(required) & set(TELEMETRY_MAIN_USES):
+        required = ()
+    return required, tuple(c for c in plan.proposed if c in there and c not in required)
+
+
+def held_from(plan: TelemetryPlan) -> datetime | None:
+    return datetime.fromisoformat(plan.held_from) if plan.held_from else None
+
+
 def settings_of(plan: TelemetryPlan, *, messages: bool, activity_days: int) -> TelemetrySettings:
     """What the SDK holds to, and tells the apps. Off, no use is offered: what is kept can still be erased. `messages`:
     whether this server has messages, without which nobody is chosen to be written to. `activity_days`: for how
     many days it keeps what the devices download, 0 for not at all."""
-    kinds = given(plan, activity_days)
-    more = {
-        "messages": messages and plan.messages,
-        "rankings": bool(kinds),
-        "downloads": activity_days > 0,
-        "history": plan.history,
-    }
-    uses = (*USES, *(use for use, on in more.items() if on)) if plan.enabled else ()
+    uses = offered(plan, messages=messages, activity_days=activity_days)
+    required, proposed = asked(plan, uses)
+    if (required, proposed) != (plan.required, plan.proposed):
+        log.warning("part of what the settings require or propose of the consoles is no longer offered: left out")
     return TelemetrySettings(
         sections=plan.sections,
         uses=uses,
         days=plan.days,
         history_days=plan.history_days or None,
         rankings_accounts=plan.rankings_accounts,
-        rankings=kinds,
+        rankings=given(plan, activity_days),
         unranked=[(PLATFORM, title_id) for title_id in plan.rankings_without],
+        required=required,
+        proposed=proposed,
+        held_from=held_from(plan) if required else None,
     )
 
 
