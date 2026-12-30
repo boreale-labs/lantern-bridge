@@ -5505,13 +5505,14 @@
  "Send the login of this source there from now on?": "Отправлять туда учётные данные этого источника с этого момента?",
  "For you": "Для вас",
  "Hide this section": "Скрыть этот раздел",
- "Games of this server like those you downloaded here or follow. Only you see this.": "Игры этого сервера, похожие на те, что вы здесь скачали или отслеживаете. Это видите только вы.",
- "Because you follow {game}": "Потому что вы отслеживаете {game}",
- "Because you downloaded {game}": "Потому что вы скачали {game}",
+  "{hours} h of {game}": "{hours} ч в {game}",
+  "Like {game}": "Как {game}",
+  "Series: {name}": "Серия: {name}",
+  "By {name}": "От {name}",
+  "Popular": "Популярное",
  "Not for me: {game}": "Не для меня: {game}",
  "Not for me": "Не для меня",
  "Suggestions": "Рекомендации",
- "Your home page suggests games of this server like those you downloaded here or follow. Only you see them.": "На вашей главной странице предлагаются игры этого сервера, похожие на те, что вы здесь скачали или отслеживаете. Их видите только вы.",
  "Show them again": "Показать снова",
  "Bring back {count} game put aside": "Вернуть {count} отложенную игру",
  "Bring back {count} games put aside": "Вернуть {count} отложенных игр",
@@ -5543,5 +5544,8 @@
  "The owner of the bridge turns it on, in the backup settings.": "Владелец моста включает это в настройках резервного копирования.",
  "Backups are on.": "Резервное копирование включено.",
  "So that a broken disk does not take your settings with it.": "Чтобы сломанный диск не унёс с собой ваши настройки.",
- "A few steps to see your games on your console. You can leave this page and come back.": "Несколько шагов, чтобы увидеть игры на консоли. Можно уйти с этой страницы и вернуться."
+ "A few steps to see your games on your console. You can leave this page and come back.": "Несколько шагов, чтобы увидеть игры на консоли. Можно уйти с этой страницы и вернуться.",
+ "Games of this server like those you play, downloaded here or follow. Only you see this.": "Игры этого сервера, похожие на те, в которые вы играете, которые скачали здесь или отслеживаете. Это видите только вы.",
+ "Your home page suggests games of this server like those you play, downloaded here or follow. Only you see them.": "На вашей главной странице предлагаются игры этого сервера, похожие на те, в которые вы играете, которые скачали здесь или отслеживаете. Их видите только вы.",
+ "The games you play and have, as your consoles say them, also serve the suggestions of your home page, which only you see.": "Игры, в которые вы играете и которые у вас есть, по сведениям ваших консолей, также используются для рекомендаций на главной странице, видимых только вам."
 }

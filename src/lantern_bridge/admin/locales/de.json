@@ -5393,13 +5393,14 @@
  "Send the login of this source there from now on?": "Die Anmeldedaten dieser Quelle ab jetzt dorthin senden?",
  "For you": "Für Sie",
  "Hide this section": "Diesen Bereich ausblenden",
- "Games of this server like those you downloaded here or follow. Only you see this.": "Spiele dieses Servers, die denen ähneln, die Sie hier heruntergeladen haben oder verfolgen. Nur Sie sehen das.",
- "Because you follow {game}": "Weil Sie {game} verfolgen",
- "Because you downloaded {game}": "Weil Sie {game} heruntergeladen haben",
+  "{hours} h of {game}": "{hours} Std. {game}",
+  "Like {game}": "Wie {game}",
+  "Series: {name}": "Reihe: {name}",
+  "By {name}": "Von {name}",
+  "Popular": "Beliebt",
  "Not for me: {game}": "Nichts für mich: {game}",
  "Not for me": "Nichts für mich",
  "Suggestions": "Vorschläge",
- "Your home page suggests games of this server like those you downloaded here or follow. Only you see them.": "Ihre Startseite schlägt Spiele dieses Servers vor, die denen ähneln, die Sie hier heruntergeladen haben oder verfolgen. Nur Sie sehen sie.",
  "Show them again": "Wieder anzeigen",
  "Bring back {count} game put aside": "{count} aussortiertes Spiel zurückholen",
  "Bring back {count} games put aside": "{count} aussortierte Spiele zurückholen",
@@ -5430,5 +5431,8 @@
  "The owner of the bridge turns it on, in the backup settings.": "Der Besitzer der Bridge schaltet sie in den Sicherungseinstellungen ein.",
  "Backups are on.": "Sicherungen sind eingeschaltet.",
  "So that a broken disk does not take your settings with it.": "Damit ein defekter Datenträger nicht auch deine Einstellungen mitnimmt.",
- "A few steps to see your games on your console. You can leave this page and come back.": "Ein paar Schritte, um deine Spiele auf deiner Konsole zu sehen. Du kannst diese Seite verlassen und zurückkommen."
+ "A few steps to see your games on your console. You can leave this page and come back.": "Ein paar Schritte, um deine Spiele auf deiner Konsole zu sehen. Du kannst diese Seite verlassen und zurückkommen.",
+ "Games of this server like those you play, downloaded here or follow. Only you see this.": "Spiele dieses Servers, die denen ähneln, die Sie spielen, hier heruntergeladen haben oder verfolgen. Nur Sie sehen das.",
+ "Your home page suggests games of this server like those you play, downloaded here or follow. Only you see them.": "Ihre Startseite schlägt Spiele dieses Servers vor, die denen ähneln, die Sie spielen, hier heruntergeladen haben oder verfolgen. Nur Sie sehen sie.",
+ "The games you play and have, as your consoles say them, also serve the suggestions of your home page, which only you see.": "Welche Spiele Sie spielen und haben, wie Ihre Konsolen es melden, dient auch den Vorschlägen auf Ihrer Startseite, die nur Sie sehen."
 }

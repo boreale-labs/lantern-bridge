@@ -5393,13 +5393,14 @@
  "Send the login of this source there from now on?": "Inviare lì d'ora in poi le credenziali di questa sorgente?",
  "For you": "Per lei",
  "Hide this section": "Nascondi questa sezione",
- "Games of this server like those you downloaded here or follow. Only you see this.": "Giochi di questo server simili a quelli che ha scaricato qui o che segue. Li vede solo lei.",
- "Because you follow {game}": "Perché segue {game}",
- "Because you downloaded {game}": "Perché ha scaricato {game}",
+  "{hours} h of {game}": "{hours} h di {game}",
+  "Like {game}": "Come {game}",
+  "Series: {name}": "Serie: {name}",
+  "By {name}": "Di {name}",
+  "Popular": "Popolare",
  "Not for me: {game}": "Non fa per me: {game}",
  "Not for me": "Non fa per me",
  "Suggestions": "Suggerimenti",
- "Your home page suggests games of this server like those you downloaded here or follow. Only you see them.": "La sua pagina iniziale suggerisce giochi di questo server simili a quelli che ha scaricato qui o che segue. Li vede solo lei.",
  "Show them again": "Mostrali di nuovo",
  "Bring back {count} game put aside": "Recupera {count} gioco scartato",
  "Bring back {count} games put aside": "Recupera {count} giochi scartati",
@@ -5430,5 +5431,8 @@
  "The owner of the bridge turns it on, in the backup settings.": "Il proprietario del ponte lo attiva nelle impostazioni di backup.",
  "Backups are on.": "I backup sono attivi.",
  "So that a broken disk does not take your settings with it.": "Così un disco guasto non si porta via le tue impostazioni.",
- "A few steps to see your games on your console. You can leave this page and come back.": "Pochi passi per vedere i tuoi giochi sulla tua console. Puoi lasciare questa pagina e tornare."
+ "A few steps to see your games on your console. You can leave this page and come back.": "Pochi passi per vedere i tuoi giochi sulla tua console. Puoi lasciare questa pagina e tornare.",
+ "Games of this server like those you play, downloaded here or follow. Only you see this.": "Giochi di questo server simili a quelli a cui gioca, che ha scaricato qui o che segue. Li vede solo lei.",
+ "Your home page suggests games of this server like those you play, downloaded here or follow. Only you see them.": "La sua pagina iniziale suggerisce giochi di questo server simili a quelli a cui gioca, che ha scaricato qui o che segue. Li vede solo lei.",
+ "The games you play and have, as your consoles say them, also serve the suggestions of your home page, which only you see.": "I giochi a cui gioca e che possiede, come li dicono le sue console, servono anche ai suggerimenti della sua pagina iniziale, che vede solo lei."
 }

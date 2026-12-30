@@ -34,10 +34,10 @@
 {% if picked %}<section aria-labelledby="for-you">
 <div class="heads"><h2 id="for-you">{{ _("For you") }}</h2>
 <form method="post" action="/account/for-you"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost small" name="do" value="off">{{ _("Hide this section") }}</button></form></div>
-<p class="dim small">{{ _("Games of this server like those you downloaded here or follow. Only you see this.") }}</p>
+<p class="dim small">{{ _("Games of this server like those you play, downloaded here or follow. Only you see this.") }}</p>
 <ul class="covers">
   {% for x in picked %}{% set t = x.title %}<li class="tone-{{ t.tone }}"><a href="/account/game?platform=switch&amp;title_id={{ t.title_id }}">{{ cover(t) }}<strong dir="auto">{{ t.name }}</strong></a>
-    <span class="state">{{ _("Because you follow {game}", game=x.because.name) if x.followed else _("Because you downloaded {game}", game=x.because.name) }}</span>
+    <span class="state">{{ _("{hours} h of {game}", hours=x.hours, game=x.label) if x.why == "played" else _("Like {game}", game=x.label) if x.why == "like" else _("Series: {name}", name=x.label) if x.why == "series" else _("By {name}", name=x.label) if x.why == "developer" else x.label | genre if x.why == "genre" else _("Popular") }}</span>
     <form method="post" action="/account/for-you"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost small" name="do" value="hide:{{ t.title_id }}" aria-label="{{ _('Not for me: {game}', game=t.name) }}">{{ _("Not for me") }}</button></form></li>
   {% endfor %}
 </ul>

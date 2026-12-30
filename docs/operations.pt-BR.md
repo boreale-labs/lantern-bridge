@@ -723,13 +723,11 @@ primeira leitura e pelo primeiro pareamento. Depois:
   e um jogo acima do limite de idade mais rigoroso, da conta ou dos seus
   consoles, nunca é anunciado.
 - **Para você.** A página inicial de `/account` sugere jogos deste servidor
-  parecidos com os que a pessoa baixou aqui ou segue, com o motivo (*Porque você
-  baixou …*). A semelhança vem do Atlas, por isso a seção precisa dos dados dele.
-  Ela é calculada na ponte e mostrada só a essa pessoa: você não a vê. Um jogo
-  que o limite de idade esconde nunca é proposto nem citado, nem um que a pessoa
-  tem, segue ou deseja. O que os consoles dela dizem das partidas não é lido.
-  Cada um pode deixar um jogo de lado (*Não é para mim*) ou ocultar a seção, e
-  recuperar os dois em *Minha conta*.
+  parecidos com os que a pessoa joga, baixou aqui ou segue, com o motivo. O cálculo é o dos apps no console: semelhança (Atlas), série, estúdio, gêneros, fama e notas. O que ela joga e tem vem da telemetria que os
+  consoles dela compartilham, nunca de um app aceito só para os rankings, e
+  deixa de ser usado se você desativar a telemetria. Só essa pessoa vê a
+  lista. Um jogo que o limite de idade esconde nunca é proposto nem citado.
+  Ela pode deixar um jogo de lado ou ocultar a seção.
 - **A página de um jogo.** Em `/account`, ela diz primeiro qual dos seus
   consoles tem o jogo, em qual versão, e o que falta instalar; depois, o espaço
   que ele ocupa e quanto tempo um console esperaria. Ela só conhece os consoles

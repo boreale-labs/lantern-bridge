@@ -5393,13 +5393,14 @@
  "Send the login of this source there from now on?": "이제부터 이 소스의 로그인 정보를 그곳으로 보낼까요?",
  "For you": "회원님을 위한 게임",
  "Hide this section": "이 섹션 숨기기",
- "Games of this server like those you downloaded here or follow. Only you see this.": "여기에서 다운로드했거나 팔로우하는 게임과 비슷한 이 서버의 게임입니다. 회원님에게만 보입니다.",
- "Because you follow {game}": "{game}을(를) 팔로우하므로",
- "Because you downloaded {game}": "{game}을(를) 다운로드했으므로",
+  "{hours} h of {game}": "{hours}시간: {game}",
+  "Like {game}": "{game}와(과) 비슷함",
+  "Series: {name}": "시리즈: {name}",
+  "By {name}": "{name} 개발",
+  "Popular": "인기",
  "Not for me: {game}": "관심 없음: {game}",
  "Not for me": "관심 없음",
  "Suggestions": "추천",
- "Your home page suggests games of this server like those you downloaded here or follow. Only you see them.": "홈 화면에서 여기에서 다운로드했거나 팔로우하는 게임과 비슷한 이 서버의 게임을 추천합니다. 회원님에게만 보입니다.",
  "Show them again": "다시 보기",
  "Bring back {count} game put aside": "제외한 게임 {count}개 되돌리기",
  "Bring back {count} games put aside": "제외한 게임 {count}개 되돌리기",
@@ -5430,5 +5431,8 @@
  "The owner of the bridge turns it on, in the backup settings.": "브리지 소유자가 백업 설정에서 켭니다.",
  "Backups are on.": "백업이 켜져 있습니다.",
  "So that a broken disk does not take your settings with it.": "디스크가 고장 나도 설정이 사라지지 않도록.",
- "A few steps to see your games on your console. You can leave this page and come back.": "본체에서 게임을 보기까지 몇 단계입니다. 이 페이지를 떠났다가 다시 올 수 있습니다."
+ "A few steps to see your games on your console. You can leave this page and come back.": "본체에서 게임을 보기까지 몇 단계입니다. 이 페이지를 떠났다가 다시 올 수 있습니다.",
+ "Games of this server like those you play, downloaded here or follow. Only you see this.": "플레이하거나 여기에서 다운로드했거나 팔로우하는 게임과 비슷한 이 서버의 게임입니다. 회원님에게만 보입니다.",
+ "Your home page suggests games of this server like those you play, downloaded here or follow. Only you see them.": "홈 화면에서 플레이하거나 여기에서 다운로드했거나 팔로우하는 게임과 비슷한 이 서버의 게임을 추천합니다. 회원님에게만 보입니다.",
+ "The games you play and have, as your consoles say them, also serve the suggestions of your home page, which only you see.": "콘솔이 알려 주는 플레이 중이거나 보유한 게임은 홈 화면의 추천에도 사용되며, 추천은 회원님에게만 보입니다."
 }

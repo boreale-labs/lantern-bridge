@@ -5393,13 +5393,14 @@
  "Send the login of this source there from now on?": "從現在起將此來源的登入資訊傳送到那裡嗎？",
  "For you": "為您推薦",
  "Hide this section": "隱藏此區塊",
- "Games of this server like those you downloaded here or follow. Only you see this.": "本伺服器上與您在此下載過或正在追蹤的遊戲相似的遊戲。僅您可見。",
- "Because you follow {game}": "因為您追蹤了 {game}",
- "Because you downloaded {game}": "因為您下載過 {game}",
+  "{hours} h of {game}": "{hours} 小時：{game}",
+  "Like {game}": "類似 {game}",
+  "Series: {name}": "系列：{name}",
+  "By {name}": "{name} 開發",
+  "Popular": "熱門",
  "Not for me: {game}": "不感興趣：{game}",
  "Not for me": "不感興趣",
  "Suggestions": "推薦",
- "Your home page suggests games of this server like those you downloaded here or follow. Only you see them.": "您的首頁會推薦本伺服器上與您在此下載過或正在追蹤的遊戲相似的遊戲。僅您可見。",
  "Show them again": "重新顯示",
  "Bring back {count} game put aside": "復原 {count} 款已排除的遊戲",
  "Bring back {count} games put aside": "復原 {count} 款已排除的遊戲",
@@ -5430,5 +5431,8 @@
  "The owner of the bridge turns it on, in the backup settings.": "由橋接器擁有者在備份設定中開啟。",
  "Backups are on.": "備份已開啟。",
  "So that a broken disk does not take your settings with it.": "這樣即使磁碟故障，設定也不會遺失。",
- "A few steps to see your games on your console. You can leave this page and come back.": "只要幾個步驟就能在主機上看到你的遊戲。你可以離開此頁面，稍後再回來。"
+ "A few steps to see your games on your console. You can leave this page and come back.": "只要幾個步驟就能在主機上看到你的遊戲。你可以離開此頁面，稍後再回來。",
+ "Games of this server like those you play, downloaded here or follow. Only you see this.": "本伺服器上與您在玩、在此下載過或正在追蹤的遊戲相似的遊戲。僅您可見。",
+ "Your home page suggests games of this server like those you play, downloaded here or follow. Only you see them.": "您的首頁會推薦本伺服器上與您在玩、在此下載過或正在追蹤的遊戲相似的遊戲。僅您可見。",
+ "The games you play and have, as your consoles say them, also serve the suggestions of your home page, which only you see.": "您的遊戲機回報的在玩與擁有的遊戲，也會用於首頁推薦，推薦僅您可見。"
 }

@@ -5393,13 +5393,14 @@
  "Send the login of this source there from now on?": "De inloggegevens van deze bron voortaan daarheen sturen?",
  "For you": "Voor u",
  "Hide this section": "Dit onderdeel verbergen",
- "Games of this server like those you downloaded here or follow. Only you see this.": "Spellen op deze server die lijken op wat u hier hebt gedownload of volgt. Alleen u ziet dit.",
- "Because you follow {game}": "Omdat u {game} volgt",
- "Because you downloaded {game}": "Omdat u {game} hebt gedownload",
+  "{hours} h of {game}": "{hours} uur {game}",
+  "Like {game}": "Zoals {game}",
+  "Series: {name}": "Serie: {name}",
+  "By {name}": "Door {name}",
+  "Popular": "Populair",
  "Not for me: {game}": "Niets voor mij: {game}",
  "Not for me": "Niets voor mij",
  "Suggestions": "Suggesties",
- "Your home page suggests games of this server like those you downloaded here or follow. Only you see them.": "Uw startpagina stelt spellen op deze server voor die lijken op wat u hier hebt gedownload of volgt. Alleen u ziet ze.",
  "Show them again": "Weer tonen",
  "Bring back {count} game put aside": "{count} weggelegd spel terughalen",
  "Bring back {count} games put aside": "{count} weggelegde spellen terughalen",
@@ -5430,5 +5431,8 @@
  "The owner of the bridge turns it on, in the backup settings.": "De eigenaar van de bridge schakelt ze in bij de back-upinstellingen.",
  "Backups are on.": "Back-ups staan aan.",
  "So that a broken disk does not take your settings with it.": "Zodat een kapotte schijf je instellingen niet meeneemt.",
- "A few steps to see your games on your console. You can leave this page and come back.": "Een paar stappen om je games op je console te zien. Je kunt deze pagina verlaten en terugkomen."
+ "A few steps to see your games on your console. You can leave this page and come back.": "Een paar stappen om je games op je console te zien. Je kunt deze pagina verlaten en terugkomen.",
+ "Games of this server like those you play, downloaded here or follow. Only you see this.": "Spellen op deze server die lijken op wat u speelt, hier hebt gedownload of volgt. Alleen u ziet dit.",
+ "Your home page suggests games of this server like those you play, downloaded here or follow. Only you see them.": "Uw startpagina stelt spellen op deze server voor die lijken op wat u speelt, hier hebt gedownload of volgt. Alleen u ziet ze.",
+ "The games you play and have, as your consoles say them, also serve the suggestions of your home page, which only you see.": "De spellen die u speelt en hebt, zoals uw consoles ze melden, dienen ook voor de suggesties op uw startpagina, die alleen u ziet."
 }

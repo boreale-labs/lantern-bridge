@@ -746,13 +746,12 @@ fuente, su primera lectura y su primera vinculación. Después:
   mensaje, y un juego por encima del límite de edad más estricto, el de la
   cuenta o el de sus consolas, nunca se anuncia.
 - **Para usted.** La página de inicio de `/account` sugiere juegos de este
-  servidor parecidos a los que la persona ha descargado aquí o sigue, con el
-  motivo (*Porque ha descargado …*). El parecido viene de Atlas, así que la
-  sección necesita sus datos. Se calcula en el puente y solo la ve esa persona:
-  usted no. Un juego que su límite de edad oculta nunca se propone ni se nombra,
-  y tampoco uno que ya tiene, sigue o desea. No se lee lo que sus consolas dicen
-  de sus partidas. Cada cual puede descartar un juego (*No es para mí*) u ocultar
-  la sección, y recuperar ambas cosas desde *Mi cuenta*.
+  servidor parecidos a los que la persona juega, ha descargado aquí o sigue,
+  con el motivo. Se calcula como en las apps de la consola: parecido (Atlas), saga, estudio, géneros, fama y notas. Lo que juega y tiene sale de la
+  telemetría que comparten sus consolas, nunca de una app aceptada solo para
+  las clasificaciones, y deja de usarse si usted desactiva la telemetría. Solo
+  esa persona ve la lista. Un juego que su límite de edad oculta nunca se
+  propone ni se nombra. Puede descartar un juego u ocultar la sección.
 - **La página de un juego.** En `/account` dice primero cuál de sus consolas
   tiene el juego, en qué versión y qué falta por instalar; después, el espacio
   que ocupa y cuánto esperaría una consola. Solo conoce las consolas cuya app
