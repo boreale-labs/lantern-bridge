@@ -804,6 +804,21 @@ primeira leitura e pelo primeiro pareamento. Depois:
   com o nome da conta e o do dispositivo. Cada pessoa vê em
   `/account/telemetry` o que os seus consoles enviaram, e para por ali: uma
   parte, um app ou tudo. O que é parado é apagado aqui na hora.
+- **O que você pede.** *Configurações › O que este servidor pede* indica, para
+  cada coisa que um console pode compartilhar, se ela é *Opcional* (o app
+  pergunta e a linha começa em Não), *Proposto* (a linha começa em Sim e a
+  pessoa ainda pode dizer não) ou *Exigido* (um console cuja pessoa recusa não
+  pareia, e um que deixa de compartilhar depois fica retido até a pessoa
+  aceitar de novo). No início, tudo é opcional. Exigir só vale junto com *Ver
+  cada console*, *Estatísticas*, *Escrever a consoles escolhidos* ou
+  *Classificações*. Você pode indicar um dia até o qual os consoles já
+  pareados mantêm o acesso; *Consoles* marca os retidos, e reter não apaga
+  nada. Um app anterior a esta escolha não pode mais parear com um servidor
+  que exige alguma coisa. No direito europeu, uma caixa marcada de antemão não
+  é consentimento, nem o é um consentimento do qual o acesso dependa: o que
+  você propõe ou exige é responsabilidade sua. Enquanto um dispositivo pareia,
+  a página em que você o aprova mostra o que a pessoa aceitou, em que ponto
+  está o pareamento e o tempo que resta ao código.
 - **Quem baixa o quê.** *Estatísticas* abre em *Downloads*: quanto saiu deste
   servidor, dia a dia; quais consoles baixaram mais; em que horas e em que
   dias; para quais redes e de quais fontes; e o que falta: os jogos pedidos,

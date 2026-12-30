@@ -238,6 +238,21 @@ class AppBackupsSettings(Topic):
     account_kept: int | None = _within("app_backup_account_kept", description="For one account.")
 
 
+_Choice = Literal[
+    "system",
+    "apps",
+    "homebrew",
+    "play",
+    "transfers",
+    "view",
+    "statistics",
+    "messages",
+    "rankings",
+    "downloads",
+    "history",
+]
+
+
 class TelemetrySettings(Topic):
     enabled: bool | None = Field(None, description="Whether people may be asked to share what their console says.")
     sections: list[Literal["system", "apps", "homebrew", "play", "transfers"]] | None = Field(
@@ -247,6 +262,21 @@ class TelemetrySettings(Topic):
     messages: bool | None = Field(None, description="Whether it helps to choose who gets a message.")
     history: bool | None = Field(None, description="Whether people may have the history of their console kept.")
     history_days: int | None = Field(None, ge=0, le=HISTORY_DAYS[1], description="From 90 to 730, or 0 for no end.")
+    required: list[_Choice] | None = Field(
+        None,
+        description="The sections and uses without which no console uses this server: one of `view`, `statistics`, "
+        "`messages` and `rankings` at least, or none. An app that does not know of it can no longer pair. What "
+        "this server does not offer is not asked for.",
+    )
+    proposed: list[_Choice] | None = Field(
+        None, description="Those the apps may show already chosen, saying that this server proposes them."
+    )
+    held_from: str | None = Field(
+        None,
+        max_length=40,
+        description="A time with its zone: the consoles paired by then are held to what is required only from then. "
+        "`null` holds them at once.",
+    )
 
 
 class RankingsSettings(Topic):
@@ -410,6 +440,9 @@ KEYS = {
     "telemetry.messages": "telemetry.messages",
     "telemetry.history": "telemetry.history",
     "telemetry.history_days": "telemetry.history_days",
+    "telemetry.required": "telemetry.required",
+    "telemetry.proposed": "telemetry.proposed",
+    "telemetry.held_from": "telemetry.held_from",
     "rankings.enabled": "telemetry.rankings",
     "rankings.lists": "telemetry.rankings_kinds",
     "rankings.accounts": "telemetry.rankings_accounts",
@@ -421,7 +454,7 @@ KEYS = {
     "backup.app_backups": "backup.app_backups",
 }
 #: The texts that may be none.
-_OPTIONAL = ("general.motd", "about.provider", "about.text")
+_OPTIONAL = ("general.motd", "about.provider", "about.text", "telemetry.held_from")
 
 
 def _values(config: Config) -> dict[str, Any]:

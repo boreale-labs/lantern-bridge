@@ -781,6 +781,20 @@ and its first pairing. Then:
   page, with the name of the account and of the device. Each person sees at
   `/account/telemetry` what their consoles sent, and stops it there: one part,
   one app or everything. What is stopped is erased here at once.
+- **What you ask for.** *Settings › What this server asks for* says, for each
+  thing a console can share, whether it is *Optional* (the app asks, and the
+  line starts at No), *Proposed* (the line starts at Yes, and the person may
+  still say no) or *Required* (a console whose user refuses it does not pair,
+  and one that stops it later is held until its user agrees again). Everything
+  is optional at first. Requiring only holds with one of *See each console*,
+  *Statistics*, *Write to chosen consoles* or *Rankings*. You can give a day
+  until which the consoles already paired keep their access; *Consoles* marks
+  the held ones, and holding erases nothing. An app older than this choice can
+  no longer pair with a server that requires something. In European law, a box
+  ticked in advance is no consent, and neither is one that access depends on:
+  what you propose or require is yours to answer for. While a device pairs,
+  the page where you approve it shows what its user agreed to, where the
+  pairing stands and the time left on its code.
 - **Who downloads what.** *Statistics* opens on *Downloads*: how much left
   this server, day by day; which consoles took the most; at what hours and on
   which days; to which networks and from which sources; and what is missing:

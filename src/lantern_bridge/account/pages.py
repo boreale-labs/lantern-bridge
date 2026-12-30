@@ -288,6 +288,7 @@ class Space:
         )
         self.env.filters.update(admin.env.filters)
         self.env.globals["still"] = admin.env.globals["still"]
+        self.env.globals["agreed_names"] = admin.env.globals["agreed_names"]
 
     # -- a request ---------------------------------------------------------------
 
@@ -2758,6 +2759,13 @@ def mount(app: FastAPI, space: Space) -> None:
         error: str | None = None,
         entry: Pending | None = None,
     ) -> Response:
+        desk, stage = space.lantern.desk, None
+        after = request.query_params.get("after", "")
+        if desk is not None and entry is not None:
+            desk.saw(entry)  # its console now says that somebody looks at it (spec § 5.2, "While it waits")
+            stage = admin.pairs.look(desk, entry, who[1].name)
+        elif desk is not None and after:  # a pairing this account just answered, followed to its end
+            stage = admin.pairs.stand(desk, after, who[1].name)
         return space.page(
             request,
             "pair.html",
@@ -2765,6 +2773,8 @@ def mount(app: FastAPI, space: Space) -> None:
             status=status,
             active="pair",
             entry=entry,
+            stage=stage,
+            follow=f"/account/pair/state/{quote(stage.id, safe='')}" if stage is not None else "",
             grantable=space.grantable(entry, who[1]) if entry is not None else (),
             words=RIGHTS,
             error=error,
@@ -2805,10 +2815,13 @@ def mount(app: FastAPI, space: Space) -> None:
         entry, status, error = find(request, fields.get("code", ""))  # the code again: an id proves nothing was seen
         if entry is None or desk is None:
             return pair_page(request, who, status, error)
+        admin.pairs.look(desk, entry, user.name)
+        after = f"&after={quote(entry.id, safe='')}"
         if fields.get("decision") == "refuse":
             desk.refuse(entry)
+            admin.pairs.decided(entry.id, "refused")
             space.runtime.history.event("pairing_refused", detail=entry.device[:64], actor=user.name)
-            return redirect("?m=refused")
+            return redirect(f"/pair?m=refused{after}")
         if fields.get("decision") != "approve":
             return pair_page(request, who, 400, None, entry)
         if user.state != "active":
@@ -2826,7 +2839,20 @@ def mount(app: FastAPI, space: Space) -> None:
                 cap = ratings.stricter(cap, device.rating_cap)
         desk.approve(entry, user.name, scopes=kept, rating_cap=cap)
         log.info("an account approved a device for itself: %s", ", ".join(kept))
+        admin.pairs.decided(entry.id, "approved")
         space.runtime.history.event("paired", user.name, entry.device[:64], actor=user.name)
-        return redirect("?m=paired")
+        return redirect(f"/pair?m=paired{after}")
+
+    @router.get("/pair/state/{pairing_id}")
+    async def pair_state(pairing_id: str, request: Request) -> Response:
+        """Where a pairing that this account looked at stands, for the page that follows it: never another's."""
+        who, _, refused = await authed(request)
+        desk = space.lantern.desk
+        if refused is not None or who is None:
+            return Response(status_code=401, headers=_HEADERS)
+        stand = admin.pairs.stand(desk, pairing_id, who[1].name) if desk is not None else None
+        if stand is None:
+            return Response(status_code=404, headers=_HEADERS)
+        return JSONResponse(stand.document(), headers={**_HEADERS, "Cache-Control": "no-store"})
 
     app.include_router(router)
