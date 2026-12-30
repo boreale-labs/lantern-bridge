@@ -64,6 +64,7 @@ from lantern_bridge import (
     associations,
     backup,
     build,
+    cleanup,
     closing,
     complete,
     composer,
@@ -365,7 +366,10 @@ _AHEAD = {"start": "/start", "password": "/me"}
 #: What was typed as a recovery key is not one.
 BAD_KEY = "This is not a recovery key, or a letter of it is wrong."
 _NOT_KEPT = "This could not be saved: the disk of the server does not take it."
+_CLEANUP_PAGE = 50
 _DONE = {
+    "kept_aside": "It will not be proposed again.",
+    "proposed_again": "It is proposed again.",
     "player_tied": "Your player account is ready.",
     "sheet_saved": "The sheet is saved.",
     "sheet_same": "Nothing changed.",
@@ -2700,6 +2704,101 @@ def mount(app: FastAPI, admin: Admin) -> None:
             counts={k: sum(1 for i in every if i.kind == k) for k in KINDS},
             total=len(every),
         )
+
+    def cleanup_report(request: Request) -> tuple[cleanup.Report, int, str]:
+        """What the folders could do without, the days asked for and the kind shown."""
+        runtime = admin.runtime
+        q = request.query_params
+        asked = q.get("days", "")
+        days = int(asked) if asked in map(str, cleanup.WINDOWS) else cleanup.WINDOWS[0]
+        since, taken = runtime.history.taken()
+        found = cleanup.report(
+            runtime.browser.catalog().titles,
+            runtime.roots,
+            since=since,
+            taken=taken,
+            arrived=runtime.history.arrivals(),
+            window=days,
+            kept=runtime.cleanup_kept,
+            now=time.time(),
+        )
+        kind = q.get("kind", "")
+        return found, days, kind if kind in cleanup.KINDS else ""
+
+    @router.get("/library/cleanup")
+    async def cleanup_page(request: Request) -> Response:
+        """The files the folders could do without. Nothing is deleted."""
+        session, _, refused = await authed(request)
+        if refused is not None:
+            return refused
+        found, days, kind = await asyncio.to_thread(cleanup_report, request)  # it looks at the disk
+        lines = [x for x in found.lines if kind in ("", x.kind)]
+        number = request.query_params.get("page", "1")
+        pages = max(1, -(-len(lines) // _CLEANUP_PAGE))
+        page = min(max(1, int(number) if number.isdigit() else 1), pages)
+        done = _DONE.get(request.query_params.get("m", ""))
+        return admin.page(
+            request,
+            "cleanup.html",
+            session,
+            active="cleanup",
+            message=admin.tr(request)(done) if done else None,
+            found={"lines": lines[(page - 1) * _CLEANUP_PAGE : page * _CLEANUP_PAGE], "pages": pages},
+            found_page=page,
+            every_path="\n".join(cleanup.paths(lines)),
+            aside=found.aside,
+            kind=kind,
+            kinds=cleanup.KINDS,
+            counts={k: sum(1 for x in found.lines if x.kind == k) for k in cleanup.KINDS},
+            total=len(found.lines),
+            gain=cleanup.gain(found.lines),
+            days=days,
+            windows=cleanup.WINDOWS,
+            since=found.since,
+            counted=found.counted,
+            least=cleanup.COUNTED_AT_LEAST,
+        )
+
+    @router.get("/library/cleanup/export")
+    async def cleanup_export(request: Request) -> Response:
+        """The list to keep: ?format=csv, or txt (one path a line)."""
+        _, _, refused = await authed(request)
+        if refused is not None:
+            return refused
+        found, _, kind = await asyncio.to_thread(cleanup_report, request)
+        lines = [x for x in found.lines if kind in ("", x.kind)]
+        stamp = time.strftime("%Y-%m-%d", time.gmtime())
+        if request.query_params.get("format") == "txt":
+            body, media, extension = "".join(f"{p}\n" for p in cleanup.paths(lines)), "text/plain", "txt"
+        else:
+            body, media, extension = cleanup.to_csv(lines), "text/csv", "csv"
+        return Response(
+            body,
+            media_type=f"{media}; charset=utf-8",
+            headers={**_HEADERS, "Content-Disposition": f'attachment; filename="cleanup-{stamp}.{extension}"'},
+        )
+
+    async def cleanup_choice(request: Request, keep: bool) -> Response:
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        key = (fields.get("kind", ""), fields.get("first", ""), fields.get("path", ""))
+        if key[0] not in ("title", "file") or not key[1]:
+            return back_to_list(fields, "/admin/library/cleanup", "")
+        try:
+            (admin.runtime.cleanup_kept.put if keep else admin.runtime.cleanup_kept.remove)(key)
+        except OSError:
+            text = admin.tr(request)("The choice could not be saved.")
+            return Response(text, 500, headers=_HEADERS)
+        return back_to_list(fields, "/admin/library/cleanup", "kept_aside" if keep else "proposed_again")
+
+    @router.post("/library/cleanup/keep")
+    async def cleanup_keep(request: Request) -> Response:
+        return await cleanup_choice(request, True)
+
+    @router.post("/library/cleanup/propose")
+    async def cleanup_propose(request: Request) -> Response:
+        return await cleanup_choice(request, False)
 
     @router.get("/library/ignored")
     async def ignored_files(request: Request) -> Response:

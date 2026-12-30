@@ -101,6 +101,7 @@ class History:
     def __init__(self, path: Path) -> None:
         self._lock = threading.Lock()
         self._written = 0
+        self._noted: dict[str, float] = {}  # title id -> the date of `taken` this process wrote
         #: Called with each line written to the journal (MQTT, the notifier); one that fails never reaches the caller.
         self.listeners: list[Callable[[Event], None]] = []
         self._db: sqlite3.Connection | None = None
@@ -123,8 +124,12 @@ class History:
                     actor TEXT NOT NULL DEFAULT '');
                 CREATE INDEX IF NOT EXISTS events_ts ON events (ts);
                 CREATE TABLE IF NOT EXISTS linked (key TEXT PRIMARY KEY) WITHOUT ROWID;
+                CREATE TABLE IF NOT EXISTS taken (title_id TEXT PRIMARY KEY, time REAL NOT NULL) WITHOUT ROWID;
                 """
             )
+            # the row without a title: since when what is sent is dated
+            db.execute("INSERT OR IGNORE INTO taken VALUES ('', ?)", (time.time(),))
+            db.commit()
             db.execute(f"PRAGMA user_version = {SCHEMA}")
             self._db = db
             self._prune()
@@ -453,6 +458,28 @@ class History:
         """Whether the dates have begun: the table is made with the first scan."""
         found = self._db.execute("SELECT 1 FROM sqlite_master WHERE name = 'arrivals'") if self._db else None
         return found is not None and found.fetchone() is not None
+
+    def sent_title(self, title_id: str) -> None:
+        """A file of this game was sent: its date, the only thing kept of it (no account, no console), to the hour."""
+        self._sent_title(title_id, time.time())
+
+    def _sent_title(self, title_id: str, now: float) -> None:
+        if self._db is None or now - self._noted.get(title_id, 0.0) < 3600:
+            return
+        try:
+            with self._lock, self._db:
+                self._db.execute("INSERT OR REPLACE INTO taken VALUES (?, ?)", (title_id, now))
+            self._noted[title_id] = now
+        except sqlite3.Error as error:
+            log.warning("a download could not be dated: %s", error)
+
+    def taken(self) -> tuple[float | None, dict[str, float]]:
+        """Since when what is sent is dated (None: it is not), and when each game was last sent."""
+        if self._db is None:
+            return None, {}
+        with self._lock:
+            rows = dict(self._db.execute("SELECT title_id, time FROM taken").fetchall())
+        return rows.pop("", None), rows
 
     def forget(self, account: str) -> None:
         """An account is deleted: its consoles go, those not paired any more too, with their addresses. What was sent
