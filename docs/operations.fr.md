@@ -759,6 +759,8 @@ son premier appairage. Ensuite :
   jeu ou sa mise à jour, y est signalée, et à côté du bouton d'envoi, avec
   les deux versions ; la vôtre dit combien il y en a. Il faut un paquet qui
   indique ou implique un système, et une console qui partage le sien.
+  La page du jeu renvoie alors, sur Bivouac, vers Goldleaf (retirer une mise
+  à jour installée) et Sphaira (des options qui abaissent l'exigence).
 - **Envoyer un jeu à une console.** Sur la page d'un jeu que vous avez,
   *Envoyer à une console* laisse choisir une de ses propres consoles, ou
   toutes. La console vient chercher le jeu à la prochaine ouverture de son app

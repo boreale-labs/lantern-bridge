@@ -5468,5 +5468,7 @@
  "console runs a system older than this game asks": "consola tiene un sistema más antiguo del que pide este juego",
  "consoles run a system older than this game asks": "consolas tienen un sistema más antiguo del que pide este juego",
  "of the {count} that says which system it runs": "de {count} que dice qué sistema tiene",
- "of the {count} that say which system they run": "de {count} que dicen qué sistema tienen"
+ "of the {count} that say which system they run": "de {count} que dicen qué sistema tienen",
+ "If the update is already installed and the game no longer starts, Goldleaf can remove it and reset the version the game asks for. A save made with the update may not load afterwards.": "Si la actualización ya está instalada y el juego ya no arranca, Goldleaf puede quitarla y restablecer la versión que exige el juego. Puede que una partida guardada con la actualización no cargue después.",
+ "Sphaira has install options that lower the system a package asks for. The game may still not run: updating the console is the reliable way.": "Sphaira tiene opciones de instalación que rebajan el sistema que exige un paquete. Aun así, puede que el juego no funcione: actualizar la consola es la forma fiable."
 }

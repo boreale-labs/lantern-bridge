@@ -713,6 +713,8 @@ and its first pairing. Then:
   update, is said so there and beside the button that sends it, with both
   versions; yours says how many of them there are. It takes a package that
   states or implies a system and a console that shares which one it runs.
+  The game's page then links, on Bivouac, to Goldleaf (remove an installed
+  update) and Sphaira (install options that lower what a package asks for).
 - **Sending a game to a console.** On the page of a game you have, *Send to a
   console* lets a person choose one of their own consoles, or all of them. The
   console comes for the game the next time its Lantern app is open, and asks

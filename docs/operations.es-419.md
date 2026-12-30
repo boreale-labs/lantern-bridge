@@ -762,6 +762,8 @@ fuente, su primera lectura y su primera vinculación. Después:
   su actualización, se señala allí y junto al botón de envío, con las dos
   versiones; la suya dice cuántas hay. Hace falta un paquete que indique o
   implique un sistema y una consola que comparta el suyo.
+  La página del juego enlaza entonces, en Bivouac, a Goldleaf (quitar una
+  actualización instalada) y a Sphaira (opciones que rebajan lo exigido).
 - **Enviar un juego a una consola.** En la página de un juego que usted tiene,
   *Enviar a una consola* deja elegir una de las consolas propias, o todas. La
   consola viene a buscar el juego la próxima vez que se abre su aplicación

@@ -5468,5 +5468,7 @@
  "console runs a system older than this game asks": "台主機的系統版本低於此遊戲的要求",
  "consoles run a system older than this game asks": "台主機的系統版本低於此遊戲的要求",
  "of the {count} that says which system it runs": "共 {count} 台回報了系統版本",
- "of the {count} that say which system they run": "共 {count} 台回報了系統版本"
+ "of the {count} that say which system they run": "共 {count} 台回報了系統版本",
+ "If the update is already installed and the game no longer starts, Goldleaf can remove it and reset the version the game asks for. A save made with the update may not load afterwards.": "如果更新已經安裝、遊戲無法啟動，可以用 Goldleaf 刪除更新，並重設遊戲要求的版本。更新後產生的存檔之後可能無法讀取。",
+ "Sphaira has install options that lower the system a package asks for. The game may still not run: updating the console is the reliable way.": "Sphaira 的安裝選項可以降低安裝包要求的系統版本。遊戲仍可能無法執行：可靠的做法是更新主機。"
 }

@@ -746,6 +746,8 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   jogo ou a atualização, é assinalada aí e junto ao botão de envio, com as
   duas versões; a sua diz quantas são. É preciso um pacote que indique ou
   implique um sistema e uma consola que partilhe o seu.
+  A página do jogo liga então, no Bivouac, ao Goldleaf (remover uma
+  atualização instalada) e ao Sphaira (opções que baixam a exigência).
 - **Enviar um jogo para uma consola.** Na página de um jogo que tem, *Enviar
   para uma consola* deixa escolher uma das próprias consolas, ou todas. A
   consola vem buscar o jogo da próxima vez que a sua aplicação Lantern estiver

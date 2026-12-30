@@ -5468,5 +5468,7 @@
  "console runs a system older than this game asks": "台の本体は、このゲームが求めるより古いシステムです",
  "consoles run a system older than this game asks": "台の本体は、このゲームが求めるより古いシステムです",
  "of the {count} that says which system it runs": "システムのバージョンを知らせている {count} 台のうち",
- "of the {count} that say which system they run": "システムのバージョンを知らせている {count} 台のうち"
+ "of the {count} that say which system they run": "システムのバージョンを知らせている {count} 台のうち",
+ "If the update is already installed and the game no longer starts, Goldleaf can remove it and reset the version the game asks for. A save made with the update may not load afterwards.": "更新データがインストール済みでゲームが起動しなくなった場合は、Goldleaf で削除して、ゲームが要求するバージョンをリセットできます。更新後に作ったセーブデータは読み込めなくなることがあります。",
+ "Sphaira has install options that lower the system a package asks for. The game may still not run: updating the console is the reliable way.": "Sphaira には、パッケージが要求するシステムを下げるインストール設定があります。それでもゲームが動かないことがあります。確実なのは本体を更新することです。"
 }

@@ -15,5 +15,11 @@
   {% if g.on.rows %}<ul class="berthed">{% for c in g.on.shown %}{{ berth(c) }}{% endfor %}</ul>
   {% if g.on.folded %}<details class="fold"><summary>{{ _n("{count} other console", "{count} other consoles", (g.on.folded | length) + g.on.more) }}</summary><ul class="berthed">{% for c in g.on.folded %}{{ berth(c) }}{% endfor %}</ul>{% if g.on.more %}<p class="muted small">{{ _n("and {count} more", "and {count} more", g.on.more) }}</p>{% endif %}</details>{% endif %}{% endif %}
   {% if g.on.without %}<p class="muted">{{ _n("{count} of your consoles does not have it.", "{count} of your consoles do not have it.", g.on.without) if g.on.rows else _("None of your consoles has it.") }}</p>{% endif %}
+  {% if g.on.forced or g.on.removable %}
+  {# the pages of these homebrews on Bivouac, in the language of this one: nothing of them is hosted or sent from here #}
+  {% set bivouac = "https://bivouac.boreale.dev/" ~ ("" if lang == "en" else ("es" if lang == "es-419" else lang | lower) ~ "/") ~ "app/" %}
+  {% if g.on.removable %}<p class="muted small">{{ _("If the update is already installed and the game no longer starts, Goldleaf can remove it and reset the version the game asks for. A save made with the update may not load afterwards.") }} <a href="{{ bivouac }}goldleaf/" rel="noreferrer">Goldleaf</a></p>{% endif %}
+  {% if g.on.forced %}<p class="muted small">{{ _("Sphaira has install options that lower the system a package asks for. The game may still not run: updating the console is the reliable way.") }} <a href="{{ bivouac }}sphaira/" rel="noreferrer">Sphaira</a></p>{% endif %}
+  {% endif %}
   {% if g.on.silent %}<p class="muted small">{{ _n("{count} of your consoles does not say which games it has: you choose it in its Lantern app.", "{count} of your consoles do not say which games they have: you choose it in their Lantern app.", g.on.silent) }}</p>{% endif %}
 </section>

@@ -766,6 +766,8 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   update, wordt daar en naast de verzendknop gemeld, met beide versies; die
   van u zegt hoeveel het er zijn. Daarvoor is een pakket nodig dat een
   systeem noemt of verraadt, en een console die het zijne deelt.
+  De spelpagina verwijst dan op Bivouac naar Goldleaf (een geïnstalleerde
+  update verwijderen) en Sphaira (opties die de eis verlagen).
 - **Een spel naar een console verzenden.** Op de pagina van een spel dat u
   hebt, laat *Naar een console verzenden* iemand een van de eigen consoles
   kiezen, of allemaal. De console haalt het spel op de volgende keer dat de
