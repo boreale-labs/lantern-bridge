@@ -5,6 +5,9 @@
 A value written here goes before every source, field by field (`library.Projection`), and is kept apart from what the
 sources give: reading Atlas or a source again never touches it, and removing it brings back what they say.
 
+``ratings`` is one rating, written ``system:rating``: it takes the place of every rating of the sources, so that the age
+it says is the one of every age limit, whatever board that limit is written in.
+
 Images go the same way: their files are in `sheet_images.FOLDER`, and this file says which game shows which, as
 ``icon``, ``banner`` and ``screenshots``.
 
@@ -26,6 +29,8 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+from lantern import ratings as age_ratings
+
 from lantern_bridge.sheet_images import NAME as IMAGE_NAME
 
 log = logging.getLogger("lantern_bridge.sheet_edits")
@@ -44,6 +49,7 @@ FIELDS = (
     "tags",
     "languages",
     "players",
+    "ratings",
 )
 #: The images one may put, in the order of the page, and the most screenshots of a game.
 IMAGE_FIELDS = ("icon", "banner", "screenshots")
@@ -124,6 +130,11 @@ def parse(field: str, text: str) -> Value | None:
         text = " ".join(text.split())
     if field in LIMITS:
         if len(text.encode()) > LIMITS[field]:
+            raise EditError(field)
+        return text
+    if field == "ratings":
+        system, _, rating = text.partition(":")
+        if age_ratings.rating_age(system, rating) is None:
             raise EditError(field)
         return text
     if field == "release":

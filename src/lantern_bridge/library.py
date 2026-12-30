@@ -214,6 +214,8 @@ class Projection:
         self.replaced: Callable[[str, str], object] = lambda _source, _path: None
         #: What is read at the shops goes through it: it keeps to a limit (pacing.Valve).
         self.slowed: Callable[[Iterator[bytes]], Iterator[bytes]] = lambda pieces: pieces
+        #: Told that the age rating of a game was changed by hand, or given back to the sources.
+        self.reaged: Callable[[], object] = lambda: None
         self.edits: sheet_edits.Store | None = None  # what an administrator wrote in place of the sources
         self.own_images: sheet_images.Folder | None = None  # where the images an administrator put are
         self._titling = threading.RLock()  # the pass and a change by hand do not make sheets at once
@@ -294,8 +296,18 @@ class Projection:
         sha256 = self._hashes.get(file_id)
         return self.places.get("a_" + sha256[:12]) if sha256 is not None else None
 
+    def own_rating(self, title_id: str) -> Rating | None:
+        """The rating an administrator wrote for a game, or None."""
+        written = self.edits.get(title_id).get("ratings") if self.edits is not None else None
+        if not isinstance(written, str):
+            return None
+        system, _, rating = written.partition(":")
+        return Rating(system=system, rating=rating)
+
     def rated(self, title_id: str) -> bool:
         """Whether the age of a game is known."""
+        if self.own_rating(title_id) is not None:
+            return True
         sheet = self._titles.get(title_id)
         return sheet is not None and bool(sheet.ratings)
 
@@ -354,6 +366,8 @@ class Projection:
         limit, also from one that is shown the games with no rating: nobody can say yet that it has none."""
         if cap is None:
             return False
+        if (mine := self.own_rating(title_id)) is not None:  # whatever the sources say, or have not said yet
+            return age_ratings.hidden((mine,), cap)
         if title_id in self._unaged:
             self._held_back.add(title_id)
             return True
@@ -384,25 +398,31 @@ class Projection:
     def _settle(self, answered: Mapping[str, bool], offered: Mapping[str, set[str]]) -> None:
         """Which games still have an age nobody could tell. `answered`: what was read of the sources before the sheets
         were made; `offered`: the sources that have a file of each game."""
-        missing: set[str] = set()
         for source in self._rating:
             if answered.get(source):
                 self._settled[source] = set(self._titles)
-            settled, unrated = self._settled.setdefault(source, set()), self._unrated.get(source, frozenset())
-            missing.update(
-                title_id
-                for title_id, title in self._titles.items()
-                if not title.ratings
-                and (title_id not in settled or title_id in unrated)
-                # another server speaks of its own games only
-                and (source not in self.linked or source in offered.get(title_id, ()))
-            )
+            self._settled.setdefault(source, set())
+        missing = {
+            title_id
+            for title_id, title in self._titles.items()
+            if not title.ratings and self._unheard(title_id, offered.get(title_id, ()))
+        }
         self._unaged = frozenset(missing)
         held, self._held_back = self._held_back, set()
         self._held_back |= held & missing
         self._announce(held - missing)
         if self._ages is not None:
             self._ages.keep({source: self._known_ages(source) for source in self._rating})
+
+    def _unheard(self, title_id: str, holders: Collection[str]) -> bool:
+        """Whether a source that rates its games has yet to say the age of this one. `holders`: the sources that have a
+        file of it."""
+        return any(
+            (title_id not in self._settled.get(source, ()) or title_id in self._unrated.get(source, ()))
+            # another server speaks of its own games only
+            and (source not in self.linked or source in holders)
+            for source in self._rating
+        )
 
     def _known_ages(self, source: str) -> dict[str, tuple[tuple[str, str], ...]]:
         """What a source said of the age of the games it was asked about."""
@@ -598,7 +618,8 @@ class Projection:
             self.arrived(listed, quiet)
         self._leave(was, places)
         changed, unaged = self._refresh_titles(), self._unaged
-        self._settle(answered, offered)
+        with self._titling:  # not while a sheet changed by hand is made again
+            self._settle(answered, offered)
         if changed or added or removed or self._unaged != unaged:
             self.edition += 1
             self._change = object()
@@ -730,7 +751,7 @@ class Projection:
             if held := mine_shown.get(field):
                 origin[field] = "upload"
                 return cast("T", held if field == "screenshots" else held[0])
-            if (written := custom.get(field)) is not None and field != "players":
+            if (written := custom.get(field)) is not None and field not in ("players", "ratings"):
                 origin[field] = "custom"
                 return cast("T", list(written) if isinstance(written, tuple) else written)
             for label, value in levels:
@@ -787,6 +808,8 @@ class Projection:
         if shots is None and (held := sorted(k for k in self._nlib_pictures if k[0] == title_id)):
             shots, origin["screenshots"] = [self._nlib_pictures[k] for k in held], "nlib"
         ratings = pick("ratings", *((label, sheet.ratings) for label, _, sheet in found))
+        if own and (by_hand := self.own_rating(title_id)) is not None:
+            ratings, origin["ratings"] = ((by_hand.system, by_hand.rating),), "custom"
         # An image a source gives wins; Atlas's cover and artwork (taken by the bridge, never linked) fill the gaps.
         if known is not None:
             if icon is None and known.cover and (cover := self._atlas_pictures.get(("cover", known.cover))):
@@ -1087,11 +1110,22 @@ class Projection:
         """Makes one sheet again, at once: what was written for it changed."""
         with self._titling:
             name = self._file_name(title_id)
-            if name is None or title_id not in self._titles:
+            held = self._titles.get(title_id)
+            if name is None or held is None:
                 return
+            ratings = self._title(title_id, name)[0].ratings
+            # Before the sheet changes: a game that goes back to sources that have not said its age stays hidden.
+            if not ratings:
+                holders = {source for place in self.of_title.get(title_id, ()) for source in place.holders}
+                if self._unheard(title_id, holders):
+                    self._unaged |= {title_id}
             if self._set_title(title_id, name):
                 self.edition += 1
                 self._change = object()
+            if ratings:
+                self._unaged -= {title_id}
+            if held.ratings != ratings:
+                self.reaged()
 
     def _set_title(self, title_id: str, name: str) -> bool:
         """Gives the library the sheet of a title; whether it changed."""
