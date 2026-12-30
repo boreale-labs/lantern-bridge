@@ -30,7 +30,7 @@ def test_a_wrong_password_counts_against_the_address_and_the_name(tmp_path: Path
 
 def test_an_idle_session_ends_and_a_page_asking_again_by_itself_does_not_keep_it_alive(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path, sources=True))
-    store = client.app.state.admin  # type: ignore[attr-defined]
+    store = client.app.state.people  # type: ignore[attr-defined]
     (session,) = store._sessions.values()
     token = next(iter(store._sessions))
     before = session.seen
@@ -44,7 +44,7 @@ def test_an_idle_session_ends_and_a_page_asking_again_by_itself_does_not_keep_it
 def test_a_session_may_keep_a_few_streams_open_and_no_more(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path, sources=True))
     pages = client.app.state.admin_pages  # type: ignore[attr-defined]
-    cookie = client.cookies.get("lb_session")
+    cookie = client.cookies.get("lb_signed")
     assert cookie
     pages.streams[cookie] = 8
     assert client.get("/admin/live?u=/admin/api/state").status_code == 429

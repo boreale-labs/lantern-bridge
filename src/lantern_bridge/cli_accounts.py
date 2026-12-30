@@ -36,7 +36,9 @@ def add_parsers(commands: Any, default_config: Path, config_help: str) -> list[a
         leaves.append(parser)
         return parser
 
-    account = commands.add_parser("account", help="list, add, freeze or delete the accounts of the players")
+    account = commands.add_parser(
+        "account", help="list, add, freeze or delete the accounts, give one a role or get somebody back in"
+    )
     actions = account.add_subparsers(dest="action", required=True)
     leaf(actions, "list", "the accounts, their rights and how many consoles each has", json_output=True)
     create = leaf(actions, "create", "add an account with a preset of rights", json_output=True)
@@ -50,6 +52,19 @@ def add_parsers(commands: Any, default_config: Path, config_help: str) -> list[a
         actions,
         "reset-two-factor",
         "turn the two-factor sign-in of an account off and remove its passkeys, when they are lost",
+    ).add_argument("name")
+    role = leaf(
+        actions,
+        "role",
+        "show the roles an account holds in the administration, or give it these and no other (the bridge may run)",
+    )
+    role.add_argument("name")
+    role.add_argument("roles", nargs="*", metavar="role", help="owner, admin, manager, observer or a role you made")
+    role.add_argument("--none", action="store_true", help="take every role away")
+    leaf(
+        actions,
+        "password",
+        "set the password of an account, typed twice (or one line on the standard input; the bridge may run)",
     ).add_argument("name")
     delete = leaf(actions, "delete", "delete an account with its consoles, invitations and what is kept for it")
     delete.add_argument("name")
@@ -96,8 +111,7 @@ def _note(state: Path, kind: str, subject: str = "", detail: str = "") -> None:
 
 
 def reset_second(store: Keyring[Any], who: Any, name: str, state: Path) -> int:
-    """Takes the second factor and the passkeys of an operator or of an account away. They are told at the top of their
-    pages."""
+    """Takes the second factor and the passkeys of an account away. Its person is told at the top of their pages."""
     second, passkeys = store.reset(who, "")
     if not second and not passkeys:
         print(f"lantern-bridge: {name} has no two-factor sign-in and no passkey", file=sys.stderr)
@@ -106,13 +120,79 @@ def reset_second(store: Keyring[Any], who: Any, name: str, state: Path) -> int:
         print(f"The two-factor sign-in of {name} is off: the password alone opens the pages.")
     if passkeys:
         print(f"The passkeys of {name} are removed ({passkeys}).")
-    if store.kind == "operator":
+    if getattr(store, "roles_of", lambda _: ())(who):  # somebody who runs the bridge: the journal says it as it does
         for kind in (*(("second_reset",) if second else ()), *(("passkey_removed",) if passkeys else ())):
             _note(state, kind, name)
-        print("Sessions already open stay open until they end; restart the bridge to close them now.")
     else:
         what = " and ".join((*(("two-factor",) if second else ()), *(("passkeys",) if passkeys else ())))
         _note(state, "account_changed", name, f"own pages: {what} reset")
+    return 0
+
+
+def _typed_password() -> str | None:
+    """The new password: typed twice on a terminal (never shown), or one line on the standard input."""
+    import getpass
+
+    if not sys.stdin.isatty():
+        return sys.stdin.readline().rstrip("\r\n")
+    first = getpass.getpass("New password: ")
+    if first != getpass.getpass("Again: "):
+        print("lantern-bridge: the two passwords differ", file=sys.stderr)
+        return None
+    return first
+
+
+def _people(state: Path) -> Any:
+    from lantern_bridge.account.store import PeopleStore
+    from lantern_bridge.admin.roles import RoleStore
+
+    return PeopleStore(state / "people.json", RoleStore(state / "roles.json"))
+
+
+def _access(args: argparse.Namespace, accounts: Any, state: Path) -> int:
+    """`account role` and `account password`: the way back in for an owner who lost theirs, from the machine itself,
+    which no role limits. The pages' own rules still hold: a role only for an account that may hold one, and an
+    owner who can sign in always stays."""
+    from lantern_bridge import takeover
+    from lantern_bridge.account.errors import PeopleSchemaError
+    from lantern_bridge.actions import Refused
+    from lantern_bridge.config import load
+    from lantern_bridge.runtime import Runtime
+    from lantern_bridge.upstream import BridgeLibrary
+
+    if takeover.due(state):  # the operators of an older version are not accounts yet
+        print("lantern-bridge: start the bridge once first: it makes the operators accounts", file=sys.stderr)
+        return 1
+    user, people = accounts.user(args.name), _people(state)
+    try:
+        if args.action == "role" and not args.roles and not args.none:
+            print("\t".join(people.roles_of(user)) or "(no role)")
+            return 0
+        runtime = Runtime(load(args.config), state, BridgeLibrary(base="/api/lantern"))
+        runtime.people = people
+        try:
+            if args.action == "role":
+                from lantern_bridge import people as rules
+
+                held = rules.set_roles(accounts, runtime, user, () if args.none else args.roles, role=None, actor=ACTOR)
+                print(f"The account {args.name} holds: {', '.join(held) or 'no role'}.")
+                if held and not people.opens(user):
+                    print(f"It has no password yet: lantern-bridge account password {args.name}")
+                return 0
+            if (typed := _typed_password()) is None:
+                return 1
+            from lantern_bridge import people as rules
+
+            rules.set_password_for(runtime, user, typed, role=None, actor=ACTOR)
+        finally:
+            runtime.close()
+    except Refused as error:
+        print(f"lantern-bridge: {error.text}", file=sys.stderr)
+        return 1
+    except PeopleSchemaError as error:
+        print(f"lantern-bridge: {error}", file=sys.stderr)
+        return 1
+    print(f"The password of {args.name} is set, and its sessions are closed.")
     return 0
 
 
@@ -149,13 +229,18 @@ def _account(args: argparse.Namespace, accounts: Any, state: Path) -> int:
         counts: dict[str, int] = {}
         for found in accounts.devices():
             counts[found.user] = counts.get(found.user, 0) + 1
-        docs = [_account_doc(u, counts.get(u.name, 0)) for u in accounts.users()]
+        people = _people(state)
+        docs = [{**_account_doc(u, counts.get(u.name, 0)), "roles": list(people.roles_of(u))} for u in accounts.users()]
         if args.json:
             _print_json({"accounts": docs})
         else:
             for doc in docs:
                 limit = _cap_text(accounts.user(doc["name"]).rating_cap)
-                print("\t".join((doc["name"], doc["state"], doc["preset"], limit, f"{doc['devices']} console(s)")))
+                print(
+                    "\t".join(
+                        (doc["name"], doc["state"], doc["preset"], limit, f"{doc['devices']} console(s)", *doc["roles"])
+                    )
+                )
         return 0
     if args.action == "create":
         cap, problem = presets.cap_from(args.preset, args.age or "", args.hide_unrated)
@@ -174,9 +259,9 @@ def _account(args: argparse.Namespace, accounts: Any, state: Path) -> int:
     if accounts.user(args.name) is None:
         raise AccountError(404, "not_found", "No such account.")
     if args.action == "reset-two-factor":
-        from lantern_bridge.account.store import PeopleStore
-
-        return reset_second(PeopleStore(state / "people.json"), accounts.user(args.name), args.name, state)
+        return reset_second(_people(state), accounts.user(args.name), args.name, state)
+    if args.action in ("role", "password"):
+        return _access(args, accounts, state)
     from lantern_bridge.copied import Copied
 
     if (main := Copied(state).holds(args.name)) is not None:

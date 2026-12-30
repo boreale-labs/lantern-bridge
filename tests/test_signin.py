@@ -15,10 +15,12 @@ from urllib.parse import parse_qs, urlsplit
 import httpx
 import pytest
 from fastapi.testclient import TestClient
+from lantern.server.accounts import User
 from lantern.uid import new_uid
 
+from lantern_bridge.account.store import PeopleStore
 from lantern_bridge.admin import signin
-from lantern_bridge.admin.auth import AdminStore
+from lantern_bridge.admin.auth import Office
 from lantern_bridge.admin.roles import RoleStore
 from lantern_bridge.app import make_app
 from lantern_bridge.config import Config, ConfigError, Oidc, load, parse_sign_in
@@ -54,7 +56,7 @@ def _app(tmp_path: Path, table: dict[str, Any], *, peer: str = "10.0.0.5") -> Te
 def _owner(client: TestClient) -> None:
     code = client.app.state.admin.setup_code()  # type: ignore[attr-defined]
     assert client.post("/admin/setup", data={"code": code, "name": "boss", "password": PASSWORD}).status_code == 303
-    client.app.state.admin.revoke_others(None)  # type: ignore[attr-defined]  # the setup signs in: nobody is, here
+    client.app.state.people.revoke_others(None)  # type: ignore[attr-defined]  # the setup signs in: nobody is, here
     client.cookies.clear()
 
 
@@ -127,7 +129,7 @@ def test_the_proxy_signs_a_person_in_with_the_role_of_their_group(tmp_path: Path
     overview = client.get("/admin/", headers=_via_proxy("lea", "lantern-family"))
     assert overview.status_code == 200 and "lea" in overview.text
     assert client.get("/admin/devices", headers=_via_proxy("lea", "lantern-family")).status_code == 200
-    assert client.get("/admin/operators", headers=_via_proxy("lea", "lantern-family")).status_code == 403  # a manager
+    assert client.get("/admin/roles", headers=_via_proxy("lea", "lantern-family")).status_code == 403  # a manager
     rows = client.app.state.admin.listing()  # type: ignore[attr-defined]
     assert [(r["name"], r["role"], r["source"]) for r in rows] == [("lea", "manager", "proxy")]
 
@@ -208,16 +210,20 @@ def test_a_person_from_outside_has_no_password_here_and_the_local_form_can_be_of
     assert refused.status_code == 403
 
 
-def test_a_session_from_outside_shares_nothing_with_an_operator_of_the_same_name(tmp_path: Path) -> None:
-    store = AdminStore(tmp_path / "admin.json")
-    store.create(store.setup_code() or "", "boss", PASSWORD)
-    assert store.add("lea", "admin", PASSWORD) is None
-    local, _ = store.login("lea", "admin")
+def test_a_session_from_outside_shares_nothing_with_an_account_of_the_same_name(tmp_path: Path) -> None:
+    people = PeopleStore(tmp_path / "people.json", RoleStore(tmp_path / "roles.json"))
+    store = Office(people)
+    lea = User("lea", (), "active", "2026-01-01T00:00:00Z")
+    people.give(lea, ("admin",))
+    assert people.set_password(lea, PASSWORD, None) is None
+    local = people.open(lea, "password")
     outside, session = store.login("lea", "observer", source="proxy")
-    assert store.set_role("lea", "manager") is None
-    assert store.session(local).role == "manager" and store.session(outside) is session and session.role == "observer"  # type: ignore[union-attr]
-    assert store.set_password("lea", "another password") is None
-    assert store.session(local) is None and store.session(outside) is session
+    people.give(lea, ("manager",))
+    assert people.granted(lea).names == ("manager",)  # type: ignore[union-attr]
+    assert people.session(local) is not None and store.session(outside) is session and session.role == "observer"
+    assert people.set_password(lea, "another password", None) is None
+    assert people.session(local) is None and store.session(outside) is session
+    assert store.session(local) is None and people.session(outside) is None  # neither cookie opens the other's
 
 
 # -- an OpenID Connect provider ----------------------------------------------
@@ -301,7 +307,7 @@ def test_a_person_signs_in_with_the_provider_and_gets_the_role_of_their_group(
     assert client.get("/admin/devices").status_code == 200
     rows = client.app.state.admin.listing()  # type: ignore[attr-defined]
     assert [(r["name"], r["role"], r["source"]) for r in rows] == [("lea", "manager", "oidc")]
-    assert client.get("/admin/operators").status_code == 403
+    assert client.get("/admin/roles").status_code == 403
 
 
 def test_groups_the_provider_keeps_in_its_user_information_are_read_there(

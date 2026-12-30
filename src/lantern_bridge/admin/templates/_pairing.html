@@ -11,7 +11,7 @@
   <form method="post" action="/admin/pairings/{{ p.id }}" class="row">
     <input type="hidden" name="csrf" value="{{ session.csrf }}">{% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
     <label>{{ _("Account") }} <input name="user" list="users" value="{{ users[0] if users else 'family' }}" maxlength="64" required></label>
-    <label>{{ _("If new, its rights") }} <select name="preset">{% for key in ["full", "child", "guest"] %}<option value="{{ key }}">{{ preset_labels[key] }}</option>{% endfor %}</select></label>
+    <label>{{ _("Its rights, if it has none yet") }} <select name="preset">{% for key in ["full", "child", "guest"] %}<option value="{{ key }}">{{ preset_labels[key] }}</option>{% endfor %}</select></label>
     <button name="decision" value="approve">{{ _("Approve") }}</button>
     <button name="decision" value="refuse" class="danger">{{ _("Refuse") }}</button>
   </form>

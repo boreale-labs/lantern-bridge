@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Any
 from fastapi import APIRouter, Request
 from fastapi.responses import Response
 
-from lantern_bridge.admin.auth import AdminSchemaError
+from lantern_bridge.account.errors import PeopleSchemaError
 from lantern_bridge.admin.listing import Column, arrange
 from lantern_bridge.feeds import routes
 from lantern_bridge.feeds.store import LIBRARY, MAINTENANCE, REQUESTS, WATCH, Feed, FeedError, FeedsOff
@@ -61,7 +61,7 @@ def _opens(admin: Admin, feed: Feed) -> bool:
     if feed.kind == WATCH:
         try:
             return admin.events.role(Reader(OPERATOR, feed.account, feed.account_created)) is not None
-        except AdminSchemaError:
+        except PeopleSchemaError:
             return False
     space = _space(admin)
     user = space.accounts.user(feed.account)

@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 
 from lantern_bridge.config import QueuePlan
 from test_account_pages import _operator, _signed
+from test_admin import _colleague as _made
 from test_api_queue import Shelf
 
 PAGE = "/admin/activity/queue"
@@ -31,8 +32,7 @@ def _csrf(client: TestClient, path: str) -> str:
 
 
 def _colleague(shelf: Shelf, boss: TestClient, role: str) -> TestClient:
-    fields = {"csrf": _csrf(boss, "/admin/operators"), "name": role, "role": role, "password": "a-colleague-1234"}
-    assert boss.post("/admin/operators", data=fields).status_code == 303
+    _made(boss, role, role, "a-colleague-1234")
     other = TestClient(shelf.app, "http://bridge.lan", client=("192.168.1.8", 50002), follow_redirects=False)
     assert other.post("/admin/login", data={"name": role, "password": "a-colleague-1234"}).status_code == 303
     return other

@@ -27,7 +27,7 @@ from lantern_bridge.admin.i18n import counter
 from lantern_bridge.alerts import ALERTS, CALM, HOLD, Alerts, subject_of
 from lantern_bridge.mail import ALERTS as A_DAY
 from lantern_bridge.mail import ALERTS_KEPT, CHECKS, Mail, ways
-from lantern_bridge.mail.store import ALERT, NOTICE, SENT, Person
+from lantern_bridge.mail.store import ALERT, NOTICE, SENT
 from lantern_bridge.notice_mail import person_of_operator
 from lantern_bridge.notices import (
     APP,
@@ -46,8 +46,8 @@ from lantern_bridge.notices import (
 )
 from lantern_bridge.problems import AGAIN, FILE, SETTLED, Seen, Watch
 from test_account_pages import _bridge, _browser, _operator, _pair, _post, _signed
-from test_admin import PASSWORD
-from test_mail_pages import PLAN, Box, _confirmed, _leave, _on
+from test_admin import PASSWORD, _colleague
+from test_mail_pages import PLAN, Box, _code, _confirmed, _leave, _on
 from test_notices import LATER, _boss, _Channel, _person, _sent
 from test_problems import ASKED, NAS
 
@@ -282,8 +282,8 @@ def _out(app: Any, box: Box) -> list[ways.Mail]:
 def test_only_who_may_open_its_page_knows_of_a_private_one(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     app = _bridge(tmp_path)
     _operator(app)
-    assert app.state.admin.add("eve", "observer", "a long enough word") is None
-    eve = Reader(OPERATOR, "eve", str(next(o.created for o in app.state.admin.operators() if o.name == "eve")))
+    _colleague(app, "eve", "observer", "a long enough word")
+    eve = Reader(OPERATOR, "eve", app.state.accounts.user("eve").created)
     for who in (_boss(app), eve):
         app.state.notices.set(who, "trouble", APP, True)
     tokens = Seen("tokens", "wait", "API tokens end soon", "/admin/config/api", count=1, private=True)
@@ -319,7 +319,7 @@ def test_an_operator_confirms_an_address_with_a_code_and_no_link(tmp_path: Path)
 def test_a_code_is_for_one_operator_and_few_tries(tmp_path: Path) -> None:
     app, box = _on(tmp_path)
     boss = _operator(app)
-    assert app.state.admin.add("eve", "admin", PASSWORD) is None
+    _colleague(app, "eve", "admin", PASSWORD)
     eve = _browser(app, "http://bridge.lan", "192.168.1.10")
     eve.post("/admin/login", data={"name": "eve", "password": PASSWORD})
     _post(boss, "/admin/me/email", "/admin/me", address="boss@example.org", current=PASSWORD)
@@ -343,19 +343,23 @@ def test_what_is_no_address_gets_nothing(tmp_path: Path, address: str) -> None:
     assert done.status_code == 400 and _leave(app, box) == []
 
 
-def test_an_operator_and_an_account_of_one_name_share_nothing(tmp_path: Path) -> None:
+def test_a_mailbox_never_gives_the_password_of_who_holds_a_role(tmp_path: Path) -> None:
     app, box, _ = _mailed(tmp_path)
-    app.state.accounts.create_user("boss", frozenset({"library"}))
-    account = app.state.accounts.user("boss")
     mail: Mail = app.state.mail
-    assert mail.mailbox(account) is None
-    # the way back in of an account never goes to the address of an operator, by its name or by the address
+    assert mail.mailbox(app.state.accounts.user("boss")) is None  # the address of the alerts is not the account's
     for said in ("boss", "boss@example.org"):
         mail._reset(said)
     assert _leave(app, box) == []
     lea = _signed(app)
-    _confirmed(app, box, lea, "boss@example.org")
-    mail.store.keep([Person("lea", app.state.accounts.user("lea").created)])
+    _confirmed(app, box, lea)
+    mail._reset("lea")
+    (asked,) = _leave(app, box)
+    assert mail.reset_opens(_code(asked)) is not None
+    app.state.people.give(app.state.accounts.user("lea"), ("observer",))
+    assert mail.reset_opens(_code(asked)) is None and mail.use_reset(_code(asked)) is None  # asked before the role
+    mail._reset("lea")
+    mail._reset("lea@example.org")
+    assert _leave(app, box) == []
     assert mail.mailbox(person_of_operator(_boss(app))) is not None
 
 
@@ -416,10 +420,10 @@ def test_an_address_is_erased_by_its_operator_and_with_them(tmp_path: Path) -> N
     done = _post(boss, "/admin/me/email/remove", "/admin/me")
     assert done.headers["location"] == "/admin/me?m=email_removed"
     assert mail.mailbox(person_of_operator(_boss(app))) is None and len(_leave(app, box)) == 1  # it is told there
-    assert app.state.admin.add("eve", "admin", PASSWORD) is None
-    eve = Reader(OPERATOR, "eve", str(next(o.created for o in app.state.admin.operators() if o.name == "eve")))
+    _colleague(app, "eve", "admin", PASSWORD)
+    eve = Reader(OPERATOR, "eve", app.state.accounts.user("eve").created)
     mail.store.tie(person_of_operator(eve), "eve@example.org", "en", time.time())
-    app.state.admin.remove("eve")
+    app.state.people.give(app.state.accounts.user("eve"), ())  # she no longer runs the bridge
     events = app.state.admin_pages.events
     events._swept = 0.0
     events.tidy()

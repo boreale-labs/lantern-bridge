@@ -439,16 +439,17 @@ class Copied:
 
     def _mergeable(self, name: str) -> bool:
         runtime, accounts = self.runtime, self.accounts
+        user = accounts.user(name) if accounts is not None else None
         return (
             runtime is not None
-            and accounts is not None
-            and accounts.user(name) is not None
+            and user is not None
             and runtime.shares.of(name) is None
+            and not (runtime.people is not None and runtime.people.roles_of(user))  # who runs this bridge stays its own
         )
 
     def mergeable(self, name: str) -> bool:
-        """Whether the account in the way may be said to be the same person: its name is the same to the letter, and it
-        is not the one of a linked bridge."""
+        """Whether the account in the way may be said to be the same person: its name is the same to the letter, it is
+        not the one of a linked bridge and it holds no role here (the main bridge would decide for who runs this)."""
         return self._mergeable(name)
 
     def _follow(self, one: Main, named: Iterable[Person]) -> None:

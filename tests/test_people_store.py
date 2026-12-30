@@ -22,7 +22,8 @@ from lantern.server.contracts import ACTIVITY_CONTRACT
 
 from lantern_bridge.account import store as people_store
 from lantern_bridge.account.diary import Content, Diary
-from lantern_bridge.account.store import PeopleSchemaError, PeopleStore
+from lantern_bridge.account.errors import PeopleSchemaError
+from lantern_bridge.account.store import PeopleStore
 
 LEA = User("lea", ("library",), created="2026-12-01T10:00:00Z")
 WORD = "a long enough word"

@@ -229,48 +229,57 @@ Each save keeps the file it replaces beside it (`config.toml.previous`, one leve
 
 ## Operators and roles
 
-The first account, made with the setup code, is the owner. *Operators* (the owner's page) adds the others, each with a role. Four are built in, every one able to do what the ones before it can:
+Whoever runs the bridge signs in with an **account**, the same one that holds their consoles and their games: a role on that account is what opens the administration. The first account, made with the setup code, is the owner; it has no right on the consoles until its first console is approved for it (it then takes the rights chosen beside *Approve*), or until somebody gives it some on its page. The others get a role on the *Access* tab of their account (*Accounts*, then the account): tick the roles, save. Four are built in, every one able to do what the ones before it can:
 
 | Role | Opens |
 |---|---|
 | Read-only | *Home*, the library (with its checks and exports) and the activity |
 | Manager | also the journal, the pairings, the devices, the accounts and the invitations: who may use the bridge and with which consoles |
 | Administrator | also the sources, the settings, the tasks, the logs, the diagnostic and the developer page, the messages, and the AeroFoil login of an account (it names a secret) |
-| Owner | also the operators, the backup, and the export and import of the settings |
+| Owner | also the roles and who holds them, the backup, and the export and import of the settings |
 
-A role is checked on the server for every request, not only hidden in the menu, and a page that nothing names needs an administrator. Changing a role, setting a password or removing an operator acts on the sessions already open, at once. Everybody changes their own password from *My account* (a link in the footer), which ends their other sessions; too many wrong guesses of the current password are slowed down like a wrong sign-in. An owner who lost the password runs `lantern-bridge operator reset <name>` on the machine that runs the bridge (it asks for the new password twice, without showing it, or reads one line on the standard input; `lantern-bridge operator list` lists the operators). The last owner cannot be demoted or removed.
+A role is checked on the server for every request, not only hidden in the menu, and a page that nothing names needs an administrator. An account with no role only has its own pages, and `/admin/` tells it so.
+
+- **One sign-in.** The account's session opens both sets of pages: *Administration* at the top of the account's pages, *My games and consoles* under the name in the administration. With a role, a session lasts as long as an administration session does (8 hours, 30 minutes idle) wherever it was opened.
+- **Giving a role** asks for *Manage the operators and the roles* and for every permission the role holds. Roles that open more than the account had close its sessions: its person signs in again. Taking the last role away also erases what they chose to be told as an operator, their alert address and their feed of what needs attention.
+- **Not every account.** An account with an age limit, one its family looks after and one that comes from another bridge get no role. An account that only runs the bridge may have no right on the consoles: it takes the ones chosen when its first console is approved, and only somebody who may change that account approves it.
+- **The password.** Everybody changes their own from *My account*, which ends their other sessions; too many wrong guesses of the current password are slowed down like a wrong sign-in. Somebody who holds a role never gets a new password by e-mail: a mailbox does not open the administration. Who manages the roles sets it under *Set their password* on that tab, or sends a first-access link; on the machine that runs the bridge, `lantern-bridge account password <name>` asks for it twice, without showing it, or reads one line on the standard input.
+- **The last owner** who can sign in cannot be demoted, frozen, closed or removed.
+- **On the machine.** `lantern-bridge account role <name> owner` gives roles (`--none` takes them all away), and `lantern-bridge account list` shows who holds what.
+
+#### Coming from separate operators
+
+Earlier versions kept the operators apart from the accounts, in `admin.json`. The first start of this version makes them accounts, once, and nobody gains or loses a right:
+
+| Before | After |
+|---|---|
+| An operator tied to their player account | That account gets the role, with the operator's password, second factor and passkeys. The ones the account had are erased, and its sessions end |
+| An operator with no account, whose name is free | An account of that name, with the role and no right on the consoles |
+| An operator with no account, whose name an account has | An account named `<name>-admin`. The two are never joined by their name: the old name still signs in, and the pages then say the new one |
+| An account with no operator | Unchanged, with no role |
+
+Roles keep their names, custom ones included, and what each operator chose to be told, their devices, alert address, feed and drafts follow. Before it changes anything, the bridge copies the files it will touch to `before-one-account-<date>` in its state folder: putting them back, with the version of before, undoes it. A start that stops half way goes on at the next one. If `admin.json` or `people.json` cannot be read, the administration stays closed and says so, and nothing is changed.
 
 ### Roles of your own
 
-*Roles* (beside *Operators*) lists what each role opens, permission by permission, and makes others: a name, the permissions ticked, and it is ready to be given to an operator. A built-in role does not change; *Duplicate* starts a new one from it. A permission that cannot be used without another brings it (managing the library includes seeing it), and every role opens *Home*.
+*Roles* (in the settings) lists what each role opens, and who holds it, permission by permission, and makes others: a name, the permissions ticked, and it is ready to be given to an account, on its *Access* tab. A built-in role does not change; *Duplicate* starts a new one from it. A permission that cannot be used without another brings it (managing the library includes seeing it), and every role opens *Home*.
 
-- **Nobody gives what they do not have.** Making, changing, deleting or giving a role asks for every permission it holds. The same goes for the operators: who may manage them (*Manage the operators and the roles*) cannot change, reset or remove somebody who holds a right they do not. An owner holds everything, what later versions add included, so only an owner touches an owner.
-- **Changes count at once.** A role changed is what its operators hold from their next page.
-- **A role that is held stays.** It is not deleted while an operator has it, or while `sign_in.roles` names it. A role is not renamed, since its name is how it is given: duplicate it.
+- **Nobody gives what they do not have.** Making, changing, deleting or giving a role asks for every permission it holds. The same goes for the people: who may manage the roles (*Manage the operators and the roles*) cannot change, reset or remove an account that holds a right they do not. An owner holds everything, what later versions add included, so only an owner touches an owner.
+- **Changes count at once.** A role changed is what its accounts hold from their next page.
+- **A role that is held stays.** It is not deleted while an account has it, or while `sign_in.roles` names it. A role is not renamed, since its name is how it is given: duplicate it.
 - **Two permissions reach as far as an owner**: *Change who may reach the library and these pages* and *Back up, export and import*. The page says so beside them.
 - **Tokens of the API** never do more than whoever makes them.
 - The roles are in `roles.json`, beside the settings, and in both kinds of backup.
 
-### An operator who also plays
-
-The person who runs the server usually has games and consoles too. On *My account*, an operator ties **their own** player account to theirs, then goes from one set of pages to the other without signing in again: *My games and consoles* under their name, and *Administration* at the top of the account's pages.
-
-- *Create my player account* makes one with every right of a player (a manager or above, who may create any account).
-- *Use an account I already have* asks to sign in to it, the whole way (password and code, passkey or single sign-on), in the same browser. A session opened before the asking proves nothing.
-- The switch goes **from the administration to the account**. The other way asks for the operator as always: an account never opens `/admin/` by itself.
-- An account that has a password, a second factor, a passkey or a single sign-on of its own still asks for it before a change that opens doors.
-- *Untie*, on either side, ends it, as do removing the operator or the account, and a new first-access link made by somebody else. Signing out of the administration ends the account's session it opened.
-- One account to one operator. Operators who come from a proxy or a single sign-on have nothing that stays on the bridge to tie to: they sign in to their account as anyone does.
-
 ## Two-factor sign-in
 
-After the password, a six-digit code from an authenticator app or a password manager (TOTP, RFC 6238: SHA-1, six digits, 30 seconds, what every app reads). It is the same for an operator (*My account*) and for the holder of an account (*Security*, on their own pages): scan the QR code, or open its address in an app of the same device, type the first code, and keep the ten recovery codes, shown once. A code serves once, and so does a recovery code. Turning it on ends the person's other sessions.
+After the password, a six-digit code from an authenticator app or a password manager (TOTP, RFC 6238: SHA-1, six digits, 30 seconds, what every app reads). It is the same from the administration (*My account*) and from the account's own pages (*Security*): scan the QR code, or open its address in an app of the same device, type the first code, and keep the ten recovery codes, shown once. A code serves once, and so does a recovery code. Turning it on ends the person's other sessions.
 
 - **Who must have it.** *Settings › Two-factor sign-in*, the owner's: whoever wants to (the default), the operators, or the operators and the accounts, with the days they have to set it up. Until then their pages say from when; after that, nothing else opens before it is done, and nobody turns it off.
 - **Whichever way in.** An account's code is asked after its password, its single sign-on and its first-access link alike. An operator who comes from a proxy or a provider has no password here: that service checks them, and its own second factor counts.
 - **Not concerned.** Consoles, their pairing, the invitations, the API's tokens and the feeds: none of them signs in with a password.
 - **A fresh check.** Ten minutes after the sign-in, a change that opens doors asks for the code again, or for the password without a second factor, or a passkey: the operators, the access and two-factor settings, the API and its tokens, the webhooks, an import, a restore or an undo, an account's access, its removal, the address of a feed, one's own or on an account's page, and one's own second factor. What was filled in waits in memory for five minutes and goes on once.
-- **A lost phone.** A recovery code opens the account, and the pages then say that one did. Without any, the owner resets an operator in *Operators*, and an administrator resets an account on its *Access* tab: the passkeys go too, the sessions end, the journal has a line, and the person is told at their next sign-in. On the machine, `lantern-bridge operator reset-two-factor <name>` and `lantern-bridge account reset-two-factor <name>` do the same. A new first-access link sets a password, and never takes the second factor away.
+- **A lost phone.** A recovery code opens the account, and the pages then say that one did. Without any, an administrator resets an account on its *Access* tab (somebody who holds no less than that account, when it has a role): the passkeys go too, the sessions end, the journal has a line, and the person is told at their next sign-in. On the machine, `lantern-bridge account reset-two-factor <name>` does the same. A new first-access link sets a password, and never takes the second factor away.
 - **Too many tries.** Five wrong codes end a sign-in, and ten in fifteen minutes stop that person's codes for a while.
 - **On the disk.** The secrets are sealed (AES-256-GCM) with a key of the bridge, `seal.key`, in the folder of the settings and readable by its user only; the recovery codes are kept as hashes. None of it is in a backup or an export. `LANTERN_BRIDGE_SEAL_KEY` names another file to read the key from (32 random bytes in base64: `openssl rand -base64 32`), such as a secret of your container. If the key is lost, codes are refused, never waved through; the recovery codes still work, and so do the commands above.
 - **The clock.** Codes follow the time: keep the machine's clock right (NTP). At the first code, the page says by how much the two clocks differ.
@@ -295,7 +304,7 @@ A passkey (WebAuthn) signs in with a fingerprint, a face or a PIN: nothing to ty
 - **Where it works.** The pages have to be opened over https, by a name, with a certificate the browser trusts without a warning (Let's Encrypt, or your own authority once it is installed on the device); `http://localhost` also does. At an IP address or over plain http, the page says why there is none. Behind a reverse proxy, list it in `trusted_proxies`, and let it pass `Host` or `X-Forwarded-Host` and `X-Forwarded-Proto`; with OpenID Connect, the name of `public_url` counts too.
 - **If the name changes.** A passkey belongs to the name it was made at, without the port. At another name it is neither offered nor accepted, and the page shows *only at …* beside it. Before a move, make sure everybody knows their password; after it, sign in with it and add a new passkey.
 - **A fresh check.** Adding or removing one asks who you are when the sign-in is more than ten minutes old, and a passkey answers that question everywhere it is asked.
-- **Lost.** Sign in with the password, or with another passkey, and remove the lost one. If the server asks for more than the password, *Reset passkeys and two-factor sign-in* (*Operators*, or the *Access* tab of an account) and the two `reset-two-factor` commands remove them all; the person is told.
+- **Lost.** Sign in with the password, or with another passkey, and remove the lost one. If the server asks for more than the password, *Reset passkeys and two-factor sign-in* (the *Access* tab of the account) and `lantern-bridge account reset-two-factor <name>` remove them all; the person is told.
 - **Who has none.** A person who only comes through a proxy or a provider: that service checks them, with its own passkeys if it has some. Consoles and API tokens are not concerned.
 - **On the disk.** Only the public half of each passkey, which signs nothing, beside the operators and the accounts. They are in no backup, like the accounts themselves.
 
@@ -328,7 +337,7 @@ public_url = "https://lantern.example.org"   # this bridge as the browser sees i
 groups_claim = "groups"           # and name_claim = "preferred_username", scopes = "openid profile email groups"
 ```
 
-The proxy's headers are believed **only** from an address of `trusted_proxies` (and the mode refuses to start without one): keep the bridge reachable only through the proxy, and have the proxy remove any `Remote-User` a client sends. They are read again at every request, so a person whose groups change, or who leaves, loses the role at once. With a provider, the role is the one of the sign-in, until the session ends (the owner can end sessions from *Sessions*); groups the identity token does not carry are read from the provider's user information. The identity token comes straight from the provider's token endpoint over TLS and is not checked for a signature (OpenID Connect Core 3.1.3.7); its issuer, audience, expiry and nonce are. A person signed in from outside is not an operator of the bridge: they have no password here, and a name they share with an operator gives them nothing of that operator's. Whatever is set, `lantern-bridge operator reset` stays the way back for an owner who locked themselves out.
+The proxy's headers are believed **only** from an address of `trusted_proxies` (and the mode refuses to start without one): keep the bridge reachable only through the proxy, and have the proxy remove any `Remote-User` a client sends. They are read again at every request, so a person whose groups change, or who leaves, loses the role at once. With a provider, the role is the one of the sign-in, until the session ends (the owner can end sessions from *Sessions*); groups the identity token does not carry are read from the provider's user information. The identity token comes straight from the provider's token endpoint over TLS and is not checked for a signature (OpenID Connect Core 3.1.3.7); its issuer, audience, expiry and nonce are. A person signed in from outside has no account of the bridge yet: they have no password here, and a name they share with an account gives them nothing of that account's. Whatever is set, `lantern-bridge account password <name>` stays the way back for an owner who locked themselves out.
 
 ## Accounts and consoles from a terminal
 
@@ -362,7 +371,7 @@ An account sees in *Games* exactly what its consoles see: nothing its age limit 
 
 They approve a device for themselves: its QR code leads to *Sign in with my account*, the page shows the device's code and the server's key to compare, and only the rights the account holds can be given (never `admin`, which an operator approves). *I run this server* on the same page keeps the operator's way. *Close their pages* closes the pages to that account; its devices stay paired.
 
-- An account never opens `/admin/` (an [operator who also plays](#an-operator-who-also-plays) goes there with their own operator session): its sessions (24 hours, 2 hours idle), cookies, form tokens and sign-in limits are its own.
+- An account never opens `/admin/` unless it holds [a role](#operators-and-roles): without one its sessions last 24 hours, 2 hours idle.
 - The pages answer wherever the library does, over HTTPS; `http://` only from the machine itself. Serve a certificate browsers accept: [the operating guide](operations.md#the-accounts-own-pages) says how. After a browser's warning, nobody should type a password: use an invitation code, or approve the device yourself.
 - With [e-mail](mail.md) set, a person may give an address on their *Security* page. It is optional, only they see it, and it lets them choose a new password by themselves when they forget theirs.
 - With OpenID Connect, register `<public_url>/account/login/oidc/callback` as well at the provider. The person is linked by the provider's own identifier when they use the link, so a name given again to somebody else does not open the account.

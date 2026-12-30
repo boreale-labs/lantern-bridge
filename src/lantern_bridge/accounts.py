@@ -153,7 +153,7 @@ class BridgeAccounts(SqliteAccounts):
         except sqlite3.Error as error:  # they open nothing without their account
             log.error("the API tokens of a deleted account are still kept: %s", type(error).__name__)
         try:
-            self.feeds.forget(name)
+            self.feeds.forget(name, user.created if user is not None else "")
         except sqlite3.Error as error:  # likewise
             log.error("the feeds of a deleted account are still kept: %s", type(error).__name__)
         for kept in (self.notices, self.push):

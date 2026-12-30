@@ -29,7 +29,7 @@ from lantern_bridge.admin import i18n, presets, signin
 from lantern_bridge.app import make_app
 from lantern_bridge.config import AccountPages, Config, ConfigError, FolderSource, load, parse_sign_in, parse_text
 from lantern_bridge.runtime import SourceState
-from test_admin import PASSWORD, _csrf
+from test_admin import PASSWORD, _colleague, _csrf
 from test_signin import OIDC, Provider
 
 HERE = "https://bridge.example.org"
@@ -62,15 +62,15 @@ def _link(app: Any, name: str = "lea") -> str:
 def _signed(app: Any, name: str = "lea", host: str = "203.0.113.9") -> TestClient:
     browser = _browser(app, host=host)
     done = browser.post("/account/first", data={"code": _link(app, name), "password": WORD, "again": WORD})
-    assert done.status_code == 200 and "lb_account=" in done.headers["set-cookie"], done.text
+    assert done.status_code == 200 and "lb_signed=" in done.headers["set-cookie"], done.text
     return browser
 
 
-def _operator(app: Any) -> TestClient:
+def _operator(app: Any, name: str = "boss") -> TestClient:
     client = _browser(app, "http://bridge.lan", "192.168.1.9")
     code = app.state.admin.setup_code()
-    client.post("/admin/setup", data={"code": code, "name": "boss", "password": PASSWORD})
-    assert client.post("/admin/login", data={"name": "boss", "password": PASSWORD}).status_code == 303
+    client.post("/admin/setup", data={"code": code, "name": name, "password": PASSWORD})
+    assert client.post("/admin/login", data={"name": name, "password": PASSWORD}).status_code == 303
     return client
 
 
@@ -147,9 +147,9 @@ def test_signing_in_and_out(tmp_path: Path) -> None:
     cookie = signed.headers["set-cookie"].lower()
     assert all(x in cookie for x in ("httponly", "samesite=strict", "secure", "path=/account"))
     assert browser.get("/account").status_code == 200
-    old = browser.cookies["lb_account"]
+    old = browser.cookies["lb_signed"]
     assert _post(browser, "/account/logout").headers["location"] == "/account/login?out=1"
-    browser.cookies.set("lb_account", old, domain="bridge.example.org", path="/account")
+    browser.cookies.set("lb_signed", old, domain="bridge.example.org", path="/account")
     assert browser.get("/account").status_code == 303  # the session is over, not only its cookie
 
 
@@ -220,27 +220,45 @@ def test_a_form_of_another_site_or_without_its_token_does_nothing(tmp_path: Path
 # -- apart from the administration ------------------------------------------------
 
 
-def test_an_accounts_session_opens_no_administration_and_the_other_way_round(tmp_path: Path) -> None:
+def test_one_session_opens_the_administration_and_the_accounts_own_pages(tmp_path: Path) -> None:
     app = _bridge(tmp_path)
     boss = _operator(app)
-    browser = _signed(app, host="192.168.1.8")
-    browser.base_url = httpx.URL("https://bridge.lan")
-    token = app.state.people.open(app.state.accounts.user("lea"), "password")
-    browser.cookies.set("lb_session", token, domain="bridge.lan", path="/")
-    assert browser.get("/admin/").headers["location"] == "/admin/login"
-    assert browser.post("/admin/login", data={"name": "lea", "password": WORD}).status_code == 401
+    assert boss.cookies.get("lb_signed") and boss.cookies.get("lb_session") is None
     boss.base_url = httpx.URL("https://bridge.lan")
-    boss.cookies.set("lb_account", boss.cookies["lb_session"], domain="bridge.lan", path="/")
+    mine = boss.get("/account")  # the same browser: no second sign-in
+    assert mine.status_code == 200 and "boss" in mine.text and 'href="/admin/"' in mine.text
+    assert 'href="/account"' in boss.get("/admin/").text  # and the way back
+    assert _post(boss, "/admin/logout", "/admin/me").status_code == 303
+    assert boss.get("/admin/").headers["location"] == "/admin/login"
     assert boss.get("/account").headers["location"] == "/account/login"
-    assert boss.post("/account/login", data={"name": "boss", "password": PASSWORD}).status_code == 401
+    assert boss.post("/account/login", data={"name": "boss", "password": PASSWORD}).status_code == 200
+    assert boss.get("/admin/").status_code == 200  # signed in on its own pages, it runs the bridge too
+
+
+def test_an_account_with_no_role_opens_no_page_of_the_administration(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    _operator(app)
+    browser = _signed(app, host="192.168.1.8")
+    assert browser.get("/account").status_code == 200 and 'href="/admin/"' not in browser.get("/account").text
+    browser.cookies.set("lb_signed", browser.cookies["lb_signed"], domain="bridge.lan", path="/")
+    browser.base_url = httpx.URL("https://bridge.lan")
+    assert browser.get("/account").status_code == 200
+    for path in ("/admin/", "/admin/accounts", "/admin/roles", "/admin/me"):
+        reply = browser.get(path)
+        assert (reply.status_code, reply.headers.get("location")) == (303, "/admin/login"), (path, reply.status_code)
+    assert browser.post("/admin/accounts/lea/roles", data={"csrf": "x", "role.owner": "1"}).status_code in (303, 403)
+    refused = browser.post("/admin/login", data={"name": "lea", "password": WORD})
+    assert refused.status_code == 403 and "opens no page of the administration" in refused.text
+    assert app.state.people.roles_of(app.state.accounts.user("lea")) == ()
+    assert browser.get("/account").status_code == 200  # the refusal closed nothing of theirs
 
 
 def test_a_manager_makes_no_link_for_an_account_that_holds_more(tmp_path: Path) -> None:
     app = _bridge(tmp_path)
     app.state.accounts.create_user("root", ("library", "admin"))
-    _operator(app)
-    assert app.state.admin.add("theo", "manager", PASSWORD) is None
-    assert app.state.admin.add("ines", "observer", PASSWORD) is None
+    boss = _operator(app)
+    _colleague(boss, "theo", "manager")
+    _colleague(boss, "ines", "observer")
     for name, expected in (("theo", 200), ("ines", 403)):
         client = _browser(app, "http://bridge.lan", "192.168.1.9")
         client.post("/admin/login", data={"name": name, "password": PASSWORD})
@@ -261,7 +279,9 @@ def test_the_pages_can_be_turned_off_and_stay_off_with_a_newer_file(tmp_path: Pa
     locked.state.people.path.write_text('{"schema": 99}')
     assert _browser(locked).get("/account/login").status_code == 503
     assert _browser(locked).get("/pair").status_code == 200
-    assert _operator(locked).get("/admin/accounts/lea").status_code == 200
+    assert (
+        _browser(locked, "http://bridge.lan", "192.168.1.9").get("/admin/login").status_code == 503
+    )  # the roles are there
 
 
 def test_the_settings_are_read_checked_and_written_back(tmp_path: Path) -> None:

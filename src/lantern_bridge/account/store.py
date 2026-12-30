@@ -1,11 +1,15 @@
 # SPDX-FileCopyrightText: 2026 JigSawFr
 # SPDX-License-Identifier: MIT
-"""How the holder of a Lantern account signs in to its own pages, and the sessions open there.
+"""How the holder of a Lantern account signs in, the roles it holds, and the sessions open for it.
 
-Nothing here is an operator's: another file (``people.json``, 0600, versioned by ``schema``), other sessions,
-another cookie. An account is in the file only once an operator has made it a first-access link. The link holds a
-code that serves once; it lets its holder choose a password, or tie the account to the single sign-on the bridge is
-set up with. Neither the password nor the code is kept, only their hashes.
+One account for a person, whatever they do here: ``people.json`` (0600, versioned by ``schema``) keeps its way in
+and, under ``roles``, the names of the roles that open the administration to it. An account with no role is a
+player's. An account is in the file once it has a role, or once somebody made it a first-access link. The link holds
+a code that serves once; it lets its holder choose a password, or tie the account to the single sign-on the bridge
+is set up with. Neither the password nor the code is kept, only their hashes.
+
+A session is the same on every page. While its account holds a role it lives by the shorter times of the
+administration.
 
 An entry names its account and the moment that account was made: one deleted and made again under the same name does
 not take up the old password. Its ``stamp`` changes when the way in changes, which ends the sessions open before,
@@ -28,12 +32,18 @@ from typing import Any
 
 from lantern.server.accounts import User, new_code, typed_code
 
-from lantern_bridge.admin.auth import MIN_LENGTH, hash_password, password_matches
+from lantern_bridge.account.errors import PeopleSchemaError
+from lantern_bridge.admin.auth import IDLE_SECONDS as DESK_IDLE_SECONDS
+from lantern_bridge.admin.auth import MIN_LENGTH, hash_password, password_matches, short
+from lantern_bridge.admin.auth import SESSION_SECONDS as DESK_SECONDS
+from lantern_bridge.admin.roles import Granted, RoleStore
 from lantern_bridge.passkeys import Keyring, Passkey
 from lantern_bridge.sealing import Sealer
 from lantern_bridge.second import Gate, Second
 
 SCHEMA = 1
+#: The cookie of a session, sent to every page of the bridge: the account's own and the administration's.
+COOKIE = "lb_signed"
 SESSION_SECONDS = 24 * 3600
 #: A session nobody used for this long ends, whatever is left of its day.
 IDLE_SECONDS = 2 * 3600
@@ -43,10 +53,6 @@ MAX_SESSIONS = 20  # open at once for one account: past it, the oldest ends
 
 #: What no password opens, so that an unknown name costs as long as a wrong password does.
 _NO_ONE = hash_password(secrets.token_hex(16))
-
-
-class PeopleSchemaError(RuntimeError):
-    """``people.json`` comes from a newer version, or cannot be read; it is left exactly as it is."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,14 +78,15 @@ class PersonSession:
     csrf: str
     expires: float
     seen: float
-    source: str  # "password", "passkey", "sso", or "operator" (the switch from the administration, `own_player`)
+    source: str  # "password", "passkey" or "sso"
     #: When this person last proved who they are, for the changes that ask it again.
     gate: Gate = field(default_factory=Gate, repr=False)
-    #: When it was opened, by the monotonic clock: a tie asked later is not proven by it.
+    #: When it was opened, by the monotonic clock.
     opened: float = field(default_factory=time.monotonic)
-    #: For an `operator` one: who switched, and the administration session it came from.
-    operator: str = ""
-    by: str = ""
+    #: Where it came from, for the list of open sessions (never the token, which only the cookie holds).
+    address: str = ""
+    agent: str = ""
+    signed: float = field(default_factory=time.time)  # when it was opened, by the clock on the wall
 
 
 def _digest(code: str) -> str:
@@ -94,8 +101,9 @@ def too_short(password: str) -> str | None:
 class PeopleStore(Keyring[User]):
     kind = "account"
 
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, roles: RoleStore | None = None) -> None:
         self.path = path
+        self.roles = roles or RoleStore(path.with_name("roles.json"))
         self.sealer = Sealer(path.parent)
         self._lock = threading.RLock()
         self._sessions: dict[str, PersonSession] = {}
@@ -181,6 +189,95 @@ class PeopleStore(Keyring[User]):
             if found and all(e["name"] != name for e in entries):
                 self._write(data, [*entries, found[0]])
 
+    # -- the roles ---------------------------------------------------------------
+
+    @staticmethod
+    def _roles(entry: dict[str, Any] | None) -> tuple[str, ...]:
+        found = (entry or {}).get("roles")
+        if not isinstance(found, list):
+            return ()
+        return tuple(dict.fromkeys(name for name in found if isinstance(name, str) and name))
+
+    @classmethod
+    def _opens(cls, entry: dict[str, Any] | None) -> bool:
+        """Whether something signs this entry in: a password, a single sign-on or a passkey."""
+        return bool(entry and (entry.get("hash") or entry.get("sso") or cls._held(entry)))
+
+    def roles_of(self, user: User | None) -> tuple[str, ...]:
+        """The names of the roles this account holds; none when the file cannot be read."""
+        try:
+            return self._roles(self._of(self._entries(self._read()), user))
+        except PeopleSchemaError:
+            return ()
+
+    def granted(self, user: User | None) -> Granted | None:
+        """What its roles add up to, read again each time; None for a player's account."""
+        return self.roles.combine(self.roles_of(user))
+
+    def holders(self) -> list[tuple[str, str, tuple[str, ...], bool]]:
+        """Every account with a role: its name, when it was made, the roles, and whether it has a way to sign in."""
+        try:
+            entries = self._entries(self._read())
+        except PeopleSchemaError:
+            return []
+        return [
+            (str(e["name"]), str(e.get("created", "")), held, self._opens(e))
+            for e in entries
+            if (held := self._roles(e))
+        ]
+
+    @property
+    def owned(self) -> bool:
+        """Whether an account holds the owner's role: until one does, the setup page makes the first."""
+        return any("owner" in held for _, _, held, _ in self.holders())
+
+    def opens(self, user: User | None) -> bool:
+        try:
+            return self._opens(self._of(self._entries(self._read()), user))
+        except PeopleSchemaError:
+            return False
+
+    def renamed(self) -> dict[str, str]:
+        """The operators of before whose account has another name than theirs, until each has signed in once
+        (takeover.py): the sign-in page says which name to type."""
+        try:
+            found = self._read().get("renamed")
+        except PeopleSchemaError:
+            return {}
+        return {str(k): str(v) for k, v in found.items()} if isinstance(found, dict) else {}
+
+    def arrived(self, user: User) -> None:
+        """This account signed in: its person knows its name."""
+        with self._lock:
+            data = self._read()
+            found = data.get("renamed")
+            if isinstance(found, dict) and user.name in found.values():
+                left = {k: v for k, v in found.items() if v != user.name}
+                data.pop("renamed")
+                self._write({**data, **({"renamed": left} if left else {})}, self._entries(data))
+
+    def give(self, user: User, names: tuple[str, ...], keep: str | None = None) -> None:
+        """Sets the roles of an account. Roles that open more end its sessions, but for the one of the cookie `keep`;
+        what they open less counts from its next request, since the roles are read each time."""
+        with self._lock:
+            data = self._read()
+            entries = [e for e in self._entries(data) if e["name"] != user.name or e.get("created") == user.created]
+            entry = self._of(entries, user)
+            if entry is None:
+                if not names:
+                    return
+                entry = {"name": user.name, "created": user.created, "stamp": secrets.token_hex(8)}
+                entries.append(entry)
+            before, after = self.roles.combine(self._roles(entry)), self.roles.combine(names)
+            more = after is not None and not set(after.permissions) <= set(before.permissions if before else ())
+            if names:
+                entry["roles"] = list(dict.fromkeys(names))
+            else:
+                entry.pop("roles", None)
+            if more:
+                self._end_sessions(user, entry, keep)
+            self._write(data, entries)
+
     # -- what an operator does -------------------------------------------------
 
     @property
@@ -251,8 +348,30 @@ class PeopleStore(Keyring[User]):
             self._write(data, entries)
         return code
 
+    def shut(self, user: User) -> bool:
+        """Takes the way in of an account away: its password, its tie, its link, its second factor, its passkeys and
+        its sessions. Its roles stay, and open nothing until it has a way in again."""
+        with self._lock:
+            self._sessions = {t: s for t, s in self._sessions.items() if s.name != user.name}
+            try:
+                data = self._read()
+            except PeopleSchemaError:
+                return False
+            entries = self._entries(data)
+            entry = self._of(entries, user)
+            if entry is None:
+                return False
+            held = self._roles(entry)
+            kept = [e for e in entries if e is not entry]
+            if held:
+                kept.append(
+                    {"name": user.name, "created": user.created, "stamp": secrets.token_hex(8), "roles": list(held)}
+                )
+            self._write(data, kept)
+            return True
+
     def remove(self, name: str) -> bool:
-        """Takes the way in of an account away: its password, its tie, its link and its sessions."""
+        """Forgets an account that is deleted: its way in, its roles and its sessions."""
         with self._lock:
             self._sessions = {t: s for t, s in self._sessions.items() if s.name != name}
             try:
@@ -355,54 +474,43 @@ class PeopleStore(Keyring[User]):
                 held.stamp = entry["stamp"]
             return True
 
-    def open(self, user: User, source: str, *, operator: str = "", by: str = "") -> str:
-        """A session for this account; the value of its cookie. `operator` and `by`: for one an operator opens from
-        the administration."""
+    def open(self, user: User, source: str, *, address: str = "", agent: str = "") -> str:
+        """A session for this account; the value of its cookie."""
         token, now = secrets.token_urlsafe(32), time.monotonic()
         with self._lock:
-            data = self._read()
-            entries = self._entries(data)
+            entries = self._entries(self._read())
             entry = self._of(entries, user)
-            if entry is None and source == "operator":  # an account with no way in of its own yet: kept from now on
-                entries = [e for e in entries if e["name"] != user.name]
-                entry = {"name": user.name, "created": user.created, "stamp": secrets.token_hex(8)}
-                self._write(data, [*entries, entry])
             stamp = str(entry.get("stamp", "")) if entry is not None else ""
-            self._sessions = {t: s for t, s in self._sessions.items() if self._alive(s, now)}
+            held = self._held_by(entries)
+            self._sessions = {t: s for t, s in self._sessions.items() if self._alive(s, now, self._by(s) in held)}
             own = sorted((s.seen, t) for t, s in self._sessions.items() if s.name == user.name)
             for _, old in own[: max(0, len(own) - MAX_SESSIONS + 1)]:
                 del self._sessions[old]
             session = PersonSession(
                 user.name, user.created, stamp, secrets.token_urlsafe(24), now + SESSION_SECONDS, now, source
             )
-            session.operator, session.by = operator, by
-            if source == "operator" and self._proves_more(user, entry):
-                session.gate.checked = float("-inf")  # the administration's sign-in is not the account's own proof
+            session.address, session.agent = address[:64], agent[:160]
             self._sessions[token] = session
         return token
 
-    def _proves_more(self, user: User, entry: dict[str, Any] | None) -> bool:
-        """Whether the account has something of its own to ask before a change that opens doors."""
-        if entry is None:
-            return False
-        return bool(entry.get("hash") or entry.get("sso") or self.second(user).on or self.passkeys(user))
+    @staticmethod
+    def _by(session: PersonSession) -> tuple[str, str]:
+        return session.name, session.created
 
-    def close_from(self, by: str) -> None:
-        """Ends the sessions that were opened from this administration session."""
-        with self._lock:
-            self._sessions = {t: s for t, s in self._sessions.items() if not s.by or s.by != by}
-
-    def close_of_operator(self, operator: str) -> None:
-        """Ends the sessions this operator opened by switching."""
-        with self._lock:
-            self._sessions = {t: s for t, s in self._sessions.items() if s.operator != operator}
+    def _held_by(self, entries: list[dict[str, Any]]) -> set[tuple[str, str]]:
+        """The accounts that hold a role, whose sessions live by the times of the administration."""
+        return {(str(e["name"]), str(e.get("created", ""))) for e in entries if self._roles(e)}
 
     @staticmethod
-    def _alive(session: PersonSession, now: float) -> bool:
+    def _alive(session: PersonSession, now: float, held: bool = False) -> bool:
+        """`held`: its account has a role, so it ends as soon as a session of the administration does."""
+        if held and (now - session.opened >= DESK_SECONDS or now - session.seen > DESK_IDLE_SECONDS):
+            return False
         return session.expires > now and now - session.seen <= IDLE_SECONDS
 
-    def session(self, token: str | None) -> PersonSession | None:
-        """The session of a cookie, kept alive by its use."""
+    def session(self, token: str | None, touch: bool = True) -> PersonSession | None:
+        """The session of a cookie. Using it keeps it alive; `touch=False` (a page already open, asking again by
+        itself) does not, so an open tab does not hold a session for ever."""
         if not token:
             return None
         now = time.monotonic()
@@ -418,11 +526,62 @@ class PeopleStore(Keyring[User]):
                 ),
                 None,
             )
-            if not self._alive(found, now) or entry is None or entry.get("stamp") != found.stamp:
+            held = bool(self._roles(entry))
+            if not self._alive(found, now, held) or entry is None or entry.get("stamp") != found.stamp:
                 del self._sessions[token]
                 return None
-            found.seen = now
+            if touch:
+                found.seen = now
             return found
+
+    # -- the sessions of who holds a role, for the administration's page ----------
+
+    def listing(self, current: str | None = None) -> list[dict[str, Any]]:
+        """The open sessions of the accounts that hold a role, newest first: who, from where, since when."""
+        now, wall = time.monotonic(), time.time()
+        with self._lock:
+            try:
+                entries = self._entries(self._read())
+            except PeopleSchemaError:
+                return []
+            by = {(str(e["name"]), str(e.get("created", ""))): e for e in entries if self._roles(e)}
+            rows = [
+                {
+                    "id": short(token),
+                    "name": s.name,
+                    "role": str(self.roles.combine(self._roles(by[self._by(s)])) or ""),
+                    "source": "local",
+                    "address": s.address,
+                    "agent": s.agent,
+                    "signed": s.signed,
+                    "last": wall - (now - s.seen),
+                    "current": token == current,
+                }
+                for token, s in self._sessions.items()
+                if self._by(s) in by and self._alive(s, now, True) and by[self._by(s)].get("stamp") == s.stamp
+            ]
+        return sorted(rows, key=lambda r: -r["signed"])
+
+    def revoke(self, sid: str) -> bool:
+        """Ends the session called `sid` (see `short`); False when there is none."""
+        with self._lock:
+            token = next((t for t in self._sessions if short(t) == sid), None)
+            if token is None:
+                return False
+            del self._sessions[token]
+            return True
+
+    def revoke_others(self, current: str | None) -> int:
+        """Ends every session of an account that holds a role, but the one of this cookie; how many there were."""
+        with self._lock:
+            try:
+                held = self._held_by(self._entries(self._read()))
+            except PeopleSchemaError:
+                return 0
+            gone = [t for t, s in self._sessions.items() if t != current and self._by(s) in held]
+            for token in gone:
+                del self._sessions[token]
+            return len(gone)
 
     def others(self, token: str | None) -> int:
         """How many other sessions the account of this cookie has open."""

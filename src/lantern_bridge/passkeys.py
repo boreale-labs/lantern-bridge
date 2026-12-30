@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 """Passkeys (WebAuthn): a sign-in without a password, held by a password manager, a phone or a security key.
 
-They live in the entry of their person, in ``admin.json`` for an operator and ``people.json`` for an account, under
+They live in the entry of their person, in ``people.json``, under
 ``passkeys``: a random name for the person, which says nothing of them, and for each passkey its public key, the name of
 the site it was made for, and when it last served. Nothing there opens anything. The cryptography is `webauthn`'s.
 

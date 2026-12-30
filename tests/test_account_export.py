@@ -107,7 +107,7 @@ def test_no_secret_and_nobody_else_is_in_the_copy(tmp_path: Path) -> None:
         waiting,
         WORD,
     ]
-    for secret in [*secrets, browser.cookies["lb_account"]]:
+    for secret in [*secrets, browser.cookies["lb_signed"]]:
         assert secret and str(secret).encode() not in whole
     for other in (b"zoe", b"Zoe alone", b"boss-of-the-server", b"between operators", b"same name", b"of that name"):
         assert other not in whole.lower() and other not in whole, other

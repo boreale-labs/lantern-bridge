@@ -269,7 +269,7 @@ def _hall(tmp_path: Path) -> tuple[Any, httpx.Client, httpx.Client]:
 
 def test_the_consoles_wait_and_the_pages_do_not(tmp_path: Path) -> None:
     app, console, admin = _hall(tmp_path)
-    boss, lea = _operator(app), _signed(app)
+    boss, lea = _operator(app, "chief"), _signed(app)
     before = console.get("/.well-known/lantern").json()
     app.state.maintenance.plan(lasts=HOUR, text={"en": "A larger disk.", "fr": "Un plus grand disque."})
 
@@ -517,7 +517,7 @@ def test_the_api_says_that_the_file_cannot_be_used(tmp_path: Path) -> None:
 
 def test_the_journal_says_it_in_the_words_of_the_pages(tmp_path: Path) -> None:
     app, *_ = _hall(tmp_path)
-    boss = _operator(app)
+    boss = _operator(app, "chief")
     app.state.maintenance.plan(time.time() + HOUR, by="boss")
     app.state.maintenance.stop("boss")
     boss.cookies.set("lb_lang", "fr")

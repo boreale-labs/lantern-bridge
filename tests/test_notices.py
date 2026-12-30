@@ -45,7 +45,7 @@ from lantern_bridge.notices import (
 )
 from lantern_bridge.push import Push, b64e
 from test_account_pages import _bridge, _browser, _operator, _pair, _post, _signed
-from test_admin import _csrf
+from test_admin import _colleague, _csrf
 from test_push import ENDPOINT
 from test_push import _browser as _keys
 
@@ -252,7 +252,7 @@ def _person(app: Any, name: str = "lea") -> Reader:
 
 
 def _boss(app: Any) -> Reader:
-    return Reader(OPERATOR, "boss", str(app.state.admin.operators()[0].created))
+    return Reader(OPERATOR, "boss", app.state.accounts.user("boss").created)
 
 
 def _told(app: Any, who: Reader) -> list[tuple[str, int]]:
@@ -267,9 +267,9 @@ def _want(app: Any, who: Reader, *keys: str) -> None:
 def test_the_operators_are_told_of_what_their_role_may_see(tmp_path: Path) -> None:
     app = _bridge(tmp_path)
     _operator(app)
-    store, notices, history = app.state.admin, app.state.notices, app.state.runtime.history
-    assert store.add("eve", "observer", "a long enough word") is None
-    eve = Reader(OPERATOR, "eve", str(next(o.created for o in store.operators() if o.name == "eve")))
+    notices, history = app.state.notices, app.state.runtime.history
+    _colleague(app, "eve", "observer", "a long enough word")
+    eve = Reader(OPERATOR, "eve", app.state.accounts.user("eve").created)
     assert {s.key for s in notices.subjects(eve)} < {s.key for s in notices.subjects(_boss(app))}
     assert "message" not in {s.key for s in notices.subjects(eve)}
     for who in (eve, _boss(app)):
@@ -280,7 +280,7 @@ def test_the_operators_are_told_of_what_their_role_may_see(tmp_path: Path) -> No
     assert _told(app, _boss(app)) == [("converted", 1), ("message", 1)]
     assert _told(app, eve) == []  # neither page is an observer's
     assert "stays home" not in str(notices.store.lines(_boss(app)))
-    store.remove("eve")
+    app.state.people.give(app.state.accounts.user("eve"), ())
     app.state.admin_pages.events.tidy()
     assert notices.store.everyone() == [_boss(app)]
 
@@ -521,7 +521,7 @@ def test_an_observer_has_a_page_too_and_an_operator_a_link(tmp_path: Path) -> No
     boss = _operator(app)
     page = boss.get("/admin/notifications").text
     assert "A source stops answering" in page and 'href="/admin/notifications"' in boss.get("/admin/").text
-    app.state.admin.add("eve", "observer", "a long enough word")
+    _colleague(app, "eve", "observer", "a long enough word")
     eve = _browser(app, "http://bridge.lan", "192.168.1.9")
     assert eve.post("/admin/login", data={"name": "eve", "password": "a long enough word"}).status_code == 303
     assert eve.get("/admin/notifications").status_code == 200

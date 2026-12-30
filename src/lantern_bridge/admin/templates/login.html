@@ -18,6 +18,7 @@
   <button>{{ _("Sign in") }}</button>
 </form>
 {% if passkey %}{{ keys.use(passkey, "/admin/login/passkey" ~ ("?to=" ~ ahead if ahead else ""), _("Sign in with a passkey"), renew="/admin/login/passkey") }}{% endif %}
+<p class="dim small">{{ _("Password lost? Somebody who manages the roles sets a new one. If nobody can, run this on the machine that runs the bridge:") }} <code>lantern-bridge account password {{ typed or _("name") }}</code></p>
 {% endif %}
 </div>
 {% endblock %}

@@ -26,7 +26,7 @@ from lantern_bridge.app import make_app
 from lantern_bridge.app_backups import FOLDER, BridgeAppBackups, open_app_backups
 from lantern_bridge.config import AppBackups, Config, ConfigError, load, parse_app_backups, parse_text
 from test_account_pages import _bridge, _console, _operator, _pair, _post, _signed
-from test_admin import PASSWORD
+from test_admin import PASSWORD, _colleague
 
 API = "/api/lantern/v1"
 GUARD, SHELF = "org.example.guard", "org.example.shelf"
@@ -363,7 +363,7 @@ def test_only_an_administrator_erases_an_administrators(tmp_path: Path) -> None:
     app.state.accounts.create_user("root", (*presets.PRESETS["full"], "admin"))
     _send(_full(app, "root"), _seal())
     boss = _operator(app)
-    assert app.state.admin.add("mia", "manager", PASSWORD) is None
+    _colleague(app, "mia", "manager", PASSWORD)
     boss.cookies.clear()
     assert boss.post("/admin/login", data={"name": "mia", "password": PASSWORD}).status_code == 303
     at = "/admin/app-backups"

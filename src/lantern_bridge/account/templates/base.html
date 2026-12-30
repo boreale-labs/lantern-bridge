@@ -27,7 +27,7 @@
   {# The four places, once signed in: at the top of a wide screen, at the bottom of a phone (.tabbar, below). #}
   {% if session %}<nav class="spots" aria-label="{{ _('Pages') }}">{% for p in places.all %}{{ spot(p, 18) }}{% endfor %}</nav>
   <button type="button" class="tap seek" data-palette-open aria-label="{{ _('Search') }}" aria-keyshortcuts="Control+K Meta+K" hidden>{{ icon("search") }}</button>
-  {% if tied_to and administration %}<a class="tap switch" href="/admin/" title="{{ _('Administration') }}">{{ icon("health") }}<span>{{ _('Administration') }}</span></a>{% endif %}
+  {% if runs and administration %}<a class="tap switch" href="/admin/" title="{{ _('Administration') }}">{{ icon("health") }}<span>{{ _('Administration') }}</span></a>{% endif %}
   {% else %}<div class="tools">
     {% include "_language.html" %}
     {% set next_theme = {"auto": "light", "light": "dark", "dark": "auto"}[mode] %}

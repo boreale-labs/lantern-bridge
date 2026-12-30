@@ -88,26 +88,29 @@ async function take(language, port, more, names) {
     const folder = language === "en-US" ? OUT : join(OUT, language.toLowerCase());
     mkdirSync(folder, { recursive: true });
     for (const cut of ["wide", "phone"]) {
-      const context = await browser.newContext({ deviceScaleFactor: cut === "phone" ? 2 : 1.5, reducedMotion: "reduce" });
-      await context.addCookies([{ name: "lb_lang", value: language === "en-US" ? "en" : language, url: admin }]);
+      // One session a browser: maya's for the administration, noah's for the pages of a person.
+      const made = () => browser.newContext({ deviceScaleFactor: cut === "phone" ? 2 : 1.5, reducedMotion: "reduce" });
+      const [context, theirs] = [await made(), await made()];
+      for (const one of [context, theirs]) await one.addCookies([{ name: "lb_lang", value: language === "en-US" ? "en" : language, url: admin }]);
       // An invitation says the server's address, which is the one its page is asked at: a proxy's, in HTTPS.
       await context.route(/\/admin\/invitations\/i_[^/?]+$/, async (route) => {
         const headers = { ...route.request().headers(), host: ADDRESS, "x-forwarded-proto": "https" };
         await route.fulfill({ response: await route.fetch({ headers }) });
       });
-      const page = await context.newPage();
-      await page.goto(`${admin}/login`);
-      await page.fill("input[name=name]", "maya");
-      await page.fill("input[name=password]", PASSWORD);
-      await page.press("input[name=password]", "Enter");
-      await page.waitForURL(`${admin}/`);
-      await page.goto(new URL("/account/login", admin).href);
-      await page.fill("input[name=name]", "noah");
-      await page.fill("input[name=password]", PASSWORD);
-      await page.press("input[name=password]", "Enter");
-      await page.waitForURL(/\/account$/);
+      const [desk, own] = [await context.newPage(), await theirs.newPage()];
+      await desk.goto(`${admin}/login`);
+      await desk.fill("input[name=name]", "maya");
+      await desk.fill("input[name=password]", PASSWORD);
+      await desk.press("input[name=password]", "Enter");
+      await desk.waitForURL(`${admin}/`);
+      await own.goto(new URL("/account/login", admin).href);
+      await own.fill("input[name=name]", "noah");
+      await own.fill("input[name=password]", PASSWORD);
+      await own.press("input[name=password]", "Enter");
+      await own.waitForURL(/\/account$/);
       for (const name of names) {
         const shot = SHOTS[name];
+        const page = shot.path.startsWith("/") ? own : desk;
         const [width, from, to, below = GAP, above = GAP] = shot[cut];
         await page.setViewportSize({ width, height: 900 });
         for (const theme of ["light", "dark"]) {
@@ -128,6 +131,7 @@ async function take(language, port, more, names) {
         }
       }
       await context.close();
+      await theirs.close();
     }
     console.log(`site_shots: ${language}: ${names.join(", ")}`);
   } finally {

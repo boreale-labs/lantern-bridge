@@ -13,6 +13,7 @@ from argon2 import PasswordHasher
 from jinja2.bccache import Bucket, BytecodeCache
 
 from lantern_bridge import open_source, outbox
+from lantern_bridge.account import store as people_store
 from lantern_bridge.admin import auth
 
 # Tests of what a page says or of what is counted, the same on every system. With SKIP_PORTABLE=1 (Windows on a pull
@@ -53,7 +54,7 @@ os.fsync = lambda fd: None
 
 # Argon2id with the smallest settings, instead of 64 MiB and three passes for each password.
 auth._ARGON2 = PasswordHasher(time_cost=1, memory_cost=8, parallelism=1)
-auth._NO_ONE["hash"] = auth._ARGON2.hash("nobody")
+people_store._NO_ONE = auth._ARGON2.hash("nobody")
 
 
 class _Compiled(BytecodeCache):

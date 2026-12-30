@@ -52,14 +52,6 @@
   {% endif %}
 </section>
 {% endif %}
-{% if tied_to %}
-<form method="post" action="/account/security/untie" class="card" id="operator">
-  <input type="hidden" name="csrf" value="{{ session.csrf }}">
-  <h2>{{ _("Operator account") }}</h2>
-  <p>{{ _("The operator {name} switches to this account from the administration.", name=tied_to) }}</p>
-  <button class="ghost">{{ _("Untie") }}</button>
-</form>
-{% endif %}
 <form method="post" action="/account/security/others" class="card">
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
   <h2>{{ _("Other browsers") }}</h2>

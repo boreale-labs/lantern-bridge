@@ -89,9 +89,9 @@ def test_the_first_page_says_how_each_topic_stands(tmp_path: Path) -> None:
     assert all(f'href="{x.href}"' in page for x in settings.TOPICS.values())
     assert "Paired consoles only" in page or "paired consoles only" in page
     config = Config(uid="a" * 32, name="Shelf", public=True, hash_threads=2)
-    said = settings.states(config, operators=1, sessions=3, failed=True, t=_plain, n=counter("en"))
+    said = settings.states(config, sessions=3, failed=True, t=_plain, n=counter("en"))
     assert said["access"][1] == said["backup"][1] == "wait"
-    assert said["speed"][0] == "2 files at once" and said["operators"][0] == "1 operator"
+    assert said["speed"][0] == "2 files at once"
 
 
 # -- finding a setting ------------------------------------------------------------------------------------------
@@ -336,20 +336,16 @@ def test_a_variable_the_bridge_does_not_have_is_said(tmp_path: Path, monkeypatch
     assert "The bridge has no variable" not in client.get("/admin/config/integrations").text
 
 
-# -- operators and sessions ---------------------------------------------------------------------------------------
+# -- roles and sessions -------------------------------------------------------------------------------------------
 
 
-def test_a_refused_operator_keeps_what_was_typed_beside_the_reason(tmp_path: Path) -> None:
+def test_a_refused_change_of_roles_says_why_on_the_page_of_the_account(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path, sources=True))
-    csrf = _csrf(client.get("/admin/operators").text)
-    form = {"csrf": csrf, "name": "boss", "role": "observer", "password": "0123456789"}
-    page = client.post("/admin/operators", data=form).text
-    assert re.search(r'id="new-name"[^>]*value="boss"[^>]*aria-invalid="true"', page)
-    assert 'value="observer" checked' in page and page.count("An operator has that name already.") == 1
-    page = client.post("/admin/operators", data={**form, "name": "ines", "password": "short"}).text
-    assert re.search(r'id="new-password"[^>]*aria-invalid="true"', page) and 'value="ines"' in page
-    page = client.post("/admin/operators/role", data=form).text
-    assert "<details open>" in page and page.count("This is the only owner: make someone else an owner first.") == 1
+    csrf = _csrf(client.get("/admin/accounts/boss/access").text)
+    page = client.post("/admin/accounts/boss/roles", data={"csrf": csrf, "role.observer": "1"})
+    assert page.status_code == 409
+    assert page.text.count("This is the only owner who can sign in: make someone else an owner first.") >= 1
+    assert re.search(r'name="role.owner" value="1" checked disabled', page.text)  # and the box cannot be emptied
 
 
 @pytest.mark.parametrize(

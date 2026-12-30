@@ -98,7 +98,7 @@ def test_a_console_goes_on_with_the_token_it_has_on_a_blank_machine(tmp_path: Pa
 
     blank = tmp_path / "elsewhere" / "state"
     done = complete.restore(out, blank, blank / "config.toml", KEY)
-    assert done.copy.holds["accounts"] == 2 and done.copy.holds["app_backups"] == 1 and done.access is None
+    assert done.copy.holds["accounts"] == 3 and done.copy.holds["app_backups"] == 1 and done.access is None
     back = _again(tmp_path, blank)
     assert back.state.runtime.config.uid == uid
     token = console.headers["authorization"].removeprefix("Bearer ")

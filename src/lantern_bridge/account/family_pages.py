@@ -86,7 +86,11 @@ def to_decide(space: Space, parent: User, child: User) -> list[Asked]:
 def child_of(space: Space, parent: User, name: str) -> User | None:
     """The account of this name, if this parent looks after it now."""
     user = space.accounts.user(name) if parent.state == "active" else None
-    held = user is not None and space.runtime.family.looks_after(parent, user) and people.may_change(user, ROLE)
+    held = (
+        user is not None
+        and space.runtime.family.looks_after(parent, user)
+        and people.may_change(space.runtime, user, ROLE)
+    )
     return user if held else None
 
 

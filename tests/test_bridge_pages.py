@@ -135,7 +135,7 @@ def test_who_sees_the_games_of_a_friend_is_chosen(far: Desk, near: Desk) -> None
     assert "Add mia" in found and "Add leo" not in found
     near.send("/bridges/from/far/readers", deed="add", person="mia")
     assert kept.readers("far") == Readers(accounts=frozenset({"mia"}))
-    assert "1 account of 3" in near.page(theirs) and "Remove mia" in near.page(theirs)
+    assert "1 account of 4" in near.page(theirs) and "Remove mia" in near.page(theirs)
     assert near.send("/bridges/from/far/readers", deed="add", person="nobody").status_code == 400
     near.send("/bridges/from/far/readers", deed="drop", person="mia")
     assert kept.readers("far") == Readers()

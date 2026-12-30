@@ -9,8 +9,8 @@ account was made, so that another account of the same name later takes nothing o
 A feed that gets a new address stays the same feed: its `id`, which its document carries, does not change, and a
 reader that is given the new address shows nothing twice.
 
-The feed of what needs attention (`WATCH`) belongs to an operator instead: the name they sign in with, and the moment
-they were added, or the provider that vouches for them (`notices.Reader`).
+The feed of what needs attention (`WATCH`) belongs to who runs the bridge: an account that holds a role (its name and
+the moment it was added), or somebody a proxy or a provider vouches for (`notices.Reader`).
 
 The file is not in the bridge's backup. One of a newer schema is left alone, and no feed then opens.
 """
@@ -223,11 +223,15 @@ class FeedStore:
             )
             return done.rowcount > 0
 
-    def forget(self, account: str) -> None:
-        """Ends every feed of a deleted account."""
+    def forget(self, account: str, created: str = "") -> None:
+        """Ends every feed of a deleted account: its own, and the one of what needs attention it had by a role (told
+        apart from that of somebody of that name a proxy or a provider vouches for by the moment it was added)."""
         if self._db is not None:
             with self._write() as db:
-                db.execute("DELETE FROM feeds WHERE account = ? AND kind <> ?", (account, WATCH))
+                db.execute(
+                    "DELETE FROM feeds WHERE account = ? AND (kind <> ? OR account_created = ?)",
+                    (account, WATCH, created),
+                )
 
     def remove(self, ident: str) -> Feed | None:
         """Ends any feed, whoever it belongs to; None when there is no such feed."""

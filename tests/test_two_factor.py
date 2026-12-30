@@ -20,17 +20,18 @@ from urllib.parse import parse_qs, unquote, urlsplit
 import pyotp
 import pytest
 from fastapi.testclient import TestClient
+from lantern.server.accounts import User
 from lantern.uid import new_uid
 
 from lantern_bridge import __main__, sealing, second, second_pages
 from lantern_bridge.account.store import PeopleStore
-from lantern_bridge.admin.auth import AdminStore
 from lantern_bridge.admin.permissions import confirmed
+from lantern_bridge.admin.roles import RoleStore
 from lantern_bridge.config import Config, ConfigError, TwoFactor, load, parse_text, parse_two_factor
 from lantern_bridge.notice_events import reader_of
 from lantern_bridge.notices import APP
 from test_account_pages import WORD, _back, _bridge, _browser, _link, _operator, _pair, _post, _signed, _sso
-from test_admin import PASSWORD, _csrf
+from test_admin import PASSWORD, _colleague, _csrf
 from test_mail_pages import _confirmed, _leave, _on
 from test_signin import PROXY, _app, _via_proxy
 
@@ -115,54 +116,58 @@ def test_a_sealed_secret_opens_only_where_it_was_sealed(tmp_path: Path, monkeypa
 # -- the codes -------------------------------------------------------------------------------------
 
 
-def _store(tmp_path: Path) -> AdminStore:
-    store = AdminStore(tmp_path / "admin.json")
-    assert store.create(store.setup_code() or "", "boss", PASSWORD) is None
+BOSS = User("boss", (), "active", "2026-01-01T00:00:00Z")
+
+
+def _store(tmp_path: Path) -> PeopleStore:
+    store = PeopleStore(tmp_path / "people.json", RoleStore(tmp_path / "roles.json"))
+    store.give(BOSS, ("owner",))
+    assert store.set_password(BOSS, PASSWORD, None) is None
     return store
 
 
 def test_a_code_serves_once_and_a_recovery_code_too(tmp_path: Path, clock: Clock) -> None:
     store, secret = _store(tmp_path), second.new_secret()
     now = pyotp.TOTP(secret).at(int(clock.time()))
-    assert store.turn_on("boss", secret, "000000" if now != "000000" else "111111", None) is None
-    assert not store.second("boss").on
-    codes = store.turn_on("boss", secret, now, None)
-    assert codes is not None and store.second("boss").codes == 10
-    assert store.turn_on("boss", second.new_secret(), now, None) is None  # it never replaces the one there is
-    assert store.try_code("boss", now) is None  # the code that turned it on is spent
+    assert store.turn_on(BOSS, secret, "000000" if now != "000000" else "111111", None) is None
+    assert not store.second(BOSS).on
+    codes = store.turn_on(BOSS, secret, now, None)
+    assert codes is not None and store.second(BOSS).codes == 10
+    assert store.turn_on(BOSS, second.new_secret(), now, None) is None  # it never replaces the one there is
+    assert store.try_code(BOSS, now) is None  # the code that turned it on is spent
     later = _code(secret, clock)
-    assert store.try_code("boss", f"{later[:3]} {later[3:]}") == "code" and store.try_code("boss", later) is None
-    assert store.try_code("boss", codes[0].lower().replace("-", " ")) == "recovery"
-    assert store.try_code("boss", codes[0]) is None and store.second("boss").codes == 9
-    assert [one["what"] for one in store.told("boss")] == ["recovery"]
-    fresh = store.new_codes("boss")
-    assert fresh is not None and store.try_code("boss", codes[1]) is None
-    assert store.try_code("boss", fresh[0]) == "recovery"
+    assert store.try_code(BOSS, f"{later[:3]} {later[3:]}") == "code" and store.try_code(BOSS, later) is None
+    assert store.try_code(BOSS, codes[0].lower().replace("-", " ")) == "recovery"
+    assert store.try_code(BOSS, codes[0]) is None and store.second(BOSS).codes == 9
+    assert [one["what"] for one in store.told(BOSS)] == ["recovery"]
+    fresh = store.new_codes(BOSS)
+    assert fresh is not None and store.try_code(BOSS, codes[1]) is None
+    assert store.try_code(BOSS, fresh[0]) == "recovery"
     for typed in ("", "12345", "1234567", "١٢٣٤٥٦", "\ud800"):
-        assert store.try_code("boss", typed) is None
+        assert store.try_code(BOSS, typed) is None
 
 
 def test_nothing_that_opens_is_in_the_file(tmp_path: Path, clock: Clock) -> None:
     store, secret = _store(tmp_path), second.new_secret()
-    codes = store.turn_on("boss", secret, _code(secret, clock), None) or []
-    kept = (tmp_path / "admin.json").read_text(encoding="utf-8")
+    codes = store.turn_on(BOSS, secret, _code(secret, clock), None) or []
+    kept = (tmp_path / "people.json").read_text(encoding="utf-8")
     assert secret not in kept and codes
     assert not any(code in kept or code.replace("-", "") in kept for code in codes)
 
 
 def test_a_second_factor_that_cannot_be_read_is_never_taken_for_none(tmp_path: Path, clock: Clock) -> None:
     store, secret = _store(tmp_path), second.new_secret()
-    codes = store.turn_on("boss", secret, _code(secret, clock), None) or []
+    codes = store.turn_on(BOSS, secret, _code(secret, clock), None) or []
     (tmp_path / "seal.key").unlink()
-    again = AdminStore(tmp_path / "admin.json")
-    assert again.second("boss").on and again.try_code("boss", _code(secret, clock)) is None
-    assert again.try_code("boss", codes[0]) == "recovery"  # which need no key
-    data = json.loads((tmp_path / "admin.json").read_text())
-    data["operators"][0]["second"] = "written by something else"
-    (tmp_path / "admin.json").write_text(json.dumps(data))
-    odd = AdminStore(tmp_path / "admin.json")
-    assert odd.second("boss").on and odd.try_code("boss", codes[1]) is None
-    assert odd.turn_off("boss", by="") and not odd.second("boss").on
+    again = PeopleStore(tmp_path / "people.json")
+    assert again.second(BOSS).on and again.try_code(BOSS, _code(secret, clock)) is None
+    assert again.try_code(BOSS, codes[0]) == "recovery"  # which need no key
+    data = json.loads((tmp_path / "people.json").read_text())
+    data["people"][0]["second"] = "written by something else"
+    (tmp_path / "people.json").write_text(json.dumps(data))
+    odd = PeopleStore(tmp_path / "people.json")
+    assert odd.second(BOSS).on and odd.try_code(BOSS, codes[1]) is None
+    assert odd.turn_off(BOSS, by="") and not odd.second(BOSS).on
 
 
 def test_the_address_names_the_server_and_the_person() -> None:
@@ -227,7 +232,8 @@ def test_the_step_of_a_sign_in_ends(tmp_path: Path, clock: Clock) -> None:
     clock.ahead += second.STEP_SECONDS
     assert client.get("/admin/login/code").headers["location"] == "/admin/login?late=1"
     _step(client)
-    assert app.state.admin.set_password("boss", "another long password") is None  # changed meanwhile
+    boss = app.state.accounts.user("boss")
+    assert app.state.people.set_password(boss, "another long password", None) is None  # changed meanwhile
     assert client.post("/admin/login/code", data={"code": _code(secret, clock)}).status_code == 303
     assert client.get("/admin/me").headers["location"] == "/admin/login"
 
@@ -252,8 +258,7 @@ def test_what_a_fresh_check_guards() -> None:
     for path in (
         "/admin/me/two-factor/off",
         "/admin/me/two-factor/start",
-        "/admin/operators",
-        "/admin/operators/two-factor",
+        "/admin/accounts/lea/roles",
         "/admin/config/access",
         "/admin/config/two-factor",
         "/admin/config/api/new",
@@ -272,27 +277,31 @@ def test_what_a_fresh_check_guards() -> None:
 def test_a_sensitive_change_waits_for_a_check_and_goes_on_once(tmp_path: Path, clock: Clock) -> None:
     app = _bridge(tmp_path)
     client = _operator(app)
-    new = {"name": "mia", "role": "observer", "password": "a word of mia's own"}
+    app.state.accounts.create_user("mia", ())
+    new = {"do": "password", "password": "a word of mia's own", "again": "a word of mia's own"}
+    here, page = "/admin/accounts/mia/roles", "/admin/accounts/mia/access"
     clock.ahead += second.FRESH_SECONDS
-    asked = _post(client, "/admin/operators", "/admin/operators", **new)
-    assert asked.status_code == 200 and "Confirm that it is you" in asked.text and "mia's own" not in asked.text
+    asked = _post(client, here, page, **{"role.observer": "1"})
+    assert asked.status_code == 200 and "Confirm that it is you" in asked.text
     assert 'autocomplete="current-password"' in asked.text and 'autocomplete="username"' in asked.text
     held = re.findall(r'name="held" value="([^"]+)"', asked.text)[0]
     csrf = _csrf(asked.text)
 
-    def names() -> list[str]:
-        return [o.name for o in app.state.admin.operators()]
+    def roles() -> tuple[str, ...]:
+        found: tuple[str, ...] = app.state.people.roles_of(app.state.accounts.user("mia"))
+        return found
 
-    wrong = client.post("/admin/operators", data={"csrf": csrf, "held": held, "password": "not it"})
-    assert wrong.status_code == 400 and "The current password is not right." in wrong.text and names() == ["boss"]
+    wrong = client.post(here, data={"csrf": csrf, "held": held, "password": "not it"})
+    assert wrong.status_code == 400 and "The current password is not right." in wrong.text and roles() == ()
     elsewhere = client.post("/admin/config/undo", data={"csrf": csrf, "held": held, "password": PASSWORD})
     assert elsewhere.status_code == 403  # a form goes on where it was sent
-    done = client.post("/admin/operators", data={"csrf": csrf, "held": held, "password": PASSWORD})
-    assert done.status_code == 303 and names() == ["boss", "mia"]
-    again = client.post("/admin/operators", data={"csrf": csrf, "held": held, "password": PASSWORD})
-    assert again.status_code == 403 and names() == ["boss", "mia"]
-    assert _post(client, "/admin/operators/remove", "/admin/operators", name="mia").status_code == 303  # still fresh
-    assert names() == ["boss"]
+    done = client.post(here, data={"csrf": csrf, "held": held, "password": PASSWORD})
+    assert done.status_code == 303 and roles() == ("observer",)
+    again = client.post(here, data={"csrf": csrf, "held": held, "password": PASSWORD})
+    assert again.status_code == 403 and roles() == ("observer",)
+    assert _post(client, here, page, **new).status_code == 303  # still fresh, and the word typed is the new one
+    assert app.state.people.check(app.state.accounts.user("mia"), "a word of mia's own")
+    assert _post(client, here, page).status_code == 303 and roles() == ()
 
 
 def test_the_check_takes_a_code_once_there_is_one(tmp_path: Path, clock: Clock) -> None:
@@ -301,11 +310,11 @@ def test_the_check_takes_a_code_once_there_is_one(tmp_path: Path, clock: Clock) 
     secret, _ = _turn_on(client, ME, clock, "/admin/me")
     clock.ahead += second.FRESH_SECONDS
     asked = _post(client, f"{ME}/off", "/admin/me")
-    assert 'autocomplete="one-time-code"' in asked.text and app.state.admin.second("boss").on
+    assert 'autocomplete="one-time-code"' in asked.text and app.state.people.second(app.state.accounts.user("boss")).on
     form = {"csrf": _csrf(asked.text), "held": re.findall(r'name="held" value="([^"]+)"', asked.text)[0]}
     assert client.post(f"{ME}/off", data={**form, "password": PASSWORD}).status_code == 400  # not the password
     done = client.post(f"{ME}/off", data={**form, "code": _code(secret, clock)})
-    assert done.status_code == 303 and not app.state.admin.second("boss").on
+    assert done.status_code == 303 and not app.state.people.second(app.state.accounts.user("boss")).on
     assert "Two-factor sign-in is off." in client.get(done.headers["location"]).text
 
 
@@ -317,16 +326,16 @@ def test_an_account_signs_in_with_a_code_whichever_way_in(tmp_path: Path, clock:
     client = _signed(app)
     secret, _ = _turn_on(client, SECURITY, clock, "/account/security")
     step = _step(client, "lea", WORD, "/account")
-    assert "lb_step=" in step.headers["set-cookie"] and "lb_account=" not in step.headers["set-cookie"]
+    assert "lb_step=" in step.headers["set-cookie"] and "lb_signed=" not in step.headers["set-cookie"]
     assert client.get("/account").headers["location"] == "/account/login"
     done = client.post("/account/login/code", data={"code": _code(secret, clock)})
-    assert "lb_account=" in done.headers["set-cookie"] and client.get("/account").status_code == 200
+    assert "lb_signed=" in done.headers["set-cookie"] and client.get("/account").status_code == 200
 
     link = app.state.people.make_link(app.state.accounts.user("lea"))
     lost = _browser(app)
     word = "a second long word"
     first = lost.post("/account/first", data={"code": link, "password": word, "again": word})
-    assert "lb_step=" in first.headers["set-cookie"] and "lb_account=" not in first.headers["set-cookie"]
+    assert "lb_step=" in first.headers["set-cookie"] and "lb_signed=" not in first.headers["set-cookie"]
     assert lost.get("/account").headers["location"] == "/account/login"  # a new password is not a new phone
 
 
@@ -338,7 +347,7 @@ def test_a_single_sign_on_to_an_account_asks_for_its_code(
     secret, _ = _turn_on(_signed(app), SECURITY, clock, "/account/security")
     browser = _browser(app)
     back = _back(browser, provider, browser.get("/account/login/oidc").headers["location"])
-    assert back.status_code == 200 and "lb_account=" not in back.headers["set-cookie"]
+    assert back.status_code == 200 and "lb_signed=" not in back.headers["set-cookie"]
     assert browser.get("/account").headers["location"] == "/account/login"
     assert browser.get("/account/login/code").status_code == 200
     browser.post("/account/login/code", data={"code": _code(secret, clock)})
@@ -354,7 +363,7 @@ def test_an_accounts_reset_is_told_and_ends_its_sessions(tmp_path: Path, clock: 
     assert "/admin/accounts/lea/two-factor" in boss.get("/admin/accounts/lea/access").text
     assert _post(boss, "/admin/accounts/lea/two-factor", "/admin/accounts/lea/access").status_code == 303
     assert lea.get("/account").headers["location"] == "/account/login"
-    assert "lb_account=" in _step(lea, "lea", WORD, "/account").headers["set-cookie"]
+    assert "lb_signed=" in _step(lea, "lea", WORD, "/account").headers["set-cookie"]
     page = lea.get("/account").text
     assert "boss reset your two-factor sign-in" in page
     assert _post(lea, f"{SECURITY}/read", next="//evil.example.org").headers["location"].startswith("/account")
@@ -364,10 +373,10 @@ def test_an_accounts_reset_is_told_and_ends_its_sessions(tmp_path: Path, clock: 
 def test_a_change_of_the_way_in_is_told_on_the_persons_devices(tmp_path: Path, clock: Clock) -> None:
     app = _bridge(tmp_path)
     boss, lea = _operator(app), _signed(app)
-    assert app.state.admin.add("mia", "manager", PASSWORD) is None
+    _colleague(boss, "mia", "manager")
     events, notices = app.state.admin_pages.events, app.state.notices
     readers = {"lea": reader_of(app.state.accounts.user("lea"))}
-    readers |= {name: events.operator_named(name) for name in ("boss", "mia")}
+    readers |= {name: events.operator_of(app.state.accounts.user(name)) for name in ("boss", "mia")}
     for who in readers.values():
         notices.set(who, "security", APP, True)
 
@@ -386,7 +395,7 @@ def test_a_change_of_the_way_in_is_told_on_the_persons_devices(tmp_path: Path, c
     mia = _browser(app, "http://bridge.lan", "192.168.1.11")
     mia.post("/admin/login", data={"name": "mia", "password": PASSWORD})
     _turn_on(mia, ME, clock, "/admin/me")
-    assert _post(boss, "/admin/operators/two-factor", "/admin/operators", name="mia").status_code == 303
+    assert _post(boss, "/admin/accounts/mia/two-factor", "/admin/accounts/mia/access").status_code == 303
     assert told("mia").split("\n") == ["second_reset", "second_on"]
     assert secret not in json.dumps([x.facts for who in readers.values() for x in notices.store.lines(who)])
 
@@ -504,42 +513,63 @@ def test_a_policy_gives_time_then_opens_nothing_else(tmp_path: Path, clock: Cloc
         _turn_on(browser, base, clock, base)
         assert browser.get(home).status_code == 200
     refused = _post(client, f"{ME}/off", "/admin/me")
-    assert refused.status_code == 409 and app.state.admin.second("boss").on
+    assert refused.status_code == 409 and app.state.people.second(app.state.accounts.user("boss")).on
 
 
-def test_somebody_from_outside_never_touches_an_operators_own(tmp_path: Path, clock: Clock) -> None:
+def test_somebody_from_outside_never_touches_the_way_in_of_an_account_of_their_name(
+    tmp_path: Path, clock: Clock
+) -> None:
     client = _app(tmp_path, PROXY)
-    store: AdminStore = client.app.state.admin  # type: ignore[attr-defined]
-    assert store.create(store.setup_code() or "", "boss", PASSWORD) is None
+    app: Any = client.app
+    _colleague(client, "boss", "owner")
+    boss, store = app.state.accounts.user("boss"), app.state.people
     secret = second.new_secret()
-    assert store.turn_on("boss", secret, _code(secret, clock), None)
-    client.headers.update(_via_proxy("boss", "lantern-owners"))  # the very name of the operator of the bridge
+    assert store.turn_on(boss, secret, _code(secret, clock), None)
+    client.headers.update(_via_proxy("boss", "lantern-owners"))  # the very name of the owner's account
     client.get("/admin/login")
     page = client.get("/admin/me")
     assert page.status_code == 200 and f"{ME}/off" not in page.text
     for path in ("off", "codes", "start", "read"):
         client.post(f"{ME}/{path}", data={"csrf": _csrf(page.text)})
-    assert store.second("boss").on and store.second("boss").codes == 10
-    assert _post(client, "/admin/operators/two-factor", "/admin/operators", name="boss").status_code == 303
-    assert not store.second("boss").on  # but an owner of the pages resets anybody's, and it is told
-    assert [one["by"] for one in store.told("boss")] == ["boss"]
+    assert store.second(boss).on and store.second(boss).codes == 10
+    assert _post(client, "/admin/accounts/boss/two-factor", "/admin/accounts/boss/access").status_code == 303
+    assert not store.second(boss).on  # but an owner of the pages resets anybody's, and it is told
+    assert [one["by"] for one in store.told(boss)] == ["boss"]
 
 
-def test_only_an_owner_resets_an_operator_and_undoes_the_settings_of_an_owner(tmp_path: Path, clock: Clock) -> None:
+def test_only_who_covers_an_account_resets_it_and_nobody_their_own(tmp_path: Path, clock: Clock) -> None:
     app = _bridge(tmp_path)
     boss = _operator(app)
-    assert app.state.admin.add("mia", "manager", PASSWORD) is None
+    _colleague(boss, "mia", "manager")
     mia = _browser(app, "http://bridge.lan", "192.168.1.11")
     mia.post("/admin/login", data={"name": "mia", "password": PASSWORD})
     _turn_on(boss, ME, clock, "/admin/me")
     csrf = _csrf(mia.get("/admin/me").text)
-    assert mia.post("/admin/operators/two-factor", data={"csrf": csrf, "name": "boss"}).status_code == 403
+    assert mia.post("/admin/accounts/boss/two-factor", data={"csrf": csrf}).status_code == 403
     _post(boss, "/admin/config/two-factor", "/admin/config/two-factor", second_for="operators", second_days="30")
     assert mia.post("/admin/config/two-factor", data={"csrf": csrf, "second_for": "nobody"}).status_code == 403
     assert mia.post("/admin/config/undo", data={"csrf": csrf}).status_code in (400, 403)
     assert app.state.admin_pages.config.two_factor.required == "operators"
-    own = _post(boss, "/admin/operators/two-factor", "/admin/operators", name="boss")
-    assert own.status_code == 400 and app.state.admin.second("boss").on
+    own = _post(boss, "/admin/accounts/boss/two-factor", "/admin/accounts/boss/access")
+    assert own.status_code == 400 and app.state.people.second(app.state.accounts.user("boss")).on
+
+
+def test_the_rule_of_the_operators_follows_a_role_to_the_accounts_own_pages(tmp_path: Path, clock: Clock) -> None:
+    app = _bridge(tmp_path)
+    boss = _operator(app)
+    _post(boss, "/admin/config/two-factor", "/admin/config/two-factor", second_for="operators", second_days="0")
+    assert app.state.admin_pages.config.two_factor.required == "operators"
+    lea = _signed(app)  # a player: the rule is not for her
+    assert lea.get("/account").status_code == 200
+    _colleague(boss, "mia", "manager")
+    mia = _browser(app)
+    mia.post("/account/login", data={"name": "mia", "password": PASSWORD})  # by the players' door
+    assert mia.get("/account").status_code == 303 and "two-factor" in mia.get("/account").headers["location"]
+    near = _browser(app, "http://bridge.lan", "192.168.1.11")
+    near.post("/admin/login", data={"name": "mia", "password": PASSWORD})
+    assert (
+        near.get("/admin/devices").status_code == 303 and "two-factor" in near.get("/admin/devices").headers["location"]
+    )
 
 
 # -- what a password manager looks for -------------------------------------------------------------
@@ -564,7 +594,7 @@ def test_password_managers_find_their_way(tmp_path: Path) -> None:
     for browser, path in ((near, "/admin/login"), (nobody, "/account/login")):
         text = browser.get(path).text
         assert 'autocomplete="username' in text and 'autocomplete="current-password"' in text
-    for browser, paths in ((client, ("/admin/me", "/admin/operators")), (lea, ("/account/security",))):
+    for browser, paths in ((client, ("/admin/me", "/admin/accounts/lea/access")), (lea, ("/account/security",))):
         for path in paths:
             ids = re.findall(r'\sid="([^"]+)"', browser.get(path).text)
             assert len(ids) == len(set(ids)), path
@@ -585,11 +615,10 @@ def test_the_command_line_gets_them_back_in(tmp_path: Path, clock: Clock, capsys
     def run(*words: str) -> int:
         return __main__.main([*words, "--config", str(config)])
 
-    assert run("operator", "list") == 0 and "boss\towner\ttwo-factor" in capsys.readouterr().out
-    assert run("operator", "reset-two-factor", "nobody") == 1
-    assert run("operator", "reset-two-factor", "boss") == 0 and run("operator", "reset-two-factor", "boss") == 1
+    assert run("account", "reset-two-factor", "nobody") == 1
+    assert run("account", "reset-two-factor", "boss") == 0 and run("account", "reset-two-factor", "boss") == 1
     assert run("account", "reset-two-factor", "lea") == 0 and run("account", "reset-two-factor", "zoe") == 1
-    assert not AdminStore(state / "admin.json").second("boss").on
+    assert not PeopleStore(state / "people.json").second(app.state.accounts.user("boss")).on
     assert not PeopleStore(state / "people.json").second(app.state.accounts.user("lea")).on
     assert lea.get("/account").headers["location"] == "/account/login"
     assert _step(client).headers["location"] == "/admin/"

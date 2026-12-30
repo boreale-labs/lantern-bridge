@@ -19,12 +19,11 @@ from lantern.server.title_requests import StoredRequest
 from lantern_bridge import second
 from lantern_bridge.admin import presets, watching
 from lantern_bridge.config import AccountPages, FeedsPlan
-from lantern_bridge.feeds.store import WATCH
 from lantern_bridge.notices import OPERATOR, Reader
 from lantern_bridge.problems import FILE, SCHEMA, SETTLED, Watch
 from lantern_bridge.runtime import SourceState
 from test_account_pages import _bridge, _browser
-from test_admin import PASSWORD, _csrf
+from test_admin import PASSWORD, _colleague, _csrf
 
 NS = {"a": "http://www.w3.org/2005/Atom"}
 LAN, HOME = "https://bridge.lan", "192.168.1.9"  # the administration answers to no public name there
@@ -42,7 +41,7 @@ def _boss(app: Any, name: str = "boss", role: str | None = None) -> TestClient:
     """An operator, signed in over HTTPS from the network of the bridge."""
     client, store = _browser(app, LAN, HOME), app.state.admin
     if role is not None:
-        assert store.add(name, role, PASSWORD) is None
+        _colleague(app, name, role)
     elif code := store.setup_code():
         client.post("/admin/setup", data={"code": code, "name": name, "password": PASSWORD})
     assert client.post("/admin/login", data={"name": name, "password": PASSWORD}).status_code == 303
@@ -196,7 +195,7 @@ def test_each_role_is_told_what_its_pages_show(tmp_path: Path) -> None:
         "Game requests wait for an answer",
         "The source games does not answer",
     ]
-    assert app.state.admin.set_role("hand", "observer") is None  # taken back: at the next reading
+    app.state.people.give(app.state.accounts.user("hand"), ("observer",))  # taken back: at the next reading
     assert _said(_read(app, hand), "title") == ["The source games does not answer"]
 
 
@@ -233,17 +232,15 @@ def test_it_does_not_need_the_pages_of_the_accounts(tmp_path: Path) -> None:
     assert "only the operators can make a feed" in boss.get("/admin/config/feeds").text
 
 
-def test_an_operator_who_goes_loses_it_and_a_later_one_of_that_name_too(tmp_path: Path) -> None:
+def test_somebody_who_goes_loses_it_and_a_later_account_of_that_name_too(tmp_path: Path) -> None:
     app = _app(tmp_path)
     _boss(app)
     path, store = _made(_boss(app, "amy", "admin")), app.state.accounts.feeds
-    assert app.state.admin.remove("amy") is None
+    app.state.people.give(app.state.accounts.user("amy"), ())  # no role any more
     assert _browser(app, LAN, HOME).get(path).status_code == 404
+    app.state.admin_pages.lantern.delete_account("amy")
     _boss(app, "amy", "admin")
-    assert _browser(app, LAN, HOME).get(path).status_code == 404 and len(store.everyone()) == 1
-    app.state.admin_pages.events._swept = 0.0  # an hour later
-    app.state.admin_pages.events.tidy()
-    assert store.everyone() == []
+    assert _browser(app, LAN, HOME).get(path).status_code == 404 and store.everyone() == []  # it went with them
 
 
 def test_one_from_a_provider_keeps_it_as_long_as_their_sign_in_vouches(tmp_path: Path) -> None:
@@ -258,14 +255,17 @@ def test_one_from_a_provider_keeps_it_as_long_as_their_sign_in_vouches(tmp_path:
     assert reader.get(f"/feeds/{secret}.atom").status_code == 404
 
 
-def test_an_account_and_an_operator_of_one_name_do_not_mix(tmp_path: Path) -> None:
+def test_the_feed_of_the_desk_and_the_feeds_of_the_account_stay_apart(tmp_path: Path) -> None:
     app = _app(tmp_path)
     _boss(app)
     path, accounts = _made(_boss(app, "lea", "admin")), app.state.accounts
     accounts.feeds.create(accounts.user("lea"), "requests", lang="en")
     assert len(accounts.feeds.everyone()) == 2 and _read(app, path) == []
-    accounts.delete_user("lea")
-    assert [f.kind for f in accounts.feeds.everyone()] == [WATCH] and _read(app, path) == []
+    app.state.people.give(accounts.user("lea"), ())  # the role goes: the feed of the desk with it, not the other
+    assert _browser(app, LAN, HOME).get(path).status_code == 404
+    app.state.admin_pages.events._swept = 0.0  # an hour later
+    app.state.admin_pages.events.tidy()
+    assert [f.kind for f in accounts.feeds.everyone()] == ["requests"]
 
 
 def test_a_file_that_cannot_be_used_says_so(tmp_path: Path) -> None:

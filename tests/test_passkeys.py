@@ -19,14 +19,13 @@ from fastapi.testclient import TestClient
 from authenticator import Manager
 from lantern_bridge import __main__, passkeys, second
 from lantern_bridge.account.store import PeopleStore
-from lantern_bridge.admin.auth import AdminStore
 from lantern_bridge.admin.permissions import confirmed
 from lantern_bridge.config import TwoFactor
 from lantern_bridge.notice_events import reader_of
 from lantern_bridge.notices import APP
 from lantern_bridge.passkeys import Site, site
 from test_account_pages import HERE, WORD, _back, _bridge, _browser, _link, _operator, _post, _signed, _sso
-from test_admin import PASSWORD, _csrf
+from test_admin import PASSWORD, _colleague, _csrf
 from test_mail_pages import _confirmed, _leave, _on
 from test_two_factor import Clock, _code, _events, _step, _turn_on, clock  # noqa: F401 (a fixture)
 
@@ -167,7 +166,7 @@ def test_a_passkey_opens_nothing_else(tmp_path: Path) -> None:
 
     def refused(credential: str) -> bool:
         done = client.post("/account/login/passkey", data={"credential": credential})
-        return bool(done.status_code == 401) and "lb_account=" not in done.headers.get("set-cookie", "")
+        return bool(done.status_code == 401) and "lb_signed=" not in done.headers.get("set-cookie", "")
 
     assert refused("") and refused("{}") and refused("[" * 5000) and refused(json.dumps(bad))
     assert refused(manager.get(asked, "https://evil.example.net"))  # signed on a page that is not ours
@@ -279,7 +278,7 @@ def test_adding_one_needs_a_fresh_check_and_does_not_wait_for_ever(tmp_path: Pat
     form = {"csrf": _csrf(asked.text), "held": re.findall(r'name="held" value="([^"]+)"', asked.text)[0]}
     assert lea.post(f"{SECURITY}/start", data={**form, "password": WORD}).headers["location"] == SECURITY
     page = lea.get(SECURITY).text
-    app.state.people._sessions[lea.cookies["lb_account"]].gate.adding = 0.0
+    app.state.people._sessions[lea.cookies["lb_signed"]].gate.adding = 0.0
     late = lea.post(SECURITY, data={"csrf": _csrf(page), "credential": manager.create(_asked(page), HERE)})
     assert late.headers["location"] == "/account/security" and not app.state.people.passkeys(
         app.state.accounts.user("lea")
@@ -291,16 +290,17 @@ def test_a_passkey_confirms_a_change(tmp_path: Path, clock: Clock) -> None:  # n
     boss, manager = _boss(app), Manager()
     _add(boss, ME, manager)
     clock.ahead += second.FRESH_SECONDS
-    new = {"name": "mia", "role": "observer", "password": "a word of mia's own"}
-    asked = _post(boss, "/admin/operators", "/admin/operators", **new)
+    app.state.accounts.create_user("mia", ())
+    here, page = "/admin/accounts/mia/roles", "/admin/accounts/mia/access"
+    asked = _post(boss, here, page, **{"role.observer": "1"})
     assert "Confirm with a passkey" in asked.text and 'autocomplete="current-password"' in asked.text
     form = {"csrf": _csrf(asked.text), "held": re.findall(r'name="held" value="([^"]+)"', asked.text)[0]}
     login = _asked(_browser(app, ADMIN, "192.168.1.9").get("/admin/login").text)
-    wrong = boss.post("/admin/operators", data={**form, "credential": manager.get(login, ADMIN)})
+    wrong = boss.post(here, data={**form, "credential": manager.get(login, ADMIN)})
     assert wrong.status_code == 400 and "was not accepted" in wrong.text  # asked for to sign in, not for this
-    done = boss.post("/admin/operators", data={**form, "credential": manager.get(_asked(wrong.text), ADMIN)})
-    assert done.status_code == 303 and [o.name for o in app.state.admin.operators()] == ["boss", "mia"]
-    assert _post(boss, "/admin/operators/remove", "/admin/operators", name="mia").status_code == 303
+    done = boss.post(here, data={**form, "credential": manager.get(_asked(wrong.text), ADMIN)})
+    assert done.status_code == 303 and app.state.people.roles_of(app.state.accounts.user("mia")) == ("observer",)
+    assert _post(boss, here, page).status_code == 303
 
 
 def test_the_passkey_of_somebody_else_confirms_nothing(tmp_path: Path, clock: Clock) -> None:  # noqa: F811
@@ -350,7 +350,7 @@ def test_where_a_second_factor_is_compulsory_a_passkey_is_one(tmp_path: Path, cl
     assert done.status_code == 303 and lea.get("/account").status_code == 200
 
     step = _step(lea, "lea", WORD, "/account")  # the password alone opens nothing now
-    assert "lb_step=" in step.headers["set-cookie"] and "lb_account=" not in step.headers["set-cookie"]
+    assert "lb_step=" in step.headers["set-cookie"] and "lb_signed=" not in step.headers["set-cookie"]
     page = lea.get("/account/login/code").text
     assert "more than the password of lea" in page and "one-time-code" not in page
     credential = manager.get(_asked(page), HERE)
@@ -408,7 +408,7 @@ def test_who_has_no_password_here_has_no_passkey(tmp_path: Path, monkeypatch: py
 def test_a_reset_takes_the_passkeys_too_and_is_told(tmp_path: Path) -> None:
     app = _bridge(tmp_path)
     boss, lea, manager = _boss(app), _signed(app), Manager()
-    assert app.state.admin.add("mia", "manager", PASSWORD) is None
+    _colleague(boss, "mia", "manager")
     mia, hers = _browser(app, ADMIN, "192.168.1.11"), Manager()
     mia.post("/admin/login", data={"name": "mia", "password": PASSWORD})
     _add(mia, ME, hers)
@@ -426,9 +426,9 @@ def test_a_reset_takes_the_passkeys_too_and_is_told(tmp_path: Path) -> None:
     told = [what for line in notices.store.lines(who) for what in str(line.facts["what"]).split("\n")]
     assert told == ["passkey_removed", "passkey_added"]
     assert "How you sign in to your account changed." in lea.get("/account/notifications").text
-    assert _post(boss, "/admin/operators/two-factor", "/admin/operators", name="mia").status_code == 303
+    assert _post(boss, "/admin/accounts/mia/two-factor", "/admin/accounts/mia/access").status_code == 303
     assert mia.get("/admin/me").headers["location"] == "/admin/login"
-    nothing = _post(boss, "/admin/operators/two-factor", "/admin/operators", name="mia")
+    nothing = _post(boss, "/admin/accounts/mia/two-factor", "/admin/accounts/mia/access")
     assert nothing.status_code == 400 and "no passkey" in nothing.text
 
 
@@ -440,12 +440,11 @@ def test_the_command_line_brings_the_last_owner_back(tmp_path: Path, capsys: pyt
     state = tmp_path / "state"
     (state / "config.toml").write_text("schema = 1\n") if not (state / "config.toml").exists() else None
     where = ["--config", str(state / "config.toml")]
-    assert __main__.main(["operator", "list", *where]) == 0 and "passkeys" in capsys.readouterr().out
-    assert __main__.main(["operator", "reset-two-factor", "boss", *where]) == 0
+    assert __main__.main(["account", "reset-two-factor", "boss", *where]) == 0
     assert "The passkeys of boss are removed (1)." in capsys.readouterr().out
-    assert __main__.main(["operator", "reset-two-factor", "boss", *where]) == 1
-    assert not AdminStore(state / "admin.json").passkeys("boss")
+    assert __main__.main(["account", "reset-two-factor", "boss", *where]) == 1
     store = PeopleStore(state / "people.json")
+    assert not store.passkeys(app.state.accounts.user("boss"))
     assert store.reset(app.state.accounts.user("lea"), "") == (False, 1)
 
 
@@ -475,7 +474,8 @@ def test_a_manager_finds_where_passkeys_are_looked_after(tmp_path: Path) -> None
     app = _bridge(tmp_path)
     _operator(app)
     boss = _browser(app, ADMIN, "192.168.1.9")
-    assert boss.get("/.well-known/passkey-endpoints").json()["enroll"] == f"{ADMIN}/admin/login?to=password"
+    # one account: over HTTPS its own pages look after its passkeys, wherever it signed in
+    assert boss.get("/.well-known/passkey-endpoints").json()["enroll"] == f"{ADMIN}/account/login?to=password"
     _signed(app)
     page = _browser(app).get("/.well-known/passkey-endpoints").json()["manage"]
     assert page == f"{HERE}/account/login?to=password"

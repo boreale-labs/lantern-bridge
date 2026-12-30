@@ -11,7 +11,7 @@
 {% endmacro %}
 {% block action %}{% if writable %}<a class="button" href="#add">{{ _("Make a role") }}</a>{% endif %}{% endblock %}
 {% block pane %}
-<p class="lede">{{ _("What each role opens. Make your own from the permissions you hold, then give it to an operator.") }}</p>
+<p class="lede">{{ _("What each role opens. Make your own from the permissions you hold, then give it to an account, on its page.") }}</p>
 {% if not writable %}<p class="note" role="alert">{{ _(unwritable) }}</p>{% endif %}
 <ul class="people">
   {% for r in listed %}{% set held_by = holders[r.name] %}<li>

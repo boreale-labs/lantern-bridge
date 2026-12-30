@@ -18,7 +18,7 @@ from lantern_bridge.admin.i18n import LANGUAGES
 from lantern_bridge.composer import ComposeError
 from lantern_bridge.maintenance import Window
 from test_account_pages import _bridge, _browser, _operator, _signed
-from test_admin import PASSWORD, _csrf
+from test_admin import PASSWORD, _colleague, _csrf
 
 T = 1_800_000_000.0
 HOUR = 3600.0
@@ -39,7 +39,7 @@ def _plain(page: str) -> str:
 
 
 def _role(app: Any, name: str, role: str) -> Any:
-    assert app.state.admin.add(name, role, PASSWORD) is None
+    _colleague(app, name, role, PASSWORD)
     client = _browser(app, "http://bridge.lan", "192.168.1.9")
     assert client.post("/admin/login", data={"name": name, "password": PASSWORD}).status_code == 303
     return client

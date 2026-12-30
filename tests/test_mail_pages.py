@@ -20,7 +20,7 @@ from lantern_bridge.config import MailPlan, load
 from lantern_bridge.mail import Mail, domain, ways
 from lantern_bridge.mail.store import FILE
 from test_account_pages import HERE, WORD, _bridge, _browser, _link, _operator, _post, _signed
-from test_admin import _csrf
+from test_admin import _colleague, _csrf
 
 PLAN = MailPlan(enabled=True, sender="bridge@example.org", site=HERE)
 NEW = "a whole new password"
@@ -157,7 +157,7 @@ def test_a_forgotten_password_is_replaced_once_and_signs_nobody_in(tmp_path: Pat
     assert out.post("/account/reset", data={**fields, "again": "x"}).status_code == 400
     assert out.post("/account/reset", data={**fields, "password": "short", "again": "short"}).status_code == 400
     done = out.post("/account/reset", data=fields)  # none of the slips used it up
-    assert done.headers["location"] == "/account/login?changed=1" and "lb_account=" not in str(done.headers)
+    assert done.headers["location"] == "/account/login?changed=1" and "lb_signed=" not in str(done.headers)
     assert out.get("/account").status_code == 303 and lea.get("/account").status_code == 303  # everybody is out
     assert out.post("/account/reset", data=fields).status_code == 400
     assert out.post("/account/login", data={"name": "lea", "password": WORD}).status_code == 401
@@ -229,7 +229,7 @@ def test_a_new_browser_is_told_once_and_a_known_one_never(tmp_path: Path) -> Non
     lea = _signed(app)
     _confirmed(app, box, lea)
     word = {"name": "lea", "password": WORD}
-    lea.cookies.delete("lb_account")
+    lea.cookies.delete("lb_signed")
     assert lea.post("/account/login", data=word).status_code == 200  # the first one after the address: remembered
     assert not _leave(app, box) and lea.cookies.get("lb_account_known")
     other = _browser(app, host="203.0.113.50")
@@ -416,7 +416,7 @@ def test_the_domain_in_plain_words(tmp_path: Path, monkeypatch: pytest.MonkeyPat
 def test_only_an_administrator_sets_it(tmp_path: Path) -> None:
     app, _ = _on(tmp_path)
     boss = _operator(app)
-    app.state.admin.add("helper", "manager", WORD)
+    _colleague(app, "helper", "manager", WORD)
     other = _browser(app, "http://bridge.lan", "192.168.1.10")
     assert other.post("/admin/login", data={"name": "helper", "password": WORD}).status_code == 303
     csrf = _csrf(other.get("/admin/accounts").text)

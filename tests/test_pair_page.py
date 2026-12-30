@@ -17,7 +17,7 @@ from lantern.uid import new_uid
 
 from lantern_bridge.app import make_app
 from lantern_bridge.config import Config, ConfigError, load, parse_text, save
-from test_admin import PASSWORD, _admin, _client
+from test_admin import PASSWORD, _admin, _as, _client, _colleague
 from test_roles import _team
 
 SPKI = "3f9a1c07b2e455d0" + "ab" * 24
@@ -100,6 +100,35 @@ def test_the_device_gets_its_token_after_the_page_approved_it(tmp_path: Path) ->
     assert _collect(client, asked) == 410  # given once
 
 
+def test_the_first_console_of_who_only_ran_the_bridge_gives_their_account_its_rights(tmp_path: Path) -> None:
+    client = _admin(_client(tmp_path))
+    accounts, held = client.app.state.accounts, client.app.state.people  # type: ignore[attr-defined]
+    assert accounts.user("boss").scopes == ()
+    asked = _ask(client)
+    action, fields = _form(_open(client, asked).text)
+    assert 'value="family"' in _open(client, asked).text  # an account with no right is not the one offered
+    done = client.post(action, data={**fields, "user": "Boss", "preset": "guest", "decision": "approve"})
+    assert done.status_code == 303 and client.get(_path(asked["poll"])).json()["scopes"] == ["library"]
+    assert accounts.user("boss").scopes == ("library",) and accounts.user("Boss") is None  # whatever the capitals
+    assert held.roles_of(accounts.user("boss")) == ("owner",)
+    # the next one changes nothing of what the account holds
+    again = _ask(client)
+    action, fields = _form(_open(client, again).text)
+    client.post(action, data={**fields, "user": "boss", "preset": "full", "decision": "approve"})
+    assert accounts.user("boss").scopes == ("library",)
+    # and somebody who may not change the owner's account does not give it rights this way
+    lea = accounts.create_user("lea", ())
+    held.give(lea, ("owner",))
+    held.set_password(lea, PASSWORD, None)
+    _colleague(client, "max", "manager")
+    manager = _as(client, "max")
+    last = _ask(client)
+    action, fields = _form(_open(manager, last).text)
+    refused = manager.post(action, data={**fields, "user": "lea", "preset": "full", "decision": "approve"})
+    assert refused.status_code == 403 and accounts.user("lea").scopes == ()
+    assert _collect(client, last) == 202
+
+
 def test_a_stranger_signs_in_first_and_comes_back_to_the_device(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path))
     client.cookies.clear()
@@ -110,7 +139,7 @@ def test_a_stranger_signs_in_first_and_comes_back_to_the_device(tmp_path: Path) 
     signed = client.post("/admin/login", data={"name": "boss", "password": PASSWORD})
     assert signed.headers["location"] == "/admin/pair?code=" + asked["code"].replace("-", "")
     assert asked["code"] in client.get(signed.headers["location"]).text
-    client.cookies.delete("lb_session")
+    client.cookies.delete("lb_signed")
     assert client.post("/admin/login", data={"name": "boss", "password": PASSWORD}).headers["location"] == "/admin/"
 
 

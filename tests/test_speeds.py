@@ -23,7 +23,7 @@ from lantern_bridge.network import _PUT, DAY, Span
 from lantern_bridge.speeds import ADVICE, FINDINGS, SIDES, Speed, Told, add_up, often_full, read
 from lantern_bridge.traffic import Client
 from test_account_pages import _bridge, _browser, _console, _operator, _pair, _post, _signed
-from test_admin import PASSWORD
+from test_admin import PASSWORD, _colleague
 
 API = "/api/lantern/v1/telemetry"
 SHELF = "org.example.shelf"
@@ -246,7 +246,7 @@ def test_an_observer_does_not_see_it(tmp_path: Path) -> None:
     boss, (console,) = _operator(app), _pair_some(app, 1)
     _send(app, console, 0, {})
     assert 'id="told"' in _page(boss)
-    app.state.admin.add("watcher", "observer", PASSWORD)
+    _colleague(app, "watcher", "observer", PASSWORD)
     watcher = _browser(app, "http://bridge.lan", "192.168.1.9")
     assert watcher.post("/admin/login", data={"name": "watcher", "password": PASSWORD}).status_code == 303
     page = watcher.get("/admin/activity/network?fragment=1")
