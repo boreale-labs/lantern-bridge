@@ -248,6 +248,9 @@ class Step:
     ahead: str = ""  # where the sign-in leads
     welcome: bool = False
     tries: int = 0
+    #: What a sign-in from outside brings to the session once the code is right (`PersonSession.extra`, `.outside`).
+    extra: tuple[str, ...] = ()
+    outside: str = ""
 
 
 class Steps:
@@ -258,13 +261,25 @@ class Steps:
         self._most = most
         self._steps: dict[str, Step] = {}
 
-    def begin(self, who: str, mark: str, source: str, *, ahead: str = "", welcome: bool = False) -> str:
+    def begin(
+        self,
+        who: str,
+        mark: str,
+        source: str,
+        *,
+        ahead: str = "",
+        welcome: bool = False,
+        extra: tuple[str, ...] = (),
+        outside: str = "",
+    ) -> str:
         token, now = secrets.token_urlsafe(32), time.monotonic()
         with self._lock:
             self._steps = {t: s for t, s in self._steps.items() if s.expires > now}
             while len(self._steps) >= self._most:
                 del self._steps[next(iter(self._steps))]
-            self._steps[token] = Step(who, mark, source, now + STEP_SECONDS, ahead, welcome)
+            self._steps[token] = Step(
+                who, mark, source, now + STEP_SECONDS, ahead, welcome, extra=tuple(extra), outside=outside
+            )
         return token
 
     def get(self, token: str | None) -> Step | None:

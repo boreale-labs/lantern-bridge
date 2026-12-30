@@ -45,8 +45,16 @@ from lantern_bridge.account import export, family_pages, own_network, places, se
 from lantern_bridge.account import find as finding
 from lantern_bridge.account import game as facts_of
 from lantern_bridge.account.diary import Line
+from lantern_bridge.account.errors import PeopleSchemaError
 from lantern_bridge.account.shelf import NEW_DAYS, ONLY, SORTS, Asked, On, Shelves, on_consoles
-from lantern_bridge.account.store import COOKIE, SESSION_SECONDS, PeopleStore, PersonSession, too_short
+from lantern_bridge.account.store import (
+    COOKIE,
+    SESSION_SECONDS,
+    TIED_ELSEWHERE,
+    PeopleStore,
+    PersonSession,
+    too_short,
+)
 from lantern_bridge.accounts import BridgeAccounts
 from lantern_bridge.admin import (
     _HEADERS,
@@ -65,6 +73,7 @@ from lantern_bridge.admin import (
     tokens,
     words,
 )
+from lantern_bridge.admin.auth import OUTSIDE
 from lantern_bridge.admin.i18n import COOKIE as LANG_COOKIE
 from lantern_bridge.admin.i18n import HTML_LANG, LANGUAGES, NAMES, counter, flag, marked
 from lantern_bridge.api import BASE as API_BASE
@@ -181,6 +190,8 @@ _DONE = {
     "rankings_stopped": "Stopped: your games leave the rankings at the next count, within a week.",
     "telemetry_stopped": "Stopped, and what this server had of it was erased.",
     "password_changed": "Password changed.",
+    "tied": "Done: this account is tied to your single sign-on.",
+    "untied": "Done: your single sign-on no longer opens this account.",
     "address_asked": "A message is on its way to this address: open its link to confirm it.",
     "address_confirmed": "Your address is confirmed.",
     "address_removed": "Your address is erased.",
@@ -213,7 +224,8 @@ _NOT_AGAIN = {
 }
 #: The changes a person confirms with their password or their code when the last check is old (see `Side.checked`).
 _CONFIRMED = re.compile(
-    r"/account/(security/(two-factor/(start|codes|off)|passkeys/(start|remove)|tokens)|feeds(/[^/]+/renew)?)"
+    r"/account/(security/(two-factor/(start|codes|off)|passkeys/(start|remove)|tokens|(sso|proxy)(/remove)?)"
+    r"|feeds(/[^/]+/renew)?)"
 )
 #: These ask for the password of now in their own form. The code comes on top of it, or the provider when there is none.
 _ADDRESS = re.compile(r"/account/security/email(/remove)?")
@@ -222,6 +234,16 @@ _ADDRESS = re.compile(r"/account/security/email(/remove)?")
 @dataclass(slots=True)
 class _Linking:
     code: str
+    expires: float
+
+
+@dataclass(slots=True)
+class _Tying:
+    """A signed-in account that went to the provider to be tied to who it says they are."""
+
+    name: str
+    created: str
+    token: str  # the session that asked: the tie is made only while it is still open
     expires: float
 
 
@@ -241,6 +263,7 @@ class Space:
             self.oidc = admin.oidc.sibling("/account")
         self.second: Side  # the pages of a person's second factor, set by `mount`
         self.linking: dict[str, _Linking] = {}  # the first-access code each sign-on under way will use
+        self.tying: dict[str, _Tying] = {}  # the account each sign-on under way will be tied to
         self.attempts = Limiter(10, 300.0)  # passwords and first-access codes, per address
         self.names = Limiter(30, 900.0)  # passwords, per account
         self.codes = Limiter(10, 600.0)  # pairing codes that name no device, per address (spec § 5.2)
@@ -302,14 +325,33 @@ class Space:
         user = self.accounts.user(session.name) if session is not None else None
         if session is None or user is None or user.created != session.created:
             return None
+        if session.source == "proxy" and not self.admin.still_said(request, session, user):
+            # the trusted proxy opened it: it holds only while the proxy still names that person, on every page
+            self.people.close(request.cookies.get(COOKIE))
+            return None
         return session, user
 
-    def enter(self, response: Response, request: Request, user: User, source: str) -> PersonSession:
+    def enter(
+        self,
+        response: Response,
+        request: Request,
+        user: User,
+        source: str,
+        *,
+        extra: tuple[str, ...] = (),
+        outside: str = "",
+    ) -> PersonSession:
         """Opens the session of an account that proved who it is, in place of the one this browser had, and puts its
-        cookie in `response`. The same session serves on every page of the bridge."""
+        cookie in `response`. The same session serves on every page of the bridge. `extra`: the roles the groups of
+        somebody from outside give it; `outside`: the name their proxy gave."""
         self.people.close(request.cookies.get(COOKIE))
         token = self.people.open(
-            user, source, address=self.admin.client(request), agent=request.headers.get("user-agent", "")
+            user,
+            source,
+            address=self.admin.client(request),
+            agent=request.headers.get("user-agent", ""),
+            extra=extra,
+            outside=outside,
         )
         self.cookie(response, request, COOKIE, token, max_age=SESSION_SECONDS, samesite="strict")
         found = self.people.session(token, touch=False)
@@ -893,23 +935,30 @@ def mount(app: FastAPI, space: Space) -> None:
             return "/account/security"
         return "/account?m=welcome" if welcome else "/account"
 
-    def sign_in(request: Request, user: User, source: str, *, welcome: bool = False) -> Response:
+    def sign_in(
+        request: Request, user: User, source: str, *, welcome: bool = False, extra: tuple[str, ...] = ()
+    ) -> Response:
         """After the password, the link or the single sign-on: the code first when the account has a second factor,
-        whichever way the person came in, else the session."""
+        whichever way the person came in, else the session. `extra`: the roles the groups of the provider give."""
         ahead = landing(request, welcome)
         if not side.asks_more(user, outside=source == "sso"):
-            return open_session(request, user, source, ahead)
+            return open_session(request, user, source, ahead, extra)
         response = admin.onward(request, "/account/login/code")
-        side.cookie(response, request, STEP_COOKIE, side.ask_code(request, user, user.name, source, ahead=ahead))
+        step = side.ask_code(request, user, user.name, source, ahead=ahead, extra=extra)
+        side.cookie(response, request, STEP_COOKIE, step)
         space.cookie(response, request, _OIDC_COOKIE, None)
         return response
 
-    def open_session(request: Request, user: User, source: str, ahead: str) -> Response:
+    def open_session(request: Request, user: User, source: str, ahead: str, extra: tuple[str, ...] = ()) -> Response:
         """Opens the session, on a page that leads on by itself: the cookie is strict, and a redirect that follows a
-        visit from another site (the provider) would be sent without it."""
+        visit from another site (the provider) would be sent without it. `extra`: the roles the groups of the
+        provider give this session in the administration, where its network may reach it."""
         space.notices.signed_in(reader_of(user), request.headers.get("user-agent", ""), network(admin.client(request)))
         response = admin.onward(request, ahead)
-        space.enter(response, request, user, source)
+        space.enter(response, request, user, source, extra=extra if source == "sso" else ())
+        if source == "sso":
+            with contextlib.suppress(PeopleSchemaError, OSError):
+                people.vouch(user, extra)
         people.arrived(user)
         for name in (*_WAITING, _OIDC_COOKIE):
             space.cookie(response, request, name, None)
@@ -974,7 +1023,7 @@ def mount(app: FastAPI, space: Space) -> None:
             session.csrf,
             session.gate,
             password=people.access(user).password,
-            outside=session.source == "sso",
+            outside=session.source in OUTSIDE,
         )
 
     def way_in_changed(user: User, what: str) -> None:
@@ -1025,7 +1074,7 @@ def mount(app: FastAPI, space: Space) -> None:
         form=admin.form,
         old_form=old_form,
         unsafe=unsafe,
-        enter=lambda request, user, step: open_session(request, user, step.source, step.ahead),
+        enter=lambda request, user, step: open_session(request, user, step.source, step.ahead, step.extra),
         spend=lambda request, name: space.attempts.hit(space.key(request)) or space.names.hit(name),
         proves=proves,
         miss=lambda request, name: None,  # counted before the check
@@ -1057,6 +1106,7 @@ def mount(app: FastAPI, space: Space) -> None:
             return login_page(request, 502, admin.tr(request)(error.text))
         now = time.monotonic()
         space.linking = {b: x for b, x in space.linking.items() if x.expires > now}
+        space.tying = {b: x for b, x in space.tying.items() if x.expires > now}
         if code is not None:
             space.linking[binder] = _Linking(code, now + signin.ATTEMPT_SECONDS)
         return url, binder
@@ -1092,6 +1142,9 @@ def mount(app: FastAPI, space: Space) -> None:
             return login_page(request, 400, t(error.text))
         issuer = space.oidc.oidc.issuer
         linking = space.linking.pop(binder or "", None)
+        tying = space.tying.pop(binder or "", None)
+        if tying is not None:
+            return tie_back(request, tying, (issuer, identity.subject, identity.name))
         if linking is not None:
             opens = people.link_opens(linking.code)
             problem = people.use_link(linking.code, sso=(issuer, identity.subject, identity.name))
@@ -1115,7 +1168,25 @@ def mount(app: FastAPI, space: Space) -> None:
             return login_page(request, 403, t("This account is no longer there."))
         if linking is not None:
             first_used(user, linking.code)
-        return sign_in(request, user, "sso", welcome=linking is not None)
+        return sign_in(request, user, "sso", welcome=linking is not None, extra=admin.group_roles(identity))
+
+    def tie_back(request: Request, tying: _Tying, sso: tuple[str, str, str]) -> Response:
+        """The provider said who the person of a signed-in account is: the account is tied to them. The session
+        cookie is strict and did not come with this visit from the provider: the session that asked is found by what
+        the bridge kept of the attempt, which only that browser can name."""
+        held = people.session(tying.token, touch=False)
+        user = accounts.user(tying.name)
+        asked = (tying.name, tying.created)
+        if held is None or user is None or (user.name, user.created) != asked or (held.name, held.created) != asked:
+            return login_page(request, 401, admin.tr(request)(LATE))
+        problem = people.tie(user, sso=sso, keep=tying.token)
+        response = admin.onward(request, f"/account/security?m={'tied' if problem is None else 'tie_taken'}")
+        space.cookie(response, request, _OIDC_COOKIE, None)
+        if problem is None:
+            log.info("an account was tied to the single sign-on by its own person")
+            space.runtime.history.event("account_tied", user.name, "single sign-on", actor=user.name)
+            way_in_changed(user, "tied")
+        return response
 
     # -- the first access -----------------------------------------------------------------
 
@@ -2417,6 +2488,9 @@ def mount(app: FastAPI, space: Space) -> None:
             status=status,
             active="security",
             access=people.access(who[1]),
+            oidc=space.oidc is not None,
+            oidc_label=admin.sign_in.oidc.label if admin.sign_in is not None and admin.sign_in.oidc is not None else "",
+            proxy_says=identity.name if (identity := admin.proxy_identity(request)) is not None else None,
             others=people.others(request.cookies.get(COOKIE)),
             **passkey_card(side, request, who),
             mailbox=space.mail.mailbox(who[1]) if space.mail is not None else None,
@@ -2489,7 +2563,66 @@ def mount(app: FastAPI, space: Space) -> None:
     @router.get("/security")
     async def security(request: Request) -> Response:
         who, _, refused = await authed(request)
-        return refused or redirect("/login") if who is None else security_page(request, who)
+        if who is None:
+            return refused or redirect("/login")
+        if request.query_params.get("m") == "tie_taken":
+            return security_page(request, who, 409, admin.tr(request)(TIED_ELSEWHERE))
+        return security_page(request, who)
+
+    # -- somebody from outside: the single sign-on and the trusted proxy ------------------------
+
+    @router.post("/security/sso")
+    async def tie_sso(request: Request) -> Response:
+        """Sends a signed-in account to the provider, to be tied to who it says they are. Never by a name."""
+        who, _, refused = await authed(request)
+        if refused is not None or who is None:
+            return refused or redirect("/login")
+        if space.oidc is None:
+            raise HTTPException(404)
+        found = await to_provider(request, None)
+        if isinstance(found, Response):
+            return found
+        space.tying[found[1]] = _Tying(
+            who[1].name, who[1].created, request.cookies.get(COOKIE, ""), time.monotonic() + signin.ATTEMPT_SECONDS
+        )
+        # a page that leads on: the policy of these pages lets no form end at another site
+        return bound(admin.onward(request, found[0]), request, found[1])
+
+    @router.post("/security/proxy")
+    async def tie_proxy(request: Request) -> Response:
+        """Ties a signed-in account to the person the trusted proxy names in this very request."""
+        who, _, refused = await authed(request)
+        if refused is not None or who is None:
+            return refused or redirect("/login")
+        identity = admin.proxy_identity(request)
+        if identity is None:
+            raise HTTPException(404)
+        keep = request.cookies.get(COOKIE)
+        problem = await asyncio.to_thread(lambda: people.tie(who[1], proxy=identity.name, keep=keep))
+        if problem is not None:
+            return security_page(request, who, 409, admin.tr(request)(problem))
+        log.info("an account was tied to the person of the trusted proxy by its own person")
+        space.runtime.history.event("account_tied", who[1].name, "proxy", actor=who[1].name)
+        way_in_changed(who[1], "tied")
+        return redirect("/security?m=tied")
+
+    @router.post("/security/sso/remove")
+    @router.post("/security/proxy/remove")
+    async def untie(request: Request) -> Response:
+        who, _, refused = await authed(request)
+        if refused is not None or who is None:
+            return refused or redirect("/login")
+        way = request.url.path.rsplit("/", 2)[-2]
+        keep = request.cookies.get(COOKIE)
+        problem = await asyncio.to_thread(lambda: people.untie(who[1], way, keep))
+        if problem is not None:
+            return security_page(request, who, 409, admin.tr(request)(problem))
+        log.info("an account took its tie to somebody from outside away")
+        space.runtime.history.event(
+            "account_untied", who[1].name, "single sign-on" if way == "sso" else "proxy", actor=who[1].name
+        )
+        way_in_changed(who[1], "untied")
+        return redirect("/security?m=untied")
 
     @router.post("/security/password")
     async def password(request: Request) -> Response:

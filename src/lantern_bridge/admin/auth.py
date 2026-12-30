@@ -11,8 +11,10 @@ nothing), ``manager`` (decides on consoles, accounts and invitations), ``admin``
 ``owner`` (the roles, backups and imports as well). What each may open is in ``permissions.py``; the roles one makes
 beside these four are in ``roles.py``. An account may hold several: its session has what they add up to.
 
-A trusted proxy or a single sign-on may still open a session of its own, with a name and the role its groups give:
-`Office` keeps those, in memory. They are tied to no account.
+Somebody a trusted proxy or a single sign-on names gets the session of the account they are tied to, with the roles
+of that account and those their groups give (``account/store.py``). Until they are tied to one, they have a session
+of their own, with a name and the role their groups give: `Office` keeps those, in memory, and the pages offer them
+to make their account.
 """
 
 from __future__ import annotations
@@ -38,7 +40,9 @@ if TYPE_CHECKING:
     from lantern_bridge.account.store import PeopleStore
     from lantern_bridge.admin.roles import RoleStore
 
-__all__ = ["ROLES", "Office", "Session", "rank"]
+__all__ = ["OUTSIDE", "ROLES", "Office", "Session", "rank"]
+#: The ways in to an account that come from outside: `sso` (an OpenID Connect provider) and `proxy` (a trusted proxy).
+OUTSIDE = ("sso", "proxy")
 SESSION_SECONDS = 8 * 3600
 #: A session nobody used for this long ends, whatever is left of its eight hours.
 IDLE_SECONDS = 30 * 60
@@ -83,8 +87,17 @@ class Session:
     gate: Gate = field(default_factory=Gate, repr=False)
     #: The account of a local one (a `User`), as it was when the request came.
     user: Any = None
-    #: How a local one proved who it is: "password", "passkey" or "sso".
+    #: How a local one proved who it is: "password", "passkey", "sso" or "proxy".
     way: str = ""
+    #: The roles the groups gave somebody from outside, by name: they follow to the account this person makes.
+    given: tuple[str, ...] = ()
+    #: Who a provider says this is (issuer, subject): what an account is tied to, never the name.
+    subject: tuple[str, str] | None = None
+
+    @property
+    def outside(self) -> bool:
+        """Whether a proxy or a provider said who this is, tied to an account or not."""
+        return self.source != "local" or self.way in OUTSIDE
 
 
 def short(token: str) -> str:
@@ -158,7 +171,14 @@ class Office:
     # -- the sessions a trusted proxy or a single sign-on opens ------------------
 
     def login(
-        self, name: str, role: str = "admin", address: str = "", agent: str = "", source: str = "proxy"
+        self,
+        name: str,
+        role: str = "admin",
+        address: str = "",
+        agent: str = "",
+        source: str = "proxy",
+        *,
+        subject: tuple[str, str] | None = None,
     ) -> tuple[str, Session]:
         token = secrets.token_urlsafe(32)
         session = Session(
@@ -171,6 +191,8 @@ class Office:
             agent=agent[:160],
             signed=time.time(),
             source=source,
+            given=tuple(getattr(role, "names", ())),
+            subject=subject,
         )
         with self._lock:
             self._sessions = {t: s for t, s in self._sessions.items() if s.expires > time.monotonic()}

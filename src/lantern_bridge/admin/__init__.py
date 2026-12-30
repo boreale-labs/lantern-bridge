@@ -46,7 +46,7 @@ from lantern import signatures as sig
 from lantern._base import DocumentError
 from lantern.models import AppBackup
 from lantern.server import LanternApp
-from lantern.server.accounts import UNSET, Device, Invitation, User, parse_time, typed_code
+from lantern.server.accounts import ACCOUNT_NAME, UNSET, Device, Invitation, User, parse_time, typed_code
 from lantern.server.http import ProblemError, ServerResponse
 from lantern.server.messages import StoredMessage
 from lantern.server.pairing import Limiter
@@ -74,6 +74,7 @@ from lantern_bridge import (
     health,
     keeping,
     links,
+    moving,
     nearby,
     notice_pages,
     outbox,
@@ -91,6 +92,8 @@ from lantern_bridge import (
     tls,
     views,
 )
+from lantern_bridge.account.errors import PeopleSchemaError
+from lantern_bridge.actions import Refused as NotDone
 from lantern_bridge.admin import (
     answers,
     attention,
@@ -126,7 +129,7 @@ from lantern_bridge.admin import (
     wishes,
     words,
 )
-from lantern_bridge.admin.auth import MIN_LENGTH, Office, Session
+from lantern_bridge.admin.auth import MIN_LENGTH, OUTSIDE, Office, Session
 from lantern_bridge.admin.find import find as find_everywhere
 from lantern_bridge.admin.i18n import COOKIE as LANG_COOKIE
 from lantern_bridge.admin.i18n import HTML_LANG, LANGUAGES, NAMES, counter, flag, marked, pick, translator
@@ -380,6 +383,7 @@ _DONE = {
     "role_changed": "Role changed.",
     "role_removed": "Role removed.",
     "password_changed": "Password changed.",
+    "account_made": "Your account is made, and tied to your single sign-on. Your rights have not changed.",
     "account_added": "Account added.",
     "account_changed": "Account changed.",
     "account_deleted": "Account deleted.",
@@ -850,8 +854,6 @@ class Admin:
         """The name this person signed in with before the accounts became one, while they have not typed the new one."""
         if session is None or session.source != "local":
             return ""
-        from lantern_bridge.account.errors import PeopleSchemaError
-
         with contextlib.suppress(PeopleSchemaError, OSError):
             return next((old for old, new in self.store.people.renamed().items() if new == session.name), "")
         return ""
@@ -880,6 +882,10 @@ class Admin:
             and self.space is not None
             and self.space.offered(request),
             was_named=self.was_named(session),
+            no_account=session is not None
+            and session.source != "local"
+            and request.url.path.rstrip("/") == "/admin"
+            and self.space is not None,
             reload_error=getattr(self.reloader, "error", None),
             untold=self.events.notices.store.unseen(self.events.operator(session)) if session else 0,
             mark=partial(nav.total, self.badges(session.role) if session else {}),
@@ -1423,9 +1429,10 @@ class Admin:
         return self.space.token(request)
 
     def session_of(self, found: PersonSession, user: User) -> Session | None:
-        """The session of an account as the administration reads it; None when the account holds no role, or is not
-        active. What its roles give is read again at each request: one taken away is gone at the next."""
-        granted = self.store.people.granted(user)
+        """The session of an account as the administration reads it; None when neither the account nor the groups of
+        its person hold a role, or when it is not active. What its roles give is read again at each request: one
+        taken away is gone at the next."""
+        granted = self.store.people.granted_with(user, found.extra)
         if granted is None or user.state != "active":
             return None
         return Session(
@@ -1450,7 +1457,9 @@ class Admin:
         found = self.store.session(token, touch=touch)
         if found is None and self.space is not None:
             who = self.space.signed(request, touch=touch)
-            return self.session_of(*who) if who is not None else None
+            if who is None:
+                return None
+            return self.session_of(*who)
         if found is not None and found.source == "proxy":
             # The proxy is asked again at every request: its user and groups are what counts, not what they were.
             identity = self.proxy_identity(request)
@@ -1462,8 +1471,28 @@ class Admin:
             if identity is None or identity.name != found.name or role is None:
                 self.store.logout(token)
                 return None
-            found.role = role
+            found.role, found.given = role, role.names
         return found
+
+    def group_roles(self, identity: signin.Identity) -> tuple[str, ...]:
+        """The roles the groups of somebody from outside give, by name; none when no group of theirs counts."""
+        if self.sign_in is None:
+            return ()
+        role = signin.role_for(identity.groups, self.sign_in.roles, self.store.roles)
+        return role.names if role is not None else ()
+
+    def still_said(self, request: Request, found: PersonSession, user: User) -> bool:
+        """Whether the trusted proxy still names the person it named when this session of an account opened. It is
+        asked at every request of the administration: its groups are what counts now, not what they were."""
+        identity = self.proxy_identity(request)
+        if identity is None or not found.outside or identity.name != found.outside:
+            return False
+        given = self.group_roles(identity)
+        if given != found.extra:
+            found.extra = given
+            with contextlib.suppress(PeopleSchemaError, OSError):
+                self.store.people.vouch(user, given)
+        return True
 
     def proxy_identity(self, request: Request) -> signin.Identity | None:
         """Who the trusted proxy says is there; None unless the request comes from it and the proxy mode is on."""
@@ -1651,16 +1680,59 @@ def mount(app: FastAPI, admin: Admin) -> None:
         code = pair_code(request.cookies.get(_PAIR_COOKIE))
         return f"/pair?code={code}" if code else _AHEAD.get(request.query_params.get("to", ""), "/")
 
-    def open_session(request: Request, name: str, role: str, source: str) -> str:
-        """Opens the session of somebody a trusted proxy or a single sign-on names: the value of its cookie."""
+    def open_session(request: Request, identity: signin.Identity, role: str, source: str) -> str:
+        """Opens the session of somebody a trusted proxy or a single sign-on names, and whom no account is tied to:
+        the value of its cookie."""
+        issuer = admin.oidc.oidc.issuer if admin.oidc is not None else ""
         token, _ = admin.store.login(
-            name,
+            identity.name,
             role,
             address=admin.client(request),
             agent=request.headers.get("user-agent", ""),
             source=source,
+            subject=(issuer, identity.subject) if source == "oidc" and identity.subject else None,
         )
         return token
+
+    def account_of(identity: signin.Identity, source: str) -> User | bool | None:
+        """The account this person from outside is tied to: by what the provider calls them for good, or by the name
+        the proxy gives, never by a name that is also an account's. None when they are tied to none; False when the
+        account they were tied to is gone."""
+        people, accounts = admin.store.people, admin.lantern.accounts
+        if source == "oidc":
+            tied = people.tied(admin.oidc.oidc.issuer, identity.subject) if admin.oidc and identity.subject else None
+        else:
+            tied = people.proxied(identity.name)
+        if tied is None:
+            return None
+        user = accounts.user(tied[0]) if accounts is not None else None
+        return user if user is not None and user.created == tied[1] else False
+
+    def from_outside(request: Request, identity: signin.Identity, source: str) -> Response:
+        """Lets in somebody a trusted proxy (`proxy`) or a provider (`oidc`) names. Tied to an account, they get its
+        one session, with its roles and those their groups give now. Tied to none, a session of their own with the
+        role of their groups, as before the accounts became one: nothing has to be done for them to get in."""
+        given = admin.group_roles(identity)
+        user = account_of(identity, source)
+        if user is None:
+            role = admin.store.roles.combine(given)
+            if role is None:
+                return denied(request, identity.name)
+            return signed_in(request, open_session(request, identity, role, source))
+        way = "sso" if source == "oidc" else "proxy"
+        if user is False or isinstance(user, bool):
+            return denied(request, identity.name)
+        if (closed := no_role(request, user, given)) is not None:
+            admin.runtime.history.event("signin_denied", user.name)
+            return closed
+        ahead, outside = after_sign_in(request), identity.name if way == "proxy" else ""
+        if side.asks_more(user, outside=True):
+            step = side.ask_code(request, user, user.name, way, ahead=ahead, extra=given, outside=outside)
+            response = admin.onward(request, "/admin/login/code")
+            side.cookie(response, request, STEP_COOKIE, step)
+            response.delete_cookie(_OIDC_COOKIE, path="/admin/login/oidc")
+            return response
+        return let_in(request, user, ahead, way, extra=given, outside=outside)
 
     def signed_in(request: Request, token: str) -> Response:
         """A page that leads to the overview, not a redirect: a session cookie is strict, and a redirect that follows
@@ -1685,11 +1757,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 return redirect("/", request)
             identity = admin.proxy_identity(request) if not request.query_params.get("out") else None
             if identity is not None:
-                role = signin.role_for(identity.groups, admin.sign_in.roles, admin.store.roles)
-                if role is None:
-                    return denied(request, identity.name)
-                token = open_session(request, identity.name, role, "proxy")
-                return signed_in(request, token)
+                return from_outside(request, identity, "proxy")
         if request.query_params.get("to") == "password" and admin.session(request) is not None:
             return redirect("/me", request)
         note = admin.tr(request)("You are signed out.") if request.query_params.get("out") else None
@@ -1734,11 +1802,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         except signin.SignInError as error:
             log.warning("single sign-on failed: %s", error)
             return login_page(request, 400, t(error.text))
-        role = signin.role_for(identity.groups, admin.sign_in.roles, admin.store.roles)
-        if role is None:
-            return denied(request, identity.name)
-        token = open_session(request, identity.name, role, "oidc")
-        return signed_in(request, token)
+        return from_outside(request, identity, "oidc")
 
     @router.post("/login")
     async def login_post(request: Request) -> Response:
@@ -1782,19 +1846,36 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return response
         return let_in(request, user, after_sign_in(request))
 
-    def no_role(request: Request, user: User) -> Response | None:
-        """The page told to an account that proved who it is and holds no role, or is frozen: it opens nothing here."""
-        if admin.store.people.granted(user) is not None and user.state == "active":
+    def no_role(request: Request, user: User, extra: tuple[str, ...] = ()) -> Response | None:
+        """The page told to an account that proved who it is and holds no role, or is frozen: it opens nothing here.
+        `extra`: the roles the groups of its person give."""
+        if admin.store.people.granted_with(user, extra) is not None and user.state == "active":
             return None
         log.warning("an account with no role tried the administration")
         return login_page(request, 403, admin.tr(request)(NO_ROLE), name=user.name)
 
-    def let_in(request: Request, user: User, ahead: str, source: str = "password") -> Response:
-        """Opens the one session of an account, the same on every page, and leads on."""
+    def let_in(
+        request: Request,
+        user: User,
+        ahead: str,
+        source: str = "password",
+        *,
+        extra: tuple[str, ...] = (),
+        outside: str = "",
+    ) -> Response:
+        """Opens the one session of an account, the same on every page, and leads on. From outside (`sso`, `proxy`),
+        by a page that leads on by itself: the cookie is strict, and a redirect that follows a visit from the
+        provider would be sent without it. `extra`: the roles the groups of this person give the session."""
         if admin.space is None:
             raise HTTPException(503, _LOCKED)
-        response = redirect(ahead, request)
-        found = admin.space.enter(response, request, user, source)
+        if source in OUTSIDE:
+            response: Response = admin.onward(request, "/admin" + ahead)
+            response.delete_cookie(_OIDC_COOKIE, path="/admin/login/oidc")
+            with contextlib.suppress(PeopleSchemaError, OSError):
+                admin.store.people.vouch(user, extra)
+        else:
+            response = redirect(ahead, request)
+        found = admin.space.enter(response, request, user, source, extra=extra, outside=outside)
         admin.cookie(response, request, None)  # a session opened from outside before ends here
         admin.store.logout(request.cookies.get(_COOKIE))
         response.delete_cookie(_PAIR_COOKIE, path="/admin")
@@ -1804,9 +1885,10 @@ def mount(app: FastAPI, admin: Admin) -> None:
         return response
 
     def after_code(request: Request, user: User, step: Step) -> Response:
-        if (closed := no_role(request, user)) is not None:
+        if (closed := no_role(request, user, step.extra)) is not None:
             return closed
-        return let_in(request, user, step.ahead or "/", step.source or "password")
+        source = step.source or "password"
+        return let_in(request, user, step.ahead or "/", source, extra=step.extra, outside=step.outside)
 
     def person_of_session(session: Session) -> Person:
         local = session.source == "local"
@@ -1816,8 +1898,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             session.csrf,
             session.gate,
             password=local and admin.store.people.access(session.user).password,
-            outside=not local or session.way == "sso",
-            asked=session.source == "proxy",
+            outside=session.outside,
+            asked=session.source == "proxy" or session.way == "proxy",
         )
 
     def step_cookie(response: Response, request: Request, name: str, value: str | None) -> None:
@@ -2088,7 +2170,43 @@ def mount(app: FastAPI, admin: Admin) -> None:
             with contextlib.suppress(sqlite3.Error):
                 own["awaited"] = mail.store.awaited(who, "code", time.time())
         shown = {"error": error, "message": message, "feeds_on": admin.config.feeds.enabled, **own}
+        accounts = admin.lantern.accounts
+        if session.source != "local" and accounts is not None and admin.space is not None:
+            free = ACCOUNT_NAME.match(session.name) and not people.twin(accounts, session.name)
+            shown["own_account"] = {"suggested": session.name if free else ""}
+        elif session.user is not None:
+            shown["has_password"] = admin.store.people.access(session.user).password
         return admin.page(request, "me.html", session, status=status, active="", **shown)
+
+    @router.post("/me/account")
+    async def me_account(request: Request) -> Response:
+        """Somebody a trusted proxy or a single sign-on names makes their account, tied to them: from then on they
+        have its one session. Their rights are those of their groups, as before."""
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        accounts, t = admin.lantern.accounts, admin.tr(request)
+        if session.source == "local" or accounts is None or admin.space is None:
+            return redirect("/me", request)
+        how: dict[str, Any] = {"proxy": session.name}
+        if session.source == "oidc":
+            if session.subject is None:
+                return me_page(request, session, 409, error=t(signin.FAILED))
+            how = {"sso": (*session.subject, session.name)}
+        made = partial(people.own_account, accounts, admin.runtime, fields.get("name", "").strip(), **how)
+        try:
+            user = await asyncio.to_thread(made, actor=session.name)
+        except NotDone as error:
+            return me_page(request, session, 409 if error.code == "tied" else 400, error=t(error.text))
+        # what the bridge kept under the name from outside is the account's from now on, and nothing is left behind
+        await asyncio.to_thread(
+            moving.follow, admin.runtime.state_dir, (session.name, session.source), (user.name, user.created)
+        )
+        with contextlib.suppress(sqlite3.Error):
+            admin.events.notices.store.unvouch(session.name, session.source)
+        way = "proxy" if session.source == "proxy" else "sso"
+        outside = session.name if way == "proxy" else ""
+        return let_in(request, user, "/me?m=account_made", way, extra=session.given, outside=outside)
 
     @router.get("/me")
     async def me_get(request: Request) -> Response:
@@ -2104,7 +2222,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if refused is not None or session is None:
             return refused or redirect("/login", request)
         t = admin.tr(request)
-        if session.source != "local":
+        if session.source != "local" or session.user is None:
             return me_page(request, session, 403, error=t("Your password is managed by your single sign-on."))
         key, who = admin.client(request), "name:" + session.name.lower()
         if wait := max(admin.attempts.wait(key), admin.accounts.wait(who)):  # a stolen session cannot guess it
@@ -2223,12 +2341,14 @@ def mount(app: FastAPI, admin: Admin) -> None:
         admin.store.logout(request.cookies.get(_COOKIE))
         if session.source == "local" and admin.space is not None:
             admin.space.people.close(admin.space.token(request))
-        if session.source != "local" and admin.sign_in is not None and admin.sign_in.logout_url:
+        if session.outside and admin.sign_in is not None and admin.sign_in.logout_url:
             # the provider's own sign-out; without one, the sign-in page does not sign the person straight back in
             response = RedirectResponse(admin.sign_in.logout_url, status_code=303, headers=_HEADERS)
             admin.cookie(response, request, None)
+            if admin.space is not None:
+                admin.space.cookie(response, request, ACCOUNT_COOKIE, None)
             return response
-        return redirect("/login?out=1" if session.source != "local" else "/login", request, None)
+        return redirect("/login?out=1" if session.outside else "/login", request, None)
 
     def opening_of(items: Sequence[attention.Item], *, named: bool) -> dict[str, Any]:
         """The title of the home page and what its drawing shows. `named`: this role may know the consoles."""
@@ -5379,7 +5499,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             "known": known,
             "givable": [name for name in known if covers(mine, store.roles.resolve(name))],
             "may": may(session.role, "POST", f"/admin/accounts/{user.name}/roles")
-            and covers(mine, store.granted(user)),
+            and covers(mine, store.standing(user)),
             "why_not": people.why_no_role(admin.runtime, user),
             "last": accounts is not None and people.last_owner(admin.runtime, accounts, user),
             "opens": store.opens(user),

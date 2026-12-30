@@ -8,6 +8,12 @@ player's. An account is in the file once it has a role, or once somebody made it
 a code that serves once; it lets its holder choose a password, or tie the account to the single sign-on the bridge
 is set up with. Neither the password nor the code is kept, only their hashes.
 
+Somebody from outside is tied to an account by what never goes to somebody else: under ``sso`` the issuer and the
+subject of an OpenID Connect provider, under ``proxy`` the name a trusted proxy gives. Never by a name that happens
+to be the account's. The roles their groups give are not the account's: they are on the session, for as long as the
+groups say so, and ``vouched`` keeps the last ones heard, so that nobody weaker changes an account whose person runs
+the bridge.
+
 A session is the same on every page. While its account holds a role it lives by the shorter times of the
 administration.
 
@@ -34,7 +40,7 @@ from lantern.server.accounts import User, new_code, typed_code
 
 from lantern_bridge.account.errors import PeopleSchemaError
 from lantern_bridge.admin.auth import IDLE_SECONDS as DESK_IDLE_SECONDS
-from lantern_bridge.admin.auth import MIN_LENGTH, hash_password, password_matches, short
+from lantern_bridge.admin.auth import MIN_LENGTH, OUTSIDE, hash_password, password_matches, short
 from lantern_bridge.admin.auth import SESSION_SECONDS as DESK_SECONDS
 from lantern_bridge.admin.roles import Granted, RoleStore
 from lantern_bridge.passkeys import Keyring, Passkey
@@ -50,6 +56,11 @@ IDLE_SECONDS = 2 * 3600
 LINK_DAYS = 7
 CODE_SYMBOLS = 24  # 120 bits
 MAX_SESSIONS = 20  # open at once for one account: past it, the oldest ends
+#: Seconds the roles that the groups of somebody from outside gave at their last sign-in still count for who may
+#: change their account, and for what they are told (as long as `notices.VOUCHED`).
+VOUCHED = 30 * 86400.0
+TIED_ELSEWHERE = "This single sign-on is already tied to another account."
+LAST_WAY_IN = "This is the only way in to this account: choose a password or add a passkey first."
 
 #: What no password opens, so that an unknown name costs as long as a wrong password does.
 _NO_ONE = hash_password(secrets.token_hex(16))
@@ -61,13 +72,14 @@ class Access:
 
     password: bool = False
     sso: str | None = None  # the name the provider gave, None when the account is not tied to it
+    proxy: str | None = None  # the name a trusted proxy gives its person, None when it is tied to none
     link: float | None = None  # until when its first-access link serves, by the clock on the wall
     second: Second = field(default_factory=Second)
     passkeys: tuple[Passkey, ...] = ()
 
     @property
     def any(self) -> bool:
-        return self.password or self.sso is not None
+        return self.password or self.sso is not None or self.proxy is not None
 
 
 @dataclass(slots=True)
@@ -78,7 +90,7 @@ class PersonSession:
     csrf: str
     expires: float
     seen: float
-    source: str  # "password", "passkey" or "sso"
+    source: str  # "password", "passkey", "sso" or "proxy"
     #: When this person last proved who they are, for the changes that ask it again.
     gate: Gate = field(default_factory=Gate, repr=False)
     #: When it was opened, by the monotonic clock.
@@ -87,6 +99,11 @@ class PersonSession:
     address: str = ""
     agent: str = ""
     signed: float = field(default_factory=time.time)  # when it was opened, by the clock on the wall
+    #: The roles the groups of somebody from outside give this session, beside those of its account. A provider says
+    #: them once, when the person signs in; a proxy at every request.
+    extra: tuple[str, ...] = ()
+    #: The name the proxy gave when the session opened: the administration serves it while the proxy still says it.
+    outside: str = ""
 
 
 def _digest(code: str) -> str:
@@ -200,7 +217,8 @@ class PeopleStore(Keyring[User]):
 
     @classmethod
     def _opens(cls, entry: dict[str, Any] | None) -> bool:
-        """Whether something signs this entry in: a password, a single sign-on or a passkey."""
+        """Whether something signs this entry in: a password, a single sign-on or a passkey. Not the name a proxy
+        gives: it opens something only while that proxy stands in front, which this file cannot know."""
         return bool(entry and (entry.get("hash") or entry.get("sso") or cls._held(entry)))
 
     def roles_of(self, user: User | None) -> tuple[str, ...]:
@@ -213,6 +231,51 @@ class PeopleStore(Keyring[User]):
     def granted(self, user: User | None) -> Granted | None:
         """What its roles add up to, read again each time; None for a player's account."""
         return self.roles.combine(self.roles_of(user))
+
+    def granted_with(self, user: User | None, extra: tuple[str, ...]) -> Granted | None:
+        """What a session of this account holds: its own roles and those the groups of its person give it."""
+        return self.roles.combine((*self.roles_of(user), *extra))
+
+    @staticmethod
+    def _vouched(entry: dict[str, Any] | None, now: float) -> tuple[str, ...]:
+        found = (entry or {}).get("vouched")
+        if not isinstance(found, dict) or not isinstance(found.get("roles"), list):
+            return ()
+        at = found.get("at")
+        if isinstance(at, bool) or not isinstance(at, (int, float)) or at < now - VOUCHED:
+            return ()
+        return tuple(dict.fromkeys(name for name in found["roles"] if isinstance(name, str) and name))
+
+    def standing(self, user: User | None) -> Granted | None:
+        """What this person runs the bridge with: the roles of the account, and those their groups gave at their last
+        sign-in from outside. It gives nothing: it says who is not to be changed by somebody weaker, and who is still
+        told what the administration tells."""
+        try:
+            entry = self._of(self._entries(self._read()), user)
+        except PeopleSchemaError:
+            return None
+        return self.roles.combine((*self._roles(entry), *self._vouched(entry, time.time())))
+
+    def vouch(self, user: User, names: tuple[str, ...]) -> None:
+        """Keeps the roles the groups of this account's person just gave. Written only when they changed, or when what
+        is kept is a day old: a proxy says them at every request."""
+        now = time.time()
+        with self._lock:
+            data = self._read()
+            entries = self._entries(data)
+            entry = self._of(entries, user)
+            if entry is None:
+                return
+            found = entry.get("vouched")
+            before = self._vouched(entry, now)
+            fresh = isinstance(found, dict) and float(found.get("at") or 0) > now - 86400
+            if tuple(names) == before and (fresh or not names):
+                return
+            if names:
+                entry["vouched"] = {"roles": list(dict.fromkeys(names)), "at": now}
+            else:
+                entry.pop("vouched", None)
+            self._write(data, entries)
 
     def holders(self) -> list[tuple[str, str, tuple[str, ...], bool]]:
         """Every account with a role: its name, when it was made, the roles, and whether it has a way to sign in."""
@@ -295,11 +358,12 @@ class PeopleStore(Keyring[User]):
             return Access()
         if entry is None:
             return Access()
-        sso, link = entry.get("sso"), entry.get("link")
+        sso, link, proxy = entry.get("sso"), entry.get("link"), entry.get("proxy")
         until = float(link["expires"]) if isinstance(link, dict) else 0.0
         return Access(
             password=bool(entry.get("hash")),
             sso=str(sso.get("name", "")) if isinstance(sso, dict) else None,
+            proxy=str(proxy.get("name", "")) if isinstance(proxy, dict) else None,
             link=until if until > time.time() else None,
             second=self.second(user),
             passkeys=tuple(self.passkeys(user)),
@@ -311,7 +375,7 @@ class PeopleStore(Keyring[User]):
             entry = self._of(self._entries(self._read()), user) or {}
         except PeopleSchemaError:
             entry = {}
-        sso, second = entry.get("sso"), self.second(user) if entry else Second()
+        sso, second, proxy = entry.get("sso"), self.second(user) if entry else Second(), entry.get("proxy")
         return {
             "password": bool(entry.get("hash")),
             "two_factor": {"since": second.since, "recovery_codes_left": second.codes} if second.on else None,
@@ -322,6 +386,7 @@ class PeopleStore(Keyring[User]):
             "single_sign_on": {k: str(sso.get(k, "")) for k in ("issuer", "subject", "name")}
             if isinstance(sso, dict)
             else None,
+            "proxy": {"name": str(proxy.get("name", ""))} if isinstance(proxy, dict) else None,
         }
 
     def stamp(self, user: User) -> str:
@@ -418,7 +483,7 @@ class PeopleStore(Keyring[User]):
                 entry.update(kdf="argon2id", hash=hashed)
             if sso is not None:
                 if any(self._tied(e, sso[0], sso[1]) for e in entries if e is not entry):
-                    return "This single sign-on is already tied to another account."
+                    return TIED_ELSEWHERE
                 entry["sso"] = {"issuer": sso[0], "subject": sso[1], "name": sso[2]}
             entry.pop("link", None)
             entry["stamp"] = secrets.token_hex(8)
@@ -448,6 +513,72 @@ class PeopleStore(Keyring[User]):
                 return str(entry["name"]), str(entry.get("created", ""))
         return None
 
+    @staticmethod
+    def _proxied(entry: dict[str, Any], name: str) -> bool:
+        proxy = entry.get("proxy")
+        return isinstance(proxy, dict) and bool(name) and proxy.get("name") == name
+
+    def proxied(self, name: str) -> tuple[str, str] | None:
+        """The account (its name, when it was made) tied to the person a trusted proxy calls `name`, letter for
+        letter. Never the account that merely has that name."""
+        for entry in self._entries(self._read()):
+            if self._proxied(entry, name):
+                return str(entry["name"]), str(entry.get("created", ""))
+        return None
+
+    def tie(
+        self,
+        user: User,
+        *,
+        sso: tuple[str, str, str] | None = None,
+        proxy: str | None = None,
+        keep: str | None = None,
+    ) -> str | None:
+        """Ties an account to somebody from outside: `sso` (issuer, subject, name) or the name a `proxy` gives. The
+        text of what is wrong, or None when it is done. Its other sessions end: its way in changed."""
+        with self._lock:
+            data = self._read()
+            entries = [e for e in self._entries(data) if e["name"] != user.name or e.get("created") == user.created]
+            entry = self._of(entries, user)
+            others = [e for e in entries if e is not entry]
+            if sso is not None and any(self._tied(e, sso[0], sso[1]) for e in others):
+                return TIED_ELSEWHERE
+            if proxy is not None and any(self._proxied(e, proxy) for e in others):
+                return TIED_ELSEWHERE
+            if entry is None:
+                entry = {"name": user.name, "created": user.created}
+                entries.append(entry)
+            if sso is not None:
+                entry["sso"] = {"issuer": sso[0], "subject": sso[1], "name": sso[2]}
+            if proxy is not None:
+                entry["proxy"] = {"name": proxy}
+            self._end_sessions(user, entry, keep)
+            self._write(data, entries)
+            return None
+
+    def untie(self, user: User, way: str, keep: str | None = None) -> str | None:
+        """Takes a tie away (`sso` or `proxy`), with what its groups last gave. Refused when nothing else would sign
+        the account in. Its other sessions end."""
+        with self._lock:
+            data = self._read()
+            entries = self._entries(data)
+            entry = self._of(entries, user)
+            if entry is None or way not in OUTSIDE or way not in entry:
+                return None
+            if not (entry.get("hash") or self._held(entry)):
+                return LAST_WAY_IN
+            entry.pop(way)
+            if not any(other in entry for other in OUTSIDE):
+                entry.pop("vouched", None)
+            self._end_sessions(user, entry, keep)
+            for token, session in list(self._sessions.items()):
+                if token == keep and self._by(session) == (user.name, user.created):
+                    session.extra, session.outside = (), ""
+                    if session.source in OUTSIDE:
+                        session.source = "password"
+            self._write(data, entries)
+            return None
+
     def set_password(self, user: User, password: str, keep: str | None) -> str | None:
         """A new password; the sessions of the account end, but for the one of the cookie `keep`."""
         if (short := too_short(password)) is not None:
@@ -474,15 +605,27 @@ class PeopleStore(Keyring[User]):
                 held.stamp = entry["stamp"]
             return True
 
-    def open(self, user: User, source: str, *, address: str = "", agent: str = "") -> str:
-        """A session for this account; the value of its cookie."""
+    def open(
+        self,
+        user: User,
+        source: str,
+        *,
+        address: str = "",
+        agent: str = "",
+        extra: tuple[str, ...] = (),
+        outside: str = "",
+    ) -> str:
+        """A session for this account; the value of its cookie. `extra`: the roles the groups of its person give it,
+        `outside`: the name the proxy gave."""
         token, now = secrets.token_urlsafe(32), time.monotonic()
         with self._lock:
             entries = self._entries(self._read())
             entry = self._of(entries, user)
             stamp = str(entry.get("stamp", "")) if entry is not None else ""
             held = self._held_by(entries)
-            self._sessions = {t: s for t, s in self._sessions.items() if self._alive(s, now, self._by(s) in held)}
+            self._sessions = {
+                t: s for t, s in self._sessions.items() if self._alive(s, now, self._by(s) in held or bool(s.extra))
+            }
             own = sorted((s.seen, t) for t, s in self._sessions.items() if s.name == user.name)
             for _, old in own[: max(0, len(own) - MAX_SESSIONS + 1)]:
                 del self._sessions[old]
@@ -490,6 +633,7 @@ class PeopleStore(Keyring[User]):
                 user.name, user.created, stamp, secrets.token_urlsafe(24), now + SESSION_SECONDS, now, source
             )
             session.address, session.agent = address[:64], agent[:160]
+            session.extra, session.outside = tuple(extra), outside
             self._sessions[token] = session
         return token
 
@@ -526,7 +670,7 @@ class PeopleStore(Keyring[User]):
                 ),
                 None,
             )
-            held = bool(self._roles(entry))
+            held = bool(self._roles(entry)) or bool(found.extra)
             if not self._alive(found, now, held) or entry is None or entry.get("stamp") != found.stamp:
                 del self._sessions[token]
                 return None
@@ -537,20 +681,21 @@ class PeopleStore(Keyring[User]):
     # -- the sessions of who holds a role, for the administration's page ----------
 
     def listing(self, current: str | None = None) -> list[dict[str, Any]]:
-        """The open sessions of the accounts that hold a role, newest first: who, from where, since when."""
+        """The open sessions that reach the administration, newest first: who, from where, since when. Those of the
+        accounts that hold a role, and those the groups of somebody from outside give one."""
         now, wall = time.monotonic(), time.time()
         with self._lock:
             try:
                 entries = self._entries(self._read())
             except PeopleSchemaError:
                 return []
-            by = {(str(e["name"]), str(e.get("created", ""))): e for e in entries if self._roles(e)}
+            by = {(str(e["name"]), str(e.get("created", ""))): e for e in entries}
             rows = [
                 {
                     "id": short(token),
                     "name": s.name,
-                    "role": str(self.roles.combine(self._roles(by[self._by(s)])) or ""),
-                    "source": "local",
+                    "role": str(self.roles.combine((*self._roles(by[self._by(s)]), *s.extra)) or ""),
+                    "source": {"sso": "oidc", "proxy": "proxy"}.get(s.source, "local"),
                     "address": s.address,
                     "agent": s.agent,
                     "signed": s.signed,
@@ -558,7 +703,10 @@ class PeopleStore(Keyring[User]):
                     "current": token == current,
                 }
                 for token, s in self._sessions.items()
-                if self._by(s) in by and self._alive(s, now, True) and by[self._by(s)].get("stamp") == s.stamp
+                if self._by(s) in by
+                and (self._roles(by[self._by(s)]) or s.extra)
+                and self._alive(s, now, True)
+                and by[self._by(s)].get("stamp") == s.stamp
             ]
         return sorted(rows, key=lambda r: -r["signed"])
 
@@ -578,7 +726,7 @@ class PeopleStore(Keyring[User]):
                 held = self._held_by(self._entries(self._read()))
             except PeopleSchemaError:
                 return 0
-            gone = [t for t, s in self._sessions.items() if t != current and self._by(s) in held]
+            gone = [t for t, s in self._sessions.items() if t != current and (self._by(s) in held or s.extra)]
             for token in gone:
                 del self._sessions[token]
             return len(gone)
