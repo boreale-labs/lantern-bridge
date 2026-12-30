@@ -244,7 +244,7 @@ def test_an_account_is_tied_to_an_aerofoil_user_and_freed(tmp_path: Path, monkey
 def test_an_account_page_without_an_aerofoil_has_no_login_column(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path))
     page = client.get("/admin/accounts")
-    assert page.status_code == 200 and "Acts on the AeroFoil as" not in page.text and "No account yet" in page.text
+    assert page.status_code == 200 and "Acts on the AeroFoil as" not in page.text and "boss" in page.text
     csrf = _csrf(page.text)
     assert (
         client.post("/admin/accounts/alice/login", data={"csrf": csrf, "user": "u", "password_env": "A"}).status_code

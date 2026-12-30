@@ -65,7 +65,7 @@ def test_the_key_is_shown_once_and_serves_once_it_is_pasted_back(tmp_path: Path)
     plan = load(settings).backup
     assert plan.key == age.public_of(given) and plan.enabled
     copies = _made(app, 1)
-    assert complete.check(copies[0], tmp_path / "scratch", given).copy.holds["accounts"] == 2
+    assert complete.check(copies[0], tmp_path / "scratch", given).copy.holds["accounts"] == 3
     for path in (tmp_path / "state").rglob("*"):  # the bridge keeps the public half only
         assert not path.is_file() or given.encode() not in path.read_bytes(), path
 
@@ -73,7 +73,7 @@ def test_the_key_is_shown_once_and_serves_once_it_is_pasted_back(tmp_path: Path)
 def test_the_page_says_what_the_copy_holds_and_when_it_was_tried(tmp_path: Path) -> None:
     app, boss = _with_key(tmp_path)
     page = boss.get(PAGE).text
-    for words in ("2 accounts", "1 paired console", "by the bridge, right after writing it", "Not yet: try it once"):
+    for words in ("3 accounts", "1 paired console", "by the bridge, right after writing it", "Not yet: try it once"):
         assert words in page, words
     other = _send(boss, "/check", key=age.new_key())
     assert other.status_code == 400 and "sealed for another one" in other.text

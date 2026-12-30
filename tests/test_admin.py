@@ -6,6 +6,7 @@ import os
 import re
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -49,6 +50,22 @@ def _admin(client: TestClient) -> TestClient:
     return client
 
 
+def _colleague(client: Any, name: str, role: str = "admin", password: str = PASSWORD) -> None:
+    """Somebody else who runs the bridge: an account, the role its owner gives it, and its password."""
+    app: Any = getattr(client, "app", client)  # a browser of the bridge, or the bridge itself
+    accounts = app.state.accounts
+    user = accounts.user(name) or accounts.create_user(name, ())
+    app.state.admin.people.give(user, (role,))
+    assert app.state.admin.people.set_password(user, password, None) is None
+
+
+def _as(client: TestClient, name: str, password: str = PASSWORD, host: str = "127.0.0.1") -> TestClient:
+    """Another browser, signed in to the same bridge as this account."""
+    other = TestClient(client.app, client=(host, 50001), follow_redirects=False)
+    assert other.post("/admin/login", data={"name": name, "password": password}).status_code == 303
+    return other
+
+
 @pytest.fixture(autouse=True)
 def _quiet() -> Iterator[None]:
     yield
@@ -68,7 +85,7 @@ def test_the_setup_needs_its_code_and_a_long_password(tmp_path: Path) -> None:
     assert client.post("/admin/setup", data={"code": "0000-0000", "name": "a", "password": PASSWORD}).status_code == 400
     code = client.app.state.admin.setup_code()  # type: ignore[attr-defined]
     assert client.post("/admin/setup", data={"code": code, "name": "a", "password": "short"}).status_code == 400
-    assert not (tmp_path / "state" / "admin.json").exists()
+    assert not (tmp_path / "state" / "people.json").exists()
 
 
 def test_the_setup_says_what_is_wrong_by_its_field_and_keeps_the_rest(tmp_path: Path) -> None:
@@ -99,13 +116,17 @@ def test_the_setup_code_is_in_the_log_and_good_once(tmp_path: Path) -> None:
     assert client.post("/admin/setup", data={"code": code, "name": "x", "password": PASSWORD}).status_code == 400
 
 
-def test_the_admin_file_is_private_and_holds_no_password(tmp_path: Path) -> None:
-    _admin(_client(tmp_path))
-    path = tmp_path / "state" / "admin.json"
+def test_the_accounts_file_is_private_and_holds_no_password(tmp_path: Path) -> None:
+    client = _admin(_client(tmp_path))
+    path = tmp_path / "state" / "people.json"
     if os.name != "nt":  # Windows has no POSIX permissions
         assert path.stat().st_mode & 0o777 == 0o600
-    assert PASSWORD not in path.read_text()
-    assert json.loads(path.read_text())["schema"] == 2
+    kept = json.loads(path.read_text())
+    assert PASSWORD not in path.read_text() and kept["schema"] == 1
+    assert [(entry["name"], entry["roles"]) for entry in kept["people"]] == [("boss", ["owner"])]
+    assert not (tmp_path / "state" / "admin.json").exists()  # the operators' file of before is no longer written
+    made = client.app.state.accounts.user("boss")  # type: ignore[attr-defined]
+    assert made is not None and made.scopes == ()  # the owner's account opens no console by itself
 
 
 def test_signing_in_is_needed_and_throttled(tmp_path: Path) -> None:

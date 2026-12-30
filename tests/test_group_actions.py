@@ -110,7 +110,8 @@ def test_accounts_are_frozen_and_thawed_together(tmp_path: Path) -> None:
     assert (accounts.user("ada").state, accounts.user("ben").state) == ("frozen", "active")
     form = _form(client, "/admin/accounts")
     client.post("/admin/accounts/group", data=form | {"all": "1", "do": "freeze"})
-    assert {u.state for u in accounts.users()} == {"frozen"}
+    assert {u.state for u in accounts.users() if u.name != "boss"} == {"frozen"}
+    assert accounts.user("boss").state == "active"  # the only owner is never shut out, even among everybody
     assert len(_journal(client, "account_changed")) == 2  # one was so already
     client.post("/admin/accounts/group", data=form | {"ids": "ada,ben", "do": "thaw"})
     assert {u.state for u in accounts.users()} == {"active"}

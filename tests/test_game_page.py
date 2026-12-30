@@ -26,6 +26,7 @@ from lantern_bridge.fleet import Held
 from lantern_bridge.telemetry import Item as Told
 from lantern_bridge.telemetry import Sheet
 from test_account_pages import _bridge, _operator, _pair, _signed
+from test_admin import _colleague
 
 GAME, UPDATE, OTHER = "0100ABCD00020000", "0100ABCD00020800", "0100ABCD00030000"
 DLC = ("0100ABCD00021001", "0100ABCD00021002")
@@ -257,7 +258,7 @@ def test_an_observer_reads_the_sheet_and_not_the_statistics(tmp_path: Path) -> N
     app = _library(tmp_path)
     boss = _operator(app)
     assert "No console shares which games it has or downloads." in boss.get(SHEET).text
-    assert app.state.admin.add("ines", "observer", "correct horse battery staple") is None
+    _colleague(app, "ines", "observer", "correct horse battery staple")
     boss.cookies.clear()
     done = boss.post("/admin/login", data={"name": "ines", "password": "correct horse battery staple"})
     assert done.status_code == 303

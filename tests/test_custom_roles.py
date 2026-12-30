@@ -5,14 +5,14 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
 from lantern_bridge.admin import permissions, role_pages, signin
-from lantern_bridge.admin.auth import AdminStore
 from lantern_bridge.admin.roles import RoleStore
-from test_admin import _admin, _client
+from test_admin import _admin, _client, _colleague
 from test_permissions import _routes
 
 PASSWORD = "a-long-enough-password"
@@ -33,11 +33,14 @@ def _role(client: TestClient, name: str, *held: str):  # type: ignore[no-untyped
 
 
 def _operator(owner: TestClient, name: str, role: str, number: int = 1) -> TestClient:
-    added = _post(owner, "/admin/operators", name=name, role=role, password=PASSWORD)
-    assert added.status_code == 303, added.text
+    _colleague(owner, name, role, PASSWORD)
     other = TestClient(owner.app, client=("127.0.0.1", 50100 + number), follow_redirects=False)
     assert other.post("/admin/login", data={"name": name, "password": PASSWORD}).status_code == 303
     return other
+
+
+def _give(client: TestClient, name: str, *roles: str):  # type: ignore[no-untyped-def]
+    return _post(client, f"/admin/accounts/{name}/roles", **{f"role.{r}": "1" for r in roles})
 
 
 @pytest.fixture
@@ -76,7 +79,7 @@ def test_a_role_someone_holds_is_not_deleted(owner: TestClient) -> None:
     _operator(owner, "helper", "Helper")
     refused = _post(owner, "/admin/roles/remove", name="Helper")
     assert refused.status_code == 400 and "helper" in refused.text
-    _post(owner, "/admin/operators/role", name="helper", role="observer")
+    assert _give(owner, "helper", "observer").status_code == 303
     assert _post(owner, "/admin/roles/remove", name="Helper").status_code == 303
 
 
@@ -95,7 +98,7 @@ def test_two_roles_never_share_a_name(owner: TestClient) -> None:
 
 @pytest.fixture
 def delegate(owner: TestClient) -> TestClient:
-    """Holds the roles and the operators, and the news; nothing else."""
+    """Holds the roles, and the news; nothing else."""
     assert _role(owner, "Delegate", "roles.manage", "news.publish").status_code == 303
     return _operator(owner, "delegate", "Delegate")
 
@@ -105,11 +108,23 @@ def test_nobody_makes_a_role_holding_more_than_theirs(delegate: TestClient) -> N
     assert _role(delegate, "Keys", "settings.manage").status_code == 403
 
 
-def test_nobody_gives_a_role_holding_more_than_theirs(delegate: TestClient) -> None:
+def test_nobody_gives_a_role_holding_more_than_theirs(owner: TestClient, delegate: TestClient) -> None:
+    owner.app.state.accounts.create_user("lea", ["library"])  # type: ignore[attr-defined]
     for role in ("owner", "admin", "manager", "observer"):
-        refused = _post(delegate, "/admin/operators", name=f"new-{role}", role=role, password=PASSWORD)
-        assert refused.status_code == 400, role
-    assert _post(delegate, "/admin/operators/role", name="delegate", role="owner").status_code == 400
+        assert _give(delegate, "lea", role).status_code == 403, role
+    assert _give(delegate, "delegate", "Delegate", "owner").status_code == 403
+    assert _give(delegate, "lea", "Delegate").status_code == 303
+
+
+def test_nobody_takes_away_a_role_holding_more_than_theirs(owner: TestClient, delegate: TestClient) -> None:
+    people: Any = owner.app.state.people  # type: ignore[attr-defined]
+    _role(owner, "Sources", "sources.manage")
+    _role(owner, "Writers", "news.publish")
+    _operator(owner, "mixed", "Writers", 3)
+    assert _give(delegate, "mixed", "Writers", "Delegate").status_code == 303
+    assert _give(owner, "mixed", "Writers", "Delegate", "Sources").status_code == 303
+    assert _give(delegate, "mixed", "Writers").status_code == 403  # it holds more than who asks, now
+    assert set(people.roles_of(owner.app.state.accounts.user("mixed"))) == {"Writers", "Delegate", "Sources"}  # type: ignore[attr-defined]
 
 
 def test_nobody_changes_or_deletes_a_role_holding_more_than_theirs(owner: TestClient, delegate: TestClient) -> None:
@@ -124,23 +139,28 @@ def test_nobody_changes_or_deletes_a_role_holding_more_than_theirs(owner: TestCl
 # -- rule 2: nobody touches someone stronger
 
 
-def test_nobody_touches_an_operator_stronger_than_them(owner: TestClient, delegate: TestClient) -> None:
+def test_nobody_touches_an_account_stronger_than_them(owner: TestClient, delegate: TestClient) -> None:
     _operator(owner, "chief", "admin", 2)
     for name in ("boss", "chief"):
-        for path, data in (
-            ("/admin/operators/role", {"role": "Delegate"}),
-            ("/admin/operators/password", {"password": PASSWORD + "x"}),
-            ("/admin/operators/two-factor", {}),
-            ("/admin/operators/remove", {}),
+        for data in (
+            {"role.Delegate": "1"},
+            {},
+            {"do": "password", "password": PASSWORD + "x", "again": PASSWORD + "x"},
         ):
-            assert _post(delegate, path, name=name, **data).status_code == 400, (name, path)
+            assert _post(delegate, f"/admin/accounts/{name}/roles", **data).status_code == 403, (name, data)
+    state: Any = owner.app.state  # type: ignore[attr-defined]
+    assert state.people.roles_of(state.accounts.user("chief")) == ("admin",)
+    assert state.people.check(state.accounts.user("chief"), PASSWORD)
 
 
 def test_an_owner_is_stronger_than_a_role_that_holds_everything(owner: TestClient) -> None:
     _role(owner, "All", *permissions.PERMISSIONS)
     almost = _operator(owner, "almost", "All")
-    assert _post(almost, "/admin/operators/password", name="boss", password=PASSWORD + "x").status_code == 400
-    assert _post(almost, "/admin/operators", name="second", role="owner", password=PASSWORD).status_code == 400
+    word = {"do": "password", "password": PASSWORD + "x", "again": PASSWORD + "x"}
+    assert _post(almost, "/admin/accounts/boss/roles", **word).status_code == 403
+    owner.app.state.accounts.create_user("second", [])  # type: ignore[attr-defined]
+    assert _give(almost, "second", "owner").status_code == 403
+    assert _give(almost, "second", "admin").status_code == 303
 
 
 def test_a_token_holds_no_more_than_its_maker(owner: TestClient) -> None:
@@ -183,9 +203,9 @@ def test_unknown_keys_and_permissions_are_kept(tmp_path: Path) -> None:
 
 
 def test_without_the_file_there_are_only_the_built_in_roles(tmp_path: Path) -> None:
-    store = AdminStore(tmp_path / "admin.json")
-    assert store.roles.custom() == []
-    assert store.roles.resolve("manager") is not None and store.roles.resolve("Ghost") is None
+    roles = RoleStore(tmp_path / "roles.json")
+    assert roles.custom() == []
+    assert roles.resolve("manager") is not None and roles.resolve("Ghost") is None
 
 
 # -- single sign-on
@@ -213,7 +233,7 @@ def test_a_role_of_one_permission_opens_its_pages_without_an_error(owner: TestCl
     """The built-in roles are nested; a role one makes is not: every page it may open must do without the others."""
     assert _role(owner, "One", held).status_code == 303
     one = _operator(owner, "one", "One")
-    held_now = RoleStore(Path(owner.app.state.admin.path).with_name("roles.json")).resolve("One")  # type: ignore[attr-defined]
+    held_now = RoleStore(Path(owner.app.state.people.path).with_name("roles.json")).resolve("One")  # type: ignore[attr-defined]
     assert held_now is not None
     for route in _routes(owner.app.current.routes):  # type: ignore[attr-defined]
         method, path = route

@@ -8,9 +8,12 @@ import re
 from pathlib import Path
 
 from fastapi.testclient import TestClient
+from lantern.server.accounts import User
 
-from lantern_bridge.admin.auth import AdminStore, short
-from test_admin import PASSWORD, _admin, _client, _csrf
+from lantern_bridge.account.store import PeopleStore
+from lantern_bridge.admin.auth import short
+from lantern_bridge.admin.roles import RoleStore
+from test_admin import PASSWORD, _admin, _client, _colleague, _csrf
 
 
 def _second(client: TestClient, agent: str = "Firefox/200") -> TestClient:
@@ -24,16 +27,19 @@ def _second(client: TestClient, agent: str = "Firefox/200") -> TestClient:
 
 
 def test_the_store_lists_who_is_signed_in_and_from_where(tmp_path: Path) -> None:
-    store = AdminStore(tmp_path / "admin.json")
-    assert store.create(store.setup_code() or "", "boss", PASSWORD) is None
-    one, _ = store.login("boss", address="10.0.0.2", agent="Firefox")
-    two, _ = store.login("boss", address="10.0.0.3", agent="Safari")
+    store = PeopleStore(tmp_path / "people.json", RoleStore(tmp_path / "roles.json"))
+    boss, lea = User("boss", (), "active", "2026-01-01T00:00:00Z"), User("lea", (), "active", "2026-01-02T00:00:00Z")
+    store.give(boss, ("owner",))
+    store.sign_in(lea)
+    one = store.open(boss, "password", address="10.0.0.2", agent="Firefox")
+    two = store.open(boss, "password", address="10.0.0.3", agent="Safari")
+    store.open(lea, "password", address="10.0.0.9")  # a player's session is not one of the administration
     rows = store.listing(current=two)
     assert [r["address"] for r in rows] == ["10.0.0.3", "10.0.0.2"] and [r["current"] for r in rows] == [True, False]
     assert all(one not in str(r) and two not in str(r) for r in rows)  # a token is never in what the page shows
     assert store.revoke(short(one)) and not store.revoke(short(one))
     assert store.session(one) is None and store.session(two) is not None
-    store.login("boss")
+    store.open(boss, "password")
     assert store.revoke_others(two) == 1 and len(store.listing()) == 1
 
 
@@ -45,7 +51,7 @@ def test_the_page_lists_the_sessions_and_ends_one(tmp_path: Path) -> None:
     assert page.count("/end") >= 3  # one a row, and the others
     csrf = _csrf(page)
     sid = re.findall(r'action="/admin/sessions/([0-9a-f]{12})/end"', page)
-    mine = client.cookies.get("lb_session") or ""
+    mine = client.cookies.get("lb_signed") or ""
     others = [s for s in sid if s != short(mine)]
     assert len(sid) == 2 and len(others) == 1
     assert other.get("/admin/").status_code == 200
@@ -81,11 +87,7 @@ def test_ending_your_own_session_signs_you_out(tmp_path: Path) -> None:
 
 def test_the_sessions_are_for_the_administrator_only(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path))
-    csrf = _csrf(client.get("/admin/config").text)
-    client.post(
-        "/admin/operators",
-        data={"csrf": csrf, "name": "viewer", "role": "observer", "password": "a long password 123"},
-    )
+    _colleague(client, "viewer", "observer", "a long password 123")
     viewer = TestClient(client.app, client=("127.0.0.1", 50002), follow_redirects=False)
     assert viewer.post("/admin/login", data={"name": "viewer", "password": "a long password 123"}).status_code == 303
     assert viewer.get("/admin/sessions").status_code == 403

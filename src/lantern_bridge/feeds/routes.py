@@ -24,7 +24,7 @@ from fastapi.responses import PlainTextResponse, Response
 from lantern.server.accounts import User
 from lantern.server.pairing import Limiter
 
-from lantern_bridge.admin.auth import AdminSchemaError
+from lantern_bridge.account.errors import PeopleSchemaError
 from lantern_bridge.admin.i18n import HTML_LANG, LANGUAGES, translator
 from lantern_bridge.admin.permissions import may
 from lantern_bridge.feeds import atom
@@ -128,7 +128,7 @@ def mount(app: FastAPI, space: Space) -> None:
             return refuse(429, "Too many wrong addresses.", wait) if wait else refuse(404, missing)
         try:
             made = watched(feed, request) if feed.kind == WATCH else followed(feed)
-        except (AdminSchemaError, ProblemsOff, sqlite3.Error):
+        except (PeopleSchemaError, ProblemsOff, sqlite3.Error):
             return refuse(503, "The feeds cannot be read.")
         if made is None:
             return refuse(404, missing)

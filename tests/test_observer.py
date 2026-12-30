@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from test_admin import _admin, _client
+from test_admin import _admin, _client, _colleague
 
 SEE = "watcher-pass-1234"
 
@@ -21,10 +21,7 @@ def _csrf(client: TestClient, path: str = "/admin/config") -> str:
 
 def _with_observer(tmp_path: Path) -> tuple[TestClient, TestClient]:
     boss = _admin(_client(tmp_path, sources=True))
-    reply = boss.post(
-        "/admin/operators", data={"csrf": _csrf(boss), "name": "watcher", "role": "observer", "password": SEE}
-    )
-    assert reply.status_code == 303
+    _colleague(boss, "watcher", "observer", SEE)
     eye = TestClient(boss.app, client=("127.0.0.1", 50001), follow_redirects=False)
     assert eye.post("/admin/login", data={"name": "watcher", "password": SEE}).status_code == 303
     return boss, eye
@@ -54,7 +51,7 @@ def test_the_observer_sees_the_overview_the_library_and_the_activity(tmp_path: P
     "path",
     [
         "/admin/config",
-        "/admin/operators",
+        "/admin/roles",
         "/admin/pairings",
         "/admin/devices",
         "/admin/accounts",
@@ -80,7 +77,7 @@ def test_the_observer_cannot_change_anything_even_with_its_own_csrf_token(tmp_pa
     for path, data in (
         ("/admin/scan", {"action": "rehash"}),
         ("/admin/config/general", {"name": "Hacked", "remote_rate": "1"}),
-        ("/admin/operators", {"name": "other", "role": "owner", "password": SEE + "x"}),
+        ("/admin/accounts/watcher/roles", {"role.owner": "1"}),
         ("/admin/config/backup", {}),
     ):
         reply = eye.post(path, data={"csrf": token, **data})

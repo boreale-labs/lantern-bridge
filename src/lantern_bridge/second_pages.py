@@ -87,6 +87,9 @@ class Side:
     ahead: Callable[[Request], str]
     sign_in_page: Callable[..., Response]  # (request, status, error, **context)
     home_page: Callable[[Request, Any, int, str], Response]
+    #: Whether this person runs the bridge: an account that holds a role answers to the rule of the operators on both
+    #: sides, or signing in by its own pages would be the way round it. None: everybody here is of `kind`.
+    kind_of: Callable[[Any], str] | None = None
     steps: Steps = field(default_factory=Steps)
     #: Wrong codes, per person. Only who has the password, or an open session, gets to try one.
     codes: Limiter = field(default_factory=lambda: Limiter(10, 900.0))
@@ -95,10 +98,13 @@ class Side:
 
     PASSKEY_REFUSED: ClassVar[str] = "The passkey was not accepted. Try again, or sign in another way."
 
+    def kind_for(self, who: Any) -> str:
+        return self.kind_of(who) if self.kind_of is not None and who is not None else self.kind
+
     def due(self, person: Person) -> date | None:
         """From when this person must have a second factor; None when they do not, or have one. A passkey is one: it is
         something they hold, and it checks who holds it."""
-        day = None if person.outside or not person.password else second.due(self.plan(), self.kind)
+        day = None if person.outside or not person.password else second.due(self.plan(), self.kind_for(person.who))
         if day is None or self.store.second(person.who).on or self.store.passkeys(person.who):
             return None
         return day
@@ -121,7 +127,7 @@ class Side:
             "second_since": date.fromtimestamp(found.since).isoformat() if found.since is not None else None,
             "second_base": self.base,
             "keys_base": self.keys,
-            "second_required": second.due(self.plan(), self.kind) is not None,
+            "second_required": second.due(self.plan(), self.kind_for(person.who)) is not None,
             "second_due": due.isoformat() if due is not None and due > date.today() else None,
         }
 
@@ -149,7 +155,11 @@ class Side:
     def passkey_stands(self, who: Any) -> bool:
         """Whether a passkey is all this person has where a second factor is compulsory: their password alone must not
         open anything then."""
-        return second.must(self.plan(), self.kind) and not self.store.second(who).on and bool(self.store.passkeys(who))
+        return (
+            second.must(self.plan(), self.kind_for(who))
+            and not self.store.second(who).on
+            and bool(self.store.passkeys(who))
+        )
 
     def only_passkey(self, request: Request, who: Any) -> bool:
         """Whether a change is confirmed with a passkey and not with the password, which would prove too little."""
@@ -403,7 +413,7 @@ def mount(router: APIRouter, side: Side) -> None:
             return refused or side.redirect("/login")
         person = side.person(session)
         home = side.home.removeprefix(side.root)
-        if second.due(side.plan(), side.kind) is not None:  # the page has no such button then
+        if second.due(side.plan(), side.kind_for(person.who)) is not None:  # the page has no such button then
             raise HTTPException(409)
         if side.store.turn_off(person.who, request.cookies.get(side.session_cookie)):
             log.info("an %s turned two-factor sign-in off", side.kind)

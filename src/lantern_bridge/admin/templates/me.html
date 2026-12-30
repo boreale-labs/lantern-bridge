@@ -20,32 +20,6 @@
 {% include "_passkeys.html" %}
 {% include "_second.html" %}
 {% endif %}
-{% if player.local and player.on %}
-<section class="card" aria-labelledby="player">
-  <h2 id="player">{{ _("My player account") }}</h2>
-  {% if player.account %}
-  <p>{{ _("Your games, consoles and requests are on the account {name}. You switch to it without signing in again.", name=player.account.name) }}</p>
-  <div class="row">
-    <form method="post" action="/admin/me/player/open"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button>{{ _("Open my games and consoles") }}</button></form>
-    <form method="post" action="/admin/me/player/untie"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost">{{ _("Untie") }}</button></form>
-  </div>
-  {% else %}
-  <p>{{ _("You play too? Tie your player account to this one, and switch between the two without signing in again.") }}</p>
-  <div class="stack">
-  {% if player.create %}<form method="post" action="/admin/me/player/create">
-    <input type="hidden" name="csrf" value="{{ session.csrf }}">
-    <div class="form-grid"><label>{{ _("Account name") }} <input name="name" value="{{ session.name }}" maxlength="64" autocomplete="off" required></label></div>
-    <button>{{ _("Create my player account") }}</button>
-  </form>{% endif %}
-  <form method="post" action="/admin/me/player/link">
-    <input type="hidden" name="csrf" value="{{ session.csrf }}">
-    <p class="dim small">{{ _("Already have an account? Sign in to it once, and it is tied to yours.") }}</p>
-    <button class="ghost">{{ _("Use an account I already have") }}</button>
-  </form>
-  </div>
-  {% endif %}
-</section>
-{% endif %}
 {% if writes or mailbox %}
 <section class="card" aria-labelledby="mail">
   <h2 id="mail">{{ _("E-mail address") }}</h2>

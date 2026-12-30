@@ -45,7 +45,7 @@
 </nav>
 <div class="mebox" id="me" role="dialog" aria-label="{{ _('My account') }}" popover>
   <p class="who">{{ session.name }}<small>{{ roles[session.role] if session.role in roles else session.role }}</small></p>
-  {% if playing %}<form method="post" action="/admin/me/player/open"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="switch">{{ icon("consoles") }}{{ _("My games and consoles") }}</button></form>{% endif %}
+  {% if playing %}<a class="switch" href="/account">{{ icon("consoles") }}{{ _("My games and consoles") }}</a>{% endif %}
   <a href="/admin/me">{{ icon("key") }}{{ _("My account") }}</a>
   <a href="/admin/notifications">{{ icon("bell") }}{{ _("My notifications") }}{% if untold %}<span class="dot info">{{ untold }}</span>{% endif %}</a>
   <form method="post" action="/admin/theme">
@@ -92,6 +92,7 @@
   <p role="status"><strong>{{ row.words }}</strong> <span>{{ _("It leaves in a few seconds for: {name}", name=row.to) }}</span></p>
   <form method="post" action="/admin/messages/outbox/stop"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="id" value="{{ row.item.id }}"><button class="ghost">{{ _("Cancel the sending") }}<span class="left" data-left aria-hidden="true"></span></button></form>
 </div>{% endfor %}
+{% if was_named %}<p class="note" role="status">{{ _("Your name to sign in is now {name}: {old} belongs to another account of this bridge. Your password has not changed.", name=session.name, old=was_named) }}</p>{% endif %}
 {% if session %}{% include "_told.html" %}{% endif %}
 {% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}

@@ -40,13 +40,13 @@ from lantern.server.library import Account
 from lantern.server.pairing import Limiter, Pending
 from lantern.server.title_requests import StoredRequest
 
-from lantern_bridge import composer, console_history, kept_lists, links, notice_pages, own_player, tls, wish_list
+from lantern_bridge import composer, console_history, kept_lists, links, notice_pages, tls, wish_list
 from lantern_bridge.account import export, family_pages, own_network, places, sends
 from lantern_bridge.account import find as finding
 from lantern_bridge.account import game as facts_of
 from lantern_bridge.account.diary import Line
 from lantern_bridge.account.shelf import NEW_DAYS, ONLY, SORTS, Asked, On, Shelves, on_consoles
-from lantern_bridge.account.store import SESSION_SECONDS, PeopleStore, PersonSession, too_short
+from lantern_bridge.account.store import COOKIE, SESSION_SECONDS, PeopleStore, PersonSession, too_short
 from lantern_bridge.accounts import BridgeAccounts
 from lantern_bridge.admin import (
     _HEADERS,
@@ -96,7 +96,6 @@ from lantern_bridge.telemetry import SECTION_NAMES, Sheet, own
 
 log = logging.getLogger("lantern_bridge.account")
 
-COOKIE = "lb_account"
 _THEME_COOKIE = "lb_theme"
 _OIDC_COOKIE = "lb_account_oidc"
 #: Tells a browser that signed in before from a new one, which the account is told of by e-mail.
@@ -191,8 +190,6 @@ _DONE = {
     "passkey_removed": "Passkey removed: it opens nothing any more.",
     "token_revoked": "The token is revoked: it opens nothing any more.",
     "ended": "Your other sessions were ended.",
-    "tied": "This account is tied to your operator account.",
-    "untied": "This account is no longer tied to an operator.",
     "welcome": "You are signed in. Next time, sign in the same way.",
     **family_pages.DONE,
     **notice_pages.DONE,
@@ -243,7 +240,6 @@ class Space:
         if admin.oidc is not None:  # the same provider, its own way back and its own attempts
             self.oidc = admin.oidc.sibling("/account")
         self.second: Side  # the pages of a person's second factor, set by `mount`
-        self.ties = own_player.Ties()
         self.linking: dict[str, _Linking] = {}  # the first-access code each sign-on under way will use
         self.attempts = Limiter(10, 300.0)  # passwords and first-access codes, per address
         self.names = Limiter(30, 900.0)  # passwords, per account
@@ -297,28 +293,36 @@ class Space:
     def key(self, request: Request) -> str:
         return netguard.counted_by(self.admin.client(request))
 
-    def signed(self, request: Request) -> tuple[PersonSession, User] | None:
+    def token(self, request: Request) -> str | None:
+        return request.cookies.get(COOKIE)
+
+    def signed(self, request: Request, touch: bool = True) -> tuple[PersonSession, User] | None:
         """The session of this browser and its account as it is now (deleted, or made again: nobody)."""
-        session = self.people.session(request.cookies.get(COOKIE))
+        session = self.people.session(request.cookies.get(COOKIE), touch)
         user = self.accounts.user(session.name) if session is not None else None
         if session is None or user is None or user.created != session.created:
             return None
-        if session.source == "operator" and self.admin.store.tied(session.operator) != (user.name, user.created):
-            self.people.close(request.cookies.get(COOKIE))  # untied since, or the operator is gone
-            return None
         return session, user
 
-    def switch(self, response: Response, request: Request, user: User, operator: str, *, by: str) -> None:
-        """Opens the session of an operator's own account, from the administration (`own_player`)."""
+    def enter(self, response: Response, request: Request, user: User, source: str) -> PersonSession:
+        """Opens the session of an account that proved who it is, in place of the one this browser had, and puts its
+        cookie in `response`. The same session serves on every page of the bridge."""
         self.people.close(request.cookies.get(COOKIE))
-        token = self.people.open(user, "operator", operator=operator, by=by)
+        token = self.people.open(
+            user, source, address=self.admin.client(request), agent=request.headers.get("user-agent", "")
+        )
         self.cookie(response, request, COOKIE, token, max_age=SESSION_SECONDS, samesite="strict")
+        found = self.people.session(token, touch=False)
+        if found is None:  # closed by somebody else in the same instant
+            raise HTTPException(503, "The session could not be opened: sign in again.")
+        return found
 
     def cookie(self, response: Response, request: Request, name: str, value: str | None, **how: Any) -> None:
+        path = "/" if name == COOKIE else "/account"  # the session serves the administration too
         if value is None:
-            response.delete_cookie(name, path="/account")
+            response.delete_cookie(name, path=path)
         else:
-            response.set_cookie(name, value, path="/account", httponly=True, secure=self.admin.secure(request), **how)
+            response.set_cookie(name, value, path=path, httponly=True, secure=self.admin.secure(request), **how)
 
     def page(
         self,
@@ -350,7 +354,7 @@ class Space:
             query=f"?{query}" if query and request.method == "GET" else "",
             unread=unread,
             untold=self.untold(who[1]) if who else 0,
-            tied_to=self.admin.store.tied_by(who[1].name, who[1].created) if who else None,
+            runs=who is not None and self.admin.session_of(*who) is not None,
             administration=who is not None and self.admin.welcome(request),
             silent=lambda key: who is not None and notice_pages.silent(self.notices, reader_of(who[1]), key),
             places=places.build(self.has(who[1], unread), t) if who else None,
@@ -846,7 +850,6 @@ def mount(app: FastAPI, space: Space) -> None:
             ),
             forgotten=space.writes,
             changing=request.query_params.get("to") == "password",
-            tying=asked.operator if (asked := space.ties.get(request.cookies.get(own_player.COOKIE))) else None,
             pairing=bool(pair_code(request.cookies.get(_PAIR_COOKIE))),
             choosing=game_asked(request) is not None,
             sharing=share_asked(request) is not None,
@@ -875,8 +878,6 @@ def mount(app: FastAPI, space: Space) -> None:
         space.cookie(response, request, name, value, max_age=600, samesite="lax")
 
     def landing(request: Request, welcome: bool) -> str:
-        if space.ties.get(request.cookies.get(own_player.COOKIE)) is not None:
-            return "/account/tie"
         code = pair_code(request.cookies.get(_PAIR_COOKIE))
         if code:
             return f"/account/pair?code={code}"
@@ -904,10 +905,10 @@ def mount(app: FastAPI, space: Space) -> None:
     def open_session(request: Request, user: User, source: str, ahead: str) -> Response:
         """Opens the session, on a page that leads on by itself: the cookie is strict, and a redirect that follows a
         visit from another site (the provider) would be sent without it."""
-        people.close(request.cookies.get(COOKIE))
         space.notices.signed_in(reader_of(user), request.headers.get("user-agent", ""), network(admin.client(request)))
         response = admin.onward(request, ahead)
-        space.cookie(response, request, COOKIE, people.open(user, source), max_age=SESSION_SECONDS, samesite="strict")
+        space.enter(response, request, user, source)
+        people.arrived(user)
         for name in (*_WAITING, _OIDC_COOKIE):
             space.cookie(response, request, name, None)
         if space.mail is not None:
@@ -953,65 +954,6 @@ def mount(app: FastAPI, space: Space) -> None:
             return login_page(request, 401, admin.tr(request)("Wrong name or password."), name)
         return sign_in(request, user, "password")
 
-    # -- an operator's own account (own_player.py) ------------------------------------
-
-    def proven(request: Request, who: tuple[PersonSession, User] | None) -> own_player.Asked | None:
-        """The tie this browser asked for, once its session was opened after the asking: the proof."""
-        asked = space.ties.get(request.cookies.get(own_player.COOKIE))
-        if asked is None or who is None or who[0].source == "operator" or who[0].opened < asked.at:
-            return None
-        return asked
-
-    @router.get("/tie")
-    async def tie_page(request: Request) -> Response:
-        if (refused := unsafe(request)) is not None:
-            return refused
-        if space.ties.get(request.cookies.get(own_player.COOKIE)) is None:
-            return redirect("")
-        who = space.signed(request)
-        if (asked := proven(request, who)) is not None:
-            return space.page(request, "tie.html", who, asking=asked.operator)
-        people.close(request.cookies.get(COOKIE))  # a session from before the asking proves nothing
-        response = redirect("/login?to=tie")
-        space.cookie(response, request, COOKIE, None)
-        return response
-
-    @router.post("/tie")
-    async def tie(request: Request) -> Response:
-        who, fields, refused = await authed(request)
-        if refused is not None or who is None:
-            return refused or redirect("/login")
-        asked = proven(request, who)
-        if asked is None:
-            return redirect("")
-        user = who[1]
-        if fields.get("decision") == "tie":
-            if (problem := admin.store.tie(asked.operator, user.name, user.created)) is not None:
-                return space.page(
-                    request, "tie.html", who, 409, asking=asked.operator, error=admin.tr(request)(problem)
-                )
-            space.runtime.history.event("account_changed", user.name, "tied to an operator", actor=asked.operator)
-            response = redirect("/security?m=tied#operator")
-        else:
-            response = redirect("")
-        space.ties.drop(request.cookies.get(own_player.COOKIE))
-        response.delete_cookie(own_player.COOKIE, path="/account")
-        return response
-
-    @router.post("/security/untie")
-    async def untie(request: Request) -> Response:
-        who, _, refused = await authed(request)
-        if refused is not None or who is None:
-            return refused or redirect("/login")
-        user = who[1]
-        holder = admin.store.untie_account(user.name, user.created)
-        if holder is None:
-            return redirect("/security")
-        space.runtime.history.event("account_changed", user.name, "untied", actor=user.name)
-        by_switch = who[0].source == "operator"
-        people.close_of_operator(holder)
-        return redirect("/login?out=1" if by_switch else "/security?m=untied")
-
     @router.post("/logout")
     async def logout(request: Request) -> Response:
         who, _, refused = await authed(request)
@@ -1034,8 +976,10 @@ def mount(app: FastAPI, space: Space) -> None:
         )
 
     def way_in_changed(user: User, what: str) -> None:
-        """On their devices, and at the address they confirmed."""
+        """On their devices, and at the address they confirmed; in the administration too when they run the bridge."""
         admin.events.way_in(reader_of(user), what)
+        if space.people.roles_of(user):
+            admin.events.way_in(admin.events.operator_of(user), what)
         if space.mail is not None:
             space.mail.tell_account(user, what)
 
@@ -1058,6 +1002,7 @@ def mount(app: FastAPI, space: Space) -> None:
 
     side = space.second = Side(
         kind="account",
+        kind_of=lambda who: "operator" if space.people.roles_of(who) else "account",
         root="/account",
         base="/account/security/two-factor",
         keys="/account/security/passkeys",

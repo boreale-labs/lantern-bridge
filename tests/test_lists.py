@@ -132,7 +132,7 @@ def test_the_pages_have_the_list_whatever_the_number_of_rows(tmp_path: Path) -> 
     client = _admin(_client(tmp_path))
     accounts = client.app.state.runtime  # type: ignore[attr-defined]
     assert accounts is not None
-    for n in range(100):
+    for n in range(99):  # with the owner's own, a hundred
         client.app.state.accounts.create_user(f"player{n:03d}", ("library",))  # type: ignore[attr-defined]
     page = client.get("/admin/accounts").text
     assert page.count('<td class="lead">') == 25 and "1 to 25 of 100" in page and 'type="search"' in page

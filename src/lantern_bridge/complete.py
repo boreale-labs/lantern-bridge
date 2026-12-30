@@ -95,6 +95,8 @@ DATABASES = (
     "upstream.sqlite3",
     "problems.sqlite3",
 )
+#: Who signs in, and the roles each holds. `ADMIN` is the operators of before the accounts held the roles: a copy made
+#: then still has it, and the bridge takes it over when it starts (`takeover.py`, with which this entry goes).
 PEOPLE, ADMIN = "people.json", "admin.json"
 #: The roles made in the pages, which operators and groups name.
 ROLES = "roles.json"
@@ -140,6 +142,7 @@ LEFT_OUT = (
     OFFLINE,
     "deposits", "stand-ins",  # those other bridges leave here, sealed: they send them again
     "standby.json", "standby",  # what this very machine knows of those it leaves
+    "before-one-account-*",  # what `takeover.py` kept of the files it changed, to put back with the old version
 )  # fmt: skip
 
 _PART = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9._-]*")
@@ -251,7 +254,8 @@ def _holds(copied: Path, state_dir: Path, app_backups: bool) -> dict[str, int]:
     return {
         "accounts": _count(copied / ACCOUNTS, "users"),
         "consoles": _count(copied / ACCOUNTS, "devices"),
-        "operators": len(_listed(copied / ADMIN, "operators")),
+        "operators": len(_listed(copied / ADMIN, "operators"))
+        + sum(1 for one in _listed(copied / PEOPLE, "people") if isinstance(one, dict) and one.get("roles")),
         "messages": _count(copied / MESSAGES, "messages"),
         "app_backups": len(kept),
         "app_backup_bytes": size_of(state_dir) if app_backups else 0,

@@ -103,6 +103,8 @@ def reach(accounts: BridgeAccounts, title_id: str, bridges: Iterable[str]) -> Re
     others, said = set(bridges), dict[str, bool]()
     people = hidden = limited = given = 0
     for user in accounts.users():
+        if "library" not in user.scopes:  # somebody who only runs the bridge: no console of theirs lists the games
+            continue
         limit = accounts.limit(user)
         if limit.key not in said:  # the same is hidden from all of these
             said[limit.key] = limit.hides(title_id)

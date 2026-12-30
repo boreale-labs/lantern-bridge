@@ -272,7 +272,7 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
     await page.context().clearCookies(); // the phone that scans the code is signed in nowhere
     await page.goto(asked.verify_complete);
     assert.ok((await page.locator("main").innerText()).includes("3F9A 1C07 B2E4 55D0"), "the key, before any password");
-    await page.getByRole("link", { name: "Continue" }).click();
+    await page.getByRole("link", { name: "I run this server" }).click();
     await page.fill("input[name=name]", "boss");
     await page.fill("input[name=password]", PASSWORD);
     await page.locator("main").getByRole("button", { name: "Sign in" }).click();
@@ -560,7 +560,7 @@ await test("the journal follows the server: a new line slides in by itself", { w
 await test("settings: a box finds a setting on any page, and leads to it", { width: 1280, height: 800 }, async (page) => {
   await page.goto(`${BASE}/config`);
   assert.equal(await page.locator(".subjects section").count(), 9, "nine subjects");
-  assert.equal(await page.locator(".subjects li").count(), 30, "a page a topic, but for the kept games: no source is far");
+  assert.equal(await page.locator(".subjects li").count(), 29, "a page a topic, but for the kept games: no source is far");
   await page.fill("#q", "webhook");
   await page.waitForFunction(() => document.querySelectorAll("#results .topics li").length === 2); // the page, and the secret of Resend's
   assert.ok(await page.locator("#results a[href*='/config/mail']").isVisible(), "a setting of another page is found by its name");
@@ -1142,7 +1142,7 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
     await page.goto(`${BASE}/accounts`);
     await page.evaluate(() => { window.same = true; });
     assert.equal(await page.locator("#results tbody tr").count(), 25);
-    await page.getByRole("status").filter({ hasText: "1 to 25 of 33" }).first().waitFor();
+    await page.getByRole("status").filter({ hasText: "1 to 25 of 34" }).first().waitFor();
     await page.keyboard.press("/");
     await page.keyboard.type("travel", { delay: 90 }); // a console of guest07: the account is found by it
     await page.waitForURL(`${BASE}/accounts?q=travel`);
@@ -1173,7 +1173,7 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
     await page.waitForURL(/sort=-last/);
     await page.getByRole("link", { name: "Next" }).click();
     await page.waitForURL(/page=2/);
-    assert.equal(await page.locator("#results tbody tr").count(), 8);
+    assert.equal(await page.locator("#results tbody tr").count(), 9);
   });
 }
 
@@ -1182,7 +1182,7 @@ await test("phone: a row of a list is a few lines, and opens wherever it is touc
   const row = page.locator("#results tbody tr").first(), box = await row.boundingBox();
   assert.ok(box.height >= 44 && box.height < 100, `a row is ${box.height} px high`);
   await page.mouse.click(box.x + box.width - 12, box.y + box.height - 8);
-  await page.waitForURL(/\/accounts\/guest00$/);
+  await page.waitForURL(/\/accounts\/boss$/);
 });
 
 await test("moments are the reader's, and the server's say their zone without script", { width: 1280, height: 800 }, async (page) => {
@@ -1426,7 +1426,7 @@ for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "no
       await own.goto(site);
       const visit = own.waitForRequest((request) => request.url() === link);
       await own.getByRole("link").click();
-      assert.ok(!((await (await visit).allHeaders()).cookie ?? "").includes("lb_account="), "the strict cookie stays out of a visit from another site");
+      assert.ok(!((await (await visit).allHeaders()).cookie ?? "").includes("lb_signed="), "the strict cookie stays out of a visit from another site");
       await own.waitForURL(/\/account\/game\?platform=switch&title_id=0100ABCD000F0000$/);
       const wish = own.getByRole("button", { name: "Add to my wishes" });
       assert.ok(await wish.isDisabled(), "a click begun on the page before does nothing");

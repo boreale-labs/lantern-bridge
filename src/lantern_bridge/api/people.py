@@ -177,7 +177,7 @@ def _account(runtime: Runtime, user: sdk.User, devices: Sequence[sdk.Device]) ->
         "last_used": _said(
             max((at for d in devices if (at := people.last_used(runtime, d)) is not None), default=None)
         ),
-        "protected": not people.may_change(user, ROLE),
+        "protected": not people.may_change(runtime, user, ROLE),
     }
 
 
@@ -276,7 +276,7 @@ def _add_accounts(routes: Routes, reader: Reader, admin: Admin, accounts: Bridge
             same = user.state == state if state is not None else wanted[name] == user.scopes
             lines[name] = (
                 "protected"
-                if not people.may_change(user, ROLE) or people.copied(runtime, name)
+                if not people.may_change(runtime, user, ROLE) or people.copied(runtime, name)
                 else "refused"
                 if state is None and not wanted[name]
                 else "unchanged"
@@ -359,7 +359,7 @@ def _add_devices(routes: Routes, reader: Reader, admin: Admin, accounts: BridgeA
         """A console a token may change."""
         found = known(device_id)
         owner = accounts.user(found.user)
-        if owner is not None and not people.may_change(owner, ROLE):
+        if owner is not None and not people.may_change(runtime, owner, ROLE):
             raise ProblemError(403, "protected", people.HELD)
         return found
 
@@ -440,7 +440,7 @@ def _add_devices(routes: Routes, reader: Reader, admin: Admin, accounts: BridgeA
         by, remove = actor_of(request), _scopes(asked.remove)
         if (asked.do == "scopes") != bool(remove):
             raise bad_request("remove goes with scopes, and scopes with it.")
-        held = {u.name for u in accounts.users() if not people.may_change(u, ROLE)}
+        held = {u.name for u in accounts.users() if not people.may_change(runtime, u, ROLE)}
         every = {d.id: d for d in accounts.devices()}
         lines, todo = dict[str, str](), list[str]()
         for ident in dict.fromkeys(asked.devices):
@@ -596,7 +596,7 @@ def _add_invitations(routes: Routes, reader: Reader, admin: Admin, accounts: Bri
         room, base = people.MOST_INVITATIONS - len(accounts.invitations()), admin.address(request)
         for name in dict.fromkeys(asked.accounts):
             user = users.get(name)
-            if user is None or not people.may_change(user, ROLE):
+            if user is None or not people.may_change(runtime, user, ROLE):
                 lines.append(InvitationLine(account=name, result="not_found" if user is None else "protected"))
                 continue
             if room <= 0:
@@ -626,7 +626,7 @@ def _add_invitations(routes: Routes, reader: Reader, admin: Admin, accounts: Bri
         """Ends an invitation. The consoles that came by it stay."""
         found = next((i for i in accounts.invitations() if i.id == invitation_id), None)
         owner = accounts.user(found.user) if found is not None else None
-        if owner is not None and not people.may_change(owner, ROLE):
+        if owner is not None and not people.may_change(runtime, owner, ROLE):
             raise ProblemError(403, "protected", people.HELD)
         if found is None or not people.uninvite(accounts, runtime, found, actor=actor_of(request)):
             raise not_found("No such invitation.")

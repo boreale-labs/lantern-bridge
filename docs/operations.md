@@ -504,10 +504,9 @@ and its first pairing. Then:
   after the days you give (`[two_factor]`). Consoles and API tokens are not
   concerned. A change that matters (operators, access, tokens, backup) asks
   for the password or the code again ten minutes after the sign-in. For
-  somebody who lost everything, the owner resets an operator in *Operators*,
-  an administrator resets an account on its *Access* tab; from the machine,
-  `lantern-bridge operator reset-two-factor <name>` and `lantern-bridge
-  account reset-two-factor <name>`. The clock of the machine has to be right.
+  somebody who lost everything, an administrator resets the account on its
+  *Access* tab (somebody who holds no less than it, when it has a role); from
+  the machine, `lantern-bridge account reset-two-factor <name>`. The clock of the machine has to be right.
   The secrets are sealed with `seal.key`, beside the settings and in no
   backup; `LANTERN_BRIDGE_SEAL_KEY` names another file (32 random bytes in
   base64) to keep it elsewhere. Without its key the codes no longer work, and

@@ -1,5 +1,5 @@
-"""The operators of the pages and their four roles: what each may open, how the owner manages them, and the file
-they live in."""
+"""The accounts that run the bridge and their four roles: what each may open, how the owner gives them, and the
+file they live in."""
 
 from __future__ import annotations
 
@@ -14,10 +14,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from lantern_bridge.__main__ import main
-from lantern_bridge.admin.auth import ROLES, AdminSchemaError, AdminStore
+from lantern_bridge.admin.auth import ROLES
 from lantern_bridge.admin.permissions import may, minimum
 from lantern_bridge.config import load
-from test_admin import PASSWORD, _admin, _client
+from test_admin import PASSWORD, _admin, _client, _colleague
 
 PASSWORDS = {"observer": "watcher-pass-1", "manager": "manager-pass-12", "admin": "admin-pass-1234"}
 
@@ -85,11 +85,9 @@ EXPECTED = {
     ("GET", "/admin/diagnostic"): "admin",
     ("GET", "/admin/developer"): "admin",
     ("GET", "/admin/start"): "admin",
-    ("GET", "/admin/operators"): "owner",
-    ("POST", "/admin/operators"): "owner",
-    ("POST", "/admin/operators/role"): "owner",
-    ("POST", "/admin/operators/password"): "owner",
-    ("POST", "/admin/operators/remove"): "owner",
+    ("GET", "/admin/roles"): "owner",
+    ("POST", "/admin/roles"): "owner",
+    ("POST", "/admin/accounts/lea/roles"): "owner",
     ("POST", "/admin/config/backup"): "owner",
     ("POST", "/admin/config/backup/schedule"): "owner",
     ("GET", "/admin/config/export"): "owner",
@@ -104,19 +102,24 @@ def _csrf(client: TestClient, path: str = "/admin/me") -> str:
 
 
 def _team(tmp_path: Path) -> dict[str, TestClient]:
-    """The owner, and one signed-in operator of each other role."""
+    """The owner, and one signed-in account of each other role."""
     owner = _admin(_client(tmp_path, sources=True))
     team = {"owner": owner}
     for number, (role, password) in enumerate(PASSWORDS.items(), start=1):
-        added = owner.post(
-            "/admin/operators",
-            data={"csrf": _csrf(owner), "name": f"{role}-op", "role": role, "password": password},
-        )
-        assert added.status_code == 303, role
+        _colleague(owner, f"{role}-op", role, password)
         other = TestClient(owner.app, client=("127.0.0.1", 50000 + number), follow_redirects=False)
         assert other.post("/admin/login", data={"name": f"{role}-op", "password": password}).status_code == 303
         team[role] = other
     return team
+
+
+def _give(owner: TestClient, name: str, *roles: str) -> Any:
+    return owner.post(f"/admin/accounts/{name}/roles", data={"csrf": _csrf(owner), **{f"role.{r}": "1" for r in roles}})
+
+
+def _opens(app: Any, name: str, password: str) -> bool:
+    checked: bool = app.state.people.check(app.state.accounts.user(name), password)
+    return checked
 
 
 def test_the_table_gives_each_page_the_role_written_out_here() -> None:
@@ -202,17 +205,17 @@ def test_each_role_sees_its_own_menu(tmp_path: Path) -> None:
     }
     managers = menu("manager")
     assert managers >= {"pairings", "devices", "accounts", "invitations"}
-    assert not managers & {"config", "sources", "operators", "logs", "diagnostic", "sessions"}
-    assert "config" in menu("admin") and "operators" not in menu("admin")
-    assert "operators" in menu("owner")
+    assert not managers & {"config", "sources", "roles", "logs", "diagnostic", "sessions"}
+    assert "config" in menu("admin") and "roles" not in menu("admin")
+    assert "roles" in menu("owner") and "operators" not in menu("owner")
 
 
 def test_the_tabs_of_an_entry_are_those_the_role_may_open(tmp_path: Path) -> None:
     team = _team(tmp_path)
     page = team["admin"].get("/admin/config").text
-    assert 'href="/admin/sessions"' in page and "/admin/operators" not in page
+    assert 'href="/admin/sessions"' in page and 'href="/admin/roles"' not in page
     assert "/admin/sessions" in team["admin"].get("/admin/config/access").text.split('class="tabs"', 1)[1]
-    assert "/admin/operators" in team["owner"].get("/admin/config").text
+    assert 'href="/admin/roles"' in team["owner"].get("/admin/config").text
     assert '<nav class="tabs"' in team["admin"].get("/admin/homebrew").text
     assert '<nav class="tabs"' not in team["observer"].get("/admin/library").text  # a single page has no tabs
 
@@ -237,76 +240,139 @@ def test_the_command_box_offers_the_scan_only_to_those_who_may_ask_for_it(tmp_pa
         assert ("data-csrf=" in team[role].get("/admin/").text) == offered, role
 
 
-def test_the_owner_adds_an_operator_and_the_names_and_passwords_are_checked(tmp_path: Path) -> None:
+def test_the_owner_gives_a_role_on_the_page_of_an_account(tmp_path: Path) -> None:
     owner = _admin(_client(tmp_path))
-    token = _csrf(owner)
-    for data in (
-        {"name": "boss", "role": "admin", "password": PASSWORDS["admin"]},
-        {"name": "BOSS", "role": "admin", "password": PASSWORDS["admin"]},
-        {"name": "w", "role": "admin", "password": "short"},
-        {"name": "", "role": "admin", "password": PASSWORDS["admin"]},
-        {"name": "two\nlines", "role": "admin", "password": PASSWORDS["admin"]},  # a log and a journal line apiece
-        {"name": "w", "role": "root", "password": PASSWORDS["admin"]},
-    ):
-        assert owner.post("/admin/operators", data={"csrf": token, **data}).status_code == 400, data
-    assert [o.name for o in AdminStore(tmp_path / "state" / "admin.json").operators()] == ["boss"]
-    page = owner.get("/admin/operators")
-    assert page.status_code == 200 and "boss" in page.text
+    app: Any = owner.app
+    app.state.accounts.create_user("lea", ["library"])
+    page = owner.get("/admin/accounts/lea/access").text
+    assert 'id="roles"' in page and 'name="role.admin"' in page and "Save the roles" in page
+    assert _give(owner, "lea", "root").status_code == 409  # a role nobody made
+    assert _give(owner, "nobody", "admin").status_code == 404
+    assert app.state.people.roles_of(app.state.accounts.user("lea")) == ()
+    done = _give(owner, "lea", "manager")
+    assert done.status_code == 303 and done.headers["location"].endswith("/accounts/lea/access?m=roles_changed#roles")
+    assert app.state.people.roles_of(app.state.accounts.user("lea")) == ("manager",)
+    assert app.state.accounts.user("lea").scopes == ("library",)  # a role gives no right of a console
+    page = owner.get("/admin/accounts/lea/access").text
+    assert re.search(r'name="role.manager" value="1" checked', page) and "cannot sign in yet" in page
+    events = [e for e in app.state.runtime.history.events() if e.kind == "roles_changed"]
+    assert [(e.subject, e.detail, e.actor) for e in events if e.subject == "lea"] == [("lea", "manager", "boss")]
+    assert "lea" in owner.get("/admin/roles").text  # the page of the roles says who holds each
 
 
-def test_changing_a_role_takes_effect_in_the_sessions_already_open(tmp_path: Path) -> None:
+def test_a_role_is_not_for_a_child_nor_for_an_account_somebody_looks_after(tmp_path: Path) -> None:
+    owner = _admin(_client(tmp_path))
+    app: Any = owner.app
+    from lantern.models import RatingCap
+
+    app.state.accounts.create_user("tom", ["library"])
+    app.state.accounts.update_user("tom", rating_cap=RatingCap(age=7))
+    refused = _give(owner, "tom", "observer")
+    assert refused.status_code == 409 and "gets no role" in refused.text
+    assert app.state.people.roles_of(app.state.accounts.user("tom")) == ()
+    page = owner.get("/admin/accounts/tom/access").text
+    assert "gets no role" in page and "Save the roles" not in page
+
+
+def test_roles_that_open_more_end_the_sessions_and_less_counts_at_once(tmp_path: Path) -> None:
     team = _team(tmp_path)
     assert team["manager"].get("/admin/sources").status_code == 403
     owner = team["owner"]
-    done = owner.post("/admin/operators/role", data={"csrf": _csrf(owner), "name": "manager-op", "role": "admin"})
-    assert done.status_code == 303
-    assert team["manager"].get("/admin/sources").status_code == 200
-    owner.post("/admin/operators/role", data={"csrf": _csrf(owner), "name": "manager-op", "role": "observer"})
-    assert team["manager"].get("/admin/pairings").status_code == 403
+    assert _give(owner, "manager-op", "admin").status_code == 303
+    assert team["manager"].get("/admin/sources").status_code == 303  # it signs in again to hold more
+    again = TestClient(owner.app, client=("127.0.0.1", 50060), follow_redirects=False)
+    assert again.post("/admin/login", data={"name": "manager-op", "password": PASSWORDS["manager"]}).status_code == 303
+    assert again.get("/admin/sources").status_code == 200
+    assert _give(owner, "manager-op", "observer").status_code == 303
+    assert again.get("/admin/sources").status_code == 403 and again.get("/admin/").status_code == 200  # at once
+    assert _give(owner, "manager-op", "observer", "manager").status_code == 303  # two roles add up
+    assert again.get("/admin/").status_code == 303
 
 
-def test_the_last_owner_keeps_the_role_and_nobody_removes_themselves(tmp_path: Path) -> None:
+def test_the_last_owner_keeps_the_role(tmp_path: Path) -> None:
     owner = _admin(_client(tmp_path))
+    app: Any = owner.app
+    refused = _give(owner, "boss", "admin")
+    assert refused.status_code == 409 and "only owner who can sign in" in refused.text
+    assert _give(owner, "boss").status_code == 409
     token = _csrf(owner)
-    assert owner.post("/admin/operators/role", data={"csrf": token, "name": "boss", "role": "admin"}).status_code == 400
-    assert owner.post("/admin/operators/remove", data={"csrf": token, "name": "boss"}).status_code == 400
-    owner.post(
-        "/admin/operators", data={"csrf": token, "name": "second", "role": "owner", "password": "second-pass-12"}
-    )
-    assert owner.post("/admin/operators/role", data={"csrf": token, "name": "boss", "role": "admin"}).status_code == 303
-    assert owner.get("/admin/operators").status_code == 403  # no longer an owner, at once
-    assert AdminStore(tmp_path / "state" / "admin.json").identify("boss", PASSWORD) == "admin"
+    assert owner.post("/admin/accounts/boss/state", data={"csrf": token, "state": "frozen"}).status_code in (400, 409)
+    assert owner.post("/admin/accounts/boss/delete", data={"csrf": token, "confirm": "boss"}).status_code in (400, 409)
+    assert app.state.accounts.user("boss").state == "active"
+    app.state.accounts.create_user("second", [])
+    assert _give(owner, "second", "owner").status_code == 303
+    assert _give(owner, "boss", "admin").status_code == 409  # an owner who cannot sign in yet does not count
+    assert app.state.people.set_password(app.state.accounts.user("second"), "second-pass-12", None) is None
+    assert _give(owner, "boss", "admin").status_code == 303
+    assert owner.get("/admin/roles").status_code == 403  # no longer an owner, at once
+    assert app.state.people.roles_of(app.state.accounts.user("boss")) == ("admin",)
 
 
-def test_removing_an_operator_closes_its_sessions_and_its_password_stops_working(tmp_path: Path) -> None:
+def test_taking_every_role_away_closes_the_administration_and_keeps_the_account(tmp_path: Path) -> None:
     team = _team(tmp_path)
     owner = team["owner"]
     assert team["admin"].get("/admin/sources").status_code == 200
-    removed = owner.post("/admin/operators/remove", data={"csrf": _csrf(owner), "name": "admin-op"})
-    assert removed.status_code == 303
+    assert _give(owner, "admin-op").status_code == 303
     assert team["admin"].get("/admin/sources").status_code == 303  # to the sign-in
     fresh = TestClient(owner.app, client=("127.0.0.1", 50077), follow_redirects=False)
-    assert fresh.post("/admin/login", data={"name": "admin-op", "password": PASSWORDS["admin"]}).status_code == 401
+    refused = fresh.post("/admin/login", data={"name": "admin-op", "password": PASSWORDS["admin"]})
+    assert refused.status_code == 403 and "opens no page of the administration" in refused.text
+    assert "lb_signed" not in refused.headers.get("set-cookie", "")
+    assert _opens(owner.app, "admin-op", PASSWORDS["admin"])  # its own pages still know it
 
 
-def test_the_owner_sets_a_password_and_the_old_one_stops_working(tmp_path: Path) -> None:
+def test_nobody_gives_what_they_do_not_hold_nor_touches_somebody_stronger(tmp_path: Path) -> None:
     team = _team(tmp_path)
     owner = team["owner"]
-    done = owner.post(
-        "/admin/operators/password", data={"csrf": _csrf(owner), "name": "manager-op", "password": "brand-new-pass-1"}
+    made = owner.post(
+        "/admin/roles",
+        data={
+            "csrf": _csrf(owner, "/admin/roles"),
+            "name": "Delegate",
+            "perm.roles.manage": "1",
+            "perm.accounts.manage": "1",
+        },
     )
-    assert done.status_code == 303
+    assert made.status_code == 303, made.text[:300]
+    _colleague(owner, "delegate", "Delegate")
+    delegate = TestClient(owner.app, client=("127.0.0.1", 50070), follow_redirects=False)
+    assert delegate.post("/admin/login", data={"name": "delegate", "password": PASSWORD}).status_code == 303
+    state: Any = owner.app.state  # type: ignore[attr-defined]
+    state.accounts.create_user("lea", ["library"])
+    for role in ("owner", "admin", "manager", "observer"):  # each opens something the delegate does not hold
+        assert _give(delegate, "lea", role).status_code == 403, role
+    assert _give(delegate, "lea", "Delegate").status_code == 303
+    assert _give(delegate, "admin-op", "Delegate").status_code == 403  # stronger than who asks
+    assert _give(delegate, "admin-op").status_code == 403
+    assert state.people.roles_of(state.accounts.user("admin-op")) == ("admin",)
+    page = delegate.get("/admin/accounts/admin-op/access").text
+    assert "Save the roles" not in page and "more than your own roles" in page
+    word = {"do": "password", "password": "brand-new-pass-1", "again": "brand-new-pass-1"}
+    refused = delegate.post("/admin/accounts/admin-op/roles", data={"csrf": _csrf(delegate), **word})
+    assert refused.status_code == 403 and _opens(owner.app, "admin-op", PASSWORDS["admin"])
+
+
+def test_who_manages_the_roles_sets_a_password_and_the_old_one_stops_working(tmp_path: Path) -> None:
+    team = _team(tmp_path)
+    owner = team["owner"]
+    word = {"do": "password", "password": "brand-new-pass-1", "again": "brand-new-pass-1"}
+    done = owner.post("/admin/accounts/manager-op/roles", data={"csrf": _csrf(owner), **word})
+    assert done.status_code == 303 and done.headers["location"].endswith("?m=password_set#roles")
     assert team["manager"].get("/admin/pairings").status_code == 303  # its session ended
-    store = AdminStore(tmp_path / "state" / "admin.json")
-    assert store.identify("manager-op", "brand-new-pass-1") == "manager"
-    assert store.identify("manager-op", PASSWORDS["manager"]) is None
-    short = owner.post(
-        "/admin/operators/password", data={"csrf": _csrf(owner), "name": "manager-op", "password": "short"}
+    assert _opens(owner.app, "manager-op", "brand-new-pass-1") and not _opens(
+        owner.app, "manager-op", PASSWORDS["manager"]
     )
-    assert short.status_code == 400
+    for wrong in ({"password": "short", "again": "short"}, {"again": "another-pass-99"}):
+        refused = owner.post("/admin/accounts/manager-op/roles", data={"csrf": _csrf(owner), **word, **wrong})
+        assert refused.status_code == 400
+    state: Any = owner.app.state  # type: ignore[attr-defined]
+    state.accounts.create_user("lea", ["library"])  # a player's password is theirs alone: a link, never a word of ours
+    refused = owner.post("/admin/accounts/lea/roles", data={"csrf": _csrf(owner), **word})
+    assert refused.status_code == 400 and not _opens(owner.app, "lea", "brand-new-pass-1")
+    assert _opens(owner.app, "manager-op", "brand-new-pass-1")
 
 
-def test_an_operator_changes_its_own_password_and_keeps_only_this_session(tmp_path: Path) -> None:
+def test_somebody_changes_their_own_password_and_keeps_only_this_session(tmp_path: Path) -> None:
     team = _team(tmp_path)
     mine = team["observer"]
     second = TestClient(mine.app, client=("127.0.0.1", 50090), follow_redirects=False)
@@ -321,9 +387,9 @@ def test_an_operator_changes_its_own_password_and_keeps_only_this_session(tmp_pa
     assert mine.post("/admin/me", data=base).status_code == 303
     assert mine.get("/admin/").status_code == 200  # this one stays
     assert second.get("/admin/").status_code == 303  # the other ends
-    store = AdminStore(tmp_path / "state" / "admin.json")
-    assert store.identify("observer-op", "another-pass-12") == "observer"
-    assert store.identify("observer-op", PASSWORDS["observer"]) is None
+    assert _opens(mine.app, "observer-op", "another-pass-12") and not _opens(
+        mine.app, "observer-op", PASSWORDS["observer"]
+    )
 
 
 def test_guessing_the_current_password_is_slowed_down(tmp_path: Path) -> None:
@@ -334,53 +400,15 @@ def test_guessing_the_current_password_is_slowed_down(tmp_path: Path) -> None:
     assert 429 in codes and codes[0] == 400
 
 
-# The file the operators live in.
-
-
-def _file(tmp_path: Path, data: dict[str, object]) -> Path:
-    path = tmp_path / "admin.json"
-    path.write_text(json.dumps(data), encoding="utf-8")
-    return path
-
-
-def test_a_file_of_an_older_version_holds_nobody_and_the_next_owner_replaces_it(tmp_path: Path) -> None:
-    path = _file(tmp_path, {"schema": 1, "name": "boss", "salt": "01", "hash": "02", "observer": {"name": "watcher"}})
-    store = AdminStore(path)
-    assert store.locked is None and store.operators() == [] and not store.configured
-    code = store.setup_code()
-    assert code is not None and json.loads(path.read_text(encoding="utf-8"))["schema"] == 1
-    assert store.create(code, "noor", PASSWORD) is None
-    written = json.loads(path.read_text(encoding="utf-8"))
-    assert written["schema"] == 2 and [o["name"] for o in written["operators"]] == ["noor"]
-    assert "hash" not in written and "observer" not in written  # nothing of the old one stays
-
-
-def test_a_newer_file_is_not_read_nor_written(tmp_path: Path) -> None:
-    path = _file(tmp_path, {"schema": 3, "operators": [{"name": "x", "role": "owner"}]})
-    before = path.read_bytes()
-    store = AdminStore(path)
-    with pytest.raises(AdminSchemaError):
-        store.configured  # noqa: B018
-    with pytest.raises(AdminSchemaError):
-        store.add("y", "admin", "long-enough-pass")
-    assert path.read_bytes() == before
-
-
-def test_what_a_file_holds_beside_what_is_known_is_kept_when_it_is_written(tmp_path: Path) -> None:
-    path = _file(tmp_path, {"schema": 2, "operators": [], "from_a_later_version": {"a": 1}})
-    store = AdminStore(path)
-    code = store.setup_code()
-    assert code is not None and store.create(code, "boss", PASSWORD) is None
-    written = json.loads(path.read_text(encoding="utf-8"))
-    assert written["from_a_later_version"] == {"a": 1} and [o["name"] for o in written["operators"]] == ["boss"]
+# The file the roles live in.
 
 
 @pytest.mark.parametrize(
     "content",
     [
-        json.dumps({"schema": 3, "operators": [{"name": "x", "role": "owner"}]}),
-        json.dumps({"schema": True, "operators": []}),
-        json.dumps({"schema": 0, "operators": []}),
+        json.dumps({"schema": 2, "people": [{"name": "x", "created": "c", "roles": ["owner"]}]}),
+        json.dumps({"schema": True, "people": []}),
+        json.dumps({"schema": 0, "people": []}),
         "{ not json",
         "[1, 2]",
     ],
@@ -388,7 +416,7 @@ def test_what_a_file_holds_beside_what_is_known_is_kept_when_it_is_written(tmp_p
 def test_a_file_that_cannot_be_used_leaves_the_bridge_up_and_the_pages_off(tmp_path: Path, content: str) -> None:
     state = tmp_path / "state"
     state.mkdir()
-    path = state / "admin.json"
+    path = state / "people.json"
     path.write_text(content, encoding="utf-8")
     client = _client(tmp_path)  # the bridge starts
     assert client.app.state.admin.locked  # type: ignore[attr-defined]
@@ -399,61 +427,88 @@ def test_a_file_that_cannot_be_used_leaves_the_bridge_up_and_the_pages_off(tmp_p
     assert path.read_text(encoding="utf-8") == content  # nobody was set up over it, nothing was written
 
 
-def test_an_unknown_role_or_name_opens_nothing(tmp_path: Path) -> None:
+def test_what_a_file_holds_beside_what_is_known_is_kept_when_it_is_written(tmp_path: Path) -> None:
+    state = tmp_path / "state"
+    state.mkdir()
+    (state / "people.json").write_text(json.dumps({"schema": 1, "people": [], "from_a_later_version": {"a": 1}}))
     owner = _admin(_client(tmp_path))
-    store = AdminStore(tmp_path / "state" / "admin.json")
-    assert store.identify("boss", PASSWORD) == "owner" and store.identify("nobody", PASSWORD) is None
-    data = json.loads(store.path.read_text(encoding="utf-8"))
-    data["operators"][0]["role"] = "emperor"
-    store.path.write_text(json.dumps(data), encoding="utf-8")
-    assert store.identify("boss", PASSWORD) is None  # a role this version does not know is no role
-    assert owner  # the client is only there to have made the file
+    written = json.loads((state / "people.json").read_text(encoding="utf-8"))
+    assert written["from_a_later_version"] == {"a": 1} and [o["name"] for o in written["people"]] == ["boss"]
+    assert owner.get("/admin/").status_code == 200
+
+
+def test_a_role_nobody_knows_opens_nothing(tmp_path: Path) -> None:
+    owner = _admin(_client(tmp_path))
+    path = tmp_path / "state" / "people.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["people"][0]["roles"] = ["emperor"]
+    path.write_text(json.dumps(data), encoding="utf-8")
+    assert owner.get("/admin/").status_code == 303  # a role this version does not know is no role
+    fresh = TestClient(owner.app, client=("127.0.0.1", 50072), follow_redirects=False)
+    assert fresh.post("/admin/login", data={"name": "boss", "password": PASSWORD}).status_code == 403
+    assert fresh.get("/admin/setup").status_code == 200  # nobody owns the bridge: the setup code is the way back
 
 
 # The command line, for an owner who lost the password.
 
 
-def test_the_command_line_lists_and_resets(
+def test_the_command_line_lists_and_sets_a_password(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _admin(_client(tmp_path))
+    client = _admin(_client(tmp_path))
     config = tmp_path / "state" / "config.toml"
-    assert main(["operator", "list", "--config", str(config)]) == 0
-    assert capsys.readouterr().out.split() == ["boss", "owner"]
+    assert main(["account", "list", "--config", str(config)]) == 0
+    assert capsys.readouterr().out.split("\t")[0::5][:1] == ["boss"]
+    assert main(["account", "role", "boss", "--config", str(config)]) == 0
+    assert capsys.readouterr().out.split() == ["owner"]
     monkeypatch.setattr("sys.stdin", io.StringIO("typed-new-password-1\n"))
-    assert main(["operator", "reset", "boss", "--config", str(config)]) == 0
+    assert main(["account", "password", "boss", "--config", str(config)]) == 0
     printed = capsys.readouterr()
     assert "typed-new-password-1" not in printed.out + printed.err  # a password is typed, never shown
-    store = AdminStore(tmp_path / "state" / "admin.json")
-    assert store.identify("boss", "typed-new-password-1") == "owner" and store.identify("boss", PASSWORD) is None
+    assert _opens(client.app, "boss", "typed-new-password-1") and not _opens(client.app, "boss", PASSWORD)
+    assert client.get("/admin/").status_code == 303  # the sessions of the bridge that runs end too
     monkeypatch.setattr("sys.stdin", io.StringIO("typed-new-password-1\n"))
-    assert main(["operator", "reset", "nobody", "--config", str(config)]) == 1
-    assert "no such operator" in capsys.readouterr().err
+    assert main(["account", "password", "nobody", "--config", str(config)]) == 1
+    assert "No such account" in capsys.readouterr().err
     monkeypatch.setattr("sys.stdin", io.StringIO("short\n"))
-    assert main(["operator", "reset", "boss", "--config", str(config)]) == 1
+    assert main(["account", "password", "boss", "--config", str(config)]) == 1
     assert "at least 10 characters" in capsys.readouterr().err
-    assert store.identify("boss", "typed-new-password-1") == "owner"  # a refused password changes nothing
+    assert _opens(client.app, "boss", "typed-new-password-1")  # a refused password changes nothing
 
 
 def test_the_command_line_asks_twice_on_a_terminal(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _admin(_client(tmp_path))
+    client = _admin(_client(tmp_path))
     config = tmp_path / "state" / "config.toml"
     monkeypatch.setattr("sys.stdin", type("Tty", (io.StringIO,), {"isatty": lambda self: True})())
     answers = iter(["terminal-password-1", "terminal-password-2", "terminal-password-1", "terminal-password-1"])
     monkeypatch.setattr("getpass.getpass", lambda prompt="": next(answers))
-    assert main(["operator", "reset", "boss", "--config", str(config)]) == 1  # they differ
+    assert main(["account", "password", "boss", "--config", str(config)]) == 1  # they differ
     assert "differ" in capsys.readouterr().err
-    assert main(["operator", "reset", "boss", "--config", str(config)]) == 0
-    assert AdminStore(tmp_path / "state" / "admin.json").identify("boss", "terminal-password-1") == "owner"
+    assert main(["account", "password", "boss", "--config", str(config)]) == 0
+    assert _opens(client.app, "boss", "terminal-password-1")
 
 
-def test_the_command_line_says_when_there_is_no_operator_yet(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    assert main(["operator", "list", "--config", str(tmp_path / "config.toml")]) == 1
-    assert "no operator yet" in capsys.readouterr().err
+def test_the_command_line_gives_a_role_and_keeps_an_owner(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    client = _admin(_client(tmp_path))
+    app: Any = client.app
+    config = str(tmp_path / "state" / "config.toml")
+    assert main(["account", "role", "boss", "--none", "--config", config]) == 1
+    assert "only owner who can sign in" in capsys.readouterr().err
+    assert main(["account", "role", "boss", "admin", "--config", config]) == 1
+    capsys.readouterr()
+    assert main(["account", "create", "noor", "--config", config]) == 0
+    assert main(["account", "role", "noor", "emperor", "--config", config]) == 1
+    assert "Choose a role" in capsys.readouterr().err
+    assert main(["account", "role", "noor", "owner", "--config", config]) == 0
+    assert "no password yet" in capsys.readouterr().out
+    assert app.state.people.roles_of(app.state.accounts.user("noor")) == ("owner",)
+    assert main(["account", "list", "--json", "--config", config]) == 0
+    listed = {a["name"]: a["roles"] for a in json.loads(capsys.readouterr().out)["accounts"]}
+    assert listed == {"boss": ["owner"], "noor": ["owner"]}
+    events = [e for e in app.state.runtime.history.events() if e.kind == "roles_changed"]
+    assert [(e.detail, e.actor) for e in events if e.subject == "noor"] == [("owner", "(command line)")]
 
 
 def test_only_the_owner_changes_who_may_reach_the_library_and_the_pages(tmp_path: Path) -> None:
@@ -470,46 +525,3 @@ def test_only_the_owner_changes_who_may_reach_the_library_and_the_pages(tmp_path
     assert not re.search(r'id="f-public"[^>]*disabled', page)
     saved = owner.post("/admin/config/access", data={"csrf": _csrf(owner), "public": "on"})
     assert saved.status_code == 303 and load(config).public and not load(config).admin_lan_only
-
-
-def test_new_passwords_are_argon2id_and_an_scrypt_entry_is_replaced_at_sign_in(tmp_path: Path) -> None:
-    from lantern_bridge.admin.auth import _SCRYPT, _hash
-
-    salt = b"\x02" * 16
-    old = {
-        "name": "boss",
-        "role": "owner",
-        "salt": salt.hex(),
-        "hash": _hash(PASSWORD, salt, **_SCRYPT),
-        "scrypt": _SCRYPT,
-        "created": 1.0,
-        "future_key": "kept",
-    }
-    path = _file(tmp_path, {"schema": 2, "operators": [old]})
-    store = AdminStore(path)
-    assert store.identify("boss", "not-the-password") is None
-    assert "kdf" not in json.loads(path.read_text(encoding="utf-8"))["operators"][0]  # a wrong password changes nothing
-    assert store.identify("boss", PASSWORD) == "owner"
-    entry = json.loads(path.read_text(encoding="utf-8"))["operators"][0]
-    assert entry["kdf"] == "argon2id" and entry["hash"].startswith("$argon2id$")
-    assert "salt" not in entry and "scrypt" not in entry and entry["future_key"] == "kept"
-    assert PASSWORD not in path.read_text(encoding="utf-8")
-    assert AdminStore(path).identify("boss", PASSWORD) == "owner" and store.identify("ghost", PASSWORD) is None
-
-
-def test_an_entry_of_a_kdf_this_version_does_not_know_opens_nothing(tmp_path: Path) -> None:
-    path = _file(tmp_path, {"schema": 2, "operators": [{"name": "x", "role": "owner", "kdf": "future", "hash": "h"}]})
-    before = path.read_bytes()
-    assert AdminStore(path).identify("x", PASSWORD) is None
-    assert path.read_bytes() == before
-
-
-def test_a_password_change_leaves_an_argon2id_entry_without_scrypt_keys(tmp_path: Path) -> None:
-    path = _file(tmp_path, {"schema": 2, "operators": []})
-    store = AdminStore(path)
-    assert store.create(store.setup_code() or "", "boss", PASSWORD) is None
-    assert store.add("amy", "manager", PASSWORD) is None
-    assert store.set_password("amy", "another-pass-456", None) is None
-    entry = next(e for e in json.loads(path.read_text(encoding="utf-8"))["operators"] if e["name"] == "amy")
-    assert entry["kdf"] == "argon2id" and "salt" not in entry
-    assert store.identify("amy", "another-pass-456") == "manager" and store.identify("amy", PASSWORD) is None

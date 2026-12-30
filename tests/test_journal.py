@@ -132,7 +132,7 @@ def test_a_newer_release_is_noted_once(tmp_path: Path) -> None:
 def test_the_page_lists_events_and_the_settings_leave_a_line(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path, sources=True))
     empty = client.get("/admin/activity")
-    assert empty.status_code == 200 and "Nothing yet" in empty.text
+    assert empty.status_code == 200 and "Account added" in empty.text and "Roles changed" in empty.text  # the setup
     csrf = _csrf(client.get("/admin/config").text)
     form = {"csrf": csrf, "remote_rate": "10", "admin_lan_only": "on"}
     client.post("/admin/config/general", data={**form, "name": "One"})
@@ -151,7 +151,7 @@ def test_the_list_of_the_journal_follows_the_server_as_a_fragment(tmp_path: Path
     page = client.get("/admin/activity?kind=bridge").text
     assert 'data-live="/admin/activity?kind=bridge&amp;fragment=journal"' in page
     fragment = client.get("/admin/activity?fragment=journal")
-    assert fragment.status_code == 200 and "<html" not in fragment.text and "Nothing yet" in fragment.text
+    assert fragment.status_code == 200 and "<html" not in fragment.text and "Roles changed" in fragment.text
     _runtime(client).history.event("settings", detail="saved")
     assert "Settings saved" in client.get("/admin/activity?fragment=journal").text
     # the stream may follow it, with the same checks as the page
@@ -201,7 +201,7 @@ def test_a_family_filters_the_page_and_the_download(tmp_path: Path) -> None:
     assert "format=csv&amp;kind=consoles" in page
     kept = client.get("/admin/activity/export?format=json&kind=consoles").json()["events"]
     assert {e["kind"] for e in kept} == {"paired", "revoked"}
-    assert len(client.get("/admin/activity/export?format=json").json()["events"]) == 3
+    assert len(client.get("/admin/activity/export?format=json").json()["events"]) == 5  # with the two of the setup
     assert client.get("/admin/events").status_code == 404
 
 

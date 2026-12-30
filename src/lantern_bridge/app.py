@@ -7,8 +7,10 @@ its accounts, kept in the state directory.
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import logging
+import sqlite3
 import time
 from collections.abc import Callable, Collection, Iterable, Sequence
 from datetime import UTC, date, datetime
@@ -25,8 +27,8 @@ from lantern import ratings
 from lantern._base import JSONObject
 from lantern.grants import make_grant
 from lantern.models import App
-from lantern.server import LanternApp, ServerRequest, ServerResponse
-from lantern.server.accounts import Device, utc
+from lantern.server import LanternApp, ServerRequest, ServerResponse, SqliteAccounts
+from lantern.server.accounts import AccountError, Device, utc
 from lantern.server.events import NewEvent, Recorded
 from lantern.server.fastapi import include
 from lantern.server.http import ProblemError, not_found
@@ -38,15 +40,16 @@ from lantern.server.rankings import Download, Rankings
 from lantern.server.title_requests import RequestAnswers, StoredRequest
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from lantern_bridge import channel, closing, health, links, passes, rankings, speeds, twins
+from lantern_bridge import channel, closing, health, links, passes, rankings, speeds, takeover, twins
 from lantern_bridge.about import server_about
 from lantern_bridge.account import pages as own_pages
 from lantern_bridge.account.store import PeopleStore
 from lantern_bridge.accounts import BridgeAccounts
 from lantern_bridge.admin import Admin, mount, netguard, network_page
-from lantern_bridge.admin.auth import AdminStore
+from lantern_bridge.admin.auth import Office
 from lantern_bridge.admin.i18n import LANGUAGES, translator
 from lantern_bridge.admin.i18n import counter as plural
+from lantern_bridge.admin.roles import RoleStore
 from lantern_bridge.admin.watching import watcher
 from lantern_bridge.announce import Announcer
 from lantern_bridge.api import routes as api
@@ -140,14 +143,20 @@ def make_app(
     path = config_path or state_dir / "config.toml"
     ring = LogRing()
     install(ring, json_lines=json_logs)
-    store = AdminStore(state_dir / "admin.json")
+    people = PeopleStore(state_dir / "people.json", RoleStore(state_dir / "roles.json"))
+    store = Office(people)
+    if takeover.due(state_dir):  # the operators of before become accounts, once (takeover.py)
+        try:
+            with contextlib.closing(SqliteAccounts(state_dir / "accounts.sqlite3")) as before:
+                takeover.take_over(state_dir, before, people)
+        except (takeover.TakeoverError, AccountError, OSError, sqlite3.Error) as error:
+            store.blocked = f"{takeover.FILE} could not be taken over ({error})"
     if (locked := store.locked) is not None:
         logging.getLogger("lantern_bridge.admin").warning("the administration pages are off: %s", locked)
     elif store.setup_code() is not None:
         logging.getLogger("lantern_bridge.admin").warning(
             "no administrator yet: open /admin/ and enter the setup code %s", store.setup_code()
         )
-    people = PeopleStore(state_dir / "people.json")
     if (locked := people.locked) is not None:
         logging.getLogger("lantern_bridge.account").warning("the accounts' own pages are off: %s", locked)
     compressor = Compressor(state_dir)  # shared: a job goes on through a settings reload
@@ -499,7 +508,7 @@ def _build(
     state_dir: Path,
     config_path: Path,
     shared: tuple[
-        AdminStore,
+        Office,
         PeopleStore,
         LogRing,
         Compressor,
@@ -584,6 +593,7 @@ def _build(
     neighbours.told = runtime.read_now
     backups = open_app_backups(state_dir, config.app_backups)
     telemetry = open_telemetry(state_dir)
+    runtime.people = people
     accounts = BridgeAccounts(
         state_dir / "accounts.sqlite3",
         people,

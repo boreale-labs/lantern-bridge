@@ -119,7 +119,7 @@ def build(root: Path):  # type: ignore[no-untyped-def]
     )
     app = make_app(config, root / "state", run=False)
     store = app.state.admin
-    assert store.create(store.setup_code() or "", "maya", PASSWORD) is None
+    assert store.create(store.setup_code() or "", "maya", PASSWORD, app.state.accounts) is None
     while app.state.runtime.cycle(batch=50):
         pass
     covers(app)
@@ -392,10 +392,11 @@ def followed(app) -> None:  # type: ignore[no-untyped-def]
 
 def people(app) -> None:  # type: ignore[no-untyped-def]
     """Made-up operators, accounts and consoles, for the accounts pages (first names that belong to no one here)."""
-    store = app.state.admin
-    assert store.add("theo", "manager", PASSWORD) is None
-    assert store.add("ines", "observer", PASSWORD) is None
-    accounts = app.state.accounts
+    accounts, held = app.state.accounts, app.state.people
+    for name, role in (("theo", "manager"), ("alba", "observer")):  # they run the bridge, and play on no console
+        made = accounts.create_user(name, ())
+        held.give(made, (role,))
+        assert held.set_password(made, PASSWORD, None) is None
     accounts.create_user("noah", presets.PRESETS["full"])
     accounts.create_user("mia", presets.PRESETS["child"])
     accounts.update_user("mia", rating_cap=presets.cap_from("child", "10", False)[0])

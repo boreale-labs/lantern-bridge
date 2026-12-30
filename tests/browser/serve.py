@@ -76,7 +76,7 @@ def build(root: Path):  # type: ignore[no-untyped-def]
     outbox.HOLD = 3.0  # the tests wait for it
     app = make_app(config, root / "state", run=False)
     store = app.state.admin
-    assert store.create(store.setup_code() or "", "boss", PASSWORD) is None
+    assert store.create(store.setup_code() or "", "boss", PASSWORD, app.state.accounts) is None
     app.state.runtime.cycle(batch=50)
     demo_homebrew.fill(app, "save-lagoon", "root-kit-bag")
     for name in ("noah", "mia"):  # one for each width of the accounts' own pages

@@ -22,7 +22,7 @@ from lantern_bridge.api.rights import MEMBER_RIGHTS, MEMBER_ROUTED, OF_EVENTS, R
 from lantern_bridge.api.routes import _Route
 from lantern_bridge.config import ApiPlan, load
 from test_account_pages import _bridge, _operator, _post, _signed
-from test_admin import PASSWORD, _csrf
+from test_admin import PASSWORD, _colleague, _csrf
 
 PAGE, NEW, REVOKE = "/admin/config/api", "/admin/config/api/new", "/admin/config/api/revoke"
 OWN = "/account/security"
@@ -173,7 +173,7 @@ def test_only_the_owner_makes_tokens_and_an_admin_may_end_one(tmp_path: Path) ->
     secret = _secret(_make(boss).text)
     (token,) = app.state.accounts.tokens.everyone()
     for role, reads in (("admin", 200), ("manager", 403)):
-        assert app.state.admin.add(role, role, PASSWORD) is None
+        _colleague(app, role, role, PASSWORD)
         other = TestClient(app, base_url="http://bridge.lan", client=("192.168.1.9", 1), follow_redirects=False)
         other.post("/admin/login", data={"name": role, "password": PASSWORD})
         page = other.get(PAGE)

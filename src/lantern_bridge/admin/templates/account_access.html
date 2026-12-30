@@ -57,6 +57,42 @@
   <p class="dim small">{{ _("A new link also serves when the password is forgotten.") }}{% if access.second.on %} {{ _("It does not replace the code of two-factor sign-in.") }}{% endif %}</p>
 </section>
 {% endif %}
+{% macro rolename(name) %}{% set label = roles[name] if name in roles else name %}{{ label[:1] | upper }}{{ label[1:] }}{% endmacro %}
+{% if holding.held or holding.may %}
+<section class="card" id="roles">
+  <h2>{{ _("Roles") }}</h2>
+  <p class="dim">{{ _("What this account may do in the administration. With no role, it only has its own pages.") }} {% if holding.may_manage %}<a href="/admin/roles">{{ _("What each role opens") }}</a>{% endif %}</p>
+  {% if holding.may and not (holding.why_not and not holding.held) %}
+  <form method="post" action="/admin/accounts/{{ account.name }}/roles" data-dirty>
+    <input type="hidden" name="csrf" value="{{ session.csrf }}">
+    <fieldset class="setting roles">
+      <legend class="sr">{{ _("Roles") }}</legend>
+      {% for name in holding.listed %}{% set fixed = name not in holding.givable or (holding.why_not and name not in holding.held) or (holding.last and name == "owner") %}
+      <label class="check"><input type="checkbox" name="role.{{ name }}" value="1"{% if name in holding.held %} checked{% endif %}{% if fixed %} disabled{% endif %}>{% if fixed and name in holding.held %}<input type="hidden" name="role.{{ name }}" value="1">{% endif %}<span>{{ rolename(name) }}{% if name not in holding.known %}<small>{{ _("This role no longer exists: it opens nothing.") }}</small>{% elif holding.last and name == "owner" %}<small>{{ _("This is the only owner who can sign in: make someone else an owner first.") }}</small>{% elif name not in holding.givable %}<small>{{ _("It opens more than your own roles do.") }}</small>{% endif %}</span></label>
+      {% endfor %}
+    </fieldset>
+    {% if holding.why_not %}<p class="note" role="status">{{ _(holding.why_not) }}</p>{% endif %}
+    <button data-confirm="{{ _('Change the roles of {name}? Roles that open more close their sessions: they sign in again.', name=account.name) }}">{{ _("Save the roles") }}</button>
+  </form>
+  {% if holding.held and not holding.own %}
+  <details class="more">
+    <summary>{{ _("Set their password") }}</summary>
+    <form method="post" action="/admin/accounts/{{ account.name }}/roles" autocomplete="off">
+      <input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="do" value="password">
+      <p class="dim small">{{ _("For somebody who cannot open a link, on a network with no HTTPS address. Tell them the password another way; they change it under My account. Their sessions are closed.") }}</p>
+      <div class="setting wide"><label for="role-password">{{ _("New password") }}</label><input id="role-password" type="password" name="password" autocomplete="new-password" minlength="{{ holding.min_length }}" required></div>
+      <div class="setting wide"><label for="role-again">{{ _("Again") }}</label><input id="role-again" type="password" name="again" autocomplete="new-password" minlength="{{ holding.min_length }}" required></div>
+      <button class="ghost">{{ _("Set the password") }}</button>
+    </form>
+  </details>
+  {% endif %}
+  {% if holding.held and not holding.opens %}<p class="note" role="status">{{ _("This account cannot sign in yet: make a link above, or set its password.") }}</p>{% endif %}
+  {% else %}
+  {% if holding.held %}<p>{% for name in holding.held %}<span class="pill">{{ rolename(name) }}</span> {% endfor %}</p>{% endif %}
+  <p class="note" role="status">{% if holding.why_not and not holding.held %}{{ _(holding.why_not) }}{% elif holding.may_manage %}{{ _("This account holds more than your own roles: you cannot change them.") }}{% else %}{{ _("Only somebody who manages the roles changes them.") }}{% endif %}</p>
+  {% endif %}
+</section>
+{% endif %}
 {% if aero %}
 <section class="card" id="aerofoil">
   <h2>{{ _("AeroFoil user") }}</h2>

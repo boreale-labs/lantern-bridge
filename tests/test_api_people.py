@@ -476,7 +476,7 @@ def test_a_message_telemetry_chose_is_not_told_of(tmp_path: Path) -> None:
 
     app = _open(tmp_path)
     _sharing(app, tom="22.1.0")
-    boss = _operator(app)
+    boss = _operator(app, "chief")
     boss.post(WHERE, data=_form(_drawn(boss), title="An update", days="7"))
     store = app.state.runtime.messages
     (hidden,) = store.targets()

@@ -23,8 +23,9 @@ from lantern.server.messages import StoredMessage
 from lantern.server.pairing import Pending
 from lantern.server.title_requests import StoredRequest
 
+from lantern_bridge.account.errors import PeopleSchemaError
 from lantern_bridge.accounts import BridgeAccounts
-from lantern_bridge.admin.auth import AdminSchemaError, AdminStore, Session
+from lantern_bridge.admin.auth import Office, Session
 from lantern_bridge.admin.i18n import counter, pick
 from lantern_bridge.admin.permissions import may
 from lantern_bridge.alerts import ALERTS, TROUBLE, Alerts
@@ -97,7 +98,7 @@ class Events:
         runtime: Runtime,
         lantern: LanternApp,
         accounts: BridgeAccounts,
-        operators: AdminStore,
+        operators: Office,
     ) -> None:
         self.notices, self.push, self.runtime = notices, push, runtime
         self.lantern, self.accounts, self.operators = lantern, accounts, operators
@@ -120,21 +121,28 @@ class Events:
         """The person of a session of the administration. A name given from outside is not the operator of that name."""
         if session.source != "local":
             return Reader(OPERATOR, session.name, session.source)
-        found = next((o for o in self.operators.operators() if o.name == session.name), None)
-        return Reader(OPERATOR, session.name, str(found.created) if found is not None else "")
+        return Reader(OPERATOR, session.name, session.user.created if session.user is not None else "")
+
+    def operator_of(self, user: User) -> Reader:
+        """An account of the bridge as the administration tells it things: what it chose there is its own."""
+        return Reader(OPERATOR, user.name, user.created)
 
     def role(self, who: Reader) -> str | None:
         if who.created in ("proxy", "oidc"):
             return self.operators.roles.resolve(self.notices.store.vouched(who.name, who.created, time.time()))
-        found = next((o for o in self.operators.operators() if o.name == who.name), None)
-        return found.role if found is not None and str(found.created) == who.created else None
+        if (locked := self.operators.people.locked) is not None:
+            raise PeopleSchemaError(locked)
+        user = self.accounts.user(who.name)
+        if user is None or user.created != who.created or user.state != "active":
+            return None
+        return self.operators.people.granted(user)
 
     def may(self, who: Reader, key: str | None) -> bool:
         """Whether they may know of it now: a right taken back silences it at once. None: whether they are there."""
         if who.kind == OPERATOR:
             try:
                 role = self.role(who)
-            except AdminSchemaError:  # the operators cannot be read: nobody is told, and nothing is erased
+            except PeopleSchemaError:  # the accounts cannot be read: nobody is told, and nothing is erased
                 return key is None
             found = subject(OPERATOR, key) if key is not None else None
             return role is not None and (key is None or (found is not None and may(role, "GET", found.page)))
@@ -159,7 +167,7 @@ class Events:
         """Whether an operator may know of a problem, as the home page and their feed tell it."""
         try:
             return not problem.seen.private or may(self.role(who), "GET", problem.seen.page)
-        except AdminSchemaError:
+        except PeopleSchemaError:
             return False
 
     def reads(self, user: User) -> bool:
@@ -311,11 +319,6 @@ class Events:
         """The second factor or a passkey of a person changed, by their hand or another's (`notices.WAY_IN`)."""
         self.notices.tell("security", {"what": what}, to=who, key=f"{what}:{time.time()}")
 
-    def operator_named(self, name: str) -> Reader | None:
-        """An operator of the bridge's own, by name."""
-        found = next((o for o in self.operators.operators() if o.name == name), None)
-        return Reader(OPERATOR, name, str(found.created)) if found is not None else None
-
     def signed_in(self, session: Session) -> None:
         """An operator opened a session. What a provider says of them is kept: they are told of nothing without it."""
         who = self.operator(session)
@@ -404,6 +407,11 @@ class Events:
             return
         self._swept = now
         self.notices.tidy()
+        self.sweep()
+
+    def sweep(self) -> None:
+        """What is left of who no longer runs the bridge goes: their devices, their address and their feed. At once
+        when a role or an account goes (people.py), and every hour for the rest."""
         for who in self.push.store.everyone():
             if not self.may(who, None):
                 self.push.store.forget(who)
@@ -427,6 +435,7 @@ def wire(events: Events) -> None:
     events.mail.still = events.group.still
     runtime.history.listeners.append(events.on_line)
     runtime.tidy.append(events.tidy)
+    runtime.desk_left = events.sweep
     accounts.paired = events.paired
     events.operators.opened = events.signed_in
     if runtime.maintenance is not None and runtime.webhooks is not None:

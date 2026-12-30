@@ -6,13 +6,15 @@ line in the journal, with who asked: its owner finds it in what they take away.
 
 They read and write files, once per console: call them from a thread of their own, never from the loop.
 
-A refusal is a `Refused` (actions.py). `role` is that of who asks: nobody gives a right they may not give, nor changes
-an account that holds one. A token of the API asks as a manager does.
+A refusal is a `Refused` (actions.py). `role` is that of who asks: nobody gives a right or a role they do not hold, nor
+changes an account that holds more than they do. A token of the API asks as a manager does. The roles of an account
+are given here too (`set_roles`), with what keeps an owner from being left outside.
 """
 
 from __future__ import annotations
 
 import logging
+import sqlite3
 from collections.abc import Collection, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any, Literal
@@ -20,6 +22,7 @@ from typing import TYPE_CHECKING, Any, Literal
 from lantern.server.accounts import ACCOUNT_NAME, UNSET, AccountError, ordered_scopes, parse_time, utc
 
 from lantern_bridge.actions import Refused
+from lantern_bridge.admin.roles import BEYOND, Granted, covers
 from lantern_bridge.family import MOST
 from lantern_bridge.game_requests import DECLINED, DONE
 from lantern_bridge.line import Kind, LineOff, Rank
@@ -42,18 +45,161 @@ NO_MOVE = "Its turn came, or it cannot go before the others."
 FAMILY_NOT_WRITTEN = "The bridge could not keep it: its logs say why."
 COPIED = "This account is the one of the main bridge: it is changed there, and follows here."
 NOT_WRITTEN = "The file of the waiting line cannot be written."
+STRONGER = "This person holds rights that yours does not: somebody who has them does it."
+LAST_OWNER = "This is the only owner who can sign in: make someone else an owner first."
+HAS_ROLES = "This account holds a role: take its roles away first."
+NO_ROLE_FOR_IT = (
+    "An account with an age limit, looked after by its family or that comes from another bridge gets no role."
+)
+NO_SUCH_ROLE = "Choose a role from the list."
+NO_ROLE_NO_WORD = "An account with no role gets its password from a link."
+ROLES_NOT_WRITTEN = "The roles could not be kept: the logs of the bridge say why."
 
 
-def may_change(user: User, role: str) -> bool:
+def outranks(runtime: Runtime, user: User, role: str | None) -> bool:
+    """Whether this account holds, by its roles, something that who asks with `role` does not."""
+    people = runtime.people
+    target = people.granted(user) if people is not None else None
+    if people is None or target is None:
+        return False
+    return not covers(people.roles.resolve(role), target)
+
+
+def may_change(runtime: Runtime, user: User, role: str) -> bool:
     """Whether somebody of this role may change this account, its consoles and its ways in."""
     from lantern_bridge.admin import presets  # here: that package reads this module
 
-    return not presets.holds_more_than(user.scopes, role)
+    return not presets.holds_more_than(user.scopes, role) and not outranks(runtime, user, role)
 
 
-def _guard(user: User, role: str) -> None:
-    if not may_change(user, role):
+def _guard(runtime: Runtime, user: User, role: str) -> None:
+    if outranks(runtime, user, role):
+        raise Refused("protected", STRONGER)
+    if not may_change(runtime, user, role):
         raise Refused("protected", HELD)
+
+
+# -- the roles ---------------------------------------------------------------------------------------
+
+
+def last_owner(runtime: Runtime, accounts: Accounts, user: User) -> bool:
+    """Whether nobody else could run the whole bridge without this account: it is an owner, and no other owner is
+    active with a way to sign in."""
+    people = runtime.people
+    if people is None or "owner" not in people.roles_of(user):
+        return False
+    for name, created, held, opens in people.holders():
+        other = accounts.user(name)
+        if "owner" not in held or not opens or other is None or other.created != created:
+            continue
+        if other.state == "active" and (name, created) != (user.name, user.created):
+            return False
+    return True
+
+
+def _keeps_an_owner(runtime: Runtime, accounts: Accounts, user: User) -> None:
+    if last_owner(runtime, accounts, user):
+        raise Refused("last_owner", LAST_OWNER)
+
+
+def why_no_role(runtime: Runtime, user: User) -> str:
+    """Why this account can hold no role, in a fixed text; empty when it can."""
+    if user.rating_cap is not None or runtime.family.care(user) is not None:
+        return NO_ROLE_FOR_IT
+    if runtime.shares.of(user.name) is not None or copied(runtime, user.name):
+        return NO_ROLE_FOR_IT
+    return ""
+
+
+def set_roles(
+    accounts: Accounts,
+    runtime: Runtime,
+    user: User,
+    names: Sequence[str],
+    *,
+    role: str | None,
+    actor: str = "",
+    keep: str | None = None,
+) -> tuple[str, ...]:
+    """Gives an account these roles and no other; the roles it holds then. `role`: what who asks holds, None from the
+    machine itself (the command line). `keep`: the cookie of a session that stays when the account gains a role.
+    Refused `role`, `protected`, `roles`, `last_owner` or `not_done`."""
+    people = runtime.people
+    if people is None:
+        raise Refused("not_done", ROLES_NOT_WRITTEN)
+    wanted = tuple(dict.fromkeys(names))
+    before = people.roles_of(user)
+    known = {one.name for one in people.roles.every()}
+    if any(name not in known for name in set(wanted) - set(before)):
+        raise Refused("role", NO_SUCH_ROLE)
+    if role is not None:
+        by = people.roles.resolve(role) or Granted((), ())
+        if not covers(by, people.granted(user)):  # nobody touches someone stronger
+            raise Refused("protected", STRONGER)
+        if any(not covers(by, people.roles.resolve(name)) for name in set(wanted) ^ set(before)):
+            raise Refused("protected", BEYOND)  # nor gives, nor takes away, what they do not hold
+    if set(wanted) - set(before) and (why := why_no_role(runtime, user)):
+        raise Refused("roles", why)
+    if "owner" not in wanted:
+        _keeps_an_owner(runtime, accounts, user)
+    if wanted == before:
+        return before
+    try:
+        people.give(user, wanted, keep)
+    except (OSError, RuntimeError) as error:
+        log.error("%s could not be written: %s", people.path.name, error)
+        raise Refused("not_done", ROLES_NOT_WRITTEN) from None
+    if not wanted:
+        _left_the_desk(runtime, user)
+    log.info("the roles of account %s were changed", user.name)
+    runtime.history.event("roles_changed", user.name, ", ".join(wanted) or "none", actor=actor)
+    return wanted
+
+
+def set_password_for(runtime: Runtime, user: User, password: str, *, role: str | None, actor: str = "") -> None:
+    """Sets the password of an account that holds a role, for the person who cannot open a link over HTTPS: every
+    session of the account ends. `role`: what who asks holds, None from the machine itself (the command line).
+    Refused `protected`, `roles` (the account holds none), `password` (too short) or `not_done`."""
+    people = runtime.people
+    if people is None:
+        raise Refused("not_done", ROLES_NOT_WRITTEN)
+    if role is not None:
+        if not people.roles_of(user):
+            raise Refused("roles", NO_ROLE_NO_WORD)
+        if not covers(people.roles.resolve(role) or Granted((), ()), people.granted(user)):
+            raise Refused("protected", STRONGER)
+    try:
+        problem = people.set_password(user, password, None)
+    except (OSError, RuntimeError) as error:
+        log.error("%s could not be written: %s", people.path.name, error)
+        raise Refused("not_done", ROLES_NOT_WRITTEN) from None
+    if problem:  # too short, or an account that never had a way in to its pages
+        raise Refused("password", problem if people.access(user).any or people.roles_of(user) else NO_ROLE_NO_WORD)
+    log.info("the password of account %s was set", user.name)
+    runtime.history.event("password_changed", user.name, actor=actor)
+
+
+def _left_the_desk(runtime: Runtime, user: User) -> None:
+    """Somebody who runs the bridge no longer does: their drafts of messages go, and with them the devices, the
+    address and the feed they were told on (`notice_events.Events.sweep`). Never raises for those: the hourly pass
+    takes what a file in trouble kept."""
+    if runtime.messages is not None:
+        runtime.messages.outbox.forget_operator(user.name)
+    if runtime.desk_left is not None:
+        try:
+            runtime.desk_left()
+        except (OSError, sqlite3.Error) as error:
+            log.warning("what %s was told on stays until the next pass: %s", user.name, type(error).__name__)
+
+
+def shut_access(accounts: Accounts, runtime: Runtime, user: User, *, role: str, actor: str = "") -> None:
+    """Takes the way in of an account to the pages away. Refused `protected` or `last_owner`."""
+    _guard(runtime, user, role)
+    _keeps_an_owner(runtime, accounts, user)
+    if runtime.people is not None:
+        runtime.people.shut(user)
+    log.info("the way in of account %s to its pages was removed", user.name)
+    runtime.history.event("account_changed", user.name, "own pages: no access", actor=actor)
 
 
 def copied(runtime: Runtime, name: str) -> bool:
@@ -234,11 +380,14 @@ def change_account(
     `protected` or `gone`."""
     from lantern_bridge.admin import presets
 
-    _guard(user, role)
+    _guard(runtime, user, role)
     _ours(runtime, user.name)
     wanted = user.scopes if scopes is None else ordered_scopes(scopes)
-    if not wanted:
+    holds_role = runtime.people is not None and bool(runtime.people.roles_of(user))
+    if not wanted and not (holds_role and not user.scopes):  # who runs the bridge may have no console at all
         raise Refused("empty", "Tick at least one right.")
+    if holds_role and rating_cap is not UNSET and rating_cap is not None:
+        raise Refused("roles", HAS_ROLES)
     if presets.holds_more_than(wanted, role):
         raise Refused("protected", "Only an administrator may give this right.")
     if wanted == user.scopes and (rating_cap is UNSET or rating_cap == user.rating_cap):
@@ -266,6 +415,10 @@ def set_accounts_state(
     for user in accounts.users():
         if user.name not in wanted or copied(runtime, user.name):
             continue
+        if state != "active" and last_owner(runtime, accounts, user):
+            if len(wanted) == 1:
+                raise Refused("last_owner", LAST_OWNER)
+            continue
         # one its family paused is frozen already: from now on, only an operator thaws it
         if user.state == state and not (state != "active" and runtime.family.paused_by(user)):
             continue
@@ -290,8 +443,10 @@ def why_not_looked_after(runtime: Runtime, user: User) -> str:
         return "This account is that of a linked bridge."
     if copied(runtime, user.name):
         return COPIED
-    if not may_change(user, "manager"):  # who looks after it would act on the rights of an administrator
+    if not may_change(runtime, user, "manager"):  # who looks after it would act on the rights of an administrator
         return HELD
+    if runtime.people is not None and runtime.people.roles_of(user):
+        return HAS_ROLES
     if runtime.family.children(user):
         return "This account looks after others: nobody can look after it."
     return ""
@@ -299,7 +454,7 @@ def why_not_looked_after(runtime: Runtime, user: User) -> str:
 
 def look_after(runtime: Runtime, child: User, parent: User, *, role: str, actor: str = "") -> None:
     """`parent` looks after `child` from their own pages (family.py). Refused `protected`, `family` or `not_done`."""
-    _guard(child, role)
+    _guard(runtime, child, role)
     if why := why_not_looked_after(runtime, child):
         raise Refused("family", why)
     if parent.name == child.name or runtime.shares.of(parent.name) is not None:
@@ -321,7 +476,7 @@ def look_after(runtime: Runtime, child: User, parent: User, *, role: str, actor:
 
 def stop_looking_after(runtime: Runtime, child: User, name: str, *, role: str, actor: str = "") -> None:
     """Refused `protected` or `not_done`."""
-    _guard(child, role)
+    _guard(runtime, child, role)
     try:
         done = runtime.family.take(child, name)
     except OSError as error:
@@ -334,12 +489,15 @@ def stop_looking_after(runtime: Runtime, child: User, name: str, *, role: str, a
 def delete_account(lantern: LanternApp, runtime: Runtime, user: User, *, role: str, actor: str = "") -> None:
     """Deletes an account and all that is kept of it; waits for its requests under way. Refused `protected` or
     `gone`. Its login of an AeroFoil is a setting: `Admin.drop_login` comes after."""
-    _guard(user, role)
+    _guard(runtime, user, role)
     _ours(runtime, user.name)
+    if lantern.accounts is not None:
+        _keeps_an_owner(runtime, lantern.accounts, user)
     try:
         lantern.delete_account(user.name)
     except AccountError as error:
         raise Refused("gone" if error.status == 404 else "failed", error.detail) from None
+    _left_the_desk(runtime, user)
     log.info("account %s was deleted", user.name)
     runtime.history.event("account_deleted", user.name, actor=actor)
 
@@ -360,7 +518,7 @@ def approve_pairing(
 ) -> tuple[str, ...]:
     """Lets the console that waits in, for this account; the rights it gets. Refused `protected`: it would hold a
     right that who approves may not give."""
-    _guard(user, role)
+    _guard(runtime, user, role)
     assert lantern.desk is not None  # noqa: S101
     granted = lantern.desk.approve(entry, user.name, scopes, rating_cap)
     log.info("a pairing was approved for %s: %s", user.name, ", ".join(granted) or "no scope")
@@ -379,7 +537,7 @@ def invite(
     accounts: Accounts, runtime: Runtime, user: User, *, devices: int, days: int, note: str, role: str, actor: str = ""
 ) -> Invitation:
     """An invitation for consoles of this account, with all its rights. Refused `protected`."""
-    _guard(user, role)
+    _guard(runtime, user, role)
     until = utc(datetime.now(UTC) + timedelta(days=days))
     made = accounts.create_invitation(user.name, user.scopes, until, devices, note=note[:200] or None)
     log.info("an invitation for %s was created", user.name)

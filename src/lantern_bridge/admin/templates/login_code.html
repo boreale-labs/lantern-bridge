@@ -31,14 +31,14 @@
     </div>
     <button class="ghost">{{ _("Use this code") }}</button>
   </form>
-  <p class="dim small">{{ _("No code left? The person who runs the server can reset your two-factor sign-in.") }}{% if login == "/admin/login" %} {{ _("If that is you, run this on the machine that runs the bridge:") }} <code>lantern-bridge operator reset-two-factor {{ person }}</code>{% endif %}</p>
+  <p class="dim small">{{ _("No code left? The person who runs the server can reset your two-factor sign-in.") }}{% if login == "/admin/login" %} {{ _("If that is you, run this on the machine that runs the bridge:") }} <code>lantern-bridge account reset-two-factor {{ person }}</code>{% endif %}</p>
 </details>
 {% else %}
 {# This server asks for more than a password, and a passkey is all this person has. #}
 <p class="lede">{{ _("This server asks for more than the password of {name}: use your passkey.", name=person) }}</p>
 {% if passkey %}{{ keys.use(passkey, login ~ "/passkey", _("Sign in with a passkey"), first=true) }}
 {% else %}<p class="note">{{ _("Your passkey serves at {site} only: open these pages there.", site=sites | join(", ")) }}</p>{% endif %}
-<p class="dim small">{{ _("Passkey lost? The person who runs the server can reset how you sign in.") }}{% if login == "/admin/login" %} {{ _("If that is you, run this on the machine that runs the bridge:") }} <code>lantern-bridge operator reset-two-factor {{ person }}</code>{% endif %}</p>
+<p class="dim small">{{ _("Passkey lost? The person who runs the server can reset how you sign in.") }}{% if login == "/admin/login" %} {{ _("If that is you, run this on the machine that runs the bridge:") }} <code>lantern-bridge account reset-two-factor {{ person }}</code>{% endif %}</p>
 {% endif %}
 <p class="dim small"><a href="{{ login }}">{{ _("Sign in as somebody else") }}</a></p>
 </div>

@@ -224,5 +224,6 @@ The page answers the same whether the account exists or not, and as fast. The li
 stops serving when the password changes. It ends every session, opens none: the person then signs in as usual, with
 their two-factor code if they have one. An account that only signs in through your OpenID Connect provider gets no link.
 
-An operator's password is not reset this way, or whoever holds the mailbox would hold the server: run
-`lantern-bridge operator reset` on its machine.
+The password of an account that holds a role is not reset this way, or whoever holds the mailbox would hold the
+server: somebody who manages the roles sets it on the account's *Access* tab, or run
+`lantern-bridge account password <name>` on its machine.

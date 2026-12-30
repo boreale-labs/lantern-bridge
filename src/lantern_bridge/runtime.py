@@ -105,6 +105,7 @@ from lantern_bridge.upstream import AeroSaves, BridgeLibrary, Cheats, Ledger, Lo
 from lantern_bridge.webhooks import Webhooks
 
 if TYPE_CHECKING:  # it reads the accounts, which know the runtime
+    from lantern_bridge.account.store import PeopleStore
     from lantern_bridge.companions import Companions
     from lantern_bridge.copied import Copied
     from lantern_bridge.deposits import Deposits
@@ -340,6 +341,7 @@ class Runtime:
         self.mirrors: Mirrors | None = None  # the machines the consoles are sent to; set by the application, likewise
         self.mirroring: Mirroring | None = None  # the bridges this one is a mirror of; likewise
         self.standby: Standby | None = None  # where this one leaves its copies; likewise
+        self.people: PeopleStore | None = None  # the ways in and the roles of the accounts (account/store.py)
         self.copied: Copied | None = None  # the accounts of the main bridge, here; likewise
         self.companions: Companions | None = None  # those of this one, elsewhere; likewise
         self.deposits: Deposits | None = None  # the bridges that leave theirs here; likewise
@@ -356,6 +358,7 @@ class Runtime:
         self.mail: Mail | None = None  # likewise
         self.maintenance: Maintenances | None = None  # likewise
         self.notices: Notices | None = None  # likewise: what people chose to be told of
+        self.desk_left: Callable[[], None] | None = None  # likewise: forgets what who lost every role chose there
         self.group_mail: GroupMail | None = None  # likewise: the messages to many that go by e-mail too
         self.tokens: TokenStore | None = None  # those of the API, while the settings have it on; likewise
         self.pulse = Pulse()  # what the pages' live blocks wait on

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 """The second factor of a password: codes from an app (TOTP, RFC 6238) and recovery codes.
 
-It lives in the entry of its person, in ``admin.json`` for an operator and ``people.json`` for an account, under
+It lives in the entry of its person, in ``people.json``, under
 ``second``: the secret sealed (`sealing.py`), the last time step that served, so that a code never serves twice, and
 the hashes of the recovery codes that are left. A second factor that cannot be read stays on and refuses its codes: it
 is never taken for none.

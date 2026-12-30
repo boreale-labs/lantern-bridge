@@ -35,7 +35,7 @@ def test_an_account_is_made_with_a_preset(tmp_path: Path) -> None:
         assert _accounts(client).user(name).scopes == presets.ordered(presets.PRESETS[preset])
     assert _accounts(client).user("lea").rating_cap is None
     assert _accounts(client).user("sam").rating_cap == RatingCap(age=presets.CHILD_AGE)  # a child's takes the usual
-    assert sorted(_events(client, "account_added")) == ["guest1", "lea", "sam"]  # the journal is newest first
+    assert sorted(_events(client, "account_added")) == ["boss", "guest1", "lea", "sam"]  # the journal is newest first
     page = client.get("/admin/accounts").text
     assert "sam" in page and "Child" in page and "Guest" in page and "up to age 12" in page
 
@@ -68,7 +68,7 @@ def test_what_a_form_gets_wrong_is_refused_and_changes_nothing(tmp_path: Path) -
         assert (
             client.post("/admin/accounts", data={"csrf": _csrf(client, "/admin/accounts"), **fields}).status_code == 400
         ), fields
-    assert [u.name for u in _accounts(client).users()] == ["lea"]
+    assert [u.name for u in _accounts(client).users()] == ["boss", "lea"]
 
 
 def test_the_rights_of_an_account_are_changed_and_its_devices_follow(tmp_path: Path) -> None:
@@ -198,7 +198,7 @@ def test_an_invitation_makes_the_account_with_the_rights_chosen(tmp_path: Path) 
     by_hand = _invite(client, name="ines", preset="custom", **{"scope.saves": "on"}, age="7", hide_unrated="on")
     assert by_hand.status_code == 303 and accounts.user("ines").scopes == ("saves",)
     assert accounts.user("ines").rating_cap == RatingCap(age=7, unrated="hide")
-    assert _events(client, "account_added") == ["ines", "visitor"]
+    assert _events(client, "account_added") == ["ines", "visitor", "boss"]
 
 
 def test_what_an_invitation_gets_wrong_makes_nothing_and_keeps_what_was_typed(tmp_path: Path) -> None:
@@ -215,7 +215,7 @@ def test_what_an_invitation_gets_wrong_makes_nothing_and_keeps_what_was_typed(tm
         reply = _invite(client, **{"note": "the blue one", **fields})
         assert reply.status_code == 400 and 'role="alert"' in reply.text, fields
         assert "the blue one" in reply.text and f'value="{fields["name"]}"' in reply.text
-    assert not _accounts(client).users() and not _accounts(client).invitations()
+    assert [u.name for u in _accounts(client).users()] == ["boss"] and not _accounts(client).invitations()
     # a name that is taken leads to the invitation for that account, which keeps its rights
     _make(client, "sam", preset="child")
     taken = _invite(client, name="sam", preset="full")
@@ -237,7 +237,7 @@ def test_a_fault_is_said_beside_its_field(tmp_path: Path) -> None:
         assert page.status_code == 400 and f'id="fault-{fault}"' in page.text and said in page.text, fields
         assert page.text.count('id="fault-') == 1
     assert 'placeholder="12"' in _invite(client, name="", preset="child").text  # what an empty box means for a child
-    assert [u.name for u in _accounts(client).users()] == ["mia"]
+    assert [u.name for u in _accounts(client).users()] == ["boss", "mia"]
 
 
 def test_a_console_is_added_to_an_account_that_exists(tmp_path: Path) -> None:

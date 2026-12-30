@@ -571,6 +571,8 @@ class Mail:
             box, now = self.store.mailbox(person), time.time()
             if box is None or box.stopped == REFUSED or not accounts.people.access(user).password:
                 continue  # who signs in elsewhere has no password here
+            if accounts.people.roles_of(user):
+                continue  # a mailbox never opens the administration: who manages the roles sets that password
             if self.store.made_since(person, now - 3600, "reset") >= RESETS:
                 log.info("a new password was asked for too often: no message")
                 continue
@@ -589,8 +591,8 @@ class Mail:
 
     def _reset_for(self, found: Code | None) -> User | None:
         user = self._still(found)
-        if user is None or found is None or self.accounts is None:
-            return None
+        if user is None or found is None or self.accounts is None or self.accounts.people.roles_of(user):
+            return None  # a link asked before a role came serves no more
         return user if secrets.compare_digest(self.accounts.people.stamp(user), found.stamp) else None
 
     # -- the first access ---------------------------------------------------------------------------------------------

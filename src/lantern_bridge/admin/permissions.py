@@ -50,7 +50,7 @@ _ADMIN = _MANAGER | {
     "system.manage",
 }
 _OWNER = _ADMIN | {
-    "roles.manage",  # the operators of the pages, and the roles
+    "roles.manage",  # the roles, and which accounts hold them
     "access.manage",  # who may reach the library and these pages
     "api_tokens.create",
     "backups.manage",  # backups, export and import
@@ -112,10 +112,11 @@ _READS = ("GET", "HEAD")
 _RULES: tuple[tuple[re.Pattern[str], str, bool], ...] = tuple(
     (re.compile(pattern), permission, reads)
     for pattern, permission, reads in (
-        # One's own: signing out, password, second factor, passkeys, player account, notifications.
+        # One's own: signing out, password, second factor, passkeys, notifications.
         (r"/admin/(logout|me(/.+)?|notifications(/.*)?)", SIGNED_IN, False),
         (r"/admin/static/.+", SIGNED_IN, True),
-        (r"/admin/(operators|roles)(/.*)?", "roles.manage", False),
+        (r"/admin/roles(/.*)?", "roles.manage", False),
+        (r"/admin/accounts/[^/]+/roles", "roles.manage", False),  # which roles an account holds
         (r"/admin/config/(export|import|transfer|backup(/.*)?)", "backups.manage", False),
         # Whose copies are here, and which machine gives the games
         (r"/admin/standby", "standby.view", True),
@@ -170,15 +171,13 @@ _CONFIRMED = tuple(
         r"/admin/me/passkeys/(start|remove)",
         r"/admin/me/feed(/renew)?",
         r"/admin/me/email",
-        # One's own player account: a way into an account's pages
-        r"/admin/me/player/(create|link)",
-        r"/admin/(operators|roles)(/.*)?",
+        r"/admin/roles(/.*)?",
         r"/admin/config/(access|two-factor|import|backup(/(key|key/new|copy|check))?|undo)",
         # The tokens of the API, and where the webhooks send
         r"/admin/config/api(/new)?",
         r"/admin/config/webhooks(/[^/]+/(edit|allow|secret))?",
         # An account, and the way in to its pages
-        r"/admin/accounts/[^/]+/(access|delete|two-factor)",
+        r"/admin/accounts/[^/]+/(access|delete|two-factor|roles)",
         # Which machine gives the games of a bridge
         r"/admin/standby/(leave/[^/]+|held/[^/]+/accept|back|open)",
         # A bridge that makes accounts here from now on
