@@ -51,6 +51,7 @@ The files of a source are not modified, unless a folder is opened to changes (`w
 
 ## Features
 
+- **Game sheets** you can [correct or complete](docs/administration.md#changing-the-sheet-of-a-game): what you write goes before every source, and one gesture brings the source's value back.
 - **Accounts and devices**: pairing by code, QR code or invitation; rights and an age limit per account; [the parents of a child](docs/administration.md#families), who set its age limit, pause it and answer what it asks for, from their own pages; each token bound to the device's key.
 - **Administration** at `/admin/`: library, sources, activity, logs, settings, one account for the administration and for playing, four roles and your own, two-factor sign-in, passkeys, OpenID Connect or proxy sign-in. By default it answers the local network only.
 - **Homebrew**: what you choose from [Bivouac](https://boreale-labs.github.io/Bivouac/) or another list in the same open format, known risks first; each file is taken once from its author, checked, and served to every console from here. The releases of a GitHub repository too ([how](docs/administration.md#homebrew-sources)).
