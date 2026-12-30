@@ -75,6 +75,7 @@
 {% if session %}<div id="finds-icons" hidden>{% for one in ("me", "key", "bell", "archive", "feed", "home", "library", "homebrew", "sources", "accounts", "consoles", "requests", "messages", "activity", "statistics", "settings", "health", "plus", "redo", "next") %}<span data-icon="{{ one }}">{{ icon(one, 18) }}</span>{% endfor %}</div>{% endif %}
 <div id="toasts" role="region" aria-live="polite" aria-label="{{ _('Notifications') }}"></div>
 <script src="/admin/static/app.js" defer></script>
+<script src="/admin/static/sky.js" defer></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

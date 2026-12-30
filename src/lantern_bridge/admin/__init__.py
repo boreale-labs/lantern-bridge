@@ -343,6 +343,7 @@ _STATIC = {
     "push.js": "text/javascript",
     "share.js": "text/javascript",
     "site-list.js": "text/javascript",
+    "sky.js": "text/javascript",
     "theme.js": "text/javascript",
     "when.js": "text/javascript",
     "bridge.svg": "image/svg+xml",

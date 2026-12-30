@@ -1,15 +1,16 @@
-/* The pages stand in Boréale's landscape: the night, or the dawn in the light theme, drawn behind the top of each one
-   (.sky, below) and gone before its lists start. The rest is calm: one accent, a filled pill for what is chosen or done
-   first, lines and quiet surfaces. Sora for headings, Figtree for text, JetBrains Mono for codes; all served from here. */
+/* The pages stand in Boréale's landscape: the night, or the dawn in the light theme, alive behind each one (.sky,
+   below, and sky.js). What one reads lies on panes of dark glass over it: one accent, mint for what is done first, a
+   pale pill for what is chosen. Sora for headings, Figtree for text, JetBrains Mono for codes; all served from here. */
 @font-face{font-family:"Sora";src:url("sora.woff2") format("woff2");font-weight:100 800;font-display:swap}
 @font-face{font-family:"Figtree";src:url("figtree.woff2") format("woff2");font-weight:300 900;font-display:swap}
 @font-face{font-family:"Twemoji Flags";src:url("twemoji-flags.woff2") format("woff2");unicode-range:U+1F1E6-1F1FF;font-display:swap}
 @font-face{font-family:"JetBrains Mono";src:url("jetbrains-mono.woff2") format("woff2");font-weight:100 800;font-display:swap}
 :root{
-  --abyss:#081020;--night:#0e1a31;--line:rgb(232 238 247 / .14);--snow:#eef3fa;--mist:#b3c0d6;--dusk:#93a3bf;
-  --aurora:#41e0bd;--ice:#7cc7ff;--violet:#b7a1ff;--danger:#ff9d94;--warn:#ffc266;
-  --aurora-rgb:65 224 189;--danger-rgb:255 157 148;--warn-rgb:255 194 102;--veil:8 16 32;--side-veil:.55;  /* the same, and the page's, to see through */
-  --surface:rgb(14 26 49 / .82);--field:rgb(8 16 32 / .72);--fill:#41e0bd;--track:#2b3852;--radius:20px;
+  --abyss:#070d1c;--night:#0e1a31;--line:rgb(190 214 255 / .14);--snow:#f1f5fc;--mist:#b3c0d6;--dusk:#93a3bf;
+  --aurora:#5cebc6;--ice:#7cc7ff;--violet:#b7a1ff;--danger:#ff9d94;--warn:#ffc266;
+  --aurora-rgb:92 235 198;--danger-rgb:255 157 148;--warn-rgb:255 194 102;--veil:7 13 28;--side-veil:.62;  /* the same, and the page's, to see through */
+  --surface:rgb(12 22 44 / .76);--field:rgb(7 13 28 / .72);--fill:#5cebc6;--track:#2b3852;--radius:1.4rem;
+  --primary:#5cebc6;--on-primary:#03231b;--blur:blur(16px);
   --edge:#62759b;  /* the outline of what one fills in or ticks: 3:1 on every surface */
   --tint:rgb(var(--aurora-rgb) / .1);--hover:rgb(255 255 255 / .05);--sheen:rgb(255 255 255 / .12);
   --display:"Sora","Avenir Next","Segoe UI",system-ui,sans-serif;
@@ -20,7 +21,11 @@
   --above:0px;--below:0px;  /* what stays on the screen above and below the page: a bar that sticks starts after it */
   color-scheme:dark}
 *{box-sizing:border-box}
-html{background:var(--abyss)}
+/* The wide screens: the text, and with it everything counted in rem, grows with the window from about 2000 px to
+   3300 px, and never under the size the reader chose. */
+html{background:var(--abyss);font-size:clamp(100%,9px + .36vw,131.25%)}
+.calm,.tv{--blur:none}
+@media (prefers-reduced-transparency:reduce){:root{--blur:none}}
 body{position:relative;isolation:isolate;margin:0;min-height:100vh;display:flex;flex-direction:column;color:var(--snow);font:1rem/1.6 var(--body);background:var(--abyss)}
 /* The landscape behind the top of a page, still and without a word. --horizon is where its lake starts, --sky-width how
    wide the picture is drawn: a page that gives it more room changes these and --sky-height, on .sky itself. */
@@ -35,7 +40,19 @@ body{position:relative;isolation:isolate;margin:0;min-height:100vh;display:flex;
   .sky{--sky-height:14.75rem;--horizon:11rem;--sky-width:max(528px,120vw);--picture:url("night-phone.webp");background-position:50% calc(var(--horizon) - 1.1325*var(--sky-width))}
   :root[data-theme="light"] .sky{--picture:url("dawn-phone.webp")}
 }
-@media (prefers-contrast:more),(forced-colors:active),print{.sky{display:none}}
+/* Alive (sky.js): the drawing takes the place of the picture. On the whole window, or, where the page has a scene of its
+   own, from its top with the lake where the scene stands. */
+.sky.live{background:none}
+.sky.live::before{content:none}
+.sky canvas{display:block;width:100%;height:100%}
+.sky .horizon{position:absolute;top:var(--horizon);left:0;width:0;height:0}
+.sky.live:not(.scene){position:fixed;height:auto;inset:0}
+.sky.live:not(.scene)::after{content:none}
+.sky.live.scene{height:max(var(--sky-height),100vh)}
+.rise .sky.live.scene{height:100%}
+.sky.live.scene::after{height:45%}
+@media (prefers-reduced-motion:no-preference){.sky canvas{animation:lb-fade 1.2s ease-out}}
+@media (prefers-contrast:more),(forced-colors:active),print{.sky,.sky.live,.sky.live:not(.scene){display:none}}
 a{color:var(--aurora);text-underline-offset:3px}
 a:hover{color:var(--ice)}
 h1,h2,h3{font-family:var(--display);letter-spacing:-.02em;line-height:1.2;margin:0;overflow-wrap:break-word}
@@ -135,8 +152,10 @@ input[type=checkbox]:not([role=switch]):indeterminate::before{content:"";width:.
 input[type=radio]:checked::before{content:"";width:.6rem;height:.6rem;border-radius:50%;background:var(--aurora)}
 input:where([type=checkbox],[type=radio]):disabled{cursor:not-allowed;opacity:.6}
 input::placeholder{color:var(--dusk)}
-button,.button{font:600 .95rem var(--body);min-height:44px;padding:.55rem 1.2rem;border-radius:999px;border:1px solid var(--snow);background:var(--snow);color:var(--abyss);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+button,.button{font:600 .95rem var(--body);min-height:44px;padding:.55rem 1.2rem;border-radius:999px;border:1px solid var(--primary);background:var(--primary);color:var(--on-primary);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 button:hover{box-shadow:0 0 0 3px rgb(var(--aurora-rgb) / .25)}
+a.button:not(.ghost,.danger):hover{color:var(--on-primary)}
+a.button.ghost:hover{color:var(--snow)}
 :is(button,a.button).ghost{background:var(--surface);color:var(--snow);border-color:color-mix(in srgb,var(--edge) 60%,transparent)}
 :is(button,a.button).ghost:hover{border-color:var(--mist)}
 button.danger{background:var(--surface);color:var(--danger);border-color:rgb(var(--danger-rgb) / .5)}
@@ -325,7 +344,7 @@ a.tile:hover{border-color:rgb(var(--aurora-rgb) / .5);box-shadow:0 0 0 3px rgb(v
   .home .scan{display:none}
 }
 @media (min-width:72rem){
-  .place .narrow{display:none}.place .wide{display:block;left:2.5rem;width:calc(100% - 5rem);transform:translateY(-68.966%)}
+  .place .narrow{display:none}.place .wide{display:block;width:min(100% - 5rem,76rem);transform:translate(-50%,-68.966%)}  /* no wider than its height stays under the words */
   .home{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);grid-template-rows:auto 1fr;align-items:start}
   .beside{grid-area:1/2/3/3}
 }
@@ -351,12 +370,12 @@ a.tile:hover{border-color:rgb(var(--aurora-rgb) / .5);box-shadow:0 0 0 3px rgb(v
 /* The light look is a choice of the browser (a cookie); dark stays the default. Colours that were white tints on the
    night are dark tints on the day, and the aurora's colours are darkened until text in them reads (AA). */
 :root[data-theme="light"]{
-  --abyss:#f3f7fc;--night:#ffffff;--line:rgb(14 26 51 / .15);--snow:#0e1a33;--mist:#3d4d6a;--dusk:#55647f;
+  --abyss:#f3f7fc;--night:#ffffff;--line:rgb(14 26 51 / .15);--snow:#0e1a33;--mist:#3d4d6a;--dusk:#47566f;
   --aurora:#006b56;--ice:#005f9c;--violet:#6a3fd6;--danger:#a82a20;--warn:#8a4b00;--edge:#7787a1;--hover:rgb(14 26 51 / .05);--sheen:rgb(14 26 51 / .1);
   --aurora-rgb:0 107 86;--danger-rgb:168 42 32;--warn-rgb:138 75 0;--veil:243 247 252;--side-veil:.7;
-  --land:#2c4470;--wall:#22375f;--roof:#3a5688;--lit:#ffe0a3;--steel:#fff;--glow:#ffd79a;--unlit:#5470a0;
+  --land:#2c4470;--wall:#22375f;--roof:#3a5688;--lit:#ffe0a3;--steel:#3a5688;--glow:#ffd79a;--unlit:#5470a0;
   --lamp:#c56a00;--lamp-rgb:197 106 0;--field:#fff;--fill:#008566;--track:#cdd6e3;
-  --surface:rgb(255 255 255 / .88);color-scheme:light}
+  --surface:rgb(255 255 255 / .82);--primary:#006b56;--on-primary:#fff;color-scheme:light}
 :root[data-theme="light"] code,:root[data-theme="light"] .kind,:root[data-theme="light"] #log .ln:hover,:root[data-theme="light"] tbody tr:hover td{background:rgb(15 27 48 / .06)}
 :root[data-theme="light"] progress{background:rgb(15 27 48 / .1)}
 :root[data-theme="light"] pre#log,:root[data-theme="light"] #log{background:#fff}
@@ -514,7 +533,7 @@ a.toast{display:block;text-decoration:none}a.toast:hover{filter:brightness(1.15)
 
 /* -- empty states and waiting lists: a quiet picture and the next step, a shimmer while a list is on its way ---- */
 .empty.card,p.empty{padding-block:1.6rem}
-.empty.card::before,p.empty::before{content:"";display:block;width:10rem;height:4.5rem;margin:0 auto 1rem;background:var(--dusk);opacity:.75;-webkit-mask:url(still.svg) center/contain no-repeat;mask:url(still.svg) center/contain no-repeat}  /* the bridge, at rest */
+.empty.card::before,p.empty::before{content:"";display:block;width:10rem;max-width:100%;height:4.5rem;margin:0 auto 1rem;background:var(--dusk);opacity:.75;-webkit-mask:url(still.svg) center/contain no-repeat;mask:url(still.svg) center/contain no-repeat}  /* the bridge, at rest */
 td[colspan]:only-child{text-align:center;padding-block:1.3rem;color:var(--mist)}
 td[colspan]:only-child .button{margin-left:.5rem}
 [aria-busy="true"].shelf,[aria-busy="true"].scroll{position:relative;opacity:.5;pointer-events:none}
@@ -785,19 +804,21 @@ div.level{flex-wrap:wrap}.level>label{flex:1 1 9rem;min-width:0;display:flex;gap
 @media (forced-colors:active){.plot rect,.split rect,.legend .swatch,.gap,.heat td{forced-color-adjust:none}}
 
 /* -- the frame of the administration pages (base.html, for who is signed in) ------------------------------------------
-   A menu at the side from 60rem; under that a bar at the top, one at the bottom, and the same menu as a popover.
+   A menu at the side from 700px, icons only under 1100px; under that a bar at the top, one at the bottom, and the same menu as a popover.
    To write a page: .pagehead (title and its one main action), .tabs, .lede, then the page. Buttons: one plain `button`
    a page, `.ghost` for the others, `.danger` for what cannot be undone. A bar that sticks uses --above and --below. */
 .i{flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .button .i,button .i{margin-right:.45rem}
 .app{display:grid;grid-template-columns:15.5rem minmax(0,1fr);grid-template-rows:1fr auto}
-.app main{grid-column:2;max-width:78rem;padding:2.1rem 2.5rem 1rem}
-.app footer{grid-column:2;max-width:73rem;margin:2.5rem auto 1.5rem;padding:1rem 0 0;width:calc(100% - 5rem)}
+.app main{grid-column:2;max-width:none;padding:clamp(2.1rem,2vw,3.5rem) clamp(2.5rem,3.4vw,5rem) 1rem}
+:where(main) :where(p){max-width:80ch}
+:where(main) :where(.empty,td>p,.clear,.quiet p){max-width:none}
+.app footer{grid-column:2;max-width:none;margin:2.5rem auto 1.5rem;padding:1rem 0 0;width:calc(100% - 2 * clamp(2.5rem,3.4vw,5rem))}
 :is(.app,.signed) h1{font-size:clamp(1.9rem,1.4rem + 1.9vw,2.5rem);line-height:1.12;letter-spacing:-.035em;margin:0;overflow-wrap:break-word}
 .app .lede{margin:0 0 1.4rem}
 :is(.app,.signed) :is(.lede,.crumb a,.toolbar label,.listbar label,.logbar label,.starts .dim,.subnav h2){color:var(--snow)}  /* over the landscape: the quieter tones do not read on it */
 
-.side{grid-column:1;grid-row:1 / -1;position:sticky;inset:0 auto auto 0;display:flex;flex-direction:column;width:auto;height:100dvh;max-height:none;margin:0;padding:1rem .75rem .75rem;border:0;border-right:1px solid var(--line);background:rgb(var(--veil) / var(--side-veil));color:var(--snow);overflow:visible}
+.side{grid-column:1;grid-row:1 / -1;position:sticky;inset:0 auto auto 0;display:flex;flex-direction:column;width:auto;height:100dvh;max-height:none;margin:0;padding:1rem .75rem .75rem;border:0;background:linear-gradient(90deg,rgb(var(--veil) / .82),rgb(var(--veil) / var(--side-veil)));-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);color:var(--snow);overflow:visible}
 .side .brand{padding:0 .5rem;margin-bottom:1rem;min-height:2.5rem}
 .find{justify-content:flex-start;min-height:40px;margin-bottom:.75rem;padding:0 .8rem;border-color:var(--line);background:var(--surface);color:var(--mist);font-weight:500}
 .find:hover{border-color:var(--dusk);box-shadow:none;color:var(--snow)}
@@ -846,7 +867,7 @@ div.level{flex-wrap:wrap}.level>label{flex:1 1 9rem;min-width:0;display:flex;gap
 .pagehead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.6rem 1rem;min-height:44px;margin:0 0 .6rem}
 .pagehead h1{flex:1 1 auto;min-width:0;max-width:100%}
 .do{display:flex;flex-wrap:wrap;gap:.6rem}.do:empty{display:none}
-.tabs{display:flex;gap:.35rem;margin:0 0 1.25rem;overflow-x:auto;scrollbar-width:none}
+.tabs{position:relative;display:flex;gap:.3rem;width:fit-content;max-width:100%;margin:0 0 1.25rem;padding:.3rem;border-radius:999px;background:var(--surface);overflow-x:auto;scrollbar-width:none}
 .tabs::-webkit-scrollbar{display:none}
 .tabs{--before:0rem;--more:0rem}.tabs[data-before]{--before:3rem}.tabs[data-more]{--more:3rem}
 .tabs:is([data-more],[data-before]){-webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--before) calc(100% - var(--more)),transparent);mask-image:linear-gradient(90deg,transparent,#000 var(--before) calc(100% - var(--more)),transparent)}
@@ -857,7 +878,7 @@ div.level{flex-wrap:wrap}.level>label{flex:1 1 9rem;min-width:0;display:flex;gap
 .phonebar,.tabbar{display:none}
 
 @keyframes lb-bar{from{background:transparent;border-color:transparent}}
-@media (max-width:59.99rem){
+@media (max-width:43.74rem){
   :root:has(body.app){--above:min(3.5rem,76px);--below:min(4rem,84px);scroll-padding:var(--above) 0 var(--below)}
   .app{display:flex;padding-bottom:var(--below)}
   .app main{padding:1.25rem 1rem 1rem;overflow-wrap:break-word}
@@ -885,7 +906,7 @@ div.level{flex-wrap:wrap}.level>label{flex:1 1 9rem;min-width:0;display:flex;gap
   }
   @supports selector(:popover-open){
     .side{display:none}
-    .side:popover-open{display:block;position:fixed;inset:var(--above) 0 var(--below);width:100%;height:auto;padding:.25rem 1rem 1rem;border:0;background:var(--abyss);overflow-y:auto;overscroll-behavior:contain}
+    .side:popover-open{display:block;position:fixed;inset:var(--above) 0 var(--below);width:100%;height:auto;padding:.25rem 1rem 1rem;border:0;background:var(--abyss);-webkit-backdrop-filter:none;backdrop-filter:none;overflow-y:auto;overscroll-behavior:contain}
     .side>:not(.pages){display:none}
     .side .pages{overflow:visible}
     .side li a{min-height:48px;font-size:1.05rem}
@@ -893,7 +914,24 @@ div.level{flex-wrap:wrap}.level>label{flex:1 1 9rem;min-width:0;display:flex;gap
     :root:has(.side:popover-open){overflow:hidden}
   }
 }
-@media (max-width:59.99rem) and (min-width:40rem){.app main{padding-inline:1.75rem}.app footer{width:calc(100% - 3.5rem)}.side:popover-open ul{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:43.74rem) and (min-width:40rem){.app main{padding-inline:1.75rem}.app footer{width:calc(100% - 3.5rem)}.side:popover-open ul{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* a narrow window, a tablet held up: the menu keeps its icons. The names stay for who listens, and on hover. */
+@media (min-width:43.75rem) and (max-width:68.74rem){
+  .app{grid-template-columns:4.4rem minmax(0,1fr)}
+  .app main{padding-inline:1.5rem}.app footer{width:calc(100% - 3rem)}
+  .side{padding:1rem .5rem .75rem;align-items:center}
+  .side .brand{padding:0}.side .brand>span,.side .find>span,.side .find .key,.side .operator .who,.side .operator>.i{display:none}
+  .find{width:44px;justify-content:center;padding:0}.find .i{margin:0}
+  .side .pages{align-self:stretch;margin:0;padding:0;scrollbar-width:none}
+  .side h2{height:0;padding:.5rem 0 0;overflow:hidden}
+  .side li a{position:relative;justify-content:center;min-height:44px;padding:0}
+  .side li a>span:not(.dot){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .side li .dot{position:absolute;top:0;right:0;margin:0}
+  .operator{justify-content:center;padding:.4rem 0}
+  .mebox{left:4.6rem;bottom:.75rem}
+  .app .opening{--pad:1.5rem}
+  .app.signed .rise .land{left:calc(50% - 50vw + 2.2rem);width:calc(100vw - 4.4rem)}
+}
 @media (prefers-reduced-motion:no-preference){.side:popover-open .pages,.mebox:popover-open{animation:lb-rise .18s ease-out}}
 @media (forced-colors:active){
   .tabs a[aria-current],.side li a[aria-current],.modes button[aria-pressed="true"]{outline:2px solid Highlight;outline-offset:-2px}
@@ -1146,7 +1184,7 @@ input[type=file]{padding-block:.4rem}input::file-selector-button{margin-inline-e
 .pane .now{margin:-.4rem 0 .85rem}.setting+.now:last-child{margin-bottom:0}
 .depends{margin-inline-start:.1rem;padding-inline-start:1.1rem;border-inline-start:2px solid var(--line)}.depends>.now:first-child{margin-top:.2rem}
 .setting.toggle:has(>input:not(:checked))+.depends:not(:has(:target,[aria-invalid])),.setting.toggle:has(>input:not(:checked))+.now+.depends:not(:has(:target,[aria-invalid])),.setting:has(>input:placeholder-shown:not([aria-invalid]))+.depends:not(:has(:target,[aria-invalid])),.setting:has(>select>option[value=nobody]:checked)+.depends:not(:has(:target,[aria-invalid])){display:none}
-fieldset.setting{display:block;border:0;border-top:1px solid var(--line);margin:0;padding:.85rem 0;min-width:0}fieldset.setting legend{float:left;width:100%;padding:0;margin-bottom:.4rem}fieldset.setting legend+*{clear:both}
+fieldset.setting{display:block;border:0;border-top:1px solid var(--line);margin:0;padding:.85rem 0;min-width:0}fieldset.setting legend{float:left;width:100%;padding:0;margin-bottom:.4rem}fieldset.setting legend+*{clear:both}fieldset.setting legend.sr{float:none;width:1px}
 .ticks-of .ticks{grid-template-columns:repeat(auto-fill,minmax(min(100%,7.5rem),1fr));margin-bottom:.4rem}.ticks-of label.check{min-height:44px}#f-telemetry_rankings_kinds .ticks{grid-template-columns:repeat(auto-fill,minmax(min(100%,9.5rem),1fr))}
 input[role=switch]{appearance:none;position:relative;width:3rem;height:1.75rem;min-height:0;margin:.5rem 0;padding:0;border:2px solid var(--dusk);border-radius:999px;background:none;cursor:pointer}
 input[role=switch]::before{content:"";position:absolute;top:50%;left:.25rem;width:1rem;height:1rem;border-radius:50%;background:var(--dusk);transform:translateY(-50%)}
@@ -1249,7 +1287,7 @@ html:not(.js) [data-copy-text]{display:none}
 
 /* -- the people's own pages (account/templates) -------------------------------------------------------------------- */
 .signed main{padding-top:1.5rem;overflow-wrap:break-word}
-.app.signed main,.app.signed footer{width:100%;max-width:72rem;margin-inline:auto}
+.app.signed main{width:100%;margin-inline:auto}
 /* the pages of a person beside the menu: the drawing keeps to the column, and what has no bar above it starts lower */
 @media (min-width:60rem){.app.signed main{padding-top:4rem}.app.signed .rise .land{left:calc(50% - 50vw + 7.75rem);width:calc(100vw - 15.5rem)}.app.signed .rise .place .wide{width:min(70rem,100vw - 20.5rem)}}
 .own-device h3{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .7rem;margin:0;font-size:1.1rem;overflow-wrap:anywhere}
@@ -1416,32 +1454,21 @@ td.deed .deeds{justify-content:flex-end}
 @media (forced-colors:active){.shore svg{forced-color-adjust:none}.shore text{fill:CanvasText;stroke:Canvas}}
 
 /* -- the working pages (`work` on the body: every page but the overview, a console's and the guide) -------------------
-   Under the band of landscape, what one reads or fills in lies on the page itself: a list is lines with a thin rule
-   between them, a form or a chart is a section under a rule. A frame is kept for the one thing of a page that is an
-   object of its own: the preview of a message, an invitation to give, a certificate to judge, a log. */
-.work .scroll,.work .scroll:has(>table),.work .scroll:has(td[colspan]){margin-inline:-.6rem;padding-inline:.6rem;background:none;border:0;border-radius:0}
-.work .scroll :is(th,td):first-child{padding-inline-start:0}.work .scroll :is(th,td):last-child{padding-inline-end:0}
-.work .scroll th{color:var(--mist)}
-.work :is(.topics,.people,.asks,.offers,.assoc li,.filerow,.timeline .ev,.quiet,.game,.hero,dl){background:none;border:0;border-radius:0}
-.work dl{padding:0}
-.work .card:not(.give,.cert,.leaving,.fatebox,.pairing,.seeing *){margin:0;padding:1.5rem 0;background:none;border:0;border-top:1px solid var(--line);border-radius:0;overflow:visible}
-.work :is(.lede,.toolbar,.sky,.savebar)+.card:not(.give,.cert,.leaving,.fatebox,.pairing),.work :is(.pane,.writing,.sources,#results,.lede+[data-live])>.card:first-child,.work .card.empty{border-top:0;padding-top:.6rem}
-.work :is(.lede+.card:not(.give),.lede+[data-live]>.card:first-child){padding-top:0}
-.work :is(.shares,.ranked){column-gap:2rem}
-.work .card.dirty .savebar{margin:1.2rem 0 0;padding-inline:1.1rem;border:1px solid var(--aurora);border-radius:var(--radius)}
+   What one reads or fills in lies on a pane of glass over the landscape: a list, a form, a chart, a row of figures. */
+.card .scroll,.card dl,.card .topics,.card .people,.card .offers,.card .picks{background:none;border:0;border-radius:0}
+.card dl{padding:0}
+.work :is(.toolbar,.countbar){padding:.8rem 1.1rem;border-radius:var(--radius);background:var(--surface)}
+.work :is(.card,.pane) :is(.toolbar,.countbar),.work #results .countbar{padding-inline:0;background:none}
 
 /* the name leads, and its row says it can be opened; no line under every one of them */
 .work table.list .lead a:not(:hover){text-decoration:none}
 .work table.list tbody tr:hover .lead a:first-of-type{text-decoration:underline;text-decoration-color:var(--dusk)}
 .work :is(tbody tr:hover td,.topics li:hover){background:var(--hover)}
-.work tbody tr:hover td:first-child{box-shadow:-.6rem 0 0 var(--hover)}.work tbody tr:hover td:last-child{box-shadow:.6rem 0 0 var(--hover)}
-.work .topics li:hover{box-shadow:-.6rem 0 0 var(--hover),.6rem 0 0 var(--hover)}
-.work :is(.topics li,.people summary,.asks li,.offers li){padding-inline:0}
-.work .people details>:not(summary){margin-inline:calc(.85rem + 32px) 0}
-.work :is(.assoc,.filelist,.timeline){gap:0}
-.work :is(.assoc li,.filerow){padding:.7rem 0}.work :is(.assoc li+li,.filerow+.filerow,.timeline .ev+.ev){border-top:1px solid var(--line)}
-.work .timeline .ev{padding:.6rem 0}
-.work .quiet{padding:0}
+.work .card.dirty .savebar{margin:1.2rem 0 0;padding-inline:1.1rem;border:1px solid var(--aurora);border-radius:var(--radius)}
+
+/* lists that stand by themselves get their pane too: the home page, the health and the settings */
+.home>section,.home :is(.first section,.beside>section),.services>section,.subjects section{padding:1.1rem 1.3rem;border-radius:var(--radius);background:var(--surface);border:1px solid var(--line)}
+.subjects section{margin-bottom:1.2rem}
 
 /* a console that is here now has its light on */
 .lit{flex:none;display:inline-block;width:.6rem;height:.6rem;margin-inline-end:.8rem;border-radius:50%;background:var(--lit);box-shadow:0 0 0 .25rem color-mix(in srgb,var(--lit) 20%,transparent);--lit:var(--aurora)}.services :is(.part,.wait) .lamp{--lit:var(--warn)}
@@ -1451,24 +1478,15 @@ td.deed .deeds{justify-content:flex-end}
 @media (min-width:75rem){.work table.fleet td.late{white-space:nowrap}}
 .work td.late{color:var(--warn)}
 
-/* figures in a row, each under its rule; the shelf without its boxes; a game's sheet on the landscape itself */
-.work:not(.tv) .cards .tile{padding:.9rem 0 0;background:none;border:0;border-top:1px solid var(--line);border-radius:0;overflow:visible}
-.work:not(.tv) .cards{gap:1.5rem 2rem;margin-bottom:1.75rem}
-.work:not(.tv) a.tile:hover{border-color:var(--aurora);box-shadow:none;transform:none}.work a.tile:hover .n{color:var(--aurora)}
-.work .shelf{gap:.75rem 1.5rem}
-.work .game{padding:.6rem;margin-inline:-.6rem;height:auto;border-radius:16px}
-.work .game:hover{background:var(--hover);box-shadow:none}
-.work .hero{padding:0;margin-bottom:1.75rem}
+/* a game's sheet lies on the landscape itself; what is said under a title reads at full strength */
+.work .hero{background:none;border:0;padding:0;margin-bottom:1.75rem}
 .work .hero :is(.muted,.dim,.badge,.link),.work .lede :is(a,code){color:var(--snow)}
-.work :is(.tile .dim,table.list td.none,table.list td.none .dim){color:var(--mist)}  /* these too may lie on the lake */
 .allset .good{background:linear-gradient(rgb(var(--aurora-rgb) / .07) 0 0) var(--surface)}
-.work form[role=search].filters-bar{max-width:60rem}.toolbar.filters-bar .grow{flex:1 1 8rem}.filters-bar select{width:auto;max-width:12rem}
+.work form[role=search].filters-bar{max-width:none}.toolbar.filters-bar .grow{flex:1 1 8rem}.filters-bar select{width:auto;max-width:12rem}
 @media (max-width:40rem){
   .work table:not(.list,.facts,.heat,:has(td[colspan])) tr{margin:0;padding:.7rem 0;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0}
   .work table.list tr{padding-inline:0}.work table.list tr:has(>.tick){padding-inline-start:2.5rem}.work table.fleet .lead{padding:0}
-  .work table.list tbody tr:hover td{background:none;box-shadow:none}
-  .work .shelf{gap:0}.work .game{padding:.75rem 0;margin:0;border-radius:0}.work .shelf>li+li{border-top:1px solid var(--line)}
-  .work .people details>:not(summary){margin-inline:0}
+  .work table.list tbody tr:hover td{background:none;box-shadow:none}.work .scroll{padding-inline:.9rem}
   .filters-bar>label{flex:1 1 9rem}.toolbar.filters-bar>.grow{flex:1 1 9rem}.filters-bar.folded>label:not(.grow){display:none}.filters-bar [data-folds]{min-height:44px}.countbar .exports{display:none!important}.filters-bar select{width:100%;max-width:none}
 }
 @media (forced-colors:active){.lit{background:Highlight;forced-color-adjust:none}.lit.no{background:none;border-color:CanvasText}}
@@ -1856,4 +1874,12 @@ form.aged{display:flex;flex-wrap:wrap;align-items:flex-end;gap:.8rem 1.4rem}form
   .todo li{grid-template-columns:auto minmax(0,1fr)}.todo li>:nth-child(n+3){grid-column:2;justify-self:start}
   table.list tr:has(>.deed) td.lead.lead{flex-basis:100%}table.list td.deed.deed{flex:1 1 100%;text-align:start}
   .setting.wide{grid-template-columns:minmax(0,1fr)}.setting table.list td.num.num{white-space:normal}
+}
+/* a menu that a file's line opens stays inside its line, so never under the side menu nor cut by its pane */
+.work .card:not(.give,.cert,.leaving,.fatebox,.pairing){overflow:visible}
+.filerow{position:relative}.filerow .factions,.filerow .factions details.convert{position:static}
+/* a very narrow phone, or one with letters twice as big: the panes give their width back to the words */
+@media (max-width:20rem){
+  .home>section,.home :is(.first section,.beside>section),.services>section,.subjects section{padding:.8rem .7rem}
+  .home .state time{white-space:normal}
 }

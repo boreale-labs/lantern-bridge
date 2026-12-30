@@ -521,10 +521,16 @@
     fade();
   }
 
+  // -- between a phone and a wide window the menu keeps its icons only: the name shows on hover --------------------
+  for (const link of document.querySelectorAll(".side li a")) {
+    const name = link.querySelector("span:not(.dot)");
+    if (name) link.title = name.textContent;
+  }
+
   // -- the menu of a phone is a popover: on a wide screen it is always there, so a window that grows closes it ---
   const menu = document.getElementById("menu");
   if (menu && menu.hidePopover) {
-    window.matchMedia("(min-width: 60rem)").addEventListener("change", (e) => { if (e.matches && menu.matches(":popover-open")) menu.hidePopover(); });
+    window.matchMedia("(min-width: 43.75rem)").addEventListener("change", (e) => { if (e.matches && menu.matches(":popover-open")) menu.hidePopover(); });
   }
 
   // -- a box that answers a game request is a popover, which works without this: the keyboard stays in it ------
