@@ -68,6 +68,7 @@ from lantern_bridge.admin import (
     netguard,
     opening,
     pair_code,
+    permissions,
     picture,
     signin,
     title_page,
@@ -435,6 +436,12 @@ class Space:
         return HTMLResponse(html, status_code=status, headers=_HEADERS)
 
     # -- what a page shows ---------------------------------------------------------
+
+    def may_here(self, request: Request, who: tuple[PersonSession, User], method: str, path: str) -> bool:
+        """Whether this person, on their own page, could also make this request of the administration: a page then
+        offers it instead of sending them to whoever runs the server, who may well be them."""
+        session = self.admin.session_of(*who) if self.admin.welcome(request) else None
+        return session is not None and permissions.may(session.role, method, path)
 
     def may_write(self, user: User) -> bool:
         """Whether the account has its messages open: they are on, it holds the right, and it is not frozen."""
@@ -1495,6 +1502,7 @@ def mount(app: FastAPI, space: Space) -> None:
             who,
             active="me",
             rights=[RIGHTS.get(s, s) for s in who[1].scopes],
+            gives=space.may_here(request, who, "POST", f"/admin/accounts/{who[1].name}/edit"),
             suggestions=space.people.suggestions(who[1]) if space.browses(who[1]) else None,
             age=cap.age if cap is not None else None,
             site_lists=await asyncio.to_thread(accounts.lists.of, who[1]) if accounts.lists is not None else [],
@@ -2484,6 +2492,7 @@ def mount(app: FastAPI, space: Space) -> None:
             status=status,
             active="messages",
             open=space.may_write(user),
+            gives=space.may_here(request, who, "POST", "/admin/messages/rights"),
             page=page,
             buttons=own_buttons,
             views=space.lantern.message_parts.views,

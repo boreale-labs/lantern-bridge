@@ -238,6 +238,24 @@ def test_one_session_opens_the_administration_and_the_accounts_own_pages(tmp_pat
     assert boss.get("/admin/").status_code == 200  # signed in on its own pages, it runs the bridge too
 
 
+def test_an_account_with_no_right_is_told_so_and_who_can_give_one_is_offered_to(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    boss = _operator(app)
+    boss.base_url = httpx.URL("https://bridge.lan")
+    mine = boss.get("/account/me").text
+    assert "This account has no rights yet." in mine and 'href="/admin/accounts/boss/access"' in mine
+    messages = boss.get("/account/messages").text
+    assert 'href="/admin/messages#rights"' in messages and "ask the person who runs" not in messages
+    assert boss.get("/admin/accounts/boss/access").status_code == 200
+
+    app.state.accounts.create_user("nil", ())
+    other = _signed(app, "nil", "192.168.1.8")
+    theirs = other.get("/account/me").text
+    assert "This account has no rights yet." in theirs and "/admin/accounts/nil/access" not in theirs
+    messages = other.get("/account/messages").text
+    assert "ask the person who runs the server" in messages and "/admin/messages#rights" not in messages
+
+
 def test_an_account_with_no_role_opens_no_page_of_the_administration(tmp_path: Path) -> None:
     app = _bridge(tmp_path)
     _operator(app)
