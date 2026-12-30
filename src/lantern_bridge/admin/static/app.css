@@ -1596,6 +1596,8 @@ table.keeps progress.mini{margin-inline-start:auto}
 .covers a:focus-visible .cover{outline:3px solid var(--aurora);outline-offset:3px}
 .cover.square{width:100%;border-radius:14px}.cover.square span{font-size:2rem}
 .covers .state{display:block;margin-top:.15rem;color:var(--mist);font-size:.85rem;line-height:1.35;overflow-wrap:anywhere}.covers .state.new{color:var(--aurora)}.covers .state.late{color:var(--warn)}
+/* a button under a cover stands above the link that covers it */
+.covers form{position:relative;z-index:1;margin-top:.4rem}
 .elsewhere{margin-top:2rem}.elsewhere .cover{width:2.4rem;border-radius:9px}.elsewhere .cover span{font-size:1rem}
 @media (max-width:40rem){
   .covers{grid-template-columns:repeat(3,minmax(0,1fr));gap:1.2rem .8rem}.covers strong{font-size:.9rem}.covers .state{font-size:.875rem;line-height:1.3}.cover.square{border-radius:12px}.cover.square span{font-size:1.5rem}

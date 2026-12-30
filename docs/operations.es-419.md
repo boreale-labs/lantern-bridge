@@ -745,6 +745,14 @@ fuente, su primera lectura y su primera vinculación. Después:
   dónde en *Mis notificaciones*. Muchos archivos que llegan juntos son un solo
   mensaje, y un juego por encima del límite de edad más estricto, el de la
   cuenta o el de sus consolas, nunca se anuncia.
+- **Para usted.** La página de inicio de `/account` sugiere juegos de este
+  servidor parecidos a los que la persona ha descargado aquí o sigue, con el
+  motivo (*Porque ha descargado …*). El parecido viene de Atlas, así que la
+  sección necesita sus datos. Se calcula en el puente y solo la ve esa persona:
+  usted no. Un juego que su límite de edad oculta nunca se propone ni se nombra,
+  y tampoco uno que ya tiene, sigue o desea. No se lee lo que sus consolas dicen
+  de sus partidas. Cada cual puede descartar un juego (*No es para mí*) u ocultar
+  la sección, y recuperar ambas cosas desde *Mi cuenta*.
 - **La página de un juego.** En `/account` dice primero cuál de sus consolas
   tiene el juego, en qué versión y qué falta por instalar; después, el espacio
   que ocupa y cuánto esperaría una consola. Solo conoce las consolas cuya app

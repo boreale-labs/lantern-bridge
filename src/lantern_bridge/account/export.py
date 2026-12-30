@@ -101,7 +101,13 @@ class Export:
             **self._family(user),
             "sign_in": self.people.sign_in(user),
             "views": self.accounts.messages is not None and self.accounts.messages.shares_views(user.name),
+            "suggestions": self._suggestions(user),
         }
+
+    def _suggestions(self, user: User) -> dict[str, Any]:
+        """Whether the home page suggests games, and those put aside, without the ones hidden from the account."""
+        off, hidden = self.people.suggestions(user)
+        return {"shown": not off, "hidden": [i for i in hidden if not self.hides(user, i)]}
 
     def _family(self, user: User) -> dict[str, Any]:
         """Who looks after this account, or whom it looks after."""

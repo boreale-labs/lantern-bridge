@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_covers.html" import shelf with context %}
+{% from "_covers.html" import cover, shelf with context %}
 {% block title %}{{ _("Home") }}{% endblock %}
 {% block sky %}{% endblock %}
 {% block head %}{% include "shared/_place.html" %}<div data-live="/account?fragment=opening" data-parts>{% include "_own_opening.html" %}</div>{% endblock %}
@@ -31,6 +31,17 @@
   </details>
 </article>
 {% endfor %}
+{% if picked %}<section aria-labelledby="for-you">
+<div class="heads"><h2 id="for-you">{{ _("For you") }}</h2>
+<form method="post" action="/account/for-you"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost small" name="do" value="off">{{ _("Hide this section") }}</button></form></div>
+<p class="dim small">{{ _("Games of this server like those you downloaded here or follow. Only you see this.") }}</p>
+<ul class="covers">
+  {% for x in picked %}{% set t = x.title %}<li class="tone-{{ t.tone }}"><a href="/account/game?platform=switch&amp;title_id={{ t.title_id }}">{{ cover(t) }}<strong dir="auto">{{ t.name }}</strong></a>
+    <span class="state">{{ _("Because you follow {game}", game=x.because.name) if x.followed else _("Because you downloaded {game}", game=x.because.name) }}</span>
+    <form method="post" action="/account/for-you"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost small" name="do" value="hide:{{ t.title_id }}" aria-label="{{ _('Not for me: {game}', game=t.name) }}">{{ _("Not for me") }}</button></form></li>
+  {% endfor %}
+</ul>
+</section>{% endif %}
 {% if fresh %}<div class="heads"><h2>{{ _("New here") }}</h2><a href="/account/games">{{ _("See all the games") }}</a></div>
 {{ shelf(fresh | map(attribute=0)) }}{% endif %}
 {% endblock %}
