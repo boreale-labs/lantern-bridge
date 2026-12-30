@@ -90,6 +90,7 @@ from lantern_bridge import (
     reminders,
     remote,
     sealing,
+    secure_address,
     selfcheck,
     sheet_edits,
     sheet_images,
@@ -4906,6 +4907,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         tested: dict[str, Any] | None = None,
         error: str | None = None,
         draft: dict[str, str] | None = None,
+        checked: dict[str, str] | None = None,
     ) -> Response:
         """The setup guide: one step open at a time, the others in a line. It follows the bridge by itself."""
         t, runtime = admin.tr(request), admin.runtime
@@ -4914,6 +4916,9 @@ def mount(app: FastAPI, admin: Admin) -> None:
         file, broken = written()
         state = admin.state()
         stats = runtime.stats
+        address = admin.address(request)
+        archiver = runtime.archiver
+        last_copy = archiver.last() if file.backup.enabled else None
         found = attention.guide(
             state,
             paired=len(admin.consoles()),
@@ -4921,13 +4926,18 @@ def mount(app: FastAPI, admin: Admin) -> None:
             held=admin.restart_needed(),
             public=admin.config.public,
             ignored=sum(map(len, stats.ignored.values())) + sum(map(len, stats.left_out.values())),
+            # a console that asks to connect came over https, whatever address this page was opened at
+            https=address.startswith("https://") or bool(desk is not None and desk.waiting()),
+            backed=last_copy is not None,
         )
         # A source that gives nothing can be told again: the first step opens on it, and the answer takes its place.
         if found.step == 2 and file.sources and (draft or request.query_params.get("change")):
             found = dataclasses.replace(found, step=1)
             draft = draft or told_again(file.sources[-1])
         fragment = bool(request.query_params.get("fragment"))
-        address = admin.address(request)
+        secure = admin.secure(request)
+        # A proxy says it ended the TLS and the bridge does not believe it: the settings are one line short.
+        said_https = request.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower() == "https"
         return admin.page(
             request,
             "_start.html" if fragment else "start.html",
@@ -4941,10 +4951,15 @@ def mount(app: FastAPI, admin: Admin) -> None:
             offered=admin.folders() if found.step == 1 else [],
             container=folders.in_container(),
             uid=os.getuid() if hasattr(os, "getuid") else None,
-            waiting=desk.waiting() if desk is not None and found.step in (0, 3) else [],
+            waiting=desk.waiting() if desk is not None and found.step in (0, 4, 5) else [],
             users=[u.name for u in accounts.users() if u.scopes] if accounts is not None else [],
             address=address,
-            secure=admin.secure(request),
+            secure=secure,
+            proxy=admin.peer(request) if said_https and not secure else None,
+            checked=checked,
+            backup_on=file.backup.enabled,
+            backup_last=last_copy,
+            backup_error=archiver.error,
             code=qr.draw(f"{address}/") if address.startswith("https://") else None,
             help=https_help(request),
             message=t(done) if done else None,
@@ -4952,7 +4967,9 @@ def mount(app: FastAPI, admin: Admin) -> None:
             wrong=error,
             tested=tested,
             prefill=draft or {},
-            moved=bool(done or tested or error or draft),  # the page answers a gesture: the reader is taken to the step
+            moved=bool(
+                done or tested or error or draft or checked
+            ),  # the page answers a gesture: the reader is taken to the step
         )
 
     @router.get("/start")
@@ -4962,6 +4979,39 @@ def mount(app: FastAPI, admin: Admin) -> None:
             unsigned = refused.status_code == 303 and admin.store.configured  # a role too low gets its own page
             return redirect("/login?to=start", request) if unsigned else refused
         return await asyncio.to_thread(start_view, request, session)
+
+    @router.post("/start/address")
+    async def start_address(request: Request) -> Response:
+        """Tries an https address the operator has: whether it leads to this bridge. Nothing is kept."""
+        session, fields, refused = await authed(request)
+        if refused is not None:
+            return refused
+        address = secure_address.origin(fields.get("address", "")[:300])
+        result = await asyncio.to_thread(secure_address.look, address, admin.config.uid)
+        checked = {"result": result, "address": address, "typed": fields.get("address", "")[:300]}
+        return await asyncio.to_thread(start_view, request, session, checked=checked)
+
+    @router.post("/start/backup")
+    async def start_backup(request: Request) -> Response:
+        """Turns the daily backup on and makes the first one now."""
+        session, _, refused = await authed(request)
+        if refused is not None:
+            return refused
+
+        def edit(config: Config) -> str | None:
+            config.backup.enabled = True
+            return None
+
+        try:
+            usable("directory", lambda: backup.folder(admin.file().backup, admin.config_path))
+            await admin.change(edit, session, "scheduled backup")
+        except (settings.Refused, ConfigError, OSError) as error:
+            wrong = said(error, admin.tr(request))
+            return await asyncio.to_thread(start_view, request, session, 400, error=wrong)
+        # the runtime made from the new settings: the one of these pages may still have the backup off
+        runtime = admin.reloader.state.runtime if admin.reloader is not None else admin.runtime
+        runtime.archiver.start(session.name if session is not None else "")
+        return redirect("/start?m=copy_now", request)
 
     @router.get("/config")
     async def config_page(request: Request) -> Response:

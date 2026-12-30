@@ -162,7 +162,7 @@
   "start_run_t": "Démarrer le pont",
   "start_run_x": "Dans ce dossier. L'image tourne sans privilège : le dossier config doit donc appartenir à son utilisateur.",
   "start_open_t": "Ouvrir l'administration",
-  "start_open_x": "Allez à http://VOTRE-SERVEUR:8080/admin/, ou au port que vous avez choisi. La première fois, elle demande le code d'installation écrit dans le journal, puis le nom et le mot de passe que vous choisissez. Vous voilà connecté, et un guide en trois étapes s'ouvre.",
+  "start_open_x": "Allez à http://VOTRE-SERVEUR:8080/admin/, ou au port que vous avez choisi. La première fois, elle demande le code d'installation écrit dans le journal, puis le nom et le mot de passe que vous choisissez. Vous voilà connecté, et un guide en cinq étapes s'ouvre.",
   "start_https_t": "Lui donner une adresse en https://",
   "start_https_x": "Les apps d'une console ne parlent à un serveur qu'en HTTPS. Sans nom de domaine, un certificat fait par vous suffit : la console demande une fois si vous reconnaissez sa clé. Vous avez déjà un proxy inverse ? Servez-vous-en : le guide d'exploitation dit comment.",
   "start_https_ip": "Adresse de votre serveur sur votre réseau",

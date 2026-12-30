@@ -85,6 +85,8 @@ EXPECTED = {
     ("GET", "/admin/diagnostic"): "admin",
     ("GET", "/admin/developer"): "admin",
     ("GET", "/admin/start"): "admin",
+    ("POST", "/admin/start/address"): "admin",
+    ("POST", "/admin/start/backup"): "owner",
     ("GET", "/admin/roles"): "owner",
     ("POST", "/admin/roles"): "owner",
     ("POST", "/admin/accounts/lea/roles"): "owner",

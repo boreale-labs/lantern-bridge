@@ -25,6 +25,7 @@
   </section>
   {% endfor %}
   </div>
+  {% if can("/admin/start") %}<p><a href="/admin/start">{{ _("Setup guide") }}</a></p>{% endif %}
 {% endif %}
 </div>
 {% if last %}<section class="lastchange" aria-labelledby="last-change">

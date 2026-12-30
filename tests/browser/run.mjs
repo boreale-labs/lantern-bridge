@@ -2278,6 +2278,10 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
       await page.locator("article.pairing button[value=approve]").first().click();
       await page.getByText("All set.", { exact: true }).waitFor();
       assert.ok(await page.getByRole("link", { name: "Another console asks to connect." }).isVisible());
+      assert.equal(await step(), "Keep a backup");
+      await page.getByRole("button", { name: "Turn on daily backups" }).click();
+      await page.getByText("Backups are on.").waitFor({ timeout: 15000 });
+      assert.ok(await noSideScroll(page), "the finished guide scrolls sideways");
     } finally {
       await context.close();
       proxy.close();
