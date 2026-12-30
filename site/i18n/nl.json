@@ -160,7 +160,7 @@
   "start_run_t": "Start de bridge",
   "start_run_x": "In die map. De image draait zonder bijzondere rechten, dus de map config moet van zijn gebruiker zijn.",
   "start_open_t": "Open het beheer",
-  "start_open_x": "Ga naar http://JE-SERVER:8080/admin/, of naar de poort die je koos. De eerste keer vraagt het beheer om de installatiecode uit het logboek, daarna om de naam en het wachtwoord die je kiest. Je bent dan meteen aangemeld, en een gids in drie stappen opent.",
+  "start_open_x": "Ga naar http://JE-SERVER:8080/admin/, of naar de poort die je koos. De eerste keer vraagt het beheer om de installatiecode uit het logboek, daarna om de naam en het wachtwoord die je kiest. Je bent dan meteen aangemeld, en een gids in vijf stappen opent.",
   "start_https_t": "Geef hem een https://-adres",
   "start_https_x": "De apps van een console praten alleen via HTTPS met een server. Zonder domeinnaam is een zelfgemaakt certificaat genoeg: de console vraagt één keer of je de sleutel herkent. Heb je al een reverse proxy, gebruik die dan: de beheergids zegt hoe.",
   "start_https_ip": "Adres van je server in je netwerk",

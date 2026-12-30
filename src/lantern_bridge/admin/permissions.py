@@ -119,7 +119,7 @@ _RULES: tuple[tuple[re.Pattern[str], str, bool], ...] = tuple(
         (r"/admin/static/.+", SIGNED_IN, True),
         (r"/admin/roles(/.*)?", "roles.manage", False),
         (r"/admin/accounts/[^/]+/roles", "roles.manage", False),  # which roles an account holds
-        (r"/admin/config/(export|import|transfer|backup(/.*)?)", "backups.manage", False),
+        (r"/admin/(config/(export|import|transfer|backup(/.*)?)|start/backup)", "backups.manage", False),
         # Whose copies are here, and which machine gives the games
         (r"/admin/standby", "standby.view", True),
         (r"/admin/standby(/.+)?", "standby.manage", False),
@@ -161,7 +161,7 @@ _RULES: tuple[tuple[re.Pattern[str], str, bool], ...] = tuple(
         (r"/admin/maintenance(/.*)?", "maintenance.manage", False),
         (r"/admin/(bridges|mirrors)(/.*)?", "bridges.manage", False),
         (r"/admin/sessions(/.*)?", "sessions.manage", False),
-        (r"/admin/(tasks(/.*)?|logs(/.*)?|diagnostic(\.json)?|developer(/.*)?|start)", "system.view", False),
+        (r"/admin/(tasks(/.*)?|logs(/.*)?|diagnostic(\.json)?|developer(/.*)?|start(/address)?)", "system.view", False),
     )
 )
 
