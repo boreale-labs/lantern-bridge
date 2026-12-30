@@ -508,12 +508,12 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
 - **Funções.** Só de leitura vê *Início*, a biblioteca e a atividade; gestor
   acrescenta o diário, os dispositivos e as contas; administrador acrescenta as
   fontes, as definições, os registos e a página de programador; proprietário
-  acrescenta os operadores, a cópia de segurança e a exportação e importação das
-  definições. Dê a cada pessoa a função mais baixa de que precisa e remova os
-  operadores que já não usa.
-  O proprietário também pode criar outras funções com as permissões escolhidas
-  (*Definições › Funções*) e atribuí-las a operadores ou aos grupos de um início
-  de sessão único; ninguém dá um direito que não tem.
+  acrescenta a criação e atribuição de funções, a cópia de segurança e a
+  exportação e importação das definições. Dê a cada conta a função mais baixa de
+  que precisa e retire a função a quem já não precisa dela. O proprietário
+  também pode criar outras funções com as permissões escolhidas (*Definições ›
+  Funções*) e atribuí-las a contas ou aos grupos de um início de sessão único;
+  ninguém dá um direito que não tem.
 - **Sessões.** *Definições › Sessões* lista quem tem sessão iniciada e a partir de
   onde. Termine uma sessão que não reconheça; uma sessão termina por si ao fim de
   30 minutos de inatividade (8 horas no máximo).
@@ -524,21 +524,20 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
 - **Autenticação de dois fatores.** Cada pessoa pode ativá-la para si, em *A
   minha conta* ou *Segurança*: depois da palavra-passe, as páginas pedem um
   código de seis dígitos de uma aplicação de autenticação ou de um gestor de
-  palavras-passe como o 1Password. Dez códigos de recuperação, mostrados uma
-  só vez, substituem um telemóvel perdido. *Definições › Autenticação de dois
-  fatores* torna-a obrigatória para os operadores, ou para todos, passados os
-  dias indicados (`[two_factor]`). As consolas e os tokens da API não são
-  afetados. Uma alteração importante (operadores, acesso, tokens, cópia de
+  palavras-passe como o 1Password. Dez códigos de recuperação, mostrados uma só
+  vez, substituem um telemóvel perdido. *Definições › Autenticação de dois
+  fatores* torna-a obrigatória para as contas com uma função, ou para todos,
+  passados os dias indicados (`[two_factor]`). As consolas e os tokens da API
+  não são afetados. Uma alteração importante (funções, acesso, tokens, cópia de
   segurança) volta a pedir a palavra-passe ou o código dez minutos depois do
-  início de sessão. Para quem perdeu tudo, o proprietário repõe um operador em
-  *Operadores* e um administrador repõe uma conta no separador *Acesso*; a
-  partir da máquina, `lantern-bridge operator reset-two-factor <nome>` e
-  `lantern-bridge account reset-two-factor <nome>`. O relógio da máquina tem
-  de estar certo. Os segredos são selados com `seal.key`, ao lado das
-  definições e em nenhuma cópia de segurança; `LANTERN_BRIDGE_SEAL_KEY` indica
-  outro ficheiro (32 bytes aleatórios em base64) para guardar a chave noutro
-  local. Sem ela os códigos deixam de funcionar, e os de recuperação continuam
-  a servir.
+  início de sessão. Para quem perdeu tudo, um administrador repõe a conta no
+  separador *Acesso* (alguém que não tenha menos direitos do que ela, quando tem
+  uma função); a partir da máquina, `lantern-bridge account reset-two-factor
+  <nome>`. O relógio da máquina tem de estar certo. Os segredos são selados com
+  `seal.key`, ao lado das definições e em nenhuma cópia de segurança;
+  `LANTERN_BRIDGE_SEAL_KEY` indica outro ficheiro (32 bytes aleatórios em
+  base64) para guardar a chave noutro local. Sem ela os códigos deixam de
+  funcionar, e os de recuperação continuam a servir.
 - **Chaves de acesso (passkeys).** Nas mesmas páginas, cada pessoa pode
   adicionar chaves de acesso: iniciam sessão com a impressão digital, o rosto
   ou um PIN, sem palavra-passe nem código, e um gestor de palavras-passe como
@@ -554,9 +553,12 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   arrancar). Com OpenID Connect, defina `[sign_in.oidc]` com `issuer`,
   `client_id`, `secret_env` e `public_url`; o endereço de redirecionamento no
   fornecedor é `<public_url>/admin/login/oidc/callback`. Associe os grupos do
-  fornecedor a funções em `[sign_in.roles]` e defina `local = false` quando todas
-  as pessoas iniciarem sessão do exterior, para que não seja apresentado nenhum
-  formulário de palavra-passe.
+  fornecedor a funções em `[sign_in.roles]` e defina `local = false` quando
+  todas as pessoas iniciarem sessão do exterior, para que não seja apresentado
+  nenhum formulário de palavra-passe. Quem vem de fora entra com a função dos
+  seus grupos; *A minha conta* permite-lhe criar a sua conta, ligada ao que o
+  fornecedor ou o proxy diz sobre essa pessoa e nunca a um nome, e uma conta que
+  já existe liga-se a partir da sua página *Segurança*.
 - **O diário** regista as alterações (quem, o quê, quando) sem caminhos nem
   segredos. Exporte-o a partir das páginas (`/admin/activity/export`) quando
   precisar de o guardar. Está na página *Atividade*, por baixo do que está em
@@ -601,7 +603,8 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   serviço, desde quando, e os incidentes recentes, sem endereço, ficheiro,
   versão nem nome. Vê-a quem iniciou sessão numa conta; *Definições › Acesso*
   (`status_page`: `accounts`, `everyone` ou `admins`) abre-a a toda a gente ou
-  reserva-a aos operadores, que a têm com os detalhes em *Estado e registos*.
+  reserva-a aos administradores, que a têm com os detalhes em *Estado e
+  registos*.
 - **Atividade.** `[account_pages]` contém `activity_days` (30 por predefinição,
   de 0 a 90; 0 não guarda nada) e `enabled` (`false` fecha as páginas). De cada
   transferência, a lista contém também as versões e quando cada uma foi
@@ -612,12 +615,12 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   as suas consolas receberam, a que velocidade e o que as travou do lado do
   servidor, em 24 horas, 7 dias ou todo o tempo guardado; apagar a atividade
   apaga também isto.
-- **Uma cópia dos seus dados.** *Transferir uma cópia*, na página da pessoa,
-  dá tudo o que a ponte guarda sobre a conta num ficheiro ZIP: dispositivos,
+- **Uma cópia dos seus dados.** *Transferir uma cópia*, na página da pessoa, dá
+  tudo o que a ponte guarda sobre a conta num ficheiro ZIP: dispositivos,
   atividade, mensagens, pedidos, cópias de jogos guardados, cópias de apps e
   telemetria. Não contém palavras-passe nem códigos, nem nomeia nenhum
-  operador. Contém o último endereço de rede de cada dispositivo, e todas as
-  pessoas que partilham a conta podem transferi-lo.
+  administrador. Contém o último endereço de rede de cada dispositivo, e todas
+  as pessoas que partilham a conta podem transferi-lo.
 - **Na consola.** Uma aplicação Lantern que pede a permissão `account` mostra a
   mesma conta, os mesmos dispositivos e a mesma atividade, e pode apagar a
   atividade. *Completo* e *Criança* têm esta permissão; *Convidado* não. Um
@@ -629,10 +632,10 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
 
 ### Mensagens
 
-- **O que são.** Uma pessoa escreve-lhe a partir da sua aplicação Lantern ou
-  de `/account`, e responde em *Mensagens*. Também pode anunciar algo a todas
-  as contas. Os administradores e o proprietário leem estas conversas; os
-  gestores e os operadores só de leitura, não. Cada conta só vê a sua.
+- **O que são.** Uma pessoa escreve-lhe a partir da sua aplicação Lantern ou de
+  `/account`, e responde em *Mensagens*. Também pode anunciar algo a todas as
+  contas. Os administradores e o proprietário leem estas conversas; os gestores
+  e as contas só de leitura, não. Cada conta só vê a sua.
 - **Mais do que texto.** Uma mensagem pode ter um título, palavras a negrito,
   listas, uma imagem e uma prioridade, e aparecer na lista, como notificação,
   como faixa ou em ecrã inteiro. Até três botões abrem um jogo, uma atualização,
@@ -1035,15 +1038,15 @@ existe enquanto a ponte tiver lugar. Quando lhe disserem que esperam muito:
   separador *Notificações* de `/account` para as pessoas que aloja. Cada uma
   escolhe o que lhe é comunicado, e se chega aos seus dispositivos ou fica nessa
   página. Nada está ativo até que o ative.
-- **O que pode ser comunicado.** Às pessoas: uma mensagem, a resposta a um pedido,
-  jogos novos, um novo dispositivo ou navegador na sua conta. Aos operadores,
-  conforme a função: uma fonte em baixo ou de volta, um disco que se enche, uma
-  cópia de segurança falhada, um índice danificado, inícios de sessão bloqueados,
-  um novo início de sessão, um dispositivo por emparelhar, mensagens, pedidos,
-  conversões, uma versão mais recente da ponte. O texto no ecrã não nomeia
-  ninguém nem nenhum jogo; os nomes ficam na página, durante 30 dias. A
-  resposta a um pedido também pode chegar às suas consolas, como uma mensagem
-  silenciosa na app Lantern.
+- **O que pode ser comunicado.** Às pessoas: uma mensagem, a resposta a um
+  pedido, jogos novos, um novo dispositivo ou navegador na sua conta. Aos
+  administradores, conforme a função: uma fonte em baixo ou de volta, um disco
+  que se enche, uma cópia de segurança falhada, um índice danificado, inícios de
+  sessão bloqueados, um novo início de sessão, um dispositivo por emparelhar,
+  mensagens, pedidos, conversões, uma versão mais recente da ponte. O texto no
+  ecrã não nomeia ninguém nem nenhum jogo; os nomes ficam na página, durante 30
+  dias. A resposta a um pedido também pode chegar às suas consolas, como uma
+  mensagem silenciosa na app Lantern.
 - **É preciso HTTPS.** Os navegadores só aceitam notificações de um endereço
   `https://` com um certificado em que confiam. Em `http://` ou num endereço IP, a
   página di-lo em vez de mostrar um botão que falha.
@@ -1063,14 +1066,14 @@ existe enquanto a ponte tiver lugar. Quando lhe disserem que esperam muito:
   e-mail*: quem escolheu as mensagens de imediato recebe então o texto. A página
   diz antes quantos são e quantos dias demora; *Mensagens enviadas* diz em que
   ponto está o envio e para-o.
-- **Quando algo corre mal.** Um operador é avisado uma vez quando um problema
-  começa e outra quando acaba: de imediato para um disco quase cheio, uma cópia de
-  segurança falhada ou um índice danificado, ao fim de dez minutos para uma fonte
-  que não responde. Uma falha breve não avisa ninguém. Para o receber por e-mail,
-  cada operador indica um endereço em *A minha conta* e escreve o código recebido:
-  o que é urgente chega então de imediato, o resto num resumo diário, e *As minhas
-  notificações* muda ambos. Quando é o e-mail que não funciona, são avisados os
-  seus dispositivos.
+- **Quando algo corre mal.** Um administrador é avisado uma vez quando um
+  problema começa e outra quando acaba: de imediato para um disco quase cheio,
+  uma cópia de segurança falhada ou um índice danificado, ao fim de dez minutos
+  para uma fonte que não responde. Uma falha breve não avisa ninguém. Para o
+  receber por e-mail, cada administrador indica um endereço em *A minha conta ›
+  Alertas por e-mail e RSS* e escreve o código recebido: o que é urgente chega
+  então de imediato, o resto num resumo diário, e *Alertas da ponte* muda ambos.
+  Quando é o e-mail que não funciona, são avisados os seus dispositivos.
 - **O que sai da ponte.** A notificação passa, cifrada, pelo serviço de envio do
   navegador (Google, Mozilla, Apple ou Microsoft): a ponte tem de o conseguir
   alcançar pela Internet. Os dispositivos estão em `push.sqlite3`, as escolhas em

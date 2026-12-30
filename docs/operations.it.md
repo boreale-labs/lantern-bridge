@@ -519,30 +519,29 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
 - **Ruoli.** Sola lettura vede *Home*, la libreria e le attività; gestore
   aggiunge la cronologia, i dispositivi e gli account; amministratore aggiunge
   le sorgenti, le impostazioni, i log e la pagina sviluppatore; proprietario
-  aggiunge gli operatori, il backup e l'esportazione e importazione delle
-  impostazioni. Assegna a ciascuna persona il ruolo più basso che le serve e
-  rimuovi gli operatori che non usi più.
-  Il proprietario può anche creare altri ruoli con i permessi scelti
-  (*Impostazioni › Ruoli*) e darli agli operatori o ai gruppi di un accesso
-  unico; nessuno concede un diritto che non ha.
+  aggiunge la creazione e l'assegnazione dei ruoli, il backup e l'esportazione e
+  importazione delle impostazioni. Assegna a ciascun account il ruolo più basso
+  che gli serve e togli il ruolo a chi non ne ha più bisogno. Il proprietario
+  può anche creare altri ruoli con i permessi scelti (*Impostazioni › Ruoli*) e
+  darli agli account o ai gruppi di un accesso unico; nessuno concede un diritto
+  che non ha.
 - **Sessioni.** *Impostazioni › Sessioni* elenca chi ha effettuato l'accesso e da
   dove. Termina una sessione che non riconosci; una sessione termina da sola
   dopo 30 minuti di inattività (8 ore al massimo).
 - **Limiti di accesso.** Cinque password errate in cinque minuti da un
   indirizzo, o trenta in quindici minuti per un nome, bloccano per un po' gli
   ulteriori tentativi; la cronologia registra il blocco senza l'indirizzo.
-- **Verifica in due passaggi.** Ognuno può attivarla per sé, in *Il mio
-  account* o *Sicurezza*: dopo la password, le pagine chiedono un codice di
-  sei cifre di un'app di autenticazione o di un gestore di password come
-  1Password. Dieci codici di recupero, mostrati una volta, sostituiscono un
-  telefono perso. *Impostazioni › Verifica in due passaggi* la rende
-  obbligatoria per gli operatori, o per tutti, dopo i giorni indicati
-  (`[two_factor]`). Le console e i token dell'API non sono interessati. Una
-  modifica importante (operatori, accesso, token, backup) chiede di nuovo la
-  password o il codice dieci minuti dopo l'accesso. Per chi ha perso tutto, il
-  proprietario reimposta un operatore in *Operatori* e un amministratore
-  reimposta un account nella sua scheda *Accesso*; dalla macchina,
-  `lantern-bridge operator reset-two-factor <nome>` e `lantern-bridge account
+- **Verifica in due passaggi.** Ognuno può attivarla per sé, in *Il mio account*
+  o *Sicurezza*: dopo la password, le pagine chiedono un codice di sei cifre di
+  un'app di autenticazione o di un gestore di password come 1Password. Dieci
+  codici di recupero, mostrati una volta, sostituiscono un telefono perso.
+  *Impostazioni › Verifica in due passaggi* la rende obbligatoria per gli
+  account con un ruolo, o per tutti, dopo i giorni indicati (`[two_factor]`). Le
+  console e i token dell'API non sono interessati. Una modifica importante
+  (ruoli, accesso, token, backup) chiede di nuovo la password o il codice dieci
+  minuti dopo l'accesso. Per chi ha perso tutto, un amministratore reimposta
+  l'account nella sua scheda *Accesso* (qualcuno che non abbia meno diritti di
+  quell'account, quando ha un ruolo); dalla macchina, `lantern-bridge account
   reset-two-factor <nome>`. L'orologio della macchina deve essere giusto. I
   segreti sono sigillati con `seal.key`, accanto alle impostazioni e in nessun
   backup; `LANTERN_BRIDGE_SEAL_KEY` indica un altro file (32 byte casuali in
@@ -564,7 +563,10 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   provider è `<public_url>/admin/login/oidc/callback`. Associa i gruppi del
   provider ai ruoli in `[sign_in.roles]` e imposta `local = false` quando ogni
   persona accede dall'esterno, così non viene proposto alcun modulo con
-  password.
+  password. Chi arriva da fuori entra con il ruolo dei suoi gruppi; *Il mio
+  account* permette di creare il proprio account, legato a ciò che il provider o
+  il proxy dice di quella persona e mai a un nome, e un account esistente si
+  collega dalla sua pagina *Sicurezza*.
 - **La cronologia** registra le modifiche (chi, che cosa, quando) senza
   percorsi né segreti. Esportala dalle pagine (`/admin/activity/export`)
   quando devi conservarla. È nella pagina *Attività*, sotto ciò che è in
@@ -610,7 +612,7 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   servizio, da quando, e gli incidenti recenti, senza indirizzo, file, versione
   o nome. La vede chi ha effettuato l'accesso a un account; *Impostazioni ›
   Accesso* (`status_page`: `accounts`, `everyone` o `admins`) la apre a tutti o
-  la riserva agli operatori, che la hanno con i dettagli in *Stato e log*.
+  la riserva agli amministratori, che la hanno con i dettagli in *Stato e log*.
 - **Attività.** `[account_pages]` contiene `activity_days` (30 per impostazione
   predefinita, da 0 a 90; 0 non conserva nulla) ed `enabled` (`false` chiude le
   pagine). Per ogni download l'elenco contiene anche le versioni e quando
@@ -624,7 +626,7 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
 - **Una copia dei propri dati.** *Scarica una copia*, nella loro pagina, dà
   tutto ciò che il bridge conserva sull'account in un file ZIP: dispositivi,
   attività, messaggi, richieste, backup dei salvataggi, backup delle app e
-  telemetria. Non contiene password né codici e non nomina alcun operatore.
+  telemetria. Non contiene password né codici e non nomina alcun amministratore.
   Contiene però l'ultimo indirizzo di rete di ogni dispositivo, e chiunque
   condivida l'account può scaricarlo.
 - **Sulla console.** Un'app Lantern che chiede il permesso `account` mostra lo
@@ -641,8 +643,8 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
 - **Che cosa sono.** Una persona le scrive dalla sua app Lantern o da
   `/account`, e lei risponde in *Messaggi*. Può anche annunciare qualcosa a
   tutti gli account. Gli amministratori e il proprietario leggono queste
-  conversazioni; i gestori e gli operatori in sola lettura no. Ogni account
-  vede solo la propria.
+  conversazioni; i gestori e gli account in sola lettura no. Ogni account vede
+  solo la propria.
 - **Oltre al testo.** Un messaggio può avere un titolo, parole in grassetto,
   elenchi, un'immagine e una priorità, e apparire nell'elenco, come notifica,
   come banner o a schermo intero. Fino a tre pulsanti aprono un gioco, un
@@ -1057,13 +1059,13 @@ bridge ha posto. Quando ti dicono che aspettano molto:
   quella pagina. Nulla è attivo finché non lo attiva.
 - **Che cosa può essere comunicato.** Alle persone: un messaggio, la risposta a
   una richiesta, nuovi giochi, un nuovo dispositivo o browser sul loro account.
-  Agli operatori, secondo il ruolo: una sorgente ferma o tornata, un disco che si
-  riempie, un backup non riuscito, un indice danneggiato, accessi bloccati, un
-  nuovo accesso, un dispositivo da associare, messaggi, richieste, conversioni,
-  una versione più recente del bridge. Il testo sullo schermo non nomina nessuno
-  e nessun gioco; i nomi sono sulla pagina, per 30 giorni. La risposta a una
-  richiesta può arrivare anche sulle loro console, come messaggio silenzioso
-  nell'app Lantern.
+  Agli amministratori, secondo il ruolo: una sorgente ferma o tornata, un disco
+  che si riempie, un backup non riuscito, un indice danneggiato, accessi
+  bloccati, un nuovo accesso, un dispositivo da associare, messaggi, richieste,
+  conversioni, una versione più recente del bridge. Il testo sullo schermo non
+  nomina nessuno e nessun gioco; i nomi sono sulla pagina, per 30 giorni. La
+  risposta a una richiesta può arrivare anche sulle loro console, come messaggio
+  silenzioso nell'app Lantern.
 - **Serve HTTPS.** I browser accettano notifiche solo da un indirizzo `https://`
   con un certificato di cui si fidano. Su `http://` o su un indirizzo IP la pagina
   lo dice, invece di offrire un pulsante che non funziona.
@@ -1084,14 +1086,15 @@ bridge ha posto. Quando ti dicono che aspettano molto:
   scelto i messaggi subito ne riceve allora il testo. La pagina dice prima
   quanti sono e quanti giorni servono; *Messaggi inviati* dice a che punto è
   l'invio e lo interrompe.
-- **Quando qualcosa non va.** Un operatore viene avvisato una volta quando un
-  problema comincia e una volta quando finisce: subito per un disco quasi pieno,
-  un backup non riuscito o un indice danneggiato, dopo dieci minuti per una
-  sorgente che non risponde. Una breve interruzione non avvisa nessuno. Per
-  riceverlo via e-mail, ogni operatore indica un indirizzo in *Il mio account* e
-  digita il codice ricevuto: ciò che è urgente arriva allora subito, il resto in
-  un riepilogo giornaliero, e *Le mie notifiche* cambia entrambi. Quando è
-  l'e-mail a non funzionare, vengono avvisati i suoi dispositivi.
+- **Quando qualcosa non va.** Un amministratore viene avvisato una volta quando
+  un problema comincia e una volta quando finisce: subito per un disco quasi
+  pieno, un backup non riuscito o un indice danneggiato, dopo dieci minuti per
+  una sorgente che non risponde. Una breve interruzione non avvisa nessuno. Per
+  riceverlo via e-mail, ogni amministratore indica un indirizzo in *Il mio
+  account › Avvisi via e-mail e RSS* e digita il codice ricevuto: ciò che è
+  urgente arriva allora subito, il resto in un riepilogo giornaliero, e *Avvisi
+  del bridge* cambia entrambi. Quando è l'e-mail a non funzionare, vengono
+  avvisati i suoi dispositivi.
 - **Che cosa esce dal bridge.** La notifica passa, cifrata, per il servizio di
   invio del browser (Google, Mozilla, Apple o Microsoft): il bridge deve poterlo
   raggiungere via Internet. I dispositivi sono in `push.sqlite3`, le scelte in

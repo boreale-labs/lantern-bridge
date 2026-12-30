@@ -34,13 +34,13 @@ const SHOTS = {
   send: { path: "/account/game?platform=switch&title_id=0100ABCD00020000", open: ".chooser > summary", wide: [700, ".hero.picked", ".hero.picked"], phone: [390, ".sendto", ".sendto", 4] },
   sent: { path: "/account/sent", wide: [700, ".sends > li", ".sends > li:nth-child(2)"], phone: [390, ".sends > li", ".sends > li:nth-child(2)"] },
   invitation: { path: "invitations", link: "a[href^='/admin/invitations/i_']", wide: [700, ".give", ".give .qr"], phone: [390, ".give li", ".give code.code", 6] },
-  messages: { path: "messages/sent", wide: [700, "#whole > *", "#whole .legend"], phone: [390, "#whole > *", "#whole .msg-buttons"] },
+  roles: { more: true, path: "roles", open: ".people li:last-child summary", wide: [700, ".people", ".people li:last-child fieldset:nth-of-type(1)"], phone: [390, ".people li:last-child", ".people li:last-child fieldset:nth-of-type(1) label:nth-of-type(4)", 3] },
   mirrors: { more: true, path: "mirrors", wide: [700, ".sources > .mirror", ".sources > .mirror .deeds"], phone: [390, ".sources > .mirror h2", ".sources > .mirror .standing"] },
   going_on: { more: true, path: "bridges/to/holiday-home", wide: [700, "#going-on", "#going-on", 0, -2], phone: [390, "#going-on", "#going-on", 0, -2] },
   standby: { more: true, path: "standby", wide: [700, ".across", ".across"], phone: [390, ".across", ".across"] },
 };
-// What tools/demo_serve.py adds for the pictures with `more`: mirrors, linked bridges, a standby that keeps copies.
-const MORE = { DEMO_BRIDGES: "1", DEMO_MIRRORS: "1", DEMO_STANDBY: "copies", DEMO_NETWORK: "quiet" };
+// What tools/demo_serve.py adds for the pictures with `more`: a role made here, mirrors, linked bridges, a standby that keeps copies.
+const MORE = { DEMO_ROLE: "1", DEMO_BRIDGES: "1", DEMO_MIRRORS: "1", DEMO_STANDBY: "copies", DEMO_NETWORK: "quiet" };
 const ADDRESS = "games.example.org";  // the server's, where a page says it
 
 const wanted = (flag, all) => {

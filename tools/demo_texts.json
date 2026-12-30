@@ -7,7 +7,8 @@
     "bring": "Bring a controller if you have a spare one.",
     "yes": "I'm in",
     "maybe": "Maybe",
-    "no": "Not this time"
+    "no": "Not this time",
+    "role": "Librarian"
   },
   "fr": {
     "bridge": "Ludothèque",
@@ -17,7 +18,8 @@
     "bring": "Apportez une manette si vous en avez une en plus.",
     "yes": "Je viens",
     "maybe": "Peut-être",
-    "no": "Pas cette fois"
+    "no": "Pas cette fois",
+    "role": "Bibliothécaire"
   },
   "fr-CA": {
     "bridge": "Ludothèque",
@@ -27,7 +29,8 @@
     "bring": "Apportez une manette si vous en avez une de plus.",
     "yes": "J’y serai",
     "maybe": "Peut-être",
-    "no": "Pas cette fois"
+    "no": "Pas cette fois",
+    "role": "Bibliothécaire"
   },
   "de": {
     "bridge": "Heimbibliothek",
@@ -37,7 +40,8 @@
     "bring": "Bringt einen Controller mit, wenn ihr einen übrig habt.",
     "yes": "Bin dabei",
     "maybe": "Vielleicht",
-    "no": "Diesmal nicht"
+    "no": "Diesmal nicht",
+    "role": "Bibliothek"
   },
   "es": {
     "bridge": "Ludoteca",
@@ -47,7 +51,8 @@
     "bring": "Traed un mando si os sobra uno.",
     "yes": "Me apunto",
     "maybe": "Quizá",
-    "no": "Esta vez no"
+    "no": "Esta vez no",
+    "role": "Bibliotecario"
   },
   "es-419": {
     "bridge": "Ludoteca",
@@ -57,7 +62,8 @@
     "bring": "Traigan un control si les sobra uno.",
     "yes": "Me apunto",
     "maybe": "Tal vez",
-    "no": "Esta vez no"
+    "no": "Esta vez no",
+    "role": "Bibliotecario"
   },
   "it": {
     "bridge": "Ludoteca",
@@ -67,7 +73,8 @@
     "bring": "Portate un controller, se ne avete uno in più.",
     "yes": "Ci sono",
     "maybe": "Forse",
-    "no": "Stavolta no"
+    "no": "Stavolta no",
+    "role": "Bibliotecario"
   },
   "nl": {
     "bridge": "Thuisbibliotheek",
@@ -77,7 +84,8 @@
     "bring": "Neem een controller mee als je er een over hebt.",
     "yes": "Ik doe mee",
     "maybe": "Misschien",
-    "no": "Deze keer niet"
+    "no": "Deze keer niet",
+    "role": "Bibliothecaris"
   },
   "pt": {
     "bridge": "Ludoteca",
@@ -87,7 +95,8 @@
     "bring": "Tragam um comando, se tiverem um a mais.",
     "yes": "Vou",
     "maybe": "Talvez",
-    "no": "Desta vez não"
+    "no": "Desta vez não",
+    "role": "Bibliotecário"
   },
   "pt-BR": {
     "bridge": "Ludoteca",
@@ -97,7 +106,8 @@
     "bring": "Tragam um controle, se tiverem um sobrando.",
     "yes": "Eu vou",
     "maybe": "Talvez",
-    "no": "Desta vez não"
+    "no": "Desta vez não",
+    "role": "Bibliotecário"
   },
   "ru": {
     "bridge": "Домашняя библиотека",
@@ -107,7 +117,8 @@
     "bring": "Захватите контроллер, если есть лишний.",
     "yes": "Приду",
     "maybe": "Может быть",
-    "no": "Не в этот раз"
+    "no": "Не в этот раз",
+    "role": "Библиотекарь"
   },
   "ja": {
     "bridge": "わが家のライブラリ",
@@ -117,7 +128,8 @@
     "bring": "コントローラーが余っていたら持ってきてください。",
     "yes": "参加する",
     "maybe": "たぶん",
-    "no": "今回はパス"
+    "no": "今回はパス",
+    "role": "司書"
   },
   "ko": {
     "bridge": "우리 집 라이브러리",
@@ -127,7 +139,8 @@
     "bring": "남는 컨트롤러가 있으면 가져와 주세요.",
     "yes": "참가할게요",
     "maybe": "아마도",
-    "no": "이번엔 패스"
+    "no": "이번엔 패스",
+    "role": "사서"
   },
   "zh-Hans": {
     "bridge": "家庭游戏库",
@@ -137,7 +150,8 @@
     "bring": "有多余的手柄请带来。",
     "yes": "我参加",
     "maybe": "也许",
-    "no": "这次不了"
+    "no": "这次不了",
+    "role": "图书管理员"
   },
   "zh-Hant": {
     "bridge": "家庭遊戲庫",
@@ -147,6 +161,7 @@
     "bring": "有多的手把請帶來。",
     "yes": "我參加",
     "maybe": "也許",
-    "no": "這次不了"
+    "no": "這次不了",
+    "role": "圖書管理員"
   }
 }

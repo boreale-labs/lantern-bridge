@@ -542,14 +542,14 @@ Beim ersten Start wird ein einmaliger **Einrichtungscode** ins Log geschrieben
 starken Passwort für den Eigentümer ein. `/admin/start` führt eine leere Bridge
 durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
 
-- **Rollen.** Schreibgeschützt sieht *Start*, die Bibliothek und die
-  Aktivität; Manager kommen das Journal, die Geräte und die Konten hinzu;
-  Administrator die Quellen, die Einstellungen, die Logs und die
-  Entwicklerseite; Eigentümer die Operatoren, die Sicherung sowie Export und
-  Import der Einstellungen. Geben Sie jeder Person die niedrigste Rolle, die sie
-  braucht, und entfernen Sie Operatoren, die Sie nicht mehr benötigen.
+- **Rollen.** Schreibgeschützt sieht *Start*, die Bibliothek und die Aktivität;
+  Manager kommen das Journal, die Geräte und die Konten hinzu; Administrator die
+  Quellen, die Einstellungen, die Logs und die Entwicklerseite; Eigentümer das
+  Anlegen und Vergeben von Rollen, die Sicherung sowie Export und Import der
+  Einstellungen. Geben Sie jedem Konto die niedrigste Rolle, die es braucht, und
+  nehmen Sie die Rolle wieder weg, wenn sie nicht mehr gebraucht wird.
   Eigentümer können außerdem eigene Rollen aus ausgewählten Berechtigungen
-  anlegen (*Einstellungen › Rollen*) und sie Operatoren oder den Gruppen einer
+  anlegen (*Einstellungen › Rollen*) und sie Konten oder den Gruppen einer
   Einmalanmeldung geben; niemand vergibt ein Recht, das er selbst nicht hat.
 - **Sitzungen.** *Einstellungen › Sitzungen* listet auf, wer von wo angemeldet ist.
   Beenden Sie eine Sitzung, die Sie nicht erkennen; eine Sitzung endet von selbst
@@ -558,21 +558,20 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   Adresse, oder dreißig in fünfzehn Minuten für einen Namen, sperren weitere
   Versuche für eine Weile; das Journal vermerkt die Sperre ohne die Adresse.
 - **Zwei-Faktor-Anmeldung.** Jede Person kann sie für sich einschalten, unter
-  *Mein Konto* oder *Sicherheit*: Nach dem Passwort fragen die Seiten nach
-  einem sechsstelligen Code aus einer Authenticator-App oder einem
-  Passwortmanager wie 1Password. Zehn Wiederherstellungscodes, einmal
-  angezeigt, ersetzen ein verlorenes Telefon. *Einstellungen ›
-  Zwei-Faktor-Anmeldung* macht sie für die Operatoren oder für alle zur
-  Pflicht, nach der Frist, die Sie setzen (`[two_factor]`). Konsolen und
-  API-Token sind nicht betroffen. Eine wichtige Änderung (Operatoren, Zugriff,
-  Token, Sicherung) fragt zehn Minuten nach der Anmeldung erneut nach dem
-  Passwort oder dem Code. Wer alles verloren hat: Der Eigentümer setzt einen
-  Operator unter *Operatoren* zurück, ein Administrator ein Konto auf dessen
-  Reiter *Zugriff*; auf dem Rechner `lantern-bridge operator reset-two-factor
-  <Name>` und `lantern-bridge account reset-two-factor <Name>`. Die Uhr des
-  Rechners muss stimmen. Die Geheimnisse sind mit `seal.key` versiegelt, neben
-  den Einstellungen und in keiner Sicherung; `LANTERN_BRIDGE_SEAL_KEY` nennt
-  eine andere Datei (32 zufällige Bytes in Base64), um den Schlüssel anderswo
+  *Mein Konto* oder *Sicherheit*: Nach dem Passwort fragen die Seiten nach einem
+  sechsstelligen Code aus einer Authenticator-App oder einem Passwortmanager wie
+  1Password. Zehn Wiederherstellungscodes, einmal angezeigt, ersetzen ein
+  verlorenes Telefon. *Einstellungen › Zwei-Faktor-Anmeldung* macht sie für die
+  Konten mit einer Rolle oder für alle zur Pflicht, nach der Frist, die Sie
+  setzen (`[two_factor]`). Konsolen und API-Token sind nicht betroffen. Eine
+  wichtige Änderung (Rollen, Zugriff, Token, Sicherung) fragt zehn Minuten nach
+  der Anmeldung erneut nach dem Passwort oder dem Code. Wer alles verloren hat:
+  Ein Administrator setzt das Konto auf dessen Reiter *Zugriff* zurück (jemand,
+  der nicht weniger darf als dieses Konto, wenn es eine Rolle hat); auf dem
+  Rechner `lantern-bridge account reset-two-factor <Name>`. Die Uhr des Rechners
+  muss stimmen. Die Geheimnisse sind mit `seal.key` versiegelt, neben den
+  Einstellungen und in keiner Sicherung; `LANTERN_BRIDGE_SEAL_KEY` nennt eine
+  andere Datei (32 zufällige Bytes in Base64), um den Schlüssel anderswo
   aufzubewahren. Ohne ihn funktionieren die Codes nicht mehr, die
   Wiederherstellungscodes schon.
 - **Passkeys.** Auf denselben Seiten kann jede Person Passkeys hinzufügen: Sie
@@ -592,6 +591,10 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   Anbieter ist `<public_url>/admin/login/oidc/callback`. Ordnen Sie die Gruppen
   des Anbieters in `[sign_in.roles]` Rollen zu und setzen Sie `local = false`,
   sobald sich alle extern anmelden, damit kein Passwortformular angeboten wird.
+  Wer von außen kommt, meldet sich mit der Rolle seiner Gruppen an; unter *Mein
+  Konto* lässt sich ein eigenes Konto anlegen, verknüpft mit dem, was Anbieter
+  oder Proxy über die Person sagen, und nie mit einem Namen. Ein bestehendes
+  Konto wird auf seiner Seite *Sicherheit* verknüpft.
 - **Das Journal** hält Änderungen fest (wer, was, wann), ohne Pfade oder
   Geheimnisse. Exportieren Sie es über die Seiten (`/admin/activity/export`),
   wenn Sie es aufbewahren müssen. Es steht auf der Seite *Aktivität* unter
@@ -638,8 +641,8 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   jeder Dienst, seit wann, und die letzten Störungen, ohne Adresse, Datei,
   Version oder Namen. Wer bei einem Konto angemeldet ist, sieht sie;
   *Einstellungen › Zugriff* (`status_page`: `accounts`, `everyone` oder
-  `admins`) öffnet sie für alle oder behält sie den Operatoren vor, die sie mit
-  den Einzelheiten unter *Zustand und Logs* haben.
+  `admins`) öffnet sie für alle oder behält sie den Administratoren vor, die sie
+  mit den Einzelheiten unter *Zustand und Logs* haben.
 - **Aktivität.** `[account_pages]` enthält `activity_days` (standardmäßig 30,
   von 0 bis 90; 0 behält nichts) und `enabled` (`false` schließt die Seiten).
   Zu jedem Download enthält die Liste auch die Versionen und wann jede zuletzt
@@ -654,7 +657,7 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   Kontos liefert alles, was die Bridge zum Konto speichert, als ZIP-Datei:
   Geräte, Aktivität, Nachrichten, Anfragen, Spielstand-Sicherungen,
   App-Sicherungen und Telemetrie. Sie enthält weder Passwörter noch Codes und
-  nennt keinen Operator. Sie enthält aber die letzte Netzwerkadresse jedes
+  nennt keinen Administrator. Sie enthält aber die letzte Netzwerkadresse jedes
   Geräts, und alle, die das Konto teilen, können sie herunterladen.
 - **Auf der Konsole.** Eine Lantern-App, die das Recht `account` anfragt, zeigt
   dasselbe Konto, dieselben Geräte und dieselbe Aktivität und kann die
@@ -670,8 +673,8 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
 - **Was das ist.** Eine Person schreibt Ihnen aus ihrer Lantern-App oder unter
   `/account`, und Sie antworten unter *Nachrichten*. Sie können auch allen
   Konten etwas ankündigen. Die Administratoren und der Eigentümer lesen diese
-  Unterhaltungen, die Manager und die schreibgeschützten Operatoren nicht.
-  Jedes Konto sieht nur seine eigene.
+  Unterhaltungen, die Manager und die schreibgeschützten Konten nicht. Jedes
+  Konto sieht nur seine eigene.
 - **Mehr als Text.** Eine Nachricht kann einen Titel, fette Wörter, Listen, ein
   Bild und eine Priorität haben und in der Liste, als Benachrichtigung, als
   Banner oder als Vollbild erscheinen. Bis zu drei Schaltflächen öffnen ein
@@ -1111,15 +1114,15 @@ gibt keine, solange die Bridge Platz hat. Wenn jemand sagt, es dauere lange:
   Reiter *Benachrichtigungen* von `/account` für die Personen auf Ihrem Server.
   Alle wählen selbst, was ihnen mitgeteilt wird und ob es auf ihre Geräte geht
   oder auf dieser Seite bleibt. Nichts ist aktiv, bis sie es einschalten.
-- **Was mitgeteilt werden kann.** Personen: eine Nachricht, die Antwort auf einen
-  Spielwunsch, neue Spiele, ein neues Gerät oder ein neuer Browser im eigenen
-  Konto. Operatoren, je nach Rolle: eine Quelle, die ausfällt oder zurückkehrt,
-  eine volle Festplatte, eine fehlgeschlagene Sicherung, ein beschädigter Index,
-  gesperrte Anmeldungen, eine neue Anmeldung, ein Gerät zum Koppeln, Nachrichten,
-  Spielwünsche, Konvertierungen, eine neuere Bridge. Der Text auf dem Bildschirm
-  nennt weder Personen noch Spiele; die Namen stehen 30 Tage auf der Seite. Die Antwort
-  auf einen Spielwunsch kann auch auf ihren Konsolen erscheinen, als leise
-  Nachricht in der Lantern-App.
+- **Was mitgeteilt werden kann.** Personen: eine Nachricht, die Antwort auf
+  einen Spielwunsch, neue Spiele, ein neues Gerät oder ein neuer Browser im
+  eigenen Konto. Administratoren, je nach Rolle: eine Quelle, die ausfällt oder
+  zurückkehrt, eine volle Festplatte, eine fehlgeschlagene Sicherung, ein
+  beschädigter Index, gesperrte Anmeldungen, eine neue Anmeldung, ein Gerät zum
+  Koppeln, Nachrichten, Spielwünsche, Konvertierungen, eine neuere Bridge. Der
+  Text auf dem Bildschirm nennt weder Personen noch Spiele; die Namen stehen 30
+  Tage auf der Seite. Die Antwort auf einen Spielwunsch kann auch auf ihren
+  Konsolen erscheinen, als leise Nachricht in der Lantern-App.
 - **HTTPS ist nötig.** Browser nehmen Benachrichtigungen nur von einer
   `https://`-Adresse an, deren Zertifikat sie vertrauen. Bei `http://` oder einer
   IP-Adresse sagt die Seite das, statt eine Schaltfläche zu zeigen, die scheitert.
@@ -1140,13 +1143,14 @@ gibt keine, solange die Bridge Platz hat. Wenn jemand sagt, es dauere lange:
   E-Mail* an: Wer Nachrichten sofort gewählt hat, bekommt dann den Text selbst.
   Die Seite sagt vorher, wie viele das sind und wie viele Tage es dauert;
   *Gesendete Nachrichten* zeigt, wie weit der Versand ist, und beendet ihn.
-- **Wenn etwas nicht stimmt.** Operatoren werden einmal benachrichtigt, wenn ein
-  Problem beginnt, und einmal, wenn es vorbei ist: sofort bei einer fast vollen
-  Festplatte, einer fehlgeschlagenen Sicherung oder einem beschädigten Index, nach
-  zehn Minuten bei einer Quelle, die nicht antwortet. Ein kurzer Aussetzer meldet
-  nichts. Für E-Mails gibt jeder Operator unter *Mein Konto* eine Adresse an und
-  tippt den zugesandten Code ein: Dringendes kommt dann sofort, der Rest in einer
-  täglichen Übersicht; beides lässt sich unter *Meine Benachrichtigungen* ändern.
+- **Wenn etwas nicht stimmt.** Administratoren werden einmal benachrichtigt,
+  wenn ein Problem beginnt, und einmal, wenn es vorbei ist: sofort bei einer
+  fast vollen Festplatte, einer fehlgeschlagenen Sicherung oder einem
+  beschädigten Index, nach zehn Minuten bei einer Quelle, die nicht antwortet.
+  Ein kurzer Aussetzer meldet nichts. Für E-Mails gibt jeder Administrator unter
+  *Mein Konto › Meldungen per E-Mail und RSS* eine Adresse an und tippt den
+  zugesandten Code ein: Dringendes kommt dann sofort, der Rest in einer
+  täglichen Übersicht; beides lässt sich unter *Bridge-Meldungen* ändern.
   Funktioniert die E-Mail selbst nicht, geht die Meldung stattdessen an die
   Geräte.
 - **Was die Bridge verlässt.** Die Benachrichtigung geht verschlüsselt über den
