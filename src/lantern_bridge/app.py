@@ -735,6 +735,8 @@ def _build(
     app.state.maintenance = runtime.maintenance = keeper
     app.state.webhooks = webhooks
     webhooks.attach(runtime)
+    if runtime.archiver.sender is not None:  # never the bridge itself, whatever name leads to it
+        runtime.archiver.sender.own_port = webhooks.port
     _move_webhook(config, config_path, webhooks)
     accounts.webhooks = webhooks
     app.state.mail = mail

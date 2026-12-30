@@ -123,6 +123,7 @@ DOCUMENTS = (
     FAMILY,
     "deposits.json",
     "copied.json",
+    "offsite.json",  # where the copies go, and its password, sealed: a restored bridge goes on sending
     SECRETS,
 )
 #: The saves of the AeroFoil source, and what the consoles' apps keep here: files that do not change once written, named

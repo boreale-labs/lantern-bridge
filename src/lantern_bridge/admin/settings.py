@@ -1546,6 +1546,7 @@ def _backup(config: Config, f: Mapping[str, str]) -> None:
             extra=now.extra,
             key=now.key,  # a gesture of its own changes it
             app_backups="apps_too" in f if now.key is not None else now.app_backups,
+            offsite=now.offsite,  # a form of its own changes it
         ).table()
     )
 

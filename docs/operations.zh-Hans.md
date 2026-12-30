@@ -166,6 +166,8 @@ Docker 默认的 bridge 网络会将两者都限制在容器内部，因此局�
   它会关闭旧邀请，并在 *首页* 请您查看账户、游戏机和令牌。
 - **不包含：** 游戏、`prod.keys`、反向代理的证书、环境变量，以及桥接器会重新下载或测量的内容。
 
+**本机以外。** *设置 › 备份 › 本机以外的副本* 还会把每个完整副本封存后发送到 S3、WebDAV（Nextcloud）或 SFTP，并读回核对。在新机器上，`lantern-bridge restore --from <地址>` 会取回它：参见[文档](administration.md#a-copy-off-this-machine)（英文）。
+
 ## 3. 索引完整性
 
 索引（`index.sqlite3`）保存哈希值；大型媒体库重新计算哈希需要数小时。网桥在启动时

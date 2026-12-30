@@ -195,6 +195,8 @@ another machine and no console pairs again.
 - **Not in it:** the games, `prod.keys`, your reverse proxy's certificate, the
   environment variables, and what the bridge downloads or measures again.
 
+**Off the machine.** *Settings › Backup › A copy off this machine* also sends each complete copy to S3, WebDAV (Nextcloud) or SFTP, sealed, and reads it back. On a new machine, `lantern-bridge restore --from <address>` fetches it: see [a copy off this machine](administration.md#a-copy-off-this-machine).
+
 ## 3. Index integrity
 
 The index (`index.sqlite3`) holds the hashes; a large library takes hours to

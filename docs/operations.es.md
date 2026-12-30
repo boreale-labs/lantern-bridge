@@ -211,6 +211,8 @@ vincula de nuevo.
 - **No contiene:** los juegos, `prod.keys`, el certificado de su proxy inverso,
   las variables de entorno y lo que el puente vuelve a descargar o a medir.
 
+**Fuera de la máquina.** *Ajustes › Copia de seguridad › Una copia fuera de esta máquina* envía además cada copia completa a S3, WebDAV (Nextcloud) o SFTP, sellada, y la vuelve a leer. En una máquina nueva, `lantern-bridge restore --from <dirección>` la recupera: vea [la documentación](administration.md#a-copy-off-this-machine) (en inglés).
+
 ## 3. Integridad del índice
 
 El índice (`index.sqlite3`) contiene los hashes; volver a calcularlos en una

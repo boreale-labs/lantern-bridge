@@ -2501,5 +2501,21 @@
  "No genre": "Sem gênero",
  "No age rating": "Sem classificação indicativa",
  "Write their texts, put their images, choose their age rating.": "Escrever os textos, colocar as imagens, escolher a classificação indicativa.",
- "It can change what everyone reads of a game, and lower its age rating.": "Pode mudar o que todos leem sobre um jogo e baixar a classificação indicativa."
+ "It can change what everyone reads of a game, and lower its age rating.": "Pode mudar o que todos leem sobre um jogo e baixar a classificação indicativa.",
+ "Being sent…": "Enviando…",
+ "Try a restoration from there with my key": "Testar uma restauração a partir de lá com a minha chave",
+ "On the new machine, with the bridge stopped, run this command. It asks for the password and the recovery key.": "Na nova máquina, com a ponte parada, execute este comando. Pede a senha e a chave de recuperação.",
+ "User (S3: access key id)": "Usuário (S3: ID da chave de acesso)",
+ "Private key (SFTP, instead of a password)": "Chave privada (SFTP, em vez da senha)",
+ "Save and test": "Salvar e testar",
+ "Stop sending the copies": "Parar de enviar as cópias",
+ "This name leads nowhere.": "Este nome não leva a lugar nenhum.",
+ "The secure connection failed.": "A conexão segura falhou.",
+ "The server refused the user or the password.": "O servidor recusou o usuário ou a senha.",
+ "There is no room left there.": "Não há mais espaço lá.",
+ "The server does not take a file this large.": "O servidor não aceita um arquivo tão grande.",
+ "This private key cannot be read. Its passphrase goes in the password field.": "Não é possível ler esta chave privada. A frase secreta vai no campo da senha.",
+ "The last copy is being sent.": "A última cópia está sendo enviada.",
+ "The copies no longer leave this machine. Those already there were left there.": "As cópias não saem mais desta máquina. As que já lá estão ficam.",
+ "Backup sent away": "Backup enviada para fora"
 }

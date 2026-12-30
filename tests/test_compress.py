@@ -32,7 +32,11 @@ if mode == "progress":
     size = pathlib.Path(args[-1]).stat().st_size
     line = {{"type": "progress", "step": "Compressing", "currentRead": size / 2, "totalRead": size}}
     print(json.dumps(line), flush=True)
-    time.sleep(3)
+    go = pathlib.Path(log).with_name("go")  # the test says when to finish, however slow the machine
+    for _ in range(600):
+        if go.exists():
+            break
+        time.sleep(0.05)
 out = pathlib.Path(args[args.index("-o") + 1])
 src = pathlib.Path(args[-1])
 if mode == "fail":

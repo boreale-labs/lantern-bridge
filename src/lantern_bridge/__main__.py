@@ -43,7 +43,19 @@ def build_parser() -> argparse.ArgumentParser:
         "--complete", action="store_true", help="the accounts and the pairings too, sealed for the recovery key"
     )
     restore = commands.add_parser("restore", help="restore a backup (stop the bridge first)")
-    restore.add_argument("file", type=Path)
+    restore.add_argument("file", type=Path, nargs="?", help="the copy; not needed with --from")
+    restore.add_argument(
+        "--from",
+        dest="away",
+        metavar="ADDRESS",
+        help="fetch the newest copy sent off the old machine: the folder's address, as in Settings > Backup "
+        "(its password is asked for, or read from LANTERN_BRIDGE_REMOTE_SECRET)",
+    )
+    restore.add_argument("--kind", choices=("s3", "webdav", "sftp"), help="with --from (guessed for sftp://)")
+    restore.add_argument("--user", default="", help="with --from: the user (S3: the access key id)")
+    restore.add_argument("--region", default="us-east-1", help="with --from, for S3")
+    restore.add_argument("--private-key-file", type=Path, help="with --from, for SFTP: a key instead of a password")
+    restore.add_argument("--bridge", help="with --from: which bridge, when the folder holds the copies of several")
     restore.add_argument(
         "--key-file", type=Path, help="the recovery key of a complete copy, in a file (asked for when not given)"
     )
@@ -165,6 +177,11 @@ def _backup(args: argparse.Namespace) -> int:
             out = (args.output or Path("lantern-bridge-backup.zip")).resolve()
             names = backup.make(config.parent, config, out)
             print(f"{out}: {', '.join(names)}")
+        elif args.away:
+            return _restore_from(args, config)
+        elif args.file is None:
+            print("lantern-bridge: give the copy to restore, or --from and its address", file=sys.stderr)
+            return 2
         elif complete.sealed(args.file):
             return _restore_complete(args, config)
         elif args.check:
@@ -233,6 +250,64 @@ def _recovery_key_typed(file: Path | None) -> str:
     if file is not None:
         return age.private_in(file.read_text(encoding="utf-8"))
     return age.private_in(getpass("Recovery key: ") if sys.stdin.isatty() else sys.stdin.read())
+
+
+def _restore_from(args: argparse.Namespace, config: Path) -> int:
+    """Fetches the newest copy of a folder off the old machine, then restores it as any other."""
+    import tempfile
+    from contextlib import closing
+    from getpass import getpass
+
+    from lantern_bridge import backup, offsite, remote
+    from lantern_bridge.admin import offsite_page
+
+    kind = args.kind or ("sftp" if args.away.startswith("sftp://") else None)
+    if kind is None:
+        print("lantern-bridge: say what is there with --kind s3 or --kind webdav", file=sys.stderr)
+        return 2
+    try:
+        url = remote.checked_url(kind, args.away)
+    except ValueError:
+        print("lantern-bridge: that is not the address of a folder", file=sys.stderr)
+        return 2
+    private_key = args.private_key_file.read_text(encoding="utf-8") if args.private_key_file else ""
+    secret = os.environ.get("LANTERN_BRIDGE_REMOTE_SECRET")
+    if secret is None:
+        secret = getpass("Password or secret access key: ") if sys.stdin.isatty() else ""
+    pin = host_key = None
+    agreed: tuple[str, ...] = ()
+    config.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".copying-", dir=config.parent) as scratch:
+        for _ in range(4):  # a certificate or a key, and the address, to agree to
+            target = remote.Target(kind, url, args.user, secret, private_key, args.region, pin, host_key, agreed)
+            try:
+                with closing(remote.open_store(target)) as store:
+                    fetched = offsite.fetch(store, Path(scratch), args.bridge)
+                break
+            except remote.StoreError as error:
+                if error.why == "several_bridges":
+                    raise backup.BackupError(
+                        f"the folder holds the copies of several bridges: say which with --bridge "
+                        f"{' or '.join(error.seen)}"
+                    ) from None
+                said = offsite_page.reason(error.why)
+                if not error.seen or not sys.stdin.isatty():
+                    raise backup.BackupError(said) from None
+                print(said)
+                print(*error.seen, sep="\n")
+                if input("Trust it? [y/N] ").strip().lower() not in ("y", "yes"):
+                    return 1
+                if error.why == "certificate":
+                    pin = error.seen[0]
+                elif error.why.startswith("host_key"):
+                    host_key = error.seen[0]
+                else:
+                    agreed = error.seen
+        else:
+            raise backup.BackupError("the folder could not be read")
+        args.file = fetched.copy
+        print(f"fetched the newest copy{' and the accesses' if fetched.access else ''}")
+        return _restore_complete(args, config)
 
 
 def _restore_complete(args: argparse.Namespace, config: Path) -> int:

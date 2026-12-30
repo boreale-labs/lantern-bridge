@@ -25,6 +25,7 @@ from lantern.links import site_origin_ok
 from lantern.server import ServerAbout
 from lantern.uid import check_uid, new_uid
 
+from lantern_bridge import remote
 from lantern_bridge.age import AgeError, checked_public
 from lantern_bridge.api.rights import MEMBER_RIGHTS, ordered
 
@@ -243,6 +244,36 @@ class Mqtt:
         return table
 
 
+@dataclass(frozen=True, slots=True)
+class Offsite:
+    """Where the sealed copies are sent, off this machine (`[backup.offsite]`, see offsite.py). The password or secret
+    key is not here: it is typed in the pages and kept sealed beside the state, or named by `secret_env`."""
+
+    kind: str  # "s3", "webdav" or "sftp"
+    url: str
+    user: str = ""
+    region: str = "us-east-1"
+    keep: int = 7
+    pin: str | None = None  # the key of a certificate no authority vouches for, agreed to
+    host_key: str | None = None  # the SFTP server's key, agreed to
+    agreed: tuple[str, ...] = ()  # addresses of the house, agreed to
+    secret_env: str | None = None
+    extra: dict[str, Any] = field(default_factory=dict, repr=False, hash=False)
+
+    def table(self) -> dict[str, Any]:
+        table: dict[str, Any] = {**self.extra, "kind": self.kind, "url": self.url, "keep": self.keep}
+        if self.user:
+            table["user"] = self.user
+        if self.region != "us-east-1":
+            table["region"] = self.region
+        for key, value in (("pin", self.pin), ("host_key", self.host_key), ("secret_env", self.secret_env)):
+            if value is not None:
+                table[key] = value
+        if self.agreed:
+            table["agreed"] = list(self.agreed)
+        return table
+
+
 @dataclass(slots=True)
 class BackupPlan:
     """The scheduled backup (see backup.py). Off by default: it writes archives to a disk."""
@@ -262,6 +293,8 @@ class BackupPlan:
     key: str | None = None
     # Whether a complete copy holds what the consoles' apps keep here, which may be large.
     app_backups: bool = True
+    # Where the sealed copies also go, off this machine; None: nowhere.
+    offsite: Offsite | None = None
 
     def table(self) -> dict[str, Any]:
         table: dict[str, Any] = {
@@ -277,6 +310,8 @@ class BackupPlan:
             table["key"] = self.key
         if not self.app_backups:
             table["app_backups"] = False
+        if self.offsite is not None:
+            table["offsite"] = self.offsite.table()
         return table
 
 
@@ -1099,6 +1134,46 @@ def parse_feeds(raw: object) -> FeedsPlan:
 BACKUP_EVERY = ("daily", "weekly")
 
 
+def parse_offsite(raw: object) -> Offsite | None:
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        raise ConfigError("`backup.offsite` must be a table")
+    kind = raw.get("kind")
+    if kind not in remote.KINDS:
+        raise ConfigError('`backup.offsite.kind` must be "s3", "webdav" or "sftp"')
+    try:
+        url = remote.checked_url(kind, str(raw.get("url", "")))
+    except ValueError as error:
+        forms = {"s3": "https://host/bucket/folder", "webdav": "https://host/folder", "sftp": "sftp://host/folder"}
+        raise ConfigError(f"`backup.offsite.url` must be {forms[kind]}, with no user or password in it") from error
+    texts: dict[str, str | None] = {}
+    for key in ("user", "region", "pin", "host_key", "secret_env"):
+        value = raw.get(key)
+        if value is not None and (not isinstance(value, str) or any(c in value for c in "\r\n\0")):
+            raise ConfigError(f"`backup.offsite.{key}` must be a text")
+        texts[key] = value.strip() if value and value.strip() else None
+    keep = raw.get("keep", 7)
+    if isinstance(keep, bool) or not isinstance(keep, int) or not 1 <= keep <= 365:
+        raise ConfigError("`backup.offsite.keep` must be a number of copies from 1 to 365")
+    agreed = raw.get("agreed", [])
+    if not isinstance(agreed, list) or not all(isinstance(a, str) for a in agreed):
+        raise ConfigError("`backup.offsite.agreed` must be a list of addresses")
+    known = {"kind", "url", "user", "region", "keep", "pin", "host_key", "agreed", "secret_env"}
+    return Offsite(
+        kind,
+        url,
+        texts["user"] or "",
+        texts["region"] or "us-east-1",
+        keep,
+        texts["pin"],
+        texts["host_key"],
+        tuple(agreed),
+        texts["secret_env"],
+        {k: v for k, v in raw.items() if k not in known},
+    )
+
+
 def parse_backup(raw: object) -> BackupPlan:
     if raw is None:
         return BackupPlan()
@@ -1128,7 +1203,7 @@ def parse_backup(raw: object) -> BackupPlan:
     app_backups = raw.get("app_backups", True)
     if not isinstance(app_backups, bool):
         raise ConfigError("`backup.app_backups` must be true or false")
-    known = {"enabled", "every", "hour", "keep", "directory", "key", "app_backups"}
+    known = {"enabled", "every", "hour", "keep", "directory", "key", "app_backups", "offsite"}
     return BackupPlan(
         enabled,
         every,
@@ -1138,6 +1213,7 @@ def parse_backup(raw: object) -> BackupPlan:
         {k: v for k, v in raw.items() if k not in known},
         key,
         app_backups,
+        parse_offsite(raw.get("offsite")),
     )
 
 

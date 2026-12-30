@@ -35,7 +35,7 @@ import tempfile
 import threading
 import time
 import zipfile
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -43,6 +43,7 @@ from lantern_bridge import __version__
 from lantern_bridge.about import KEPT
 from lantern_bridge.config import BackupPlan, ConfigError, load
 from lantern_bridge.copies import Record
+from lantern_bridge.offsite import Sender
 from lantern_bridge.sheet_images import FOLDER as IMAGES
 from lantern_bridge.sheet_images import KEPT as IMAGE
 
@@ -288,6 +289,10 @@ class Scheduled:
         state_dir: Path,
         config_path: Path,
         event: Callable[..., None] | None = None,
+        *,
+        uid: str = "",
+        own_port: int | None = None,
+        own_names: Collection[str] = (),
     ) -> None:
         self.plan, self.state_dir, self.config_path = plan, state_dir, config_path
         self.directory = folder(plan, config_path)
@@ -296,6 +301,12 @@ class Scheduled:
         self.failed: float | None = None
         self.record = Record(state_dir)
         self._access: str | None = None  # what the accesses beside the copies were made of
+        #: Sends the sealed copies off this machine; None: nowhere to, or no recovery key to seal them.
+        self.sender = (
+            Sender(plan.offsite, state_dir, self.directory, uid, event, own_port=own_port, own_names=own_names)
+            if plan.offsite is not None and plan.key is not None
+            else None
+        )
 
     def last(self) -> float | None:
         """When the newest archive was written (from its name). With a recovery key, only a complete copy counts."""
@@ -373,6 +384,8 @@ class Scheduled:
                 self._event("backup_failed", detail=self.error, actor=actor)
             return None
         self.error = self.failed = None
+        if self.sender is not None:
+            self.sender.wake.set()
         gone = prune(self.directory, self.plan.keep)
         log.info("a backup was written: %s (%d old one(s) deleted)", name, len(gone))
         if self._event is not None:
@@ -410,8 +423,17 @@ class Scheduled:
         from lantern_bridge import complete
 
         complete.sweep(self.state_dir)
+        sending = None
+        if self.sender is not None:  # beside: a long send holds up neither the next copy nor the accesses
+            sending = threading.Thread(target=self.sender.run, args=(stop,), name="lantern-bridge-offsite", daemon=True)
+            sending.start()
         while not stop.is_set():
-            self.refresh_access()
+            changed = self.refresh_access()
             if self.plan.enabled and self.due():
-                self.run_once()
+                changed = self.run_once() is not None or changed
+            if changed and self.sender is not None:
+                self.sender.wake.set()
             stop.wait(60.0)
+        if sending is not None and self.sender is not None:
+            self.sender.wake.set()
+            sending.join(timeout=10)
