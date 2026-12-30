@@ -179,7 +179,7 @@ def test_every_file_of_the_state_is_held_or_left_out_on_purpose(tmp_path: Path) 
     sealing.Sealer(config.parent).seal("x", "y")
     app.state.runtime.archiver.run_once()
     app.state.runtime.halt()
-    held = {"config.toml", complete.KEY, *complete.DATABASES, *complete.DOCUMENTS, *complete.FOLDERS}
+    held = {"config.toml", complete.KEY, *complete.DATABASES, *complete.DOCUMENTS, *complete.FOLDERS, complete.IMAGES}
     for path in config.parent.iterdir():
         name = path.name.removesuffix("-wal").removesuffix("-shm")
         left = any(fnmatch.fnmatch(name, pattern) for pattern in complete.LEFT_OUT)

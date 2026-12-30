@@ -42,7 +42,7 @@ from lantern.server.file_index import Row, SqliteIndex
 from lantern.server.files import FileRef
 from lantern.server.library import MemoryLibrary
 
-from lantern_bridge import sheet_edits
+from lantern_bridge import sheet_edits, sheet_images
 from lantern_bridge.ages import Ages
 from lantern_bridge.atlas import Atlas, Entry, Summary, genres_of
 from lantern_bridge.atlas_images import AtlasImages
@@ -215,6 +215,7 @@ class Projection:
         #: What is read at the shops goes through it: it keeps to a limit (pacing.Valve).
         self.slowed: Callable[[Iterator[bytes]], Iterator[bytes]] = lambda pieces: pieces
         self.edits: sheet_edits.Store | None = None  # what an administrator wrote in place of the sources
+        self.own_images: sheet_images.Folder | None = None  # where the images an administrator put are
         self._titling = threading.RLock()  # the pass and a change by hand do not make sheets at once
         self.atlas: Atlas | None = None  # what Atlas says of a game, when the setting is on
         self.sheets: dict[str, dict[str, Sheet]] = {}  # source -> title id -> what the source says of the game
@@ -683,6 +684,27 @@ class Projection:
             return None
         return self._pictures.get((source, picture.address))
 
+    def _own(self, kept: sheet_edits.Kept) -> Image | None:
+        """An image an administrator put, as the library serves it; None when its file is not there."""
+        ref = self.own_images.ref(kept.file) if self.own_images is not None else None
+        if ref is None:
+            return None
+        if self.library.media(kept.file) is None:  # the same bytes a source gave serve as well
+            self.library.add_media(ref, kept.file.rpartition(".")[2])
+        url = f"{self.library.base}/v1/media/{kept.file}"
+        return Image(url=url, width=kept.width, height=kept.height, sha256=ref.sha256)
+
+    def forget_own(self, names: Collection[str]) -> None:
+        """Stop serving the files of these images put by hand: nothing shows them any more."""
+        folder = self.own_images
+        if folder is None:
+            return
+        with self.library._lock:  # the SDK has no call to stop serving an image: its table is edited under its lock
+            for name in names:
+                held = self.library._media.get(name)
+                if held is not None and held.path == str(folder.folder / name):
+                    del self.library._media[name]
+
     def _title(self, title_id: str, name: str, own: bool = True) -> tuple[Title, dict[str, str]]:
         """The sheet of a title, field by field, and where each field comes from.
 
@@ -701,7 +723,13 @@ class Projection:
         origin: dict[str, str] = {}
         custom: Mapping[str, sheet_edits.Value] = self.edits.get(title_id) if own and self.edits is not None else {}
 
+        put = self.edits.images(title_id) if own and self.edits is not None else {}
+        mine_shown = {field: [image for k in kept if (image := self._own(k))] for field, kept in put.items()}
+
         def pick[T](field: str, *levels: tuple[str, T | None]) -> T | None:
+            if held := mine_shown.get(field):
+                origin[field] = "upload"
+                return cast("T", held if field == "screenshots" else held[0])
             if (written := custom.get(field)) is not None and field != "players":
                 origin[field] = "custom"
                 return cast("T", list(written) if isinstance(written, tuple) else written)
@@ -923,6 +951,12 @@ class Projection:
         if any(i.sha256 == image.sha256 for i in held):
             return
         name = image.url.rsplit("/", 1)[-1]
+        if self.edits is not None and self.own_images is not None and name in self.edits.image_names():
+            if (mine := self.own_images.ref(name)) is not None:  # the same bytes were put by hand: theirs serve on
+                self.library.add_media(mine, name.rpartition(".")[2])
+            if self.shop_images is not None:
+                self.shop_images.drop(name)
+            return
         with self.library._lock:  # the SDK has no call to stop serving an image: its table is edited under its lock
             self.library._media.pop(name, None)
         if self.shop_images is not None:

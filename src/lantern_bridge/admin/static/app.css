@@ -663,6 +663,14 @@ form[role=search]{max-width:46rem}form[role=search] .grow{flex:1 1 14rem}
 .sheet-edit .kinds{display:flex;flex-wrap:wrap;gap:.5rem 1.5rem}
 .sheet-edit p{margin:0}.sheet-edit .from{overflow-wrap:anywhere;white-space:pre-line;max-height:8rem;overflow:auto}
 .sheet-edit textarea{width:100%;resize:vertical}
+.sheet-edit h2{margin:1.2rem 0 0}
+.sheet-edit .picture img{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px}
+.sheet-edit .picture-icon .shown{width:8rem}
+.sheet-edit .picture-banner .shown{width:min(100%,28rem)}
+.sheet-edit .shots-edit{display:grid;grid-template-columns:repeat(auto-fill,minmax(11rem,1fr));gap:.8rem;list-style:none;margin:0;padding:0}
+.sheet-edit .shots-edit li{display:grid;gap:.2rem;align-content:start;min-width:0}
+.sheet-edit .picture input[type=file]{max-width:100%}
+.sheet-edit .picture .from:empty{display:none}
 /* -- a message with more than a text: how it is shown (editor.css has the form that writes it) ----------------------- */
 .msg-image{display:block;max-width:min(100%,26rem);height:auto;border-radius:12px;margin:.5rem 0}
 .body.rich{white-space:normal;display:grid;gap:.5rem}

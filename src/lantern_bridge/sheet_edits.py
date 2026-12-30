@@ -5,6 +5,9 @@
 A value written here goes before every source, field by field (`library.Projection`), and is kept apart from what the
 sources give: reading Atlas or a source again never touches it, and removing it brings back what they say.
 
+Images go the same way: their files are in `sheet_images.FOLDER`, and this file says which game shows which, as
+``icon``, ``banner`` and ``screenshots``.
+
 The values are in ``sheet-edits.json`` (0600, `schema` 1), beside the index and in the backup. A file of a newer
 `schema`, or one that cannot be read, counts as absent and is never written over; the keys and the fields this version
 does not know are kept when it writes.
@@ -18,9 +21,12 @@ import os
 import re
 import threading
 from collections.abc import Mapping
+from dataclasses import asdict, dataclass
 from datetime import date
 from pathlib import Path
 from typing import Any
+
+from lantern_bridge.sheet_images import NAME as IMAGE_NAME
 
 log = logging.getLogger("lantern_bridge.sheet_edits")
 
@@ -39,6 +45,9 @@ FIELDS = (
     "languages",
     "players",
 )
+#: The images one may put, in the order of the page, and the most screenshots of a game.
+IMAGE_FIELDS = ("icon", "banner", "screenshots")
+MAX_SHOTS = 8
 #: Lantern's genres (SPEC.md § 7.1), `other` aside.
 GENRES = (
     "action",
@@ -64,6 +73,33 @@ _DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
 #: A field's value: a text, a list of words, or the fewest and most players.
 Value = str | tuple[str, ...] | tuple[int, int | None]
+
+
+@dataclass(frozen=True, slots=True)
+class Kept:
+    """An image put for a game: the name of its file, and its size in pixels."""
+
+    file: str
+    width: int
+    height: int
+
+
+def _images(raw: object) -> dict[str, tuple[Kept, ...]]:
+    """The images of one game that can be used."""
+    found: dict[str, tuple[Kept, ...]] = {}
+    for field in IMAGE_FIELDS:
+        value = raw.get(field) if isinstance(raw, dict) else None
+        listed = value if field == "screenshots" and isinstance(value, list) else [value]
+        kept = []
+        for one in listed[: MAX_SHOTS if field == "screenshots" else 1]:
+            if not isinstance(one, dict):
+                continue
+            name, width, height = one.get("file"), one.get("width"), one.get("height")
+            if isinstance(name, str) and IMAGE_NAME.fullmatch(name) and type(width) is int and type(height) is int:
+                kept.append(Kept(name, width, height))
+        if kept:
+            found[field] = tuple(kept)
+    return found
 
 
 class EditError(ValueError):
@@ -161,6 +197,7 @@ class Store:
         self._document: dict[str, Any] = {}
         self._titles: dict[str, dict[str, Any]] = {}  # as the file holds them, unknown fields included
         self._found: dict[str, dict[str, Value]] = {}
+        self._shown: dict[str, dict[str, tuple[Kept, ...]]] = {}
         try:
             document = json.loads(path.read_text(encoding="utf-8"))
         except FileNotFoundError:
@@ -179,6 +216,7 @@ class Store:
         self._document = {k: v for k, v in document.items() if k not in ("schema", "titles")}
         self._titles = {t: raw for t, raw in titles.items() if isinstance(raw, dict)}
         self._found = {t: found for t, raw in self._titles.items() if (found := _loaded(raw))}
+        self._shown = {t: shown for t, raw in self._titles.items() if (shown := _images(raw))}
 
     def _lock_out(self, why: str) -> None:
         self.locked = why
@@ -188,17 +226,36 @@ class Store:
         """The fields written for a game. The mapping is replaced on a change, never edited."""
         return self._found.get(title_id, {})
 
-    def put(self, title_id: str, values: Mapping[str, Value]) -> list[str]:
-        """Keeps these as all that is written for a game; returns the fields that changed. Raises `OSError` when that
-        cannot be kept (then nothing changes)."""
+    def images(self, title_id: str) -> Mapping[str, tuple[Kept, ...]]:
+        """The images put for a game, by field. The mapping is replaced on a change, never edited."""
+        return self._shown.get(title_id, {})
+
+    def image_names(self) -> frozenset[str]:
+        """The files some game shows."""
+        return frozenset(k.file for shown in list(self._shown.values()) for kept in shown.values() for k in kept)
+
+    def put(
+        self,
+        title_id: str,
+        values: Mapping[str, Value],
+        images: Mapping[str, tuple[Kept, ...]] | None = None,
+    ) -> list[str]:
+        """Keeps these as all that is written for a game (`images` None: those it has stay); returns the fields that
+        changed. Raises `OSError` when that cannot be kept (then nothing changes)."""
         with self._lock:
             if self.locked is not None:
                 raise OSError(f"{self.path.name} is left as it is: {self.locked}")
-            before = self._found.get(title_id, {})
+            before, shown = self._found.get(title_id, {}), self._shown.get(title_id, {})
+            after = shown if images is None else {f: k for f, k in images.items() if k}
             changed = [f for f in FIELDS if before.get(f) != values.get(f)]
+            changed += [f for f in IMAGE_FIELDS if shown.get(f) != after.get(f)]
             if not changed:
                 return []
             raw = {k: v for k, v in self._titles.get(title_id, {}).items() if k not in FIELDS}
+            for field in (f for f in IMAGE_FIELDS if f in changed):  # one left alone keeps what it holds
+                raw.pop(field, None)
+                if listed := [asdict(k) for k in after.get(field, ())]:
+                    raw[field] = listed if field == "screenshots" else listed[0]
             raw |= {f: list(v) if isinstance(v, tuple) else v for f, v in values.items()}
             titles = dict(self._titles)
             if raw:
@@ -211,6 +268,10 @@ class Store:
                 self._found[title_id] = dict(values)
             else:
                 self._found.pop(title_id, None)
+            if after:
+                self._shown[title_id] = dict(after)
+            else:
+                self._shown.pop(title_id, None)
             return changed
 
     def _write(self, titles: Mapping[str, Any]) -> None:
