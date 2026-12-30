@@ -6,7 +6,7 @@
   {{ ui.toggle("feeds", file.feeds.enabled) }}
   <p class="dim small now">{{ _("Each feed has a private address. For a person, the strictest age limit counts: the one of their account, or of any of their consoles. A frozen or deleted account loses its feeds at once.") }}</p>
   <p class="dim small now">{{ _("Turned off, the feeds stop at once. They are kept, and answer again when you turn this on.") }}</p>
-  {% if not file.account_pages.enabled %}<p class="note">{{ _("The pages for the accounts are off: only the operators can make a feed.") }} <a href="/admin/config/access#f-account_pages">{{ _("Access") }}</a></p>{% endif %}
+  {% if not file.account_pages.enabled %}<p class="note">{{ _("The pages for the accounts are off: only the administrators can make a feed.") }} <a href="/admin/config/access#f-account_pages">{{ _("Access") }}</a></p>{% endif %}
 {{ ui.close() }}
 {% if feeds_on %}
 <section class="card" aria-labelledby="own-feed">
@@ -26,7 +26,7 @@
   {% if rows %}
   <div class="scroll"><table class="list feeds">
     <thead><tr>{{ lists.th(list, "name") }}{{ lists.th(list, "made") }}{{ lists.th(list, "used") }}<td></td></tr></thead>
-    <tbody>{% for r in rows %}<tr><td class="lead">{% if not r.operator and can("/admin/accounts/" ~ r.feed.account) %}<a href="/admin/accounts/{{ r.feed.account }}">{{ r.feed.account }}</a>{% else %}{{ r.feed.account }}{% endif %}{% if r.operator %} <span class="pill">{{ _("operator") }}</span>{% endif %}{% if r.closed %} <span class="pill wait">{{ _("closed") }}</span>{% endif %} <span class="under">{{ _(kinds[r.feed.kind]) }}</span></td><td data-label="{{ _('Address made') }}">{{ r.feed.renewed | when }}</td><td data-label="{{ _('Last read') }}">{% if r.used %}{{ r.used | date }}{% else %}{{ _("never") }}{% endif %}</td><td class="deed">{% if can("/admin/config/feeds/delete", "POST") %}<form method="post" action="/admin/config/feeds/delete"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="id" value="{{ r.feed.id }}"><button class="danger small" aria-label="{{ _('Delete the feed of {name}', name=r.feed.account) }}" data-confirm="{{ _('Delete this feed? Its address stops at once.') }}">{{ _("Delete") }}</button></form>{% endif %}</td></tr>{% endfor %}</tbody>
+    <tbody>{% for r in rows %}<tr><td class="lead">{% if not r.operator and can("/admin/accounts/" ~ r.feed.account) %}<a href="/admin/accounts/{{ r.feed.account }}">{{ r.feed.account }}</a>{% else %}{{ r.feed.account }}{% endif %}{% if r.operator %} <span class="pill">{{ _("administrator") }}</span>{% endif %}{% if r.closed %} <span class="pill wait">{{ _("closed") }}</span>{% endif %} <span class="under">{{ _(kinds[r.feed.kind]) }}</span></td><td data-label="{{ _('Address made') }}">{{ r.feed.renewed | when }}</td><td data-label="{{ _('Last read') }}">{% if r.used %}{{ r.used | date }}{% else %}{{ _("never") }}{% endif %}</td><td class="deed">{% if can("/admin/config/feeds/delete", "POST") %}<form method="post" action="/admin/config/feeds/delete"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="id" value="{{ r.feed.id }}"><button class="danger small" aria-label="{{ _('Delete the feed of {name}', name=r.feed.account) }}" data-confirm="{{ _('Delete this feed? Its address stops at once.') }}">{{ _("Delete") }}</button></form>{% endif %}</td></tr>{% endfor %}</tbody>
   </table></div>
   {{ lists.pager(list) }}
   {% else %}{{ lists.nothing(list) }}{% endif %}

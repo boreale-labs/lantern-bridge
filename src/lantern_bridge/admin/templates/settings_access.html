@@ -8,6 +8,6 @@
   <div class="depends">
     {{ ui.number("activity_days", file.account_pages.activity_days, loses=_(erases.OLD_ACTIVITY)) }}
   </div>
-  {{ ui.choice("status_page", file.status_page, (("everyone", _("Everyone, without signing in")), ("accounts", _("Whoever signed in to an account"), "account_pages"), ("admins", _("The operators only")))) }}
+  {{ ui.choice("status_page", file.status_page, (("everyone", _("Everyone, without signing in")), ("accounts", _("Whoever signed in to an account"), "account_pages"), ("admins", _("The administrators only")))) }}
 {{ ui.close() }}
 {% endblock %}

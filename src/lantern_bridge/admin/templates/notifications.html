@@ -66,7 +66,7 @@
   {% if not address %}<p>{{ _("Your account has no confirmed address yet.") }} <a href="{{ mail_page }}">{{ _("Add my address") }}</a></p>
   {% else %}
   {% if base == "/admin" %}<p class="muted small">{{ _("To {address}. A message says what is wrong, and has a link that stops them all. It names nobody and no game, and opens nothing: you sign in as ever.", address=address.address) }} {{ _("While the e-mails cannot leave, what is wrong comes on your devices instead, if one takes notifications.") }}</p>
-  {% else %}<p class="muted small">{{ _("To {address}. A message names the games, and has a link that stops them all. What concerns the security of your account comes by itself, whatever you choose here.", address=address.address) }} {{ _("A message the operators send to many people may come with its whole text.") }}</p>{% endif %}
+  {% else %}<p class="muted small">{{ _("To {address}. A message names the games, and has a link that stops them all. What concerns the security of your account comes by itself, whatever you choose here.", address=address.address) }} {{ _("A message the administrators send to many people may come with its whole text.") }}</p>{% endif %}
   {% if address.stopped %}<p class="note" role="status">{{ _("Nothing you choose here comes by e-mail for now: this address refused a message.") if address.stopped == "refused" else _("Nothing you choose here comes by e-mail for now: a message was reported as spam from this address.") }} <a href="{{ mail_page }}">{{ _("Confirm it again") }}</a></p>{% endif %}
   <div class="by-mail">
     {% for s in mailed %}
@@ -84,7 +84,7 @@
   {% endif %}
   {% if consoles %}
   <h3 id="by-console">{{ _("In the apps of my consoles") }}</h3>
-  <p class="muted small">{{ _("A quiet message in the Lantern apps of your consoles: no alert, no count, never over a game. It is in the language you last asked for a game in. The messages of the operators reach them anyway.") }}</p>
+  <p class="muted small">{{ _("A quiet message in the Lantern apps of your consoles: no alert, no count, never over a game. It is in the language you last asked for a game in. The messages of the administrators reach them anyway.") }}</p>
   {% if not reached %}<p class="note" role="status">{{ _("None of your consoles reads the messages of this server yet. Pair one again from its app, and allow the messages.") }}</p>{% endif %}
   {% for s in consoles %}
   <div class="setting toggle"><input type="checkbox" role="switch" id="c-{{ s.key }}" name="console:{{ s.key }}"{% if on[(s.key, "console")] %} checked{% endif %}><label for="c-{{ s.key }}">{{ _(s.label) }}</label></div>

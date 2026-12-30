@@ -64,6 +64,7 @@ from lantern_bridge.admin import (
     compiled,
     is_loopback,
     maintenance_page,
+    nav,
     netguard,
     opening,
     pair_code,
@@ -190,6 +191,7 @@ _DONE = {
     "rankings_stopped": "Stopped: your games leave the rankings at the next count, within a week.",
     "telemetry_stopped": "Stopped, and what this server had of it was erased.",
     "password_changed": "Password changed.",
+    "account_made": "Your account is made, and tied to your single sign-on. Your rights have not changed.",
     "tied": "Done: this account is tied to your single sign-on.",
     "untied": "Done: your single sign-on no longer opens this account.",
     "address_asked": "A message is on its way to this address: open its link to confirm it.",
@@ -367,6 +369,12 @@ class Space:
         else:
             response.set_cookie(name, value, path=path, httponly=True, secure=self.admin.secure(request), **how)
 
+    def own(self, user: User, t: Callable[..., str]) -> tuple[places.Places, dict[str, int]]:
+        """A person's own places, and what the menu marks on them."""
+        unread = self.unread(user)
+        waits = {"own-messages": unread or 0, "own-me": self.untold(user)}
+        return places.build(self.has(user, unread), t), waits
+
     def page(
         self,
         request: Request,
@@ -382,7 +390,12 @@ class Space:
         t = self.admin.tr(request)
         mode = request.cookies.get(_THEME_COOKIE)
         path = request.url.path
-        unread = self.unread(who[1]) if who else 0
+        mine, waits = self.own(who[1], t) if who else (None, {})
+        # the administration, in the same menu, where this account's roles open it and its network reaches it
+        session = self.admin.session_of(*who) if who and self.admin.welcome(request) else None
+        role = session.role if session else None
+        administration = self.admin.menu(role, t)
+        badges = self.admin.badges(role) if session else {}
         html = self.env.get_template(template).render(
             session=who[0] if who else None,
             account=who[1] if who else None,
@@ -395,12 +408,15 @@ class Space:
             # a form answered with a page is not an address to come back to
             here=path if request.method == "GET" and path.startswith("/account/") else "/account",
             query=f"?{query}" if query and request.method == "GET" else "",
-            unread=unread,
-            untold=self.untold(who[1]) if who else 0,
-            runs=who is not None and self.admin.session_of(*who) is not None,
-            administration=who is not None and self.admin.welcome(request),
+            unread=self.unread(who[1]) if who else 0,
+            menu=nav.joined(administration, mine, t),
+            finds=(mine.pages if mine else []) + administration.pages,
+            waits=waits,
+            mark=partial(nav.total, badges),
+            role_name=self.admin.role_names(t, session)[session.role] if session else "",
+            untold=self.admin.events.notices.store.unseen(self.admin.events.operator(session)) if session else 0,
             silent=lambda key: who is not None and notice_pages.silent(self.notices, reader_of(who[1]), key),
-            places=places.build(self.has(who[1], unread), t) if who else None,
+            places=mine,
             app_backups=self.keeps(who[1]) if who else False,
             cared=self.runtime.family.care(who[1]) if who else None,
             paused_by=self.runtime.family.paused_by(who[1]) if who else "",

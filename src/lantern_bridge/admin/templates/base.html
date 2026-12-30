@@ -14,50 +14,21 @@
 <link rel="stylesheet" href="/admin/static/app.css">
 {% block styles %}{% endblock %}
 </head>
-<body class="{% if session %}app{% block look %} work{% endblock %}{% else %}door{% endif %}" data-cancel="{{ _('Cancel') }}" data-confirm-label="{{ _('Confirm') }}" data-unsaved="{{ _('Your changes are not saved yet. Leave without them?') }}" data-leave="{{ _('Leave') }}" data-stay="{{ _('Stay') }}" data-save-anyway="{{ _('Save anyway') }}" data-copy="{{ _('Copy') }}" data-copied="{{ _('Copied') }}" data-show="{{ _('Show') }}" data-hide="{{ _('Hide') }}" data-working="{{ _('Working…') }}" data-search="{{ _('Search') }}" data-open="{{ _('Open') }}" data-shortcuts="{{ _('Keyboard shortcuts') }}" data-next="{{ _('Next') }}" data-previous="{{ _('Previous') }}" data-scan="{{ _('Scan now') }}"{% if session and can("/admin/scan", "POST") %} data-csrf="{{ session.csrf }}"{% endif %}{% if session %} data-pages='{{ menu.pages | tojson }}' data-deeds='{{ menu.deeds | tojson }}' data-finder="/admin/find" data-find="{{ _('Search the pages, games, people and settings') }}" data-close="{{ _('Close') }}" data-pages-name="{{ _('Pages') }}" data-actions="{{ _('Actions') }}" data-all-found="{{ _('Show everything') }}" data-nothing="{{ _('Nothing matches “{text}”.', text='{text}') }}"{% endif %} data-t-overview="{{ _('Something needs a look.') }}" data-t-pairings="{{ _('A device is waiting to pair.') }}" data-t-messages="{{ _('A person wrote to you.') }}" data-t-sources="{{ _('A source does not answer.') }}" data-t-tasks="{{ _('A conversion failed.') }}">
+<body class="{% if session %}app{% block look %} work{% endblock %}{% else %}door{% endif %}" data-cancel="{{ _('Cancel') }}" data-confirm-label="{{ _('Confirm') }}" data-unsaved="{{ _('Your changes are not saved yet. Leave without them?') }}" data-leave="{{ _('Leave') }}" data-stay="{{ _('Stay') }}" data-save-anyway="{{ _('Save anyway') }}" data-copy="{{ _('Copy') }}" data-copied="{{ _('Copied') }}" data-show="{{ _('Show') }}" data-hide="{{ _('Hide') }}" data-working="{{ _('Working…') }}" data-search="{{ _('Search') }}" data-open="{{ _('Open') }}" data-shortcuts="{{ _('Keyboard shortcuts') }}" data-next="{{ _('Next') }}" data-previous="{{ _('Previous') }}" data-scan="{{ _('Scan now') }}"{% if session and can("/admin/scan", "POST") %} data-csrf="{{ session.csrf }}"{% endif %}{% if session %} data-pages='{{ finds | tojson }}' data-deeds='{{ menu.deeds | tojson }}' data-finder="/admin/find" data-find="{{ _('Search the pages, games, people and settings') }}" data-close="{{ _('Close') }}" data-pages-name="{{ _('Pages') }}" data-actions="{{ _('Actions') }}" data-all-found="{{ _('Show everything') }}" data-nothing="{{ _('Nothing matches “{text}”.', text='{text}') }}"{% endif %} data-t-overview="{{ _('Something needs a look.') }}" data-t-pairings="{{ _('A device is waiting to pair.') }}" data-t-messages="{{ _('A person wrote to you.') }}" data-t-sources="{{ _('A source does not answer.') }}" data-t-tasks="{{ _('A conversion failed.') }}">
 {% import "_parts.html" as parts with context %}
 {% from "_icons.html" import icon %}
 {% set place = menu.at(active or "") %}
+{% set own_page = personal and (request_path.startswith("/admin/me/")) %}
 {% set grouped = place and not parent and place.tabs | length > 1 %}
 <a class="skip" href="#content">{{ _("Skip to content") }}</a>
 {% block sky %}{% if session %}<div class="sky" aria-hidden="true"></div>{% endif %}{% endblock %}
 {% if session %}
-{# A signed-in operator: the menu at the side, or on a phone a bar at the bottom whose Menu opens that same menu.
-   The menu and the operator's box are popovers: they open, close with Escape and give the focus back without script. #}
-<header class="phonebar">
-  <span class="brand"><img src="/admin/static/bridge.svg" alt="" width="28" height="28"><span>{{ name }}</span></span>
-  <span class="livestate" data-livestate data-on="{{ _('live') }}" data-off="{{ _('reconnecting…') }}" role="status" hidden><span class="txt">{{ _("live") }}</span></span>
-  <button type="button" class="tap" data-palette-open aria-label="{{ _('Search') }}" hidden>{{ icon("search") }}</button>
-  <button type="button" class="tap" popovertarget="me" aria-label="{{ session.name }}: {{ _('My account') }}"><span class="avatar" aria-hidden="true">{{ session.name[:1] | upper }}</span></button>
-</header>
-<nav class="side" id="menu" data-operator="{{ session.name }}" aria-label="{{ _('Pages') }}" popover>
-  <div class="brand"><img src="/admin/static/bridge.svg" alt="" width="34" height="34"><span>{{ name }}<small class="livestate" data-livestate data-on="{{ _('live') }}" data-off="{{ _('reconnecting…') }}" role="status" hidden><span class="txt">{{ _("live") }}</span></small></span></div>
-  <button type="button" class="find" data-palette-open hidden>{{ icon("search", 18) }}<span>{{ _("Search") }}</span><kbd class="key" aria-hidden="true"></kbd></button>
-  <div class="pages">
-    {% for group in menu.groups %}{% if group.label %}<h2 id="group-{{ loop.index }}">{{ group.label }}</h2>{% endif %}
-    <ul{% if group.label %} aria-labelledby="group-{{ loop.index }}"{% endif %}>
-      {% for item in group.entries %}<li><a href="{{ item.href }}"{% if place and item.key == place.key %} aria-current="{{ 'page' if item.tabs[0].key == active and not parent else 'true' }}"{% endif %}>{{ icon(item.icon) }}<span>{{ item.label }}</span>{{ parts.dot(item.marks) }}</a></li>
-      {% endfor %}
-    </ul>
-    {% endfor %}
-  </div>
-  <button type="button" class="operator" popovertarget="me"><span class="avatar" aria-hidden="true">{{ session.name[:1] | upper }}</span><span class="who">{{ session.name }}<small>{{ roles[session.role] if session.role in roles else session.role }}</small></span>{{ icon("more", 18) }}</button>
-</nav>
-<div class="mebox" id="me" role="dialog" aria-label="{{ _('My account') }}" popover>
-  <p class="who">{{ session.name }}<small>{{ roles[session.role] if session.role in roles else session.role }}</small></p>
-  {% if playing %}<a class="switch" href="/account">{{ icon("consoles") }}{{ _("My games and consoles") }}</a>{% endif %}
-  <a href="/admin/me">{{ icon("key") }}{{ _("My account") }}</a>
-  <a href="/admin/notifications">{{ icon("bell") }}{{ _("My notifications") }}{% if untold %}<span class="dot info">{{ untold }}</span>{% endif %}</a>
-  <form method="post" action="/admin/theme">
-    <input type="hidden" name="next" value="{{ here }}">
-    <div class="modes" role="group" aria-label="{{ _('Theme') }}">{% for value, label in (("auto", _("Automatic")), ("light", _("Light")), ("dark", _("Dark"))) %}<button name="theme" value="{{ value }}" aria-pressed="{{ 'true' if mode == value else 'false' }}">{{ icon(value, 18) }}{{ label }}</button>{% endfor %}</div>
-  </form>
-  <details class="langmenu" data-menu>
-    {% for code, name, flag in languages if code == lang %}<summary aria-label="{{ _('Language') }}: {{ name }}"><span class="flag" aria-hidden="true">{{ flag }}</span>{{ name }}</summary>{% endfor %}
-    {{ parts.languages_list() }}
-  </details>
-  <form method="post" action="/admin/logout"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="signout">{{ icon("out") }}{{ _("Sign out") }}</button></form>
-</div>
+{% set frame_base = "/admin" %}{% set frame_live = true %}{% set frame_back = here %}
+{% set frame_current = "own-me" if own_page else place.key if place else "" %}
+{% set frame_leaf = not parent and (own_page or (place and place.tabs[0].key == active)) %}
+{% set frame_shortcuts = menu.bar %}{% set frame_more = true %}
+{% set frame_name = session.name %}{% set frame_role = roles[session.role] if session.role in roles else session.role %}
+{% include "_frame.html" %}
 {% else %}
 <header class="top"><div class="bar">
   <a class="brand" href="/admin/"><img src="/admin/static/bridge.svg" alt="" width="34" height="34"><span>{{ name }}<small>lantern-bridge</small></span></a>
@@ -101,13 +72,7 @@
 {% block body %}{% endblock %}
 </main>
 <footer>lantern-bridge {{ version }} · Lantern draft {{ draft }} · {{ _("A bridge to your own library") }}</footer>
-{% if session %}
-<nav class="tabbar" aria-label="{{ _('Shortcuts') }}">
-  {% for item in menu.bar %}<a href="{{ item.href }}"{% if place and item.key == place.key %} aria-current="{{ 'page' if item.tabs[0].key == active and not parent else 'true' }}"{% endif %}>{{ icon(item.icon, 24) }}<span>{{ item.label }}</span>{{ parts.dot(item.marks) }}</a>{% endfor %}
-  <button type="button" popovertarget="menu"{% if place and place not in menu.bar %} data-here{% endif %}>{{ icon("menu", 24) }}<span>{{ _("Menu") }}</span>{{ parts.dot(menu.rest) }}</button>
-</nav>
-{% endif %}
-{% if session %}<div id="finds-icons" hidden>{% for one in ("home", "library", "homebrew", "sources", "accounts", "consoles", "requests", "messages", "activity", "statistics", "settings", "health", "plus", "redo", "next") %}<span data-icon="{{ one }}">{{ icon(one, 18) }}</span>{% endfor %}</div>{% endif %}
+{% if session %}<div id="finds-icons" hidden>{% for one in ("me", "key", "bell", "archive", "feed", "home", "library", "homebrew", "sources", "accounts", "consoles", "requests", "messages", "activity", "statistics", "settings", "health", "plus", "redo", "next") %}<span data-icon="{{ one }}">{{ icon(one, 18) }}</span>{% endfor %}</div>{% endif %}
 <div id="toasts" role="region" aria-live="polite" aria-label="{{ _('Notifications') }}"></div>
 <script src="/admin/static/app.js" defer></script>
 {% block scripts %}{% endblock %}

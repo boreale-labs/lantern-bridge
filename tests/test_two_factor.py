@@ -498,7 +498,7 @@ def test_a_policy_gives_time_then_opens_nothing_else(tmp_path: Path, clock: Cloc
     page = client.get("/admin/").text
     assert (
         "you will need two-factor sign-in" in page
-        and "Operators without it" in client.get("/admin/config/two-factor").text
+        and "Administrators without it" in client.get("/admin/config/two-factor").text
     )
     assert "you will need" not in lea.get("/account").text
     assert (

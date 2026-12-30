@@ -867,24 +867,24 @@ class Admin:
     ) -> HTMLResponse:
         lang = self.lang(request)
         tr = translator(lang)
+        menu = self.menu(session.role if session else None, tr, ctx.get("active", ""))
+        # one's own pages, in the same menu, wherever they can be opened from here
+        waits: dict[str, int] = {}
+        places, user = None, session.user if session is not None and session.source == "local" else None
+        if user is not None and self.space is not None and self.personal(request):
+            places, waits = self.space.own(user, tr)
         html = self.env.get_template(template).render(
             session=session,
-            menu=nav.build(
-                session.role if session else None,
-                self.config.developer,
-                tr,
-                far=bool(self.runtime.far),
-                line=ctx.get("active") == "queue" or (self.runtime.line is not None and self.runtime.line.matters),
-            ),
+            menu=nav.joined(menu, places, tr),
+            finds=menu.pages + (places.pages if places else []),
+            personal=places is not None,
+            waits=waits,
+            request_path=request.url.path,
             can=(lambda path, method="GET": may(session.role, method, path)) if session else (lambda *_: False),
             version=build.label(),
             draft=SPEC_DRAFT,
             name=self.config.name,
             developer=self.config.developer,
-            playing=session is not None
-            and session.source == "local"
-            and self.space is not None
-            and self.space.offered(request),
             was_named=self.was_named(session),
             no_account=session is not None
             and session.source != "local"
@@ -931,6 +931,20 @@ class Admin:
             **ctx,
         )
         return HTMLResponse(html, status_code=status, headers=_HEADERS)
+
+    def menu(self, role: str | None, tr: Callable[..., str], active: str = "") -> nav.Menu:
+        """What a role opens of the administration, for its menu."""
+        return nav.build(
+            role,
+            self.config.developer,
+            tr,
+            far=bool(self.runtime.far),
+            line=active == "queue" or (self.runtime.line is not None and self.runtime.line.matters),
+        )
+
+    def personal(self, request: Request) -> bool:
+        """Whether one's own pages can be opened from where this request comes."""
+        return self.space is not None and self.space.offered(request)
 
     def back_over(self) -> float:
         """Over how many seconds the consoles come back after a maintenance."""
@@ -2218,7 +2232,28 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if refused is not None or session is None:
             return refused or redirect("/login", request)
         key = request.query_params.get("m")
+        if own_pages(request, session):
+            # One account, one page about it: the address from before leads there, and what a way in has to say
+            # to the Security page, where the password, the passkeys and the second factor are
+            to = "/account/me" if key not in _DONE else f"/account/security?m={key}"
+            return RedirectResponse(to, status_code=303, headers=_HEADERS)
         return me_page(request, session, message=admin.tr(request)(_DONE[key]) if key in _DONE else None)
+
+    @router.get("/me/alerts")
+    async def me_alerts(request: Request) -> Response:
+        """Where somebody who runs the bridge is told of it: an address of their own, and a feed."""
+        session, _, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        key = request.query_params.get("m")
+        return me_page(request, session, message=admin.tr(request)(_DONE[key]) if key in _DONE else None)
+
+    def own_pages(request: Request, session: Session) -> bool:
+        """Whether the person of this session has their own pages, and can open them from here."""
+        return session.user is not None and session.source == "local" and admin.personal(request)
+
+    def alerts(request: Request, session: Session) -> str:
+        return "/me/alerts" if own_pages(request, session) else "/me"
 
     @router.post("/me")
     async def me_post(request: Request) -> Response:
@@ -2265,7 +2300,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 return me_page(request, session, 429, error=error)
         except MAIL_FAILS:
             return me_page(request, session, 503, error=t(_NOT_KEPT))
-        return redirect("/me?m=code_sent#mail", request)
+        return redirect(alerts(request, session) + "?m=code_sent#mail", request)
 
     @router.post("/me/email/code")
     async def me_email_code(request: Request) -> Response:
@@ -2299,7 +2334,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 admin.runtime.mail.remove(person_of_operator(reader))
         except MAIL_FAILS:
             return me_page(request, session, 503, error=admin.tr(request)(_NOT_KEPT))
-        return redirect("/me?m=email_removed", request)
+        return redirect(alerts(request, session) + "?m=email_removed", request)
 
     async def person(request: Request) -> notice_pages.Person | Response:
         session, fields, refused = await authed(request)
@@ -2333,7 +2368,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             headers=_HEADERS,
             address=lambda session: admin.events.letters.address(admin.events.operator(session)),
             alerts=admin.events.alerts,
-            mail_page="/admin/me#mail",
+            mail_page="/admin/me/alerts#mail",
         ),
     )
 

@@ -1,6 +1,11 @@
 {% extends "base.html" %}
-{% block title %}{{ _("My account") }}{% endblock %}
+{% block title %}{{ _("Alerts by e-mail and RSS") if personal else _("My account") }}{% endblock %}
 {% block body %}
+{# One account, one way in: where one's own pages are open, the password, the passkeys and the second factor are on
+   their Security page alone, and this one keeps what is about the bridge. #}
+{% if personal %}
+<p class="lede">{{ _("Your password, passkeys and two-factor sign-in are on the Security page of your account.") }} <a href="/account/security">{{ _("Security") }}</a></p>
+{% else %}
 <p class="lede">{{ session.name }} · {{ roles[session.role] if session.role in roles else session.role }}</p>
 {% if session.source != "local" %}
 <div class="card"><p>{{ _("Your password is managed by your single sign-on.") }}</p></div>
@@ -35,6 +40,7 @@
 </form>
 {% include "_passkeys.html" %}
 {% include "_second.html" %}
+{% endif %}
 {% endif %}
 {% if writes or mailbox %}
 <section class="card" aria-labelledby="mail">

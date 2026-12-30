@@ -7,7 +7,13 @@
   {% for x in places.mine %}<li>{{ icon(x.icon) }}<div class="said"><p class="name"><a href="{{ x.href }}">{{ x.label }}</a><span class="what">{{ x.what }}</span></p>{% if x.key == "notifications" and untold %}<span class="how"><span class="dot info">{{ untold }}</span></span>{% endif %}</div>{{ icon("next", 18) }}</li>
   {% endfor %}
 </ul>
-{% if runs and administration %}<p><a class="button ghost" href="/admin/">{{ icon("health") }}{{ _("Open the administration") }}</a></p>{% endif %}
+{% if menu.runs %}
+<h2>{{ _("The bridge") }}</h2>
+<ul class="topics">
+  <li>{{ icon("bell") }}<div class="said"><p class="name"><a href="/admin/notifications">{{ _("Bridge alerts") }}</a><span class="what">{{ _("What you are told of the bridge, and where") }}</span></p>{% if untold %}<span class="how"><span class="dot info">{{ untold }}</span></span>{% endif %}</div>{{ icon("next", 18) }}</li>
+  <li>{{ icon("key") }}<div class="said"><p class="name"><a href="/admin/me/alerts">{{ _("Alerts by e-mail and RSS") }}</a><span class="what">{{ _("The address and the feed that tell you when the bridge needs attention") }}</span></p></div>{{ icon("next", 18) }}</li>
+</ul>
+{% endif %}
 <h2>{{ _("These pages") }}</h2>
 <div class="card looks">
   <form method="post" action="/account/theme">

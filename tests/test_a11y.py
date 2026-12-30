@@ -119,7 +119,8 @@ def test_the_menu_depends_on_the_role_and_marks_where_you_are(tmp_path: Path) ->
     health, off = owner.at("developer"), nav.build("owner", False, tr)
     assert health is not None and health.key == "health" and off.at("developer") is None
     assert (
-        "sources bridges mirrors standby tasks" in owner.rest and "devices" not in owner.rest.split()
+        "sources bridges mirrors standby tasks" in owner.rest(owner.bar)
+        and "devices" not in owner.rest(owner.bar).split()
     )  # the Menu button counts the rest
     near = nav.build("owner", True, tr, far=False)  # nothing is kept where every source is a folder of the machine
     assert owner.at("kept") is not None and near.at("kept") is None
@@ -135,6 +136,23 @@ def test_the_menu_depends_on_the_role_and_marks_where_you_are(tmp_path: Path) ->
         and "<title>Sessions" in page
         and "<h1>Access and security</h1>" in page
     )
+
+
+def test_one_menu_starts_with_ones_own_pages_and_shows_no_other_without_a_role() -> None:
+    from lantern_bridge.account import places
+    from lantern_bridge.admin import nav
+
+    mine = places.build({"games", "messages"}, str)
+    player = nav.joined(nav.build(None, False, str), mine, str)
+    assert [g.label for g in player.groups] == [""] and not player.runs
+    assert [e.href for e in player.entries] == ["/account", "/account/games", "/account/messages", "/account/me"]
+    owner = nav.joined(nav.build("owner", False, str), mine, str)
+    assert [g.label for g in owner.groups][:3] == ["My space", "Administration", "Content"] and owner.runs
+    assert [e.label for e in owner.groups[1].entries] == ["Overview"] and owner.groups[1].entries[0].bar == "Home"
+    assert [e.key for e in owner.bar] == ["home", "library", "messages", "consoles"]
+    assert owner.own_bar == list(owner.groups[0].entries)
+    assert not any(key.startswith("own-") for key in owner.rest(owner.own_bar).split())
+    assert not any(page["href"].startswith("/account") for page in owner.pages)  # places.py lists those
 
 
 def test_every_page_of_the_menu_opens_and_says_which_one_it_is(tmp_path: Path) -> None:

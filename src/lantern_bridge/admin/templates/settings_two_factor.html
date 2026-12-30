@@ -7,5 +7,5 @@
   <div class="depends">{{ ui.number("second_days", file.two_factor.days) }}</div>
   {% if starts %}<p class="note plain">{{ _h("Compulsory from {day}.", day=starts.isoformat() | date) }}</p>{% endif %}
 {{ ui.close() }}
-{% if missing %}<p class="muted">{{ _("Operators without it: {names}", names=missing | join(", ")) }}</p>{% endif %}
+{% if missing %}<p class="muted">{{ _("Administrators without it: {names}", names=missing | join(", ")) }}</p>{% endif %}
 {% endblock %}
