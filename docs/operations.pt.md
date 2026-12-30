@@ -812,6 +812,22 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   dispositivo, com o nome da conta e o do dispositivo. Cada pessoa vê em
   `/account/telemetry` o que as suas consolas enviaram, e para-o aí: uma
   parte, uma aplicação ou tudo. O que é parado é apagado aqui de imediato.
+- **O que pede.** *Definições › O que este servidor pede* indica, para cada
+  coisa que uma consola pode partilhar, se é *Facultativo* (a aplicação
+  pergunta e a linha começa em Não), *Proposto* (a linha começa em Sim e a
+  pessoa ainda pode dizer que não) ou *Exigido* (uma consola cujo utilizador
+  recuse não emparelha, e uma que o deixe de fazer mais tarde fica retida até
+  o utilizador voltar a aceitar). No início, tudo é facultativo. Exigir só
+  vale em conjunto com *Ver cada consola*, *Estatísticas*, *Escrever a
+  consolas escolhidas* ou *Classificações*. Pode indicar um dia até ao qual as
+  consolas já emparelhadas mantêm o acesso; *Consolas* assinala as retidas, e
+  reter não apaga nada. Uma aplicação anterior a esta escolha já não pode
+  emparelhar com um servidor que exija alguma coisa. No direito europeu, uma
+  caixa assinalada de antemão não é consentimento, nem o é um consentimento do
+  qual dependa o acesso: o que propõe ou exige é responsabilidade sua.
+  Enquanto um dispositivo emparelha, a página onde o aprova mostra o que o
+  utilizador aceitou, em que ponto está o emparelhamento e o tempo que resta
+  ao código.
 - **Quem transfere o quê.** *Estatísticas* abre em *Transferências*: quanto
   saiu deste servidor, dia a dia; que consolas transferiram mais; a que horas
   e em que dias; para que redes e de que fontes; e o que falta: os jogos

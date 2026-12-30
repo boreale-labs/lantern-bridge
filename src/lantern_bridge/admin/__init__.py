@@ -77,6 +77,7 @@ from lantern_bridge import (
     nearby,
     notice_pages,
     outbox,
+    pairing_state,
     passkeys,
     people,
     play_time,
@@ -309,6 +310,7 @@ _STATIC = {
     "editor.css": "text/css",
     "editor.js": "text/javascript",
     "maintenance.js": "text/javascript",
+    "pairing.js": "text/javascript",
     "passkeys.js": "text/javascript",
     "push.js": "text/javascript",
     "share.js": "text/javascript",
@@ -665,6 +667,7 @@ class Admin:
         self.trials = Limiter(20, 600.0)  # tries of a connection, for all the operators
         self.mails = Limiter(10, 3600.0)  # messages an operator sends to one person, and test ones
         self.codes = Limiter(10, 600.0)  # pairing codes that name no device, per address (spec § 5.2)
+        self.pairs = pairing_state.Followed()  # the pairings a page follows to their end, for the accounts' pages too
         self.starts = Limiter(
             20, 300.0
         )  # single sign-on attempts begun, per address: they take a place in a short table
@@ -677,6 +680,7 @@ class Admin:
             bytecode_cache=compiled.KEPT,
         )
         words.install(self.env)
+        self.env.globals["agreed_names"] = pairing_state.names
         self.env.globals["still"] = {"top": opening.STILL, "looks": opening.looks()}
 
     # -- state ---------------------------------------------------------------
@@ -3400,13 +3404,19 @@ def mount(app: FastAPI, admin: Admin) -> None:
         request: Request, session: Session | None, status: int = 200, error: str | None = None
     ) -> Response:
         desk, accounts = admin.lantern.desk, admin.lantern.accounts
+        waiting = desk.waiting() if desk is not None else []
+        after = request.query_params.get("after", "")
         return admin.page(
             request,
             "pairings.html",
             session,
             status=status,
             active="pairings",
-            waiting=desk.waiting() if desk is not None else [],
+            waiting=waiting,
+            lefts={e.id: desk.left(e) for e in waiting} if desk is not None else {},
+            code_life=int(desk.expires) if desk is not None else 600,
+            stage=admin.pairs.stand(desk, after) if desk is not None and after else None,
+            follow=f"/admin/pair/state/{quote(after, safe='')}",
             users=[u.name for u in accounts.users() if u.scopes] if accounts is not None else [],
             error=error,
             message=admin.tr(request)(_DONE[done]) if (done := request.query_params.get("m", "")) in _DONE else None,
@@ -3436,8 +3446,11 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return refused
         t, key = admin.tr(request), admin.client(request)
         desk, accounts = admin.lantern.desk, admin.lantern.accounts
-        entry, error, status, wait = None, None, 200, 0.0
-        if request.query_params.get("code"):
+        entry, error, status, wait, stage = None, None, 200, 0.0, None
+        after = request.query_params.get("after", "")
+        if after and desk is not None:  # a pairing this page just answered, followed to its end
+            stage = admin.pairs.stand(desk, after)
+        elif request.query_params.get("code"):
             if wait := admin.codes.wait(key):
                 status, error = 429, t("Too many tries: wait {wait} s.", wait=f"{wait:.0f}")
             else:
@@ -3446,6 +3459,9 @@ def mount(app: FastAPI, admin: Admin) -> None:
                     admin.codes.record(key)
                     status = 404
                     error = t("No device is waiting with this code. It may have expired: start again on the device.")
+                elif desk is not None:
+                    desk.saw(entry)  # its console now says that somebody looks at it (spec § 5.2, "While it waits")
+                    stage = admin.pairs.look(desk, entry)
         page = admin.page(
             request,
             "pair.html",
@@ -3453,6 +3469,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             status=status,
             active="pairings",
             entry=entry,
+            stage=stage,
+            follow=f"/admin/pair/state/{quote(stage.id, safe='')}" if stage is not None else "",
             users=[u.name for u in accounts.users() if u.scopes] if accounts is not None else [],
             error=error,
         )
@@ -3466,14 +3484,18 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if refused is not None or session is None:
             return refused or redirect("/login", request)
         t = admin.tr(request)
-        there = "/start" if fields.get("back") == "start" else "/pairings"
+        there = {"start": "/start", "pair": "/pair"}.get(fields.get("back", ""), "/pairings")
         desk, accounts = admin.lantern.desk, admin.lantern.accounts
         entry = desk.by_id(pairing_id) if desk is not None else None  # only one that waits: not expired, not answered
         if desk is None or accounts is None or entry is None:
-            return redirect(f"{there}?m=gone", request)
+            return redirect(f"{'/pairings' if there == '/pair' else there}?m=gone", request)
+        admin.pairs.look(desk, entry)
+        # the page it goes back to follows the pairing to its end; the first steps have their own way of saying so
+        after = "" if there == "/start" else f"&after={quote(entry.id, safe='')}"
         if fields.get("decision") == "refuse":
             people.refuse_pairing(admin.lantern, admin.runtime, entry, actor=session.name)
-            return redirect(f"{there}?m=refused", request)
+            admin.pairs.decided(entry.id, "refused")
+            return redirect(f"{there}?m=refused{after}", request)
         if fields.get("decision") != "approve":
             return pairings_page(request, session, 400)
         name = fields.get("user", "").strip()
@@ -3488,7 +3510,20 @@ def mount(app: FastAPI, admin: Admin) -> None:
             people.approve_pairing(admin.lantern, admin.runtime, entry, user, role=session.role, actor=session.name)
         except actions.Refused as error:
             return pairings_page(request, session, 403 if error.code == "protected" else 400, t(error.text))
-        return redirect(f"{there}?m=paired", request)
+        admin.pairs.decided(entry.id, "approved")
+        return redirect(f"{there}?m=paired{after}", request)
+
+    @router.get("/pair/state/{pairing_id}")
+    async def pair_state(pairing_id: str, request: Request) -> Response:
+        """Where a pairing that an operator looked at stands, for the page that follows it."""
+        session, _, refused = await authed(request)
+        if refused is not None or session is None:
+            return Response(status_code=401, headers=_HEADERS)
+        desk = admin.lantern.desk
+        stand = admin.pairs.stand(desk, pairing_id) if desk is not None else None
+        if stand is None:
+            return Response(status_code=404, headers=_HEADERS)
+        return JSONResponse(stand.document(), headers={**_HEADERS, "Cache-Control": "no-store"})
 
     last_used = partial(people.last_used, admin.runtime)
 
@@ -3530,6 +3565,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
 
         every = accounts.devices() if accounts else []
         others = machines(every)
+        kept = {d.id for d in admin.lantern.held_devices()}
 
         def console(keep: Callable[[Device], bool]) -> Callable[[Device], bool]:
             return lambda d: d.id not in others and keep(d)
@@ -3560,6 +3596,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 ("quiet", t("Not used for 30 days"), console(unused)),
                 ("silent", t("Shares nothing"), console(lambda d: d.id not in sheets)),
                 ("suspended", t("Suspended"), lambda d: d.suspended),
+                *([("held", t("Held"), lambda d: d.id in kept)] if kept or asked.get("kind") == "held" else []),
                 ("machines", t("Bridges and mirrors"), lambda d: d.id in others),
             ],
         )
@@ -3582,6 +3619,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             online=here,
             sheets=sheets,
             machines=others,
+            held={d.id for d in admin.lantern.held_devices()},
             message=admin.tr(request)(done) if done else None,
             error=error,
         )
@@ -3725,6 +3763,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             active="devices",
             device=found,
             account=owner,
+            held=any(d.id == found.id for d in admin.lantern.held_devices(found.user)),
             used=last_used(found),
             seen=admin.runtime.traffic.clients.get(f"device:{device_id}"),
             app_backups=kept_for(found.user, device_id),
@@ -4094,6 +4133,17 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 "erases": settings,
                 "history_spans": console_history.MONTHS,
                 "histories_kept": (len(kept), sum(kept)),
+            }
+        elif key == "asks":
+            sections, uses = settings.ask_rows(file, typed)
+            accounts = admin.lantern.accounts
+            extra = {
+                "ask_sections": sections,
+                "ask_uses": uses,
+                "ask_gone": [telemetry.SECTION_NAMES.get(c) or telemetry.USE_NAMES[c] for c in settings.ask_gone(file)],
+                "asked_now": settings.asked(file),
+                "paired": len(accounts.devices()) if accounts is not None else 0,
+                "held": len(admin.lantern.held_devices()),
             }
         elif key == "rankings":
             extra = {"levels": settings.LEVELS, "ranked": ranked_accounts(), "activity_days": rankings.ACTIVITY_DAYS}

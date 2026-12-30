@@ -1112,6 +1112,14 @@
     refilter();
   }
 
+  // -- what the server asks for: the warning and the day only count once something is required ----------
+  for (const more of document.querySelectorAll("[data-asks-required]")) {
+    const form = more.closest("form");
+    const look = () => { more.hidden = !form.querySelector('.askset input[value="required"]:checked'); };
+    form.addEventListener("change", look);
+    look();
+  }
+
   // -- pairings: the tab says how many wait, and the page follows --------------------------------------
   const pairings = document.getElementById("pairings");
   const waiting = Number(pairings ? pairings.dataset.waiting : 0);

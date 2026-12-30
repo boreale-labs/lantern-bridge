@@ -365,7 +365,8 @@ def test_the_qr_code_leads_through_the_sign_in_to_the_approval(tmp_path: Path) -
         "/account/pair",
         data={"csrf": _csrf(page), "code": entry.code, "decision": "approve", "scope.library": "on"},
     )
-    assert done.headers["location"] == "/account?m=paired"
+    assert done.headers["location"].startswith("/account/pair?m=paired&after=pr_")
+    assert 'data-state="approved"' in browser.get(done.headers["location"]).text
     device = app.state.accounts.devices("lea")[0]
     assert (device.device, device.scopes) == ("Kitchen Switch", ("library",))  # saves was not ticked
     near = _browser(app, "https://bridge.lan", "192.168.1.9").get(f"/pair?code={_ask(browser).code}").text

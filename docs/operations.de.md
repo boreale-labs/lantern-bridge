@@ -871,6 +871,23 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   unter `/account/telemetry`, was ihre Konsolen gesendet haben, und beendet es
   dort: einen Teil, eine App oder alles. Was beendet wird, wird hier sofort
   gelöscht.
+- **Was Sie verlangen.** *Einstellungen › Was dieser Server verlangt* legt für
+  alles, was eine Konsole teilen kann, fest, ob es *Optional* ist (die App
+  fragt, und die Zeile beginnt bei Nein), *Vorgeschlagen* (die Zeile beginnt
+  bei Ja, und die Person kann weiterhin Nein sagen) oder *Erforderlich* (eine
+  Konsole, deren Nutzer ablehnt, wird nicht gekoppelt, und eine, die es später
+  beendet, wird zurückgehalten, bis ihr Nutzer wieder zustimmt). Anfangs ist
+  alles optional. Etwas zu verlangen gilt nur zusammen mit *Jede Konsole
+  sehen*, *Statistik*, *An ausgewählte Konsolen schreiben* oder *Ranglisten*.
+  Sie können einen Tag angeben, bis zu dem bereits gekoppelte Konsolen ihren
+  Zugriff behalten; *Konsolen* kennzeichnet die zurückgehaltenen, und
+  Zurückhalten löscht nichts. Eine App, die älter ist als diese Wahl, kann
+  sich nicht mehr mit einem Server koppeln, der etwas verlangt. Im
+  europäischen Recht ist ein vorab angekreuztes Kästchen keine Einwilligung,
+  ebenso wenig eine, von der der Zugang abhängt: Was Sie vorschlagen oder
+  verlangen, verantworten Sie selbst. Während ein Gerät gekoppelt wird, zeigt
+  die Seite, auf der Sie es genehmigen, wozu sein Nutzer zugestimmt hat, wie
+  weit die Kopplung ist und wie lange der Code noch gilt.
 - **Wer was herunterlädt.** *Statistik* beginnt mit *Downloads*: wie viel
   diesen Server verlassen hat, Tag für Tag; welche Konsolen am meisten geladen
   haben; zu welchen Stunden und an welchen Tagen; in welche Netzwerke und aus

@@ -1,0 +1,25 @@
+{# Where a pairing stands, followed live (pairing_state.py, static/pairing.js): the time left to its code on a dial, the
+   state in words, and the four steps it goes through. `stage` is a Standing; `follow`, the address that says it again.
+   Every state's words are in the page: the script only shows the one that holds. #}
+{% set said = {
+  "waiting": (_("Waiting for a decision"), _("The console shows its code and waits.")),
+  "seen": (_("Code typed"), _("The console now says that somebody is looking at its request.")),
+  "approved": (_("Approved"), _("The console takes its access the next time it asks, within a few seconds.")),
+  "taken": (_("Paired"), _("The console took its access: it is ready.")),
+  "refused": (_("Refused"), _("The console is told so, and gets nothing.")),
+  "expired": (_("Expired"), _("Its code is over. Ask for a new one on the console.")),
+  "ended": (_("Over"), _("This pairing was answered elsewhere, or its code is over.")),
+} %}
+<section class="stage" data-pairing data-state="{{ stage.state }}" data-left="{{ stage.left }}" data-total="{{ stage.total }}" data-follow="{{ follow }}" aria-label="{{ _('Where this pairing stands') }}">
+  <div class="dial" aria-hidden="true">
+    <svg viewBox="0 0 64 64" width="96" height="96"><circle class="track" cx="32" cy="32" r="28" pathLength="100"/><circle class="run" cx="32" cy="32" r="28" pathLength="100"/><path class="tick" d="M21 33l8 8 14-17" pathLength="100"/><path class="cross" d="M23 23l18 18M41 23L23 41" pathLength="100"/></svg>
+    <span class="clock" data-clock>{{ "%d:%02d" | format(stage.left // 60, stage.left % 60) }}</span>
+  </div>
+  <div class="words">
+    <h2 dir="auto">{{ stage.device }}</h2>
+    <div role="status" aria-live="polite">{% for state, (title, more) in said.items() %}<p class="state" data-for="{{ state }}"{% if state != stage.state %} hidden{% endif %}><strong>{{ title }}</strong> <span>{{ more }}</span></p>{% endfor %}</div>
+    <p class="left muted small" data-left-words{% if stage.over or stage.state == "refused" %} hidden{% endif %}>{{ _("Time left to its code:") }} <span data-clock>{{ "%d:%02d" | format(stage.left // 60, stage.left % 60) }}</span>. {{ _("The console counts the same.") }}</p>
+    <ol class="steps">{% for step, label in (("waiting", _("Code shown")), ("seen", _("Code typed")), ("approved", _("Approved")), ("taken", _("On the console"))) %}<li data-step="{{ step }}">{{ label }}</li>{% endfor %}</ol>
+    {% if stage.agreed %}<p class="agreed small">{{ icon("check", 16) }} {{ _("Its user agreed to share what this server requires:") }} {% for name in agreed_names(stage.agreed) %}{{ _(name) }}{{ ", " if not loop.last }}{% endfor %}</p>{% endif %}
+  </div>
+</section>

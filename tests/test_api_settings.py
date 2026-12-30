@@ -88,7 +88,11 @@ def test_every_setting_told_is_one_that_can_be_changed_but_three(tmp_path: Path)
     assert said["general"]["motd"] == "Hello" and "provider" not in said["about"]
     assert said["cache"] == {"enabled": True, "gib": 0, "ahead": True, "ahead_from": 1, "ahead_to": 7}
     assert said["backup"]["every"] == "daily"
-    assert {f"{t}.{f}" for t, x in said.items() if t != "schema" for f in x} == told - {"about.provider", "about.text"}
+    assert {f"{t}.{f}" for t, x in said.items() if t != "schema" for f in x} == told - {
+        "about.provider",
+        "about.text",
+        "telemetry.held_from",
+    }
 
 
 def test_no_secret_no_address_no_folder_and_nothing_of_the_access(tmp_path: Path) -> None:
