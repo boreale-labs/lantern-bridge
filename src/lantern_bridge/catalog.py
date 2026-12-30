@@ -214,7 +214,7 @@ class Catalog:
         for t in sorted(self.titles.values() if titles is None else titles, key=_by_name):
             for f in t.files:
                 row = (t.title_id, t.name, f.type, f.app_id, f.version, f.format, f.size, f.sha256, f.source)
-                writer.writerow([*(_cell(v) for v in row), _cell(f.path.rsplit("#", 1)[-1]), t.console or ""])
+                writer.writerow([*(cell(v) for v in row), cell(f.path.rsplit("#", 1)[-1]), t.console or ""])
         return out.getvalue()
 
     def flagged(self) -> dict[str, list[Issue]]:
@@ -302,7 +302,7 @@ _CSV_COLUMNS = (
 )
 
 
-def _cell(value: object) -> str:
+def cell(value: object) -> str:
     """A spreadsheet reads a cell that starts with = + - @ as a formula: a quote in front makes it text."""
     text = "" if value is None else str(value)
     return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text

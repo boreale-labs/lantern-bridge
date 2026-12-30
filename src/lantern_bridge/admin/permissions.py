@@ -154,6 +154,8 @@ _RULES: tuple[tuple[re.Pattern[str], str, bool], ...] = tuple(
             True,
         ),
         (r"/admin/library/[^/]+/sheet", "sheets.edit", False),
+        # What the folders could do without, with its paths on this machine
+        (r"/admin/library/cleanup(/.*)?", "library.manage", False),
         (r"/admin/library(/.*)?", "library.view", True),
         (r"/admin/(library/.+|scan)", "library.manage", False),
         (r"/admin/homebrew(/.*)?", "homebrew.manage", False),

@@ -113,6 +113,7 @@ DOCUMENTS = (
     "messages-handled.json",
     "news.json",
     "associations.json",
+    "cleanup.json",
     "sheet-edits.json",
     "message-templates.json",
     "pinned-games.json",

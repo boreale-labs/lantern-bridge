@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% import "_list.html" as lists with context %}
+{% block title %}{{ _("Clean up") }}{% endblock %}
+{% block body %}
+{% macro link(page, kind=kind) %}/admin/library/cleanup?days={{ days }}{% if kind %}&amp;kind={{ kind }}{% endif %}&amp;page={{ page }}{% endmacro %}
+{% macro hidden(line, do) %}<form method="post" action="/admin/library/cleanup/{{ do }}">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="kind" value="{{ line.key[0] }}"><input type="hidden" name="first" value="{{ line.key[1] }}"><input type="hidden" name="path" value="{{ line.key[2] }}"><input type="hidden" name="next" value="{{ link(found_page) | replace('&amp;', '&') }}">
+  <button class="ghost small">{{ _("Keep") if do == "keep" else _("Propose again") }}</button></form>{% endmacro %}
+{% macro named(found) %}{% for p in found.paths %}<code>{{ p }}</code>{% if not loop.last %}<br>{% endif %}{% endfor %}{% endmacro %}
+{% set labels = {"old_update": _("Old update or DLC"), "same_content": _("The same file twice"), "same_version": _("Two files for one version"), "untaken": _("Not downloaded")} %}
+<p class="lede">{{ _("What your folders of games could do without, and the room it would free. Nothing is deleted or moved: copy or export the list, then act on the files yourself.") }}</p>
+<p class="note plain">{{ _("Only the files of the folders of this server are looked at, never those of a shop or of another server.") }}{% if since %} {{ _h("Downloads are dated since {date}, one date a game, with no account and no console; a copy made from a card, or a download from a mirror, is not seen.", date=since | day) }}{% endif %}</p>
+{% if not counted %}<p class="note plain">{{ _("No game is proposed as not downloaded yet: the bridge has to count for {days} days first.", days=least) }}</p>{% endif %}
+{% if total %}<p><strong>{{ _("{size} to gain", size=gain | size) }}</strong></p>{% endif %}
+<nav class="chips" aria-label="{{ _('Finding') }}">
+  <a href="/admin/library/cleanup?days={{ days }}"{% if not kind %} aria-current="true"{% endif %}>{{ _("All") }} <b>{{ total }}</b></a>
+  {% for key in kinds %}<a href="/admin/library/cleanup?days={{ days }}&amp;kind={{ key }}"{% if kind == key %} aria-current="true"{% endif %}>{{ labels[key] }} <b>{{ counts[key] }}</b></a>
+  {% endfor %}
+</nav>
+<nav class="chips" aria-label="{{ _('Not downloaded for') }}">
+  <span class="dim small">{{ _("Not downloaded for") }}</span>
+  {% for n in windows %}<a href="/admin/library/cleanup?days={{ n }}{% if kind %}&amp;kind={{ kind }}{% endif %}"{% if days == n %} aria-current="true"{% endif %}>{{ _n("{count} day", "{count} days", n) }}</a>
+  {% endfor %}
+</nav>
+{% if found.lines %}
+<p class="exports">{{ _("Export this list:") }} <a href="/admin/library/cleanup/export?days={{ days }}&amp;kind={{ kind }}&amp;format=csv">CSV</a> <a href="/admin/library/cleanup/export?days={{ days }}&amp;kind={{ kind }}&amp;format=txt">{{ _("Paths") }}</a> <button type="button" class="link" data-copy-text="{{ every_path }}">{{ _("Copy the paths") }}</button></p>
+<div class="scroll"><table class="list dense">
+  <thead><tr><th scope="col">{{ _("Title") }}</th><th scope="col">{{ _("Files") }}</th><th scope="col">{{ _("Why") }}</th><th scope="col" class="num">{{ _("Size") }}</th><td></td></tr></thead>
+  <tbody>
+  {% for line in found.lines %}
+  <tr>
+    <td class="lead"><a href="/admin/library/{{ line.title_id }}">{{ line.name }}</a><br><span class="badge">{{ labels[line.kind] }}</span></td>
+    <td class="small">{% if line.files | length > 3 %}<details><summary>{{ _n("{count} file", "{count} files", line.files | length) }}</summary>{% for one in line.files %}{{ named(one) }}<br>{% endfor %}</details>{% else %}{% for one in line.files %}{{ named(one) }}<br>{% endfor %}{% endif %}</td>
+    <td class="small">
+      {% if line.kind == "old_update" %}{{ _("A newer version is here:") }} {{ named(line.other) }}<br>{{ _("An older one is sometimes kept on purpose, for a console on an older system.") }}{% set new, old = line.other.file.system, line.files[0].file.system %}{% if new and old and new != old %} {{ _("The newer one asks for system {new}, this one for {old}.", new=new, old=old) }}{% endif %}
+      {% elif line.kind == "same_content" %}{{ _("The same bytes as this file, which stays:") }} {{ named(line.other) }}
+      {% elif line.kind == "same_version" %}{{ _("The same version as this file, which stays:") }} {{ named(line.other) }}<br>{{ _("The two differ: another format (NSP and NSZ), another dump or a Switch 2 Edition beside its Switch game is not always a mistake.") }}
+      {% elif line.last %}{{ _h("Not downloaded from this server since {date}.", date=line.last | day) }}
+      {% else %}{{ _h("Not downloaded from this server since it began counting, on {date}.", date=since | day) }}{% endif %}
+    </td>
+    <td class="num">{{ line.size | size }}</td>
+    <td>{{ hidden(line, "keep") }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+<div class="listfoot end">{{ lists.steps(found_page, found.pages, link(found_page - 1), link(found_page + 1)) }}</div>
+{% else %}
+<div class="empty card"><p>{{ _("Nothing to propose.") }}</p></div>
+{% endif %}
+{% if aside %}
+<details class="more"><summary>{{ _("Kept aside") }} ({{ aside | length }})</summary>
+<div class="scroll"><table class="list dense"><tbody>
+  {% for line in aside %}<tr><td class="lead"><a href="/admin/library/{{ line.title_id }}">{{ line.name }}</a></td><td><span class="badge">{{ labels[line.kind] }}</span></td><td class="num">{{ line.size | size }}</td><td>{{ hidden(line, "propose") }}</td></tr>
+  {% endfor %}
+</tbody></table></div></details>
+{% endif %}
+{% endblock %}
