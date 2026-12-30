@@ -5464,5 +5464,7 @@
  "console runs a system older than this game asks": "대의 본체가 이 게임이 요구하는 것보다 낮은 시스템입니다",
  "consoles run a system older than this game asks": "대의 본체가 이 게임이 요구하는 것보다 낮은 시스템입니다",
  "of the {count} that says which system it runs": "시스템 버전을 알리는 {count}대 중",
- "of the {count} that say which system they run": "시스템 버전을 알리는 {count}대 중"
+ "of the {count} that say which system they run": "시스템 버전을 알리는 {count}대 중",
+ "If the update is already installed and the game no longer starts, Goldleaf can remove it and reset the version the game asks for. A save made with the update may not load afterwards.": "업데이트가 이미 설치되어 게임이 시작되지 않는다면 Goldleaf로 삭제하고 게임이 요구하는 버전을 초기화할 수 있습니다. 업데이트 상태에서 저장한 데이터는 이후 불러오지 못할 수 있습니다.",
+ "Sphaira has install options that lower the system a package asks for. The game may still not run: updating the console is the reliable way.": "Sphaira에는 패키지가 요구하는 시스템을 낮추는 설치 옵션이 있습니다. 그래도 게임이 실행되지 않을 수 있습니다. 확실한 방법은 본체를 업데이트하는 것입니다."
 }

@@ -760,6 +760,8 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   o il suo aggiornamento, viene segnalata lì e accanto al pulsante di invio,
   con le due versioni; la sua dice quante sono. Servono un pacchetto che
   indichi o implichi un sistema e una console che condivida il proprio.
+  La pagina del gioco rimanda allora, su Bivouac, a Goldleaf (rimuovere un
+  aggiornamento installato) e Sphaira (opzioni che abbassano il requisito).
 - **Inviare un gioco a una console.** Nella pagina di un gioco che ha, *Invia
   a una console* fa scegliere una delle proprie console, o tutte. La console
   viene a prendere il gioco la prossima volta che la sua app Lantern è aperta,

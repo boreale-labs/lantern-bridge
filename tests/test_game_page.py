@@ -363,6 +363,9 @@ def test_a_console_on_an_older_system_is_told_what_asks_for_more() -> None:
     assert "Bedroom" not in needs and "Club" not in needs
     assert needs["Den"] is None  # up to date: only the DLC is left, and they ask for nothing
     assert needs["Garage"] == ("update", "18.1.0") and on.without == 2  # Attic has it not, and is listed to be told
+    removable = {c.name for c in on.rows if c.removable}
+    assert removable == {"Attic", "Den", "Garage"}  # 17.0.1 runs the game (9.0.0), not its update (18.1.0)
+    assert on.forced and on.removable
 
 
 def test_the_page_says_a_console_is_too_old_for_the_game(tmp_path: Path) -> None:
@@ -381,3 +384,5 @@ def test_the_page_says_a_console_is_too_old_for_the_game(tmp_path: Path) -> None
     assert sent.status_code == 201, sent.text
     page = _signed(app).get(PAGE).text
     assert "The game needs system 22.0.0 or later: this console is on 21.2.0." in page
+    assert 'href="https://bivouac.boreale.dev/app/sphaira/" rel="noreferrer"' in page
+    assert "app/goldleaf/" not in page  # the game itself asks for more: removing an update changes nothing

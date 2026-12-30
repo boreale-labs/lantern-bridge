@@ -740,6 +740,8 @@ primeira leitura e pelo primeiro pareamento. Depois:
   jogo ou a atualização, é apontado ali e ao lado do botão de envio, com as
   duas versões; a sua diz quantos são. É preciso um pacote que informe ou
   indique um sistema e um console que compartilhe o dele.
+  A página do jogo então leva, no Bivouac, ao Goldleaf (remover uma
+  atualização instalada) e ao Sphaira (opções que reduzem a exigência).
 - **Enviar um jogo para um console.** Na página de um jogo que você tem,
   *Enviar para um console* deixa escolher um dos próprios consoles, ou todos.
   O console vem buscar o jogo na próxima vez que o app Lantern dele estiver

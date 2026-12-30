@@ -105,6 +105,7 @@ class Console:
     took: str | None = None  # when it last downloaded it here
     system: str | None = None  # the system it says it runs
     needs: tuple[str, str] | None = None  # the part it would take that asks for a newer one, and which
+    removable: bool = False  # the update asks for a newer system and the game does not: without it, the game runs
 
     @property
     def rank(self) -> int:
@@ -119,6 +120,16 @@ class Consoles:
     rows: list[Console] = field(default_factory=list)  # those this game has something to do with
     without: int = 0  # they say what they have, and it is not among it
     silent: int = 0  # they say nothing of what they have
+
+    @property
+    def forced(self) -> bool:
+        """Whether one of them would take something its system is too old for."""
+        return any(c.needs for c in self.rows)
+
+    @property
+    def removable(self) -> bool:
+        """Whether one of them runs the game but not its update, installed or not."""
+        return any(c.removable for c in self.rows)
 
     @property
     def have(self) -> int:
@@ -175,6 +186,14 @@ def too_old(offered: Offer, have: str, kinds: Collection[str] = KINDS) -> tuple[
         if p.kind in kinds and p.system is not None and dotted(p.system) > mine
     ]
     return max(above, key=lambda one: dotted(one[1]), default=None)
+
+
+def _without_update(offered: Offer, have: str) -> bool:
+    """Whether a console on system `have` runs the game and not its update. False when the game does not say what
+    it asks for."""
+    base = next((p.system for p in offered.parts if p.kind == "base"), None)
+    mine = dotted(have)
+    return bool(mine and base and dotted(base) <= mine and too_old(offered, have, ("update",)))
 
 
 def systems(
@@ -340,6 +359,7 @@ def consoles(
                 if one.lacks:
                     takes.add("dlc")
             one.needs = too_old(offered, one.system, takes)
+            one.removable = _without_update(offered, one.system)
         if one.version is None and says:
             out.without += 1
         if one.version is not None or one.coming or one.place is not None or one.took is not None or one.needs:

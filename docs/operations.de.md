@@ -800,6 +800,8 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   genannt, mit beiden Versionen; Ihre Seite sagt, wie viele es sind. Dazu
   braucht es ein Paket, das ein System angibt oder erkennen lässt, und eine
   Konsole, die ihres mitteilt.
+  Die Seite des Spiels verweist dann auf Bivouac: Goldleaf (ein installiertes
+  Update entfernen) und Sphaira (Optionen, die die Anforderung herabsetzen).
 - **Ein Spiel an eine Konsole senden.** Auf der Seite eines Spiels, das Sie
   haben, wählt eine Person mit *An eine Konsole senden* eine ihrer eigenen
   Konsolen oder alle. Die Konsole holt das Spiel, sobald ihre Lantern-App das

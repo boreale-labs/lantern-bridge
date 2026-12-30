@@ -5579,5 +5579,7 @@
  "of the {count} that says which system it runs": "из {count}, сообщившей версию своей системы",
  "of the {count} that say which system they run": "из {count}, сообщивших версию своей системы",
  "consoles run a system older than this game asks|few": "консоли работают на системе старее, чем требует игра",
- "of the {count} that say which system they run|few": "из {count}, сообщивших версию своей системы"
+ "of the {count} that say which system they run|few": "из {count}, сообщивших версию своей системы",
+ "If the update is already installed and the game no longer starts, Goldleaf can remove it and reset the version the game asks for. A save made with the update may not load afterwards.": "Если обновление уже установлено и игра больше не запускается, Goldleaf может удалить его и сбросить требуемую игрой версию. Сохранение, сделанное с обновлением, потом может не загрузиться.",
+ "Sphaira has install options that lower the system a package asks for. The game may still not run: updating the console is the reliable way.": "В Sphaira есть настройки установки, понижающие требуемую пакетом версию системы. Игра всё равно может не работать: надёжный способ один, обновить консоль."
 }
