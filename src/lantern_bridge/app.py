@@ -249,8 +249,15 @@ def _wire_sights(runtime: Runtime, lantern: _Server, accounts: BridgeAccounts, s
     def moved(everybody: bool) -> None:
         lantern.view_changed(None if everybody else [share.account for share in runtime.shares.given()])
 
+    def reaged() -> None:
+        """Who has an age limit reads the library again: what was hidden from them, or shown, may not be."""
+        limited = [user.name for user in accounts.users() if accounts.strictest_cap(user) is not None]
+        if limited:
+            lantern.view_changed(limited)
+
     lantern.view = sights.view
     runtime.projection.moved = moved
+    runtime.projection.reaged = reaged
     try:
         runtime.shares.settle([user.name for user in accounts.users()], runtime.friends)
     except OSError as error:

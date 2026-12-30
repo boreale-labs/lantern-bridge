@@ -2490,5 +2490,10 @@
  "Your password, passkeys and two-factor sign-in are on the Security page of your account.": "Sua senha, chaves de acesso e o login em duas etapas ficam na página Segurança da sua conta.",
  "What you are told of the bridge, and where": "O que você é avisado sobre a ponte, e onde",
  "My space": "Meu espaço",
- "The address and the feed that tell you when the bridge needs attention": "O endereço e o feed que avisam você quando a ponte precisa de atenção"
+ "The address and the feed that tell you when the bridge needs attention": "O endereço e o feed que avisam você quando a ponte precisa de atenção",
+ "Yes, lower the age rating": "Sim, reduzir a classificação etária",
+ "Not saved yet. {new} is lower than what the sources say ({old}): accounts with an age limit that do not see this game now may see it. Tick the box under the age rating, then save again.": "Ainda não foi salvo. {new} é mais baixa do que dizem as fontes ({old}): contas com limite de idade que hoje não veem este jogo poderão vê-lo. Marque a caixa abaixo da classificação etária e salve novamente.",
+ "Choose your images again before saving.": "Escolha suas imagens novamente antes de salvar.",
+ "Lower than what the sources say: it may show the game to accounts with an age limit that the sources would keep it from.": "Mais baixa do que dizem as fontes: o jogo pode aparecer para contas com limite de idade das quais as fontes o esconderiam.",
+ "It decides which accounts see the game, and takes the place of every rating of the sources.": "Ela decide quais contas veem o jogo e substitui todas as classificações das fontes."
 }

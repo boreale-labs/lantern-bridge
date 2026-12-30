@@ -645,9 +645,40 @@ def _sheet_said(title: Title, field: str) -> str:
     value = getattr(title, field)
     if not value:
         return ""
+    if field == "ratings":
+        return ", ".join(f"{r.system} {r.rating}" for r in value)
     if field == "players":
         return sheet_edits.written(field, (value.min, value.max))
     return value if isinstance(value, str) else ", ".join(value)
+
+
+#: The ratings one may choose for a game: by board, each with the age it is read as.
+_RATING_CHOICES = tuple(
+    (
+        system,
+        tuple(
+            (
+                f"{system}:{rating}",
+                f"{system} {rating}" + ("" if rating.removesuffix("+") == str(age) else f" · {age}+"),
+            )
+            for rating, age in scale.items()
+        ),
+    )
+    for system, scale in ratings.AGES.items()
+)
+
+
+def _age_said(title: Title) -> int | None:
+    """The highest age the ratings of a sheet are read as; None when none of them can be read."""
+    ages = (ratings.rating_age(r.system, r.rating) for r in title.ratings or ())
+    return max((age for age in ages if age is not None), default=None)
+
+
+def _lower(rating: str, age: int | None) -> bool:
+    """Whether a ``system:rating`` chosen by hand is read as an age below `age`."""
+    system, _, value = rating.partition(":")
+    mine = ratings.rating_age(system, value)
+    return age is not None and mine is not None and mine < age
 
 
 class Admin:
@@ -3076,6 +3107,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         wrong: str | None = None,
         *,
         bad_image: tuple[str, str] | None = None,
+        lower: tuple[str, bool] | None = None,
     ) -> Response:
         """The form of what is written in place of what the sources say of a game."""
         runtime = admin.runtime
@@ -3094,11 +3126,13 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 shown = ", ".join(str(t(words.GENRES[g])) if g in words.GENRES else g for g in said.genres or [])
             elif name == "languages":
                 shown = ", ".join(words.tongue(tag) for tag in said.languages or [])
+            elif name == "ratings":
+                original = ""  # the sources may give several: nothing to start from
             kept = sheet_edits.written(name, mine[name]) if name in mine else ""
             rows.append(
                 {
                     "name": name,
-                    "label": t(_SHEET_FIELDS[name]),
+                    "label": t("Age rating" if name == "ratings" else _SHEET_FIELDS[name]),
                     "mine": name in mine,
                     "typed": typed.get(name, "") if typed is not None else kept,
                     "original": original,
@@ -3106,6 +3140,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
                     "origin": origin.get(name, ""),
                 }
             )
+        chosen_rating = mine.get("ratings")
+        sources_age = _age_said(said)
         ticked = next(r["typed"] for r in rows if r["name"] == "genres")
         served = runtime.projection.title(title.title_id)
         put = runtime.sheet_edits.images(title.title_id)
@@ -3134,6 +3170,10 @@ def mount(app: FastAPI, admin: Admin) -> None:
             "sheet.html",
             session,
             status=400 if wrong or bad_image else 200,
+            rating_choices=_RATING_CHOICES,
+            sources_ratings=_sheet_said(said, "ratings"),
+            below=isinstance(chosen_rating, str) and _lower(chosen_rating, sources_age),
+            lower=lower and (lower[0], lower[0].replace(":", " "), lower[1]),
             active="library",
             title=title,
             rows=rows,
@@ -3196,6 +3236,19 @@ def mount(app: FastAPI, admin: Admin) -> None:
                     return await apart(partial(sheet_form, request, session, title_id, typed, name))
                 if value is not None:
                     values[name] = value
+            # An age below the sources' opens the game to more people: it is said, and asked for, before it is kept.
+            rating = values.get("ratings")
+            unedited = runtime.projection.unedited(ident)
+            if (
+                isinstance(rating, str)
+                and unedited is not None
+                and rating != runtime.sheet_edits.get(ident).get("ratings")
+                and fields.get("lower_ok") != rating
+                and _lower(rating, _age_said(unedited[0]))
+            ):
+                return await apart(
+                    partial(sheet_form, request, session, title_id, typed, lower=(rating, bool(uploads)))
+                )
         try:
             changed = await run_in_threadpool(
                 partial(runtime.edit_sheet, ident, values, actor=session.name, uploads=uploads, drop=drop)
