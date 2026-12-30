@@ -1,7 +1,7 @@
 {# Sending a game to one's own consoles, on the page of the game (sends.py): one button for who has one console, else a list
    to choose from. Nothing is sent without a press here (`data-wait`: see game.html). #}
 {% from "_icons.html" import icon %}
-{% from "_needs.html" import needs %}
+{% from "_needs.html" import needs with context %}
 {% set s = g.send %}
 {# the consoles of this person that run a system older than what they would take #}
 {% set old = {} %}{% if g.on %}{% for c in g.on.rows %}{% if c.needs %}{% set _x = old.update({c.id: c}) %}{% endif %}{% endfor %}{% endif %}

@@ -1,6 +1,6 @@
 {# Where a game stands on the person's own consoles (`g.on`, a game.Consoles): what there is to do first, a few of them,
    then the others under a fold. #}
-{% from "_needs.html" import needs %}
+{% from "_needs.html" import needs with context %}
 {% macro berth(c) %}<li class="{{ "late" if c.late or c.needs else "way" if c.place or c.coming else "has" if c.version is not none else "" }}">
   {{ icon("consoles", 20) }}
   <span class="who"><strong dir="auto">{{ c.name }}</strong><small>{% if c.version is not none %}<span dir="ltr">{{ c.version | version }}</span>{% if c.minutes %} · {{ _n("{time} played in {count} week", "{time} played in {count} weeks", c.weeks, time=(c.minutes * 60) | playtime) }}{% endif %}{% elif c.took %}{{ _h("Last download {when}", when=c.took | stamp) }}{% endif %}</small>{% if c.needs %}<small class="too-old">{{ needs(c) }}</small>{% endif %}</span>

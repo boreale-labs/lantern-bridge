@@ -18,15 +18,18 @@ from lantern.server.line import QueuePlace
 from lantern.sync import Item, ms
 
 from lantern_bridge.account import game
-from lantern_bridge.admin import title_page
+from lantern_bridge.admin import presets, title_page
 from lantern_bridge.atlas import Atlas
 from lantern_bridge.catalog import FileInfo, TitleInfo
 from lantern_bridge.conditions import Log
+from lantern_bridge.config import FolderSource, TelemetryPlan
 from lantern_bridge.fleet import Held
 from lantern_bridge.telemetry import Item as Told
 from lantern_bridge.telemetry import Sheet
-from test_account_pages import _bridge, _operator, _pair, _signed
+from test_account_pages import _bridge, _console, _operator, _pair, _signed
 from test_admin import _colleague
+from test_package import NCA, pfs0
+from test_telemetry import _send
 
 GAME, UPDATE, OTHER = "0100ABCD00020000", "0100ABCD00020800", "0100ABCD00030000"
 DLC = ("0100ABCD00021001", "0100ABCD00021002")
@@ -360,3 +363,21 @@ def test_a_console_on_an_older_system_is_told_what_asks_for_more() -> None:
     assert "Bedroom" not in needs and "Club" not in needs
     assert needs["Den"] is None  # up to date: only the DLC is left, and they ask for nothing
     assert needs["Garage"] == ("update", "18.1.0") and on.without == 2  # Attic has it not, and is listed to be told
+
+
+def test_the_page_says_a_console_is_too_old_for_the_game(tmp_path: Path) -> None:
+    games = tmp_path / "games"
+    games.mkdir()
+    asked = (
+        b"<ContentMeta><Type>Application</Type><Id>0x%s</Id><Version>0</Version>"
+        b"<RequiredSystemVersion>%d</RequiredSystemVersion></ContentMeta>" % (GAME.lower().encode(), 22 << 26)
+    )
+    app = _bridge(tmp_path, sources=[FolderSource("games", games)], telemetry=TelemetryPlan(enabled=True))
+    # over the plain file of the same name that the bridge of the tests is given
+    (games / f"Moss Garden [{GAME}][v0].nsp").write_bytes(pfs0([("a.cnmt.xml", asked), ("x.nca", NCA)]))
+    app.state.runtime.cycle(batch=50)
+    token = _pair(app, "lea", "Bedroom", presets.PRESETS["full"])
+    sent = _send(_console(app, token), system={"model": "switch", "version": "21.2.0"})
+    assert sent.status_code == 201, sent.text
+    page = _signed(app).get(PAGE).text
+    assert "The game needs system 22.0.0 or later: this console is on 21.2.0." in page
