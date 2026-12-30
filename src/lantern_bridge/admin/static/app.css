@@ -156,7 +156,8 @@ dt{color:var(--dusk)}dd{margin:0}
 .pairing .compare dd{margin:.2rem 0 0}.pairing .compare .code{font-size:clamp(1rem,4.6vw,1.5rem);letter-spacing:.06em;white-space:normal}
 .auth{max-width:26rem;margin:0 auto}
 :focus-visible{outline:2px solid var(--aurora);outline-offset:2px}
-@media (prefers-reduced-motion:no-preference){.tile,.card,button{transition:border-color .2s,box-shadow .2s}.tile:hover{border-color:rgb(var(--aurora-rgb) / .4)}}
+@media (prefers-reduced-motion:no-preference){.tile,.card,button{transition:border-color .2s,box-shadow .2s}.tile:hover{border-color:rgb(var(--aurora-rgb) / .4)}
+  button,.button{transition:border-color .2s,box-shadow .2s,transform .16s cubic-bezier(.23,1,.32,1)}:is(button,.button):not(.link,:disabled):active{transform:scale(.97)}}
 /* the header of the people's own pages and of the sign-in, on a phone: one row of buttons a finger can hit, one row for the pages */
 @media (max-width:40rem){
   .top .brand{flex:1 1 0;min-width:0;gap:.5rem}.top .brand img{width:28px;height:28px}.top .brand small{display:none}
@@ -499,7 +500,8 @@ button[aria-busy="true"]:not(.link)::after{content:"";display:inline-block;width
   dialog[open]::backdrop{animation:lb-fade .2s ease-out}  /* what is behind a window dims with it, not before */
   details.fold>summary::before,.recipes summary>.i{transition:transform .15s}
   details.fold[open]>:not(summary){animation:lb-rise .25s ease-out backwards}
-  a.tile{transition:border-color .2s,box-shadow .2s,transform .2s}a.tile:hover{transform:translateY(-2px)}
+  a.tile{transition:border-color .2s,box-shadow .2s,transform .2s}
+  @media (hover:hover){a.tile:hover{transform:translateY(-2px)}}
 }
 
 /* -- activity: the rates are drawn under their tile; the tab's alerts speak in the toasts -------------------- */
@@ -1148,7 +1150,7 @@ fieldset.setting{display:block;border:0;border-top:1px solid var(--line);margin:
 .ticks-of .ticks{grid-template-columns:repeat(auto-fill,minmax(min(100%,7.5rem),1fr));margin-bottom:.4rem}.ticks-of label.check{min-height:44px}#f-telemetry_rankings_kinds .ticks{grid-template-columns:repeat(auto-fill,minmax(min(100%,9.5rem),1fr))}
 input[role=switch]{appearance:none;position:relative;width:3rem;height:1.75rem;min-height:0;margin:.5rem 0;padding:0;border:2px solid var(--dusk);border-radius:999px;background:none;cursor:pointer}
 input[role=switch]::before{content:"";position:absolute;top:50%;left:.25rem;width:1rem;height:1rem;border-radius:50%;background:var(--dusk);transform:translateY(-50%)}
-input[role=switch]:checked{border-color:var(--aurora);background:var(--aurora)}input[role=switch]:checked::before{left:calc(100% - 1.25rem);background:var(--abyss)}
+input[role=switch]:checked{border-color:var(--aurora);background:var(--aurora)}input[role=switch]:checked::before{transform:translate(calc(1.5rem - 4px),-50%);background:var(--abyss)}
 :root[data-theme="light"] input[role=switch]:checked{background:var(--aurora)}:root[data-theme="light"] input[role=switch]:checked::before{background:#fff}
 input[role=switch]:disabled,.setting :disabled{cursor:not-allowed;opacity:.65}
 .by-way:has(#f-mail_way option[value=resend]:checked) .only-smtp:not(:has([aria-invalid])),.by-way:has(#f-mail_way option[value=smtp]:checked) .only-resend:not(:has([aria-invalid])){display:none}
@@ -1179,7 +1181,7 @@ input[role=switch]:disabled,.setting :disabled{cursor:not-allowed;opacity:.65}
   .depends{padding-inline-start:.8rem}.savebar button{flex:1 1 7rem}.savebar .button{flex:0 1 auto}.savebar [data-dirty-note]{flex-basis:100%}
   .people summary{padding-inline:.9rem}.people details>:not(summary){margin-inline:.9rem}
 }
-@media (prefers-reduced-motion:no-preference){input[role=switch],input[role=switch]::before{transition:left .15s,background-color .15s,border-color .15s}}
+@media (prefers-reduced-motion:no-preference){input[role=switch],input[role=switch]::before{transition:transform .15s,background-color .15s,border-color .15s}}
 @media (forced-colors:active){
   .topics,.people{border-color:CanvasText}input[role=switch]{border-color:ButtonText;forced-color-adjust:none;background:Canvas}input[role=switch]::before{background:ButtonText}
   input[role=switch]:checked{background:Highlight;border-color:Highlight}input[role=switch]:checked::before{background:HighlightText}
