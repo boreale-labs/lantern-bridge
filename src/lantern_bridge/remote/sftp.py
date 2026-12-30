@@ -20,7 +20,21 @@ from urllib.parse import unquote, urlsplit
 
 import asyncssh
 
-from lantern_bridge.remote import CHUNK, Entry, Resolve, StoreError, Target, judged, plain_name
+from lantern_bridge.remote import (
+    CHUNK,
+    MAX_DEPTH,
+    MAX_FILES,
+    MAX_FOLDERS,
+    Entry,
+    Found,
+    Resolve,
+    Stamp,
+    StoreError,
+    Target,
+    inside,
+    judged,
+    plain_name,
+)
 from lantern_bridge.remote import lookup as default_lookup
 
 PORT = 22
@@ -48,12 +62,15 @@ class SftpStore:
         self._thread: threading.Thread | None = None
         self._connection: asyncssh.SSHClientConnection | None = None
         self._sftp: asyncssh.SFTPClient | None = None
+        self._starting = threading.Lock()  # one loop, whoever asks first
+        self._connecting: asyncio.Lock | None = None
 
     def _run[T](self, work: Coroutine[Any, Any, T]) -> T:
-        if self._loop is None:
-            self._loop = asyncio.new_event_loop()
-            self._thread = threading.Thread(target=self._loop.run_forever, name="lantern-bridge-sftp", daemon=True)
-            self._thread.start()
+        with self._starting:
+            if self._loop is None:
+                self._loop = asyncio.new_event_loop()
+                self._thread = threading.Thread(target=self._loop.run_forever, name="lantern-bridge-sftp", daemon=True)
+                self._thread.start()
         try:
             return asyncio.run_coroutine_threadsafe(work, self._loop).result()
         except StoreError:
@@ -69,11 +86,26 @@ class SftpStore:
         except TimeoutError:
             raise StoreError("timeout") from None
         except asyncssh.Error as error:
+            if isinstance(error, asyncssh.DisconnectError | asyncssh.SFTPConnectionLost | asyncssh.SFTPNoConnection):
+                self._drop()
             raise StoreError("protocol", type(error).__name__) from None
         except OSError as error:
+            self._drop()
             raise StoreError("connect", type(error).__name__) from None
 
+    def _drop(self) -> None:
+        """A connection that broke is let go of: the next call opens another."""
+        connection, self._connection, self._sftp = self._connection, None, None
+        if connection is not None and self._loop is not None:
+            self._loop.call_soon_threadsafe(connection.close)
+
     async def _client(self) -> asyncssh.SFTPClient:
+        if self._connecting is None:
+            self._connecting = asyncio.Lock()
+        async with self._connecting:
+            return await self._connect()
+
+    async def _connect(self) -> asyncssh.SFTPClient:
         if self._sftp is not None:
             return self._sftp
         usable = judged(self.target, self.host, self.port, encrypted=True, resolve=self.resolve)
@@ -128,7 +160,7 @@ class SftpStore:
         if self._thread is not None:
             self._thread.join(10)
         self._loop.close()
-        self._loop = self._connection = self._sftp = None
+        self._loop = self._connection = self._sftp = self._connecting = None
 
     def _path(self, name: str) -> str:
         return posixpath.join(self.folder, name)
@@ -149,15 +181,43 @@ class SftpStore:
 
         return self._run(work())
 
+    def walk(self) -> Iterator[Found]:
+        async def one(path: str) -> list[asyncssh.SFTPName]:
+            sftp = await self._client()
+            return [item async for item in sftp.scandir(path)]
+
+        folders, count = [("", 0)], 0
+        for inner, depth in folders:  # breadth first: the list grows while it is read
+            path = self._path(inner) if inner else self.folder
+            for item in self._run(one(path)):
+                name = item.filename if isinstance(item.filename, str) else item.filename.decode("utf-8", "replace")
+                if name.startswith(".") or "/" in name or "\\" in name or "\0" in name or "\ufffd" in name:
+                    continue
+                if item.attrs.type == asyncssh.FILEXFER_TYPE_DIRECTORY:  # a link is not followed
+                    if depth >= MAX_DEPTH or len(folders) >= MAX_FOLDERS:
+                        raise StoreError("protocol", "too many folders")
+                    folders.append((f"{inner}{name}/", depth + 1))
+                elif item.attrs.type == asyncssh.FILEXFER_TYPE_REGULAR and item.attrs.size is not None:
+                    count += 1
+                    if count > MAX_FILES:
+                        raise StoreError("protocol", "too many files")
+                    yield Found(f"{inner}{name}", item.attrs.size, int(item.attrs.mtime or 0))
+
     def size(self, name: str) -> int | None:
         name = plain_name(name)
         return next((entry.size for entry in self.list() if entry.name == name), None)
 
-    def read(self, name: str, start: int = 0, length: int | None = None) -> Iterator[bytes]:
-        path = self._path(plain_name(name))
+    def read(self, name: str, start: int = 0, length: int | None = None, stamp: Stamp | None = None) -> Iterator[bytes]:
+        path = self._path(inside(name))
 
         async def begin() -> asyncssh.SFTPClientFile:
-            return await (await self._client()).open(path, "rb")
+            opened = await (await self._client()).open(path, "rb")
+            if stamp is not None:
+                found = await opened.stat()
+                if found.size != stamp.size or (stamp.modified and int(found.mtime or 0) != stamp.modified):
+                    await opened.close()
+                    raise StoreError("changed")
+            return opened
 
         file = self._run(begin())
 

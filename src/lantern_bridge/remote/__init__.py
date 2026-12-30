@@ -19,10 +19,13 @@ import socket
 from collections.abc import Callable, Collection, Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 from urllib.parse import urlsplit
 
 from lantern_bridge import addresses
+
+if TYPE_CHECKING:
+    from lantern_bridge.sources.certificates import Door
 
 S3, WEBDAV, SFTP = "s3", "webdav", "sftp"
 KINDS = (S3, WEBDAV, SFTP)
@@ -48,6 +51,32 @@ class Entry:
 
 
 @dataclass(frozen=True, slots=True)
+class Found:
+    """A file somewhere under the folder: its path from there (`/` between names), its size, when it was last changed
+    (whole seconds) and the tag the server gives this version of it (an ETag; empty when it gives none)."""
+
+    path: str
+    size: int
+    modified: int = 0
+    tag: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class Stamp:
+    """The version of a file a read is for: it fails with `changed` when the server has another one."""
+
+    size: int
+    modified: int = 0  # 0: not known
+    tag: str = ""
+
+
+#: The most files and folders a walk takes, and how deep it goes.
+MAX_FILES = 200_000
+MAX_FOLDERS = 10_000
+MAX_DEPTH = 16
+
+
+@dataclass(frozen=True, slots=True)
 class Target:
     """Where a folder is and how to get in. `secret` (a password, an S3 secret key) and `private_key` (SFTP, in PEM or
     OpenSSH form) are never written anywhere by this package."""
@@ -63,6 +92,7 @@ class Target:
     agreed: Collection[str] = ()  # addresses of the house a person agreed to
     own_port: int | None = None  # the one the bridge listens on
     own_names: Collection[str] = ()  # the names its own proxy answers to
+    door: Door | None = None  # what decides on the certificate, instead of `pin` alone (a source of games)
 
     def __repr__(self) -> str:  # never the secrets
         return f"Target({self.kind}, {urlsplit(self.url).hostname})"
@@ -73,12 +103,18 @@ class Store(Protocol):
         """The files directly in the folder; an empty list when the folder is not there yet."""
         ...
 
+    def walk(self) -> Iterator[Found]:
+        """Every file under the folder, the folders inside included; names that start with a dot are left out.
+        A folder that is not there, or a listing that stops half-way, raises: a part of a list is never given."""
+        ...
+
     def size(self, name: str) -> int | None:
         """A file's size; None when it is not there."""
         ...
 
-    def read(self, name: str, start: int = 0, length: int | None = None) -> Iterator[bytes]:
-        """A file in pieces, or the part of it that starts at `start`."""
+    def read(self, name: str, start: int = 0, length: int | None = None, stamp: Stamp | None = None) -> Iterator[bytes]:
+        """A file in pieces, or the part of it that starts at `start`. `name` may be a path from the folder; with a
+        `stamp`, only that very version of the file is given."""
         ...
 
     def put(self, name: str, path: Path, stop: Callable[[], bool] = lambda: False) -> None:
@@ -140,6 +176,13 @@ def open_store(target: Target, resolve: Resolve = lookup) -> Store:
 
         return SftpStore(target, resolve)
     raise StoreError("kind")
+
+
+def inside(path: str) -> str:
+    """A path from the folder that cannot leave it, or `StoreError`."""
+    for part in path.split("/"):
+        plain_name(part)
+    return path
 
 
 def plain_name(name: str) -> str:

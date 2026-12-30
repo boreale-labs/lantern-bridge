@@ -31,6 +31,7 @@ from lantern_bridge import (
     associations,
     keeping,
     package_facts,
+    remote,
     sheet_edits,
     sheet_images,
     shop_headers,
@@ -53,7 +54,10 @@ from lantern_bridge.config import (
     LanternSource,
     OwnfoilSource,
     RommSource,
+    S3Source,
+    SftpSource,
     ShopSource,
+    StorageSource,
 )
 from lantern_bridge.connections import NTFY, Connections
 from lantern_bridge.family import Family
@@ -97,12 +101,15 @@ from lantern_bridge.sources.lantern import SILENT, LanternShop
 from lantern_bridge.sources.ownfoil import Ownfoil
 from lantern_bridge.sources.romm import Romm
 from lantern_bridge.sources.sheets import Live, SheetShop
+from lantern_bridge.sources.storage import Storage
 from lantern_bridge.sources.tinfoil import (
     CertificateBlocked,
+    Changed,
     Later,
     LeftOut,
     Outdated,
     Shop,
+    Undecided,
     Unlinked,
     UpstreamError,
     Withdrawn,
@@ -149,6 +156,8 @@ SHOP_WAIT = 5.0
 #: A read that takes longer than this (seconds) makes the source degraded, though it answered.
 SLOW_READ = 15.0
 #: Failed reads in a row after which a shop is down; fewer and it is only degraded.
+#: The most pieces read at once from an SFTP server, all on one connection.
+SFTP_READS = 4
 DOWN_AFTER = 3
 #: The wait before a failed shop is read again: the first one, doubled at each failure up to the longest, each
 #: time stretched or shrunk by a fifth so that shops that failed together do not come back together.
@@ -256,6 +265,10 @@ class Runtime:
         self._nup_cache: dict[tuple[str, str], tuple[tuple[int, int], NupInfo | str]] = {}
         self.roots = {s.id: s.path for s in config.sources if isinstance(s, FolderSource)}
         self.shops = {s.id: self._shop(s) for s in config.sources if isinstance(s, ShopSource)}
+        #: The storages whose files nobody asked to read yet: they are listed, and nothing of them is downloaded.
+        self.held = {s.id for s in config.sources if isinstance(s, StorageSource) and not s.read}
+        for sid in sorted(self.held):
+            log.info("source %s: its files are listed and none is read until asked on the Sources page", sid)
         self.publisher: Publisher | None = None
         self.updates = (
             Updates(notify=lambda latest: self.history.event("update", detail=latest)) if config.update_check else None
@@ -467,6 +480,8 @@ class Runtime:
                 source.id,
             )
         user = source.user if password is not None else None
+        if isinstance(source, StorageSource):
+            return self._storage(source, guard)
         hauth = os.environ.get(source.hauth_env) if source.hauth_env else None
         if source.hauth_env and hauth is None:
             log.warning(
@@ -500,6 +515,41 @@ class Runtime:
         if isinstance(source, OwnfoilSource):
             return Ownfoil(source.url, user=user, password=password, door=door)
         return Shop(source.url, user=user, password=password, hauth=hauth, door=door)
+
+    def _storage(self, source: StorageSource, guard: Guard | None) -> Storage:
+        door = None
+        if source.url.lower().startswith("https:"):
+            door = Door(guard or self.certificates, source.server, source.pin_spki, source.refuse_spki)
+        own = tuple(self.config.admin_hosts)
+
+        def target() -> remote.Target:
+            secret = os.environ.get(source.password_env, "") if source.password_env else ""
+            private = ""
+            if isinstance(source, SftpSource) and source.key_file:
+                try:
+                    private = Path(source.key_file).read_text(encoding="utf-8")
+                except (OSError, UnicodeError):
+                    raise remote.StoreError("private_key") from None
+            return remote.Target(
+                remote.S3
+                if isinstance(source, S3Source)
+                else remote.SFTP
+                if isinstance(source, SftpSource)
+                else remote.WEBDAV,
+                source.url,
+                user=source.user or "",
+                secret=secret,
+                private_key=private,
+                region=source.region if isinstance(source, S3Source) else "us-east-1",
+                host_key=source.host_key if isinstance(source, SftpSource) else None,
+                agreed=source.agreed,
+                own_names=own,
+                door=door,
+            )
+
+        storage = Storage(target, most=SFTP_READS if isinstance(source, SftpSource) else None)
+        storage.door = door
+        return storage
 
     def open_shop(self, source: ShopSource, guard: Guard | None = None) -> Shop:
         """A client for a shop (the caller closes it). `guard`: one of its own, for a shop that is only being tried."""
@@ -555,6 +605,11 @@ class Runtime:
             self.history.event(
                 "scan", source, found, now=now
             )  # the moment of its files above: the journal opens on them
+
+    def waiting_files(self, source: str) -> tuple[int, int]:
+        """The files of a source still to be read for their hash, and their bytes."""
+        rows = self.index.pending(-1, (source,))
+        return len(rows), sum(row.size for row in rows)
 
     def shop_delay(self, source: str) -> float:
         """Seconds the pass waits after the last read of this shop before reading it again."""
@@ -636,7 +691,7 @@ class Runtime:
                 self._withdraw(source, state, Withdrawn(SILENT))
                 return
             # A certificate to decide on, or a server to update, is no hiccup: the shop is down at once.
-            if state.failures >= DOWN_AFTER or isinstance(error, CertificateBlocked | Outdated):
+            if state.failures >= DOWN_AFTER or isinstance(error, CertificateBlocked | Outdated | Undecided):
                 state.degraded = False  # down says more than degraded: the journal gets the one event
                 self._reach(source, state, error)
             else:
@@ -975,6 +1030,8 @@ class Runtime:
         """Read the headers of a shop's files that nothing identifies, one at a time and for `HEADERS_FOR` seconds at
         most; returns how many were identified. Its list is then read again, and they join the library. A shop that
         fails is left alone until its next list."""
+        if source in self.held:
+            return 0
         queue, shop = self._unread.get(source), self.shops[source]
         until, found, failures, done = time.monotonic() + HEADERS_FOR, 0, 0, 0
         while queue and time.monotonic() < until and not self._stop.is_set():
@@ -1047,7 +1104,10 @@ class Runtime:
         """Hash one file of a shop (of this one when given) by reading it, at the configured rate; True when it
         hashed one."""
         now = time.monotonic()
-        for row in self.index.pending(20, tuple(self.shops) if source is None else (source,)):
+        asked = tuple(s for s in (self.shops if source is None else (source,)) if s not in self.held)
+        if not asked:
+            return False
+        for row in self.index.pending(20, asked):
             if self._remote_failed.get((row.source, row.path), 0) > now:
                 continue
             began = time.monotonic()
@@ -1057,7 +1117,7 @@ class Runtime:
             with self._remote_lock:
                 self._remote_active += 1
             try:
-                for chunk in self.shops[row.source].stream(row.path):
+                for chunk in self.shops[row.source].reader(row.path, row.size, row.mtime_ns)(0, None):
                     if self._stop.is_set():
                         return False
                     digest.update(chunk)
@@ -1076,6 +1136,8 @@ class Runtime:
                     raise _Different("the file is not the one the server says it is")
             except UpstreamError as error:
                 log.warning("source %s: %s cannot be hashed: %s", row.source, row.path.rsplit("#", 1)[-1], error)
+                if isinstance(error, Changed):
+                    self.source_changed(row.source)  # its list says what the file is now
                 retry = DIFFERENT_RETRY if isinstance(error, _Different) else REMOTE_RETRY
                 self._remote_failed[(row.source, row.path)] = time.monotonic() + retry
                 continue

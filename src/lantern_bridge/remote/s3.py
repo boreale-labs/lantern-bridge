@@ -13,16 +13,17 @@ import hashlib
 import hmac
 import time
 from collections.abc import Callable, Iterable, Iterator, Mapping
+from datetime import datetime
 from functools import partial
 from pathlib import Path
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import quote, unquote, unquote_plus, urlsplit
 from xml.sax.saxutils import escape
 
 import httpx
 
-from lantern_bridge.remote import Entry, Resolve, StoreError, Target, plain_name
+from lantern_bridge.remote import MAX_FILES, Entry, Found, Resolve, Stamp, StoreError, Target, inside, plain_name
 from lantern_bridge.remote import lookup as default_lookup
-from lantern_bridge.remote.http import Calls, byte_range, failed, file_part, pieces, xml
+from lantern_bridge.remote.http import Calls, byte_range, failed, file_part, pieces, the_part, xml
 
 PART = 64 << 20
 UNSIGNED = "UNSIGNED-PAYLOAD"
@@ -60,6 +61,14 @@ def signature(
         "x-amz-content-sha256": payload,
         "Authorization": f"AWS4-HMAC-SHA256 Credential={user}/{scope}, SignedHeaders={names}, Signature={signed_with}",
     }
+
+
+def _seconds(date: str) -> int:
+    """`2026-01-02T03:04:05.000Z` as whole seconds; 0 when it is none."""
+    try:
+        return int(datetime.fromisoformat(date).timestamp())
+    except ValueError:
+        return 0
 
 
 def canonical_query(query: Mapping[str, str]) -> str:
@@ -105,9 +114,29 @@ class S3Store:
 
     def list(self) -> list[Entry]:
         found: list[Entry] = []
+        for name, size, _modified, _tag in self._listing(deep=False):
+            if name and "/" not in name:
+                found.append(Entry(plain_name(name), size))
+        return found
+
+    def walk(self) -> Iterator[Found]:
+        count = 0
+        for name, size, modified, tag in self._listing(deep=True):
+            parts = name.split("/")
+            if any(not p or p.startswith(".") or "\\" in p or "\0" in p for p in parts):
+                continue  # a folder's own object, a hidden file, a name no path can hold
+            count += 1
+            if count > MAX_FILES:
+                raise StoreError("protocol", "too many files")
+            yield Found(name, size, modified, tag)
+
+    def _listing(self, *, deep: bool) -> Iterator[tuple[str, int, int, str]]:
+        """(name from the folder, size, date, tag) of each object, page after page."""
         token = ""
-        for _ in range(100):
-            query = {"list-type": "2", "delimiter": "/", "prefix": self.folder, "encoding-type": "url"}
+        for _ in range(MAX_FILES // 1000 + 1):
+            query = {"list-type": "2", "prefix": self.folder, "encoding-type": "url"}
+            if not deep:
+                query["delimiter"] = "/"
             if token:
                 query["continuation-token"] = token
             reply = self._send("GET", "", query)
@@ -115,14 +144,19 @@ class S3Store:
                 raise failed(reply)
             root = xml(self.calls.body(reply))
             space = root.tag[: root.tag.index("}") + 1] if root.tag.startswith("{") else ""
+            encoded = root.findtext(f"{space}EncodingType") == "url"
             for item in root.iter(f"{space}Contents"):
-                key = unquote(item.findtext(f"{space}Key") or "")
-                name = key.removeprefix(self.folder)
+                key = item.findtext(f"{space}Key") or ""
+                if encoded:  # a space may come as `+`; a real `+` comes as `%2B`
+                    key = unquote_plus(key)
+                elif "%" in key:
+                    key = unquote(key)
                 size = item.findtext(f"{space}Size") or ""
-                if key.startswith(self.folder) and name and "/" not in name and size.isdigit():
-                    found.append(Entry(plain_name(name), int(size)))
+                if key.startswith(self.folder) and size.isdigit():
+                    modified = _seconds(item.findtext(f"{space}LastModified") or "")
+                    yield key.removeprefix(self.folder), int(size), modified, item.findtext(f"{space}ETag") or ""
             if root.findtext(f"{space}IsTruncated") != "true":
-                return found
+                return
             token = root.findtext(f"{space}NextContinuationToken") or ""
             if not token:
                 break
@@ -139,11 +173,11 @@ class S3Store:
         length = reply.headers.get("content-length", "")
         return int(length) if length.isdigit() else None
 
-    def read(self, name: str, start: int = 0, length: int | None = None) -> Iterator[bytes]:
-        wanted = byte_range(start, length)
-        reply = self._send("GET", self.folder + plain_name(name), headers=wanted)
-        if reply.status_code != (206 if wanted else 200):
-            raise failed(reply)
+    def read(self, name: str, start: int = 0, length: int | None = None, stamp: Stamp | None = None) -> Iterator[bytes]:
+        ranged = byte_range(start, length)
+        asked = {**ranged, "If-Match": stamp.tag} if stamp is not None and stamp.tag else ranged
+        reply = self._send("GET", self.folder + inside(name), headers=asked)
+        the_part(reply, start, bool(ranged), stamp)
         yield from pieces(reply)
 
     def put(self, name: str, path: Path, stop: Callable[[], bool] = lambda: False) -> None:

@@ -2251,7 +2251,7 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
       await page.waitForURL(/\/admin\/start$/); // signed in: no second password
       const more = page.locator("details.more:not([open]) summary"); // closed when this machine shows folders of its own
       if (await more.count()) await more.click();
-      const where = page.getByLabel("Folder, or address of the shop");
+      const where = page.getByLabel("Folder, or address of the server");
       await where.fill(join(home, "gmaes"));
       await page.getByRole("button", { name: "Add", exact: true }).click();
       await page.getByText("Check the spelling.").waitFor();

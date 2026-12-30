@@ -2517,5 +2517,14 @@
  "This private key cannot be read. Its passphrase goes in the password field.": "Não é possível ler esta chave privada. A frase secreta vai no campo da senha.",
  "The last copy is being sent.": "A última cópia está sendo enviada.",
  "The copies no longer leave this machine. Those already there were left there.": "As cópias não saem mais desta máquina. As que já lá estão ficam.",
- "Backup sent away": "Backup enviada para fora"
+ "Backup sent away": "Backup enviada para fora",
+ "File with the private key (instead of a password)": "Arquivo com a chave privada (em vez de uma senha)",
+ "Each one is downloaded in full to compute its fingerprint, and the games appear one by one. Some storages bill what is downloaded: check yours first.": "Cada um é baixado por inteiro para calcular sua impressão digital, e os jogos aparecem um a um. Alguns armazenamentos cobram os downloads: verifique o seu primeiro.",
+ "Files to read once: {count}, {size} in all.": "Arquivos a ler uma vez: {count}, {size} no total.",
+ "Read the files": "Ler os arquivos",
+ "Stop reading new files": "Parar de ler arquivos novos",
+ "What it sends is not a list of files.": "O que ele envia não é uma lista de arquivos.",
+ "The private key cannot be read: check its file.": "Não é possível ler a chave privada: verifique o arquivo.",
+ "The source {name} waits for you before its files are read": "A fonte {name} aguarda você antes de os arquivos serem lidos",
+ "Nothing is mounted and nothing is ever written there. The bridge first lists the files and shows how much there is: it reads them only once you say so.": "Nada é montado e nada é gravado lá. A ponte primeiro lista os arquivos e mostra o volume: só os lê quando você mandar."
 }
