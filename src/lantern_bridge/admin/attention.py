@@ -498,16 +498,28 @@ READING: dict[str, tuple[str, str]] = {
 
 @dataclass(frozen=True, slots=True)
 class Guide:
-    """Where a new bridge stands, from nothing to a console that reads its games."""
+    """Where a new bridge stands, from nothing to a console that reads its games and a copy of its settings."""
 
-    step: int  # 1 choose the games, 2 read them, 3 connect a console, 0 when all is done
+    step: int  # 1 choose the games, 2 read them, 3 an https address, 4 connect a console, 5 backups, 0 all is done
     reading: str  # a key of `READING`
     trouble: str = ""  # the words of an error, shown as they are
 
 
-def guide(state: Mapping[str, Any], paired: int, *, saved: bool, held: bool, public: bool, ignored: int) -> Guide:
+def guide(
+    state: Mapping[str, Any],
+    paired: int,
+    *,
+    saved: bool,
+    held: bool,
+    public: bool,
+    ignored: int,
+    https: bool,
+    backed: bool,
+) -> Guide:
     """`saved`: the settings file has a source; `held`: it is not in use. The first game is enough to go on: a large
-    library is read for hours, and a console can be connected in the meantime."""
+    library is read for hours, and a console can be connected in the meantime. `https`: the page was opened at an
+    address a console takes; a console already paired (or a public bridge) says the same, and a bridge in service is
+    not asked again. `backed`: a scheduled backup is on and has written one."""
     sources = state["sources"]
     # a source that failed before it was ever read is down here, whatever patience a shop is given elsewhere
     down = [s for s in sources if s["reachable"] is False or (s["error"] and s["scanned"] is None)]
@@ -524,5 +536,13 @@ def guide(state: Mapping[str, Any], paired: int, *, saved: bool, held: bool, pub
     else:
         reading = "unknown" if ignored or state["total"] else "empty"
     trouble = next((str(s["error"]) for s in down if s["error"]), "") if reading == "down" else ""
-    step = 1 if not saved else 2 if reading != "ok" else 3 if not paired and not public else 0
+    connected = bool(paired) or public
+    if not saved:
+        step = 1
+    elif reading != "ok":
+        step = 2
+    elif not connected:
+        step = 4 if https else 3
+    else:
+        step = 0 if backed else 5
     return Guide(step, reading, trouble)

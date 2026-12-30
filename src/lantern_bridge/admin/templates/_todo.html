@@ -4,9 +4,9 @@
 {% if top.mood == "new" %}
 <section class="todo" aria-labelledby="steps-title">
   <h2 id="steps-title">{{ _("Setup guide") }}</h2>
-  <p class="more">{{ _("Three steps to see your games on your console. You can leave this page and come back.") }}</p>
+  <p class="more">{{ _("A few steps to see your games on your console. You can leave this page and come back.") }}</p>
   <ol class="firsts">
-    {% for step in (_("Choose where your games are"), _("Let the bridge read them"), _("Connect a console")) %}<li>{{ step }}</li>
+    {% for step in (_("Choose where your games are"), _("Let the bridge read them"), _("Give it a secure address"), _("Connect a console"), _("Keep a backup")) %}<li>{{ step }}</li>
     {% endfor %}
   </ol>
 </section>

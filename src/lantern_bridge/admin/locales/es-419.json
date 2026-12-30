@@ -108,7 +108,6 @@
  "A folder on this machine": "Una carpeta de esta computadora",
  "Games are files that end in .nsp, .nsz, .xci, .xcz or .nup. Add some, or choose another place.": "Los juegos son archivos que terminan en .nsp, .nsz, .xci, .xcz o .nup. Agregue alguno o elija otro lugar.",
  "How to add HTTPS": "Cómo agregar HTTPS",
- "It runs in a container and only sees the folders you give it: add yours under “volumes” in the compose file, then start it again. Or use a server you already have.": "Se ejecuta en un contenedor y solo ve las carpetas que usted le da: agregue la suya en «volumes» del archivo compose y vuelva a iniciarlo. O use un servidor que ya tenga.",
  "The bridge found no folder of games by itself.": "El puente no encontró por sí solo ninguna carpeta de juegos.",
  "You opened this page at an address that only this computer understands. Open it at the one your consoles use: it then shows what to type on them.": "Abrió esta página en una dirección que solo entiende esta computadora. Ábrala en la que usan sus consolas: entonces muestra qué escribir en ellas.",
  "You opened this page over http://: it works for you, but the apps of a console refuse it.": "Abrió esta página por http://: a usted le funciona, pero las aplicaciones de una consola lo rechazan.",
