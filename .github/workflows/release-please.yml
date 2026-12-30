@@ -1,8 +1,10 @@
 # On every push to main, release-please keeps a "chore(main): release X.Y.Z"
 # pull request up to date from the Conventional Commits: CHANGELOG.md and the
 # version in src/lantern_bridge/_version.py (release-please-config.json).
-# Merging it creates the vX.Y.Z tag and the GitHub release. The packages and
-# the image are built, attested and published by release.yml (RELEASING.md).
+# Merging it creates the vX.Y.Z tag and the GitHub release, as a draft. This
+# workflow then starts release.yml from the tag, which builds, attests and
+# attaches the files and publishes the release (RELEASING.md): a published
+# release takes no new file (immutable releases).
 #
 # By hand on another branch, or with "dry-run", it only writes in the run's
 # summary what it would do with that branch's configuration.
@@ -31,13 +33,36 @@ jobs:
   release-please:
     runs-on: ubuntu-slim
     timeout-minutes: 10
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
       # Shared by the repositories of the organisation: the release app's token
       # (what it creates starts the other workflows), a second try after a
       # failure, an error when the app is missing.
       - uses: boreale-labs/.github/.github/actions/release-please@4d54434b6147c3b9073f744654766576316976db
+        id: release
         with:
           client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
           target-branch: ${{ github.ref_name }}
           dry-run: ${{ inputs.dry-run || github.ref != 'refs/heads/main' }}
+
+  # A draft starts no workflow, so release.yml is started here: the same file,
+  # hence the same trusted publisher on PyPI. From the tag, as by hand
+  files:
+    name: start release.yml
+    needs: release-please
+    # Also when the step above failed: the release exists and needs its files
+    if: ${{ !cancelled() && needs.release-please.outputs.release_created == 'true' }}
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      actions: write      # starting release.yml
+    steps:
+      - name: From the tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+        run: gh workflow run release.yml --ref "$TAG" -f tag="$TAG" -f publish=true

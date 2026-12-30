@@ -1,21 +1,20 @@
-# A release of the bridge (RELEASING.md): started by the GitHub release
-# release-please creates (release-please.yml), or by hand for a tag. The
-# Python files are built from the tag, reproducibly (tools/release_build.sh),
+# A release of the bridge (RELEASING.md): started from the tag by
+# release-please.yml once it has made the GitHub release, as a draft, or by
+# hand for a tag. The Python files are built from the tag, reproducibly (tools/release_build.sh),
 # with their SBOM, and the container image for amd64 and arm64; then every
 # file and the image are attested (SLSA build provenance, signed through
 # Sigstore; the SBOM linked to what it describes), listed in SHA256SUMS and
-# attached to the release; then the package goes to PyPI by trusted
-# publishing, once the SDK it depends on is there too. Nothing here runs
-# before a release exists.
+# attached to the draft, which is then published and takes no other file
+# (immutable releases); then the package goes to PyPI by trusted publishing,
+# once the SDK it depends on is there too. Nothing here runs before a release
+# exists.
 name: release
 
 on:
-  release:
-    types: [ published ]
   workflow_dispatch:
     inputs:
       tag:
-        description: "The release's tag (vX.Y.Z), the one chosen above in 'Use workflow from': its files built, attested and attached again"
+        description: "The release's tag (vX.Y.Z), the one chosen above in 'Use workflow from': its files built and attested, then attached and the release published if it is still a draft"
         required: true
         type: string
       publish:
@@ -28,11 +27,11 @@ permissions:
 
 # One run a release at a time; never one cancelled halfway through publishing
 concurrency:
-  group: release-${{ github.event.release.tag_name || inputs.tag }}
+  group: release-${{ inputs.tag }}
   cancel-in-progress: false
 
 env:
-  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+  TAG: ${{ inputs.tag }}
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
   UV_VERSION: 0.13.6
   IMAGE: ghcr.io/boreale-labs/lantern-bridge
@@ -116,14 +115,14 @@ jobs:
       version: ${{ needs.meta.outputs.version }}
       moving-tags: ${{ needs.meta.outputs.tags }}
 
-  # Every file attested, listed and attached
+  # Every file attested, listed and attached, then the release published
   attest:
-    name: attest and attach
+    name: attest, attach and publish
     needs: [ meta, python, image ]
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
-      contents: write      # the release's assets and notes
+      contents: write      # the release's assets, notes and publication
       id-token: write      # the attestations' Sigstore certificate
       attestations: write
     env:
@@ -162,15 +161,25 @@ jobs:
             dist/lantern_bridge-${{ env.VERSION }}-py3-none-any.whl
             dist/lantern_bridge-${{ env.VERSION }}.tar.gz
           sbom-path: dist/lantern-bridge-${{ env.VERSION }}.pypi.cdx.json
-      # The release exists (release-please made it with the tag): the files
-      # are added to it, a run again replacing its own
+      # The draft takes the files, a run again replacing its own. A published
+      # release takes none: it must hold them all already
       - name: Attach to the release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           DIGEST: ${{ needs.image.outputs.digest }}
         run: |
-          gh release upload "$TAG" --clobber dist/*
+          if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true ]; then
+            gh release upload "$TAG" --clobber dist/*
+          else
+            attached=$(gh release view "$TAG" --json assets --jq '.assets[].name')
+            for file in dist/*; do
+              grep -qxF "${file#dist/}" <<< "$attached" && continue
+              echo "::error::$TAG is published without ${file#dist/}, and takes no new file"
+              exit 1
+            done
+            echo "$TAG is published already, with all its files"
+          fi
           {
             echo "## Lantern Bridge $VERSION"
             echo
@@ -193,6 +202,18 @@ jobs:
           if grep -qF '<!-- summary -->' "$RUNNER_TEMP/body.md"; then echo "The summary is already there."; exit 0; fi
           { echo '<!-- summary -->'; cat "$summary"; echo; cat "$RUNNER_TEMP/body.md"; } > "$RUNNER_TEMP/notes.md"
           gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+      # Last: from here its files and its tag no longer change. The latest only
+      # if no newer version is out (an old draft finished late)
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          MOVING: ${{ needs.meta.outputs.tags }}
+        run: |
+          if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" != true ]; then exit 0; fi
+          case " $MOVING " in *" latest "*) latest=true ;; *) latest=false ;; esac
+          gh release edit "$TAG" --draft=false --latest="$latest"
+          echo "$TAG: published (latest: $latest)" >> "$GITHUB_STEP_SUMMARY"
 
   # PyPI, by trusted publishing: PyPI trusts this workflow, in the pypi
   # environment, of this repository (RELEASING.md). Only when the repository's
@@ -201,7 +222,7 @@ jobs:
   pypi:
     name: publish to PyPI
     needs: [ meta, attest ]
-    if: github.repository == 'boreale-labs/lantern-bridge' && vars.PUBLISH_TO_PYPI == 'true' && (github.event_name == 'release' || inputs.publish)
+    if: github.repository == 'boreale-labs/lantern-bridge' && vars.PUBLISH_TO_PYPI == 'true' && inputs.publish
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     environment:
