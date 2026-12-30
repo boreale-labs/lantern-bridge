@@ -11,8 +11,12 @@
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
   <button class="sr" tabindex="-1" aria-hidden="true">{{ _("Save") }}</button>
   {% for f in rows %}
-  <fieldset class="card{% if f.mine %} mine{% endif %}">
-    <legend>{% if f.name == "genres" %}{{ f.label }}{% else %}<label for="f-{{ f.name }}">{{ f.label }}</label>{% endif %}{% if f.mine %} <span class="badge">{{ _("Written here") }}</span>{% endif %}</legend>
+  <div class="field{% if f.mine %} mine{% endif %}"{% if f.name == "genres" %} role="group" aria-labelledby="l-genres"{% endif %}>
+    <div class="head">
+      {% if f.name == "genres" %}<span class="name" id="l-genres">{{ f.label }}</span>{% else %}<label class="name" for="f-{{ f.name }}">{{ f.label }}</label>{% endif %}
+      {% if f.mine %}<span class="badge">{{ _("Written here") }}</span>
+      <button class="link" name="revert" value="{{ f.name }}">{{ _("Back to the sources") }}</button>{% elif f.original and f.name != "genres" and not f.typed %}<button type="button" class="link" data-fill="f-{{ f.name }}" data-text="{{ f.original }}">{{ _("Start from it") }}</button>{% endif %}
+    </div>
     {% if f.name == "genres" %}
     <div class="kinds">
       {% for key, label in genre_choices %}<label class="check"><input type="checkbox" name="genre_{{ key }}"{% if key in chosen %} checked{% endif %}> {{ label }}</label>{% endfor %}
@@ -24,11 +28,7 @@
     {% endif %}
     {% if f.name in ("tags", "languages") %}<p class="dim small">{{ _("Separated by commas.") }}</p>{% endif %}
     <p class="dim small from">{% if f.shown %}{{ _("From {source}:", source=origin_of(f.origin)) }} <bdi>{{ f.shown }}</bdi>{% else %}{{ _("No source says it.") }}{% endif %}</p>
-    <div class="row">
-      {% if f.original and f.name != "genres" and not f.typed %}<button type="button" class="link" data-fill="f-{{ f.name }}" data-text="{{ f.original }}">{{ _("Start from it") }}</button>{% endif %}
-      {% if f.mine %}<button class="ghost small" name="revert" value="{{ f.name }}">{{ _("Back to the sources") }}</button>{% endif %}
-    </div>
-  </fieldset>
+  </div>
   {% endfor %}
   <div class="row">
     <button{% if locked %} disabled{% endif %}>{{ _("Save") }}</button>

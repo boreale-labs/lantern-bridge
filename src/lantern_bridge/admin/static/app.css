@@ -655,9 +655,11 @@ form[role=search]{max-width:46rem}form[role=search] .grow{flex:1 1 14rem}
 .timeline .ev.association_conflict::before,.timeline .ev.association_lost::before{background:var(--warn)}
 /* The form of what is written in place of what the sources say of a game. */
 .sheet-edit{max-width:46rem}
-.sheet-edit fieldset{min-width:0;display:grid;gap:.6rem}
-.sheet-edit legend{padding:0 .4rem;margin-left:-.4rem;font-weight:600;color:var(--snow)}
-.sheet-edit fieldset.mine{border-color:var(--aurora)}
+.sheet-edit .field{display:grid;gap:.4rem;min-width:0;padding:.9rem 0;border-top:1px solid var(--line)}
+.sheet-edit .field.mine{border-top:2px solid var(--aurora)}
+.sheet-edit .head{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .8rem;min-height:44px}
+.sheet-edit .name{font-weight:600;color:var(--snow);margin:0}
+.sheet-edit .head button{margin-left:auto}
 .sheet-edit .kinds{display:flex;flex-wrap:wrap;gap:.5rem 1.5rem}
 .sheet-edit p{margin:0}.sheet-edit .from{overflow-wrap:anywhere;white-space:pre-line;max-height:8rem;overflow:auto}
 .sheet-edit textarea{width:100%;resize:vertical}
