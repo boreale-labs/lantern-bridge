@@ -133,7 +133,7 @@
   "more_mail_t": "E-Mails an Ihre Leute",
   "more_mail_x": "Eine Einladung, ein vergessenes Passwort, eine neue Anmeldung und die Übersicht neuer Spiele, die jeder selbst wählt: per E-Mail, über Resend oder Ihren eigenen Mailserver. Lehnt eine Adresse ab, hört der Versand dorthin auf. Ihre Nachrichten an alle können auch per E-Mail hinausgehen. Und wer eine Serie oder ein Spiel verfolgt, erfährt, wenn etwas Neues eintrifft.",
   "more_self_t": "Die eigene Sicherung",
-  "more_self_x": "Nach Zeitplan, mit Konten und Kopplungen, versiegelt mit einem Schlüssel, den nur Sie haben.",
+  "more_self_x": "Nach Zeitplan, mit Konten und Kopplungen, versiegelt mit einem Schlüssel, den nur Sie haben. Eine Kopie kann auch nach S3, Nextcloud oder SFTP gehen.",
   "q_title": "Gut zu wissen",
   "q_server_q": "Muss ich den Server wechseln?",
   "q_server_a": "Nein. Ownfoil, AeroFoil oder RomM (ab 5.3) läuft weiter wie bisher: Die Bridge läuft daneben und liest mit. Sie liest auch jeden Shop mit Tinfoil-Index und einfache Ordner, ganz ohne anderen Server. Sie liest auch eine andere Lantern Bridge, etwa Ihre eigene an einem anderen Ort, und Sie wählen, was jede der anderen zeigt. Jede kann Kopien der meistgefragten Spiele der anderen behalten und sie an ihrer Stelle senden. Jede kann auch eine versiegelte Kopie der anderen aufbewahren und sie wieder starten, wenn deren Maschine ausfällt.",

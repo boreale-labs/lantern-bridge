@@ -58,6 +58,7 @@ _TURNS = frozenset(
         "index_corrupt",
         "index_rebuilt",
         "backup_done",
+        "backup_sent",
         "backup_failed",
         "webhook_off",
         "connection_down",

@@ -211,6 +211,8 @@ perso, il bridge torna su un'altra macchina e nessuna console si abbina di nuovo
 - **Non contiene:** i giochi, `prod.keys`, il certificato del tuo reverse proxy, le
   variabili d'ambiente e ciò che il bridge riscarica o misura di nuovo.
 
+**Fuori dalla macchina.** *Impostazioni › Backup › Una copia fuori da questa macchina* invia ogni copia completa anche a S3, WebDAV (Nextcloud) o SFTP, sigillata, e la rilegge. Su una nuova macchina, `lantern-bridge restore --from <indirizzo>` la recupera: vedi [la documentazione](administration.md#a-copy-off-this-machine) (in inglese).
+
 ## 3. Integrità dell'indice
 
 L'indice (`index.sqlite3`) contiene gli hash; ricalcolarli per una libreria

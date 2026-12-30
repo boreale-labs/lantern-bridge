@@ -70,6 +70,9 @@ def _since(stamp: str) -> float | None:
 
 def _backup(runtime: Runtime, level: str, detail: str) -> Item:
     schedule, href = runtime.backups, "/admin/config/backup"
+    sender = runtime.archiver.sender
+    if sender is not None and sender.error and (schedule is None or not schedule.error):
+        return Item(level, "The copy did not leave this machine", href=href, link="Settings")
     if schedule is not None and schedule.error:
         return Item(level, "The scheduled backup failed", detail=schedule.error, href=href, link="Settings")
     last = schedule.last() if schedule is not None else None

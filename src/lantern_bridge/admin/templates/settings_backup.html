@@ -43,7 +43,7 @@
     <div><dt>{{ _("With your key") }}</dt><dd>{% if opened.at %}{{ opened.at | when }}{% else %}{{ _("Not yet: try it once, to be sure that the key you kept is the right one.") }}{% endif %}</dd></div>
     {% endif %}
   </dl>
-  {% if same_disk %}<p class="note">{{ _("The copies are on the same disk as the bridge: if it dies, they die with it. Choose a folder on another disk below, or download a copy from time to time.") }}</p>{% endif %}
+  {% if same_disk and not away_sent.at %}<p class="note">{{ _("The copies are on the same disk as the bridge: if it dies, they die with it. Choose a folder on another disk below, or download a copy from time to time.") }}</p>{% endif %}
   <div class="row">
     <form method="post" action="/admin/config/backup/now">{{ hidden() }}<button{% if running %} disabled{% endif %}>{{ _("Make a copy now") }}</button></form>
     <form method="post" action="/admin/config/backup/copy">{{ hidden() }}<button class="ghost" data-again>{{ _("Download a copy") }}</button></form>
@@ -60,6 +60,62 @@
     <p class="muted">{{ _("The copies made until now still take the key they had.") }}</p>
     <form method="post" action="/admin/config/backup/key/new">{{ hidden() }}<button class="ghost">{{ _("Make another key") }}</button></form></details>
   {% endif %}
+</section>
+{% endif %}
+{% if not given and file.backup.key %}
+<section class="card copies" aria-labelledby="away">
+  <h2 id="away">{{ _("A copy off this machine") }}</h2>
+  <p>{{ _("Each complete copy is also sent to S3, WebDAV (Nextcloud) or SFTP, then read back. It leaves sealed for your recovery key: whoever keeps it cannot read it.") }}</p>
+  {% if away %}
+  <dl class="copy">
+    <div><dt>{{ _("Last copy sent") }}</dt><dd>{% if away_running %}{{ _("Being sent…") }}{% elif away_sent.at %}{{ away_sent.at | when }} <span class="dim">{{ away_sent.size | size }}</span>{% else %}{{ _("None yet.") }}{% endif %}{% if away_failed %} <span class="error">{{ _("The last attempt failed:") }} {{ _(away_failed) }}</span>{% endif %}</dd></div>
+  </dl>
+  {% endif %}
+  {% if tried %}
+  <div class="{{ 'error' if tried.why else 'good' }}" role="status">
+    <p>{{ _(tried.said) }}</p>
+    {% if tried.agree %}
+    <ul>{% for value in tried.values %}<li><code class="secret">{{ value }}</code></li>{% endfor %}</ul>
+    <form method="post" action="/admin/config/backup/offsite/trust" class="row">{{ hidden() }}<input type="hidden" name="what" value="{{ tried.agree }}"><input type="hidden" name="value" value="{{ tried.values | join(' ') }}">
+      <button>{{ _("Trust it") if tried.agree != "agreed" else _("Call this address") }}</button></form>
+    {% endif %}
+  </div>
+  {% endif %}
+  {% if away %}
+  {% if not (tried and tried.agree) %}<div class="row">
+    <form method="post" action="/admin/config/backup/offsite/send">{{ hidden() }}<button{% if away_running %} disabled{% endif %}>{{ _("Send the last copy now") }}</button></form>
+    <form method="post" action="/admin/config/backup/offsite/test">{{ hidden() }}<button class="ghost" data-again>{{ _("Test the destination") }}</button></form>
+  </div>{% endif %}
+  <details><summary>{{ _("Try a restoration from there with my key") }}</summary>
+    <p class="muted">{{ _("The bridge fetches the last copy it sent, restores it in a scratch folder and changes nothing. The key is not kept.") }}</p>
+    <form method="post" action="/admin/config/backup/offsite/check" autocomplete="off">{{ hidden() }}
+      <p><label for="away-key">{{ _("Recovery key") }}</label><br><input id="away-key" name="key" type="password" autocapitalize="none" spellcheck="false" autocomplete="off" required></p>
+      <button class="ghost">{{ _("Try it") }}</button></form></details>
+  <details><summary>{{ _("Come back on another machine") }}</summary>
+    <p>{{ _("On the new machine, with the bridge stopped, run this command. It asks for the password and the recovery key.") }}</p>
+    <p><code class="secret">lantern-bridge restore --from {{ away.url }} --kind {{ away.kind }}{% if away.user %} --user {{ away.user }}{% endif %}</code></p></details>
+  {% endif %}
+  <details{% if not away or tried and tried.why %} open{% endif %}><summary>{{ _("Destination") }}</summary>
+    <form method="post" action="/admin/config/backup/offsite" autocomplete="off">{{ hidden() }}
+      <div class="setting wide"><label for="away-kind">{{ _("Kind of storage") }}</label>
+        <select id="away-kind" name="kind">{% for value, text in away_kinds %}<option value="{{ value }}"{% if away and away.kind == value %} selected{% endif %}>{{ text }}</option>{% endfor %}</select></div>
+      <div class="setting wide"><label for="away-url">{{ _("Address of the folder") }}</label>
+        <input id="away-url" name="url" type="url" spellcheck="false" autocapitalize="none" value="{{ away.url if away else '' }}" required></div>
+      <p class="dim small">S3: <code>https://s3.example.org/bucket/bridge</code> · WebDAV: <code>https://cloud.example.org/remote.php/dav/files/me/bridge</code> · SFTP: <code>sftp://nas.example.org/backups/bridge</code></p>
+      <div class="setting wide"><label for="away-user">{{ _("User (S3: access key id)") }}</label>
+        <input id="away-user" name="user" spellcheck="false" autocapitalize="none" autocomplete="off" value="{{ away.user if away else '' }}"></div>
+      <div class="setting wide"><label for="away-secret">{{ _("Password (S3: secret access key)") }}</label>{% if away_secret %} <span class="pill ok">{{ _("kept") }}</span>{% endif %}
+        <input id="away-secret" name="secret" type="password" autocomplete="new-password" spellcheck="false"{% if away_secret %} placeholder="{{ _('Leave empty to keep the one there is') }}"{% endif %}></div>
+      <div class="setting wide"><label for="away-private">{{ _("Private key (SFTP, instead of a password)") }}</label>{% if away_private %} <span class="pill ok">{{ _("kept") }}</span>{% endif %}
+        <textarea id="away-private" name="private_key" rows="4" spellcheck="false" autocomplete="off"></textarea></div>
+      <div class="setting wide"><label for="away-region">{{ _("Region (S3)") }}</label>
+        <input id="away-region" name="region" spellcheck="false" autocapitalize="none" value="{{ away.region if away else 'us-east-1' }}"></div>
+      <div class="setting wide"><label for="away-keep">{{ _("Copies to keep there") }}</label>
+        <input id="away-keep" name="keep" type="number" min="1" max="365" value="{{ away.keep if away else 7 }}"></div>
+      <button>{{ _("Save and test") }}</button>
+    </form>
+  </details>
+  {% if away %}<form method="post" action="/admin/config/backup/offsite/remove">{{ hidden() }}<button class="ghost">{{ _("Stop sending the copies") }}</button></form>{% endif %}
 </section>
 {% endif %}
 <form method="post" action="/admin/config/backup" class="card">

@@ -218,6 +218,8 @@ Rechner zurück, und keine Konsole wird neu gekoppelt.
   Reverse-Proxys, die Umgebungsvariablen und was die Bridge wieder herunterlädt
   oder neu misst.
 
+**Außerhalb des Rechners.** *Einstellungen › Sicherung › Eine Kopie außerhalb dieses Rechners* sendet jede vollständige Kopie auch versiegelt an S3, WebDAV (Nextcloud) oder SFTP und liest sie zurück. Auf einem neuen Rechner holt `lantern-bridge restore --from <Adresse>` sie ab: siehe [die Dokumentation](administration.md#a-copy-off-this-machine) (Englisch).
+
 ## 3. Integrität des Index
 
 Der Index (`index.sqlite3`) enthält die Hashes; eine große Bibliothek neu zu

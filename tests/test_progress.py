@@ -103,6 +103,7 @@ def test_a_running_conversion_shows_how_far_it_is_and_how_long_is_left(
     assert "<progress" in tasks and "50%" in tasks and "left" in tasks and "Compressing" in tasks
     assert "Conversions" in client.get("/admin/activity").text
     assert "50%" in client.get("/admin/activity?fragment=now").text
+    (tmp_path / "go").touch()
     finished = _wait(runtime.compressor)
     assert finished.progress == 1.0
     page = client.get("/admin/tasks").text

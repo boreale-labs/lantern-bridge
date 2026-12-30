@@ -133,7 +133,7 @@
   "more_mail_t": "Letters to your people",
   "more_mail_x": "An invitation, a forgotten password, a new sign-in, and the summary of new games each person chooses: by e-mail, through Resend or your own mail server. When an address refuses, the server stops writing there. Your messages to everyone can go by e-mail too. And whoever follows a series or a game is told when something new arrives.",
   "more_self_t": "Its own backup",
-  "more_self_x": "On a schedule, accounts and pairings included, sealed with a key only you have.",
+  "more_self_x": "On a schedule, accounts and pairings included, sealed with a key only you have. A copy can also go to S3, Nextcloud or SFTP.",
   "q_title": "Good to know",
   "q_server_q": "Do I have to change servers?",
   "q_server_a": "No. Ownfoil, AeroFoil or RomM (5.3 or later) goes on as before: the bridge runs beside it and reads it. It also reads any shop with a Tinfoil index, and plain folders with no other server. It reads another Lantern Bridge too, such as yours in another place, and you choose what each one shows the other. Either can hold copies of what is asked for the most, and send them in the other's place. Each can also keep a sealed copy of the other, and start it again the day its machine breaks.",

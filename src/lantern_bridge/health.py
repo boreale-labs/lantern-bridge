@@ -104,9 +104,12 @@ def run(runtime: Runtime, now: float | None = None) -> list[Check]:
             wrong = kept.trouble if kept.trouble in WRONG else ""
             why = {"newer": "a newer bridge wrote its state", "unwritable": "it cannot be written"}.get(wrong, "")
             checks.append(Check("cache", WARN if wrong else OK, why, wrong))
-    schedule = runtime.backups
-    if schedule is not None:
-        checks.append(_backup_check(schedule, now))
+    schedule, sender = runtime.backups, runtime.archiver.sender
+    backed = _backup_check(schedule, now) if schedule is not None else None
+    if sender is not None and sender.error and (backed is None or backed.status == OK):
+        backed = Check("backup", WARN, f"the copy did not leave this machine: {sender.error}", "away")
+    if backed is not None:
+        checks.append(backed)
     twin = runtime.twins.twin if runtime.twins is not None else None
     if twin is not None:
         checks.append(Check("twin", WARN, f"another bridge has the identity of this one, at {twin.address}", "twin"))

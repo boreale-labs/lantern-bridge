@@ -78,6 +78,7 @@ from lantern_bridge import (
     multipart,
     nearby,
     notice_pages,
+    offsite,
     outbox,
     pairing_state,
     passkeys,
@@ -87,6 +88,8 @@ from lantern_bridge import (
     rankings,
     releases,
     reminders,
+    remote,
+    sealing,
     selfcheck,
     sheet_edits,
     sheet_images,
@@ -117,6 +120,7 @@ from lantern_bridge.admin import (
     neighbour,
     netguard,
     network_page,
+    offsite_page,
     opening,
     outgoing,
     passing,
@@ -375,6 +379,11 @@ _DONE = {
     "atlas_asked": "Atlas is being read again. What was here stays until the new data is read.",
     "atlas_images_asked": "The covers and artworks are being taken again. Each stays until its new copy is here.",
     "copy_opens": "The last copy was restored in a scratch folder with your key: all of it is there.",
+    "copy_sending": "The last copy is being sent.",
+    "copy_away_opens": (
+        "The copy sent away was fetched and restored in a scratch folder with your key: it is all there."
+    ),
+    "copy_away_off": "The copies no longer leave this machine. Those already there were left there.",
     "second_off": "Two-factor sign-in is off.",
     "second_reset": "Two-factor sign-in is reset: they sign in with their password alone, and are told so.",
     "passkeys_reset": "Done: they sign in with their password alone, and are told so.",
@@ -4332,7 +4341,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 file,
                 roles=len(admin.store.roles.custom()),
                 sessions=len(open_sessions()),
-                failed=admin.runtime.backups is not None and bool(admin.runtime.backups.error),
+                failed=(admin.runtime.backups is not None and bool(admin.runtime.backups.error))
+                or (admin.runtime.archiver.sender is not None and bool(admin.runtime.archiver.sender.error)),
                 webhooks=len(admin.runtime.webhooks.store.destinations()) if admin.runtime.webhooks is not None else 0,
                 stuck=any(hooks.troubled(admin.runtime)),
                 connections=connections_page.standing(connections_page.rows(admin, t, tn), tn, t),
@@ -4514,6 +4524,21 @@ def mount(app: FastAPI, admin: Admin) -> None:
             "failed": held.error,
             "same_disk": same,
             "apps_size": complete.size_of(admin.runtime.state_dir) if file.backup.key is not None else 0,
+            **away_of(file),
+        }
+
+    def away_of(file: Config) -> dict[str, Any]:
+        """What the page says of the copies sent off this machine."""
+        plan, state = file.backup.offsite, offsite.State(admin.runtime.state_dir)
+        sender = admin.runtime.archiver.sender
+        return {
+            "away": plan,
+            "away_kinds": offsite_page.KIND_NAMES,
+            "away_secret": bool(plan and (plan.secret_env or state.secret(plan, "secret"))),
+            "away_private": bool(plan and state.secret(plan, "private_key")),
+            "away_sent": sender.sent if sender is not None else {},
+            "away_failed": offsite_page.reason(sender.error) if sender is not None and sender.error else None,
+            "away_running": sender is not None and sender.running,
         }
 
     def mailing(request: Request, file: Config) -> dict[str, Any]:
@@ -5287,6 +5312,136 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return topic_page(request, session, "backup", 400, error=f"{t('The last attempt failed:')} {error}")
         held.record.set(opened={"at": time.time(), "name": copies[-1].name})
         return redirect("/config/backup?m=copy_opens", request)
+
+    def fresh_runtime() -> Runtime:
+        """The runtime made from the settings as they are now: the one of these pages may be the one before."""
+        return admin.reloader.state.runtime if admin.reloader is not None else admin.runtime
+
+    async def tried_offsite(request: Request, session: Any) -> Response:
+        """The page again, with what trying the destination found."""
+        sender = fresh_runtime().archiver.sender
+        tried = await asyncio.to_thread(offsite_page.try_out, sender) if sender is not None else None
+        log.info("the destination of the copies was tried: %s", (tried and tried.why) or "it works")
+        return topic_page(request, session, "backup", tried=tried)
+
+    def not_kept(request: Request, session: Any, error: Exception) -> Response:
+        return topic_page(request, session, "backup", 400, problem=error)
+
+    @router.post("/config/backup/offsite")
+    async def config_backup_offsite(request: Request) -> Response:
+        """Where the copies go. The password and the private key are kept sealed, never in the settings."""
+        session, fields, refused = await authed(request)
+        if refused is not None:
+            return refused
+        state = offsite.State(admin.runtime.state_dir)
+        typed = {name: fields.pop(name, "").strip() for name in ("secret", "private_key")}
+
+        def edit(config: Config) -> str | None:
+            plan = offsite_page.plan_of(config, fields)
+            before = config.backup.offsite
+            for name, value in typed.items():
+                if value:
+                    state.keep_secret(plan, name, value.replace("\r\n", "\n") + "\n" if name != "secret" else value)
+                elif (
+                    before is not None
+                    and before != plan
+                    and (before.kind, before.url, before.user) == (plan.kind, plan.url, plan.user)
+                    and (kept := state.secret(before, name))
+                ):
+                    state.keep_secret(plan, name, kept)
+            config.backup.offsite = plan
+            return None
+
+        try:
+            await admin.change(edit, session, "destination of the copies")
+        except (ConfigError, OSError, sealing.SealError) as error:
+            return not_kept(request, session, error)
+        return await tried_offsite(request, session)
+
+    @router.post("/config/backup/offsite/trust")
+    async def config_backup_offsite_trust(request: Request) -> Response:
+        """A certificate, an SFTP key or addresses of the local network, agreed to after comparing them."""
+        session, fields, refused = await authed(request)
+        if refused is not None:
+            return refused
+        what, value = fields.get("what", ""), fields.get("value", "")
+
+        def edit(config: Config) -> str | None:
+            if config.backup.offsite is None or what not in offsite_page.AGREE or not value:
+                return None
+            config.backup.offsite = offsite_page.agreed(config.backup.offsite, what, value)
+            return None
+
+        try:
+            await admin.change(edit, session, "destination of the copies")
+        except (ConfigError, OSError) as error:
+            return not_kept(request, session, error)
+        return await tried_offsite(request, session)
+
+    @router.post("/config/backup/offsite/test")
+    async def config_backup_offsite_test(request: Request) -> Response:
+        session, _, refused = await authed(request)
+        if refused is not None:
+            return refused
+        return await tried_offsite(request, session)
+
+    @router.post("/config/backup/offsite/send")
+    async def config_backup_offsite_send(request: Request) -> Response:
+        """Sends the newest copy now, without waiting for the next try."""
+        session, _, refused = await authed(request)
+        if refused is not None:
+            return refused
+        sender = admin.runtime.archiver.sender
+        if sender is not None and not sender.running:
+            actor = session.name if session is not None else ""
+            threading.Thread(
+                target=sender.run_once,
+                kwargs={"actor": actor, "again": True},
+                name="lantern-bridge-offsite-asked",
+                daemon=True,
+            ).start()
+        return redirect("/config/backup?m=copy_sending", request)
+
+    @router.post("/config/backup/offsite/check")
+    async def config_backup_offsite_check(request: Request) -> Response:
+        """The newest copy of the destination, fetched and restored in a scratch folder with the operator's key."""
+        session, fields, refused = await authed(request)
+        if refused is not None:
+            return refused
+        t, sender = admin.tr(request), admin.runtime.archiver.sender
+        if sender is None:
+            return redirect("/config/backup", request)
+        try:
+            private = age.private_in(fields.get("key", ""))
+            await asyncio.to_thread(offsite_page.check, sender, private)
+        except age.AgeError:
+            return topic_page(request, session, "backup", 400, error=t(BAD_KEY))
+        except complete.OtherKey:
+            text = t("This key does not open the last copy: it was sealed for another one.")
+            return topic_page(request, session, "backup", 400, error=text)
+        except remote.StoreError as error:
+            return topic_page(request, session, "backup", 400, error=t(offsite_page.reason(error.why)))
+        except offsite_page.FAILS as error:
+            return topic_page(request, session, "backup", 400, error=f"{t('The last attempt failed:')} {error}")
+        return redirect("/config/backup?m=copy_away_opens", request)
+
+    @router.post("/config/backup/offsite/remove")
+    async def config_backup_offsite_remove(request: Request) -> Response:
+        """Stops sending and forgets the password. What is already there stays there."""
+        session, _, refused = await authed(request)
+        if refused is not None:
+            return refused
+
+        def edit(config: Config) -> str | None:
+            config.backup.offsite = None
+            return None
+
+        try:
+            await admin.change(edit, session, "destination of the copies")
+        except (ConfigError, OSError) as error:
+            return not_kept(request, session, error)
+        offsite.State(admin.runtime.state_dir).set(secret=None, private_key=None, failed=None, sent=None, access=None)
+        return redirect("/config/backup?m=copy_away_off", request)
 
     @router.post("/config/backup/seen")
     async def config_backup_seen(request: Request) -> Response:

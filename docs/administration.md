@@ -113,7 +113,7 @@ The [API](api.md#change-the-sheets) does the same as the page, with the right `s
 
 It takes the right *Change the sheets of games*, which administrators and owners have; a [role of your own](#roles-of-your-own) may be given it. Each change is a line of the journal with who made it. The values are kept in `sheet-edits.json` of the state folder, in the backup and in the complete copy.
 
-**Age rating.** One rating of one board (PEGI, ESRB, CERO, USK, ACB, ClassInd or GRAC) takes the place of every rating of the sources, so it reads as the same age for every age limit. It decides who sees the game, everywhere and at once: the lists, the search, the sheet, the files, the feeds and the notifications, and the consoles of accounts with an age limit read the library again. It also answers for a game whose age no source has said yet. A rating below the sources' opens the game to more people: the page says so and saves nothing until you tick *Yes, lower the age rating*. *As the sources say* or *Back to the sources* gives their ratings back, and a game whose sources have not said its age yet goes back to hidden from the accounts with a limit. The rating is part of the sheet, so linked bridges receive it. A version of the bridge older than this one keeps what you chose and does not apply it.
+**Age rating.** One rating of one board (PEGI, ESRB, CERO, USK, ACB, ClassInd or GRAC) takes the place of every rating of the sources, so it reads as the same age for every age limit. It decides who sees the game, everywhere and at once: the lists, the search, the sheet, the files, the feeds and the notifications, and the consoles of accounts with an age limit add or remove the game with the next changes they ask for, without reading the library again (the same holds for an age a source raises or lowers, and for the age limit of an account or a console). It also answers for a game whose age no source has said yet. A rating below the sources' opens the game to more people: the page says so and saves nothing until you tick *Yes, lower the age rating*. *As the sources say* or *Back to the sources* gives their ratings back, and a game whose sources have not said its age yet goes back to hidden from the accounts with a limit. The rating is part of the sheet, so linked bridges receive it. A version of the bridge older than this one keeps what you chose and does not apply it.
 
 **Images.** Under *Images*, send your own icon, banner and screenshots (8 screenshots at most). Yours go before every source; an icon or a banner takes the place of the one you had sent, screenshots are added to those you had sent, and *Take off* removes one. Screenshots you send replace all of the sources'. *Back to the sources* removes what you sent, file included. The bridge takes a PNG, a JPEG or a GIF, judged by its bytes and never by its name (no SVG, no WebP), of 8 MiB and 4096 pixels a side at most, 40 MiB a send and 512 MiB in all. What a file says of the place, the date and the person who made it is left out (a JPEG keeps its turn and its colour profile). The files are in `sheet-images/` of the state folder, in the backup and in the complete copy. A proxy in front of the pages must let a request of 40 MiB through (nginx: `client_max_body_size 40m;`).
 
@@ -216,6 +216,44 @@ A copy of everything that nothing else gives back: the settings, the accounts an
 - **Not in it**, on purpose: the games, `prod.keys` and `keys.txt`, the certificate of your reverse proxy, the environment variables (the passwords of the sources), a logo file you named yourself, and what the bridge finds or measures again (the kept games, Atlas data, pictures, `network.sqlite3`, `status.sqlite3`).
 - **Where.** A folder on another disk is what saves you when this one dies: `directory` may name one, and the page warns when the copies are on the same disk as the bridge. The files say nothing without the key, but their names and sizes do show, so keep the folder to yourself.
 - **What was erased** stays in the copies made before, until newer ones replace them: with `keep = 7` and one a day, a week.
+
+
+## A copy off this machine
+
+*Settings › Backup › A copy off this machine* sends each [complete copy](#complete-copy) to a folder elsewhere: **S3** and what speaks like it (MinIO, Garage, Backblaze, R2…), **WebDAV** (Nextcloud) or **SFTP**. It takes a [recovery key](#complete-copy): **only sealed files leave**, never the zips of a schedule without a key.
+
+| Kind | Address | User and password |
+|---|---|---|
+| S3 | `https://host/bucket/folder` (path style; the bucket exists already) | access key id and secret access key; the region, when the service has one |
+| WebDAV | `https://cloud.example.org/remote.php/dav/files/me/folder` | the user, and a password made for this application |
+| SFTP | `sftp://host:22/folder` (`/~/folder` for a folder of the user's own) | a password, or a private key (its passphrase in the password field) |
+
+- **Saving tries it**: a small file of random bytes is written there, read back and deleted.
+- **What you are asked to agree to.** An address of your local network is called only once you agree to it, and HTTP is accepted there only. A certificate no authority vouches for, or the key of an SFTP server, is shown by its fingerprint: compare it, then trust it. Nothing, the password included, is sent before that. Link-local addresses, the metadata of a cloud and the bridge itself are never called.
+- **Each copy is read back** whole and compared before older ones are deleted; `keep` of them stay there (7 by default). The accesses (`lantern-bridge-access.age`) follow within a minute of a change.
+- **When it fails**, it is tried again after 5 minutes, 30, then every hour. The first failure is a line of the journal, a `backup_failed` alert through the channels you chose, a warning of the health and an item of *Home*.
+- **The names** carry a mark of the bridge (`lantern-bridge-<mark>-<date>-<time>.age`), so several bridges may share a folder.
+- **The password** is kept sealed in `offsite.json`, never in the settings, never shown again, never logged. Changing the address or the user asks for it again. It is in the complete copy, so a restored bridge goes on sending.
+
+In `config.toml`:
+
+```toml
+[backup.offsite]
+kind = "s3"            # or "webdav", "sftp"
+url = "https://s3.example.org/bucket/bridge"
+user = "access-key-id"
+region = "us-east-1"   # S3 only
+keep = 7
+# secret_env = "OFFSITE_SECRET"  # the password from the environment instead of the one typed in the pages
+```
+
+**On a new machine**, with nothing but the recovery key and the access to the folder:
+
+```sh
+lantern-bridge restore --from https://s3.example.org/bucket/bridge --kind s3 --user access-key-id
+```
+
+It asks for the password (or reads `LANTERN_BRIDGE_REMOTE_SECRET`) and for the recovery key (or `--key-file`), asks before it trusts anything it does not know, fetches the newest copy and the accesses, and restores them as above. SFTP takes `--private-key-file`; `--bridge <mark>` chooses when the folder holds several bridges. In a container: `docker run --rm -it -v ./config:/config lantern-bridge restore --from …`.
 
 ## Announcement
 

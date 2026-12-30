@@ -108,6 +108,7 @@ class BridgeAccounts(SqliteAccounts):
         self.copied: Copied | None = None  # those that the main bridge has here
         self.others: dict[str, Callable[[], Iterable[str]]] = {}  # the devices that are no console, by what they are
         self.paired: Callable[[Device], None] | None = None  # told of each new device, by the notices
+        self.capped: Callable[[str], None] | None = None  # told whose age limit, or a device's, was set
         self._files: dict[str, tuple[str, str, tuple[Content, ...]]] = {}  # file id -> title id, part, versions
         self._read, self._edition = 0.0, 0  # when they were, and of which library
         if diary is not None:
@@ -214,7 +215,15 @@ class BridgeAccounts(SqliteAccounts):
         if what.get("state") is not None:
             self._family(lambda: self.family.settled([name]), "a pause its family made is still noted")
         self._tell("account.changed", user.name)
+        if "rating_cap" in what and self.capped is not None:
+            self.capped(user.name)
         return user
+
+    def update_device(self, device_id: str, **what: Any) -> Device:
+        record = super().update_device(device_id, **what)
+        if "rating_cap" in what and self.capped is not None:
+            self.capped(record.user)
+        return record
 
     def issue(self, user: str, device: str, scopes: Sequence[str], **how: Any) -> tuple[str, Device]:
         token, record = super().issue(user, device, scopes, **how)
