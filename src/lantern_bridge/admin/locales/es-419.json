@@ -194,5 +194,8 @@
  "The console took its access: it is ready.": "La consola recogió su acceso: está lista.",
  "What it downloaded here is read with the rest": "Lo que descargó aquí se lee con lo demás",
  "Expired": "Vencido",
- "No icon": "Sin ícono"
+ "No icon": "Sin ícono",
+ "A wished game is out": "Salió un juego deseado",
+ "A game you wished for is out.": "Salió un juego que deseaba.",
+ "{count} games you wished for are out.": "Salieron {count} juegos que deseaba."
 }

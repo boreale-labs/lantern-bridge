@@ -2593,5 +2593,8 @@
  "Run the webhooks": "Gerenciar os webhooks",
  "Say which game a file is": "Dizer que jogo é um arquivo",
  "Which repositories and homebrew are offered to the consoles.": "Que repositórios e homebrew são oferecidos aos consoles.",
- "Write their texts, put their images, raise their age rating.": "Escrever os textos, colocar as imagens, subir a classificação indicativa."
+ "Write their texts, put their images, raise their age rating.": "Escrever os textos, colocar as imagens, subir a classificação indicativa.",
+ "A wished game is out": "Um jogo desejado foi lançado",
+ "A game you wished for is out.": "Um jogo que você desejava foi lançado.",
+ "{count} games you wished for are out.": "{count} jogos que você desejava foram lançados."
 }

@@ -21,7 +21,8 @@ What goes wrong on the bridge (``alerts.py``) is told when it begins and when it
 words for both. Its lines hold the ids of the problems, not their words: whoever shows one says how they stand now.
 
 `notices.sqlite3` (0600, `schema` 1 as `user_version`, sealed in the copies) holds the choices, quiet hours, when the
-summaries leave, the lines of the last `KEEP_DAYS` days, what each person follows (``follows.py``), the language they
+summaries leave, the lines of the last `KEEP_DAYS` days, what each person follows (``follows.py``), the wished games
+whose release is waited for (``wish_releases.py``), the language they
 last asked for a game in (``console_notes.py``), whose consoles a maintenance stopped (``maintenance_notices.py``), and
 what came to the library and is not told yet. A file of a newer schema is left alone and nobody is told anything.
 """
@@ -156,6 +157,15 @@ SUBJECTS: tuple[Subject, ...] = (
         "There is something new for a game you follow.",
         "There is something new for {count} games you follow.",
         "/account/notifications",
+        first=True,
+    ),
+    Subject(
+        "wish_out",
+        ACCOUNT,
+        "A wished game is out",
+        "A game you wished for is out.",
+        "{count} games you wished for are out.",
+        "/account/wishes",
         first=True,
     ),
     Subject(
@@ -568,10 +578,12 @@ CREATE TABLE IF NOT EXISTS waited (kind TEXT, name TEXT, created TEXT, at REAL N
     PRIMARY KEY (kind, name, created)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS tongues (kind TEXT, name TEXT, created TEXT, lang TEXT NOT NULL,
     PRIMARY KEY (kind, name, created)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS awaited (kind TEXT, name TEXT, created TEXT, title TEXT, since TEXT NOT NULL,
+    told INTEGER NOT NULL, PRIMARY KEY (kind, name, created, title)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS vouched (name TEXT, source TEXT, role TEXT NOT NULL, at REAL NOT NULL,
     PRIMARY KEY (name, source)) WITHOUT ROWID;
 """
-_OWNED = ("choices", "quiet", "digests", "lines", "told", "browsers", "follows", "waited", "tongues")
+_OWNED = ("choices", "quiet", "digests", "lines", "told", "browsers", "follows", "waited", "tongues", "awaited")
 _WHO = "kind = ? AND name = ? AND created = ?"
 
 
@@ -758,6 +770,25 @@ class NoticeStore:
         for kind, name, created, what, ident in self._read("SELECT kind, name, created, what, id FROM follows"):
             found.setdefault(Reader(str(kind), str(name), str(created)), []).append((str(what), str(ident)))
         return found
+
+    # -- the wished games whose release is waited for ----------------------------------------------------------------
+
+    def awaited(self, who: Reader) -> dict[str, tuple[str, bool]]:
+        """By game: the day it was first seen wished, and whether its release needs no telling any more."""
+        rows = self._read(f"SELECT title, since, told FROM awaited WHERE {_WHO}", _key(who))  # noqa: S608
+        return {str(title): (str(since), bool(told)) for title, since, told in rows}
+
+    def await_releases(self, who: Reader, rows: Mapping[str, tuple[str, bool]], gone: Iterable[str]) -> None:
+        """Keeps these games as `awaited` gives them, and forgets those of `gone`."""
+        with self._write() as db:
+            db.executemany(
+                "INSERT OR REPLACE INTO awaited VALUES (?,?,?,?,?,?)",
+                [(*_key(who), title, since, int(told)) for title, (since, told) in rows.items()],
+            )
+            db.executemany(
+                f"DELETE FROM awaited WHERE {_WHO} AND title = ?",  # noqa: S608
+                [(*_key(who), title) for title in gone],
+            )
 
     def keep_came(self, parts: Iterable[tuple[str, str]], now: float) -> None:
         """Games, and what came for each, to tell of once no more is on its way."""

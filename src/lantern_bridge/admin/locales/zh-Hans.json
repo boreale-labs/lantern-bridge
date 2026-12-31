@@ -5546,5 +5546,12 @@
  "The same, and it may read the sources again.": "与上面相同，并可重新读取来源。",
  "Try a source, look for homebrew releases.": "测试来源、查找 Homebrew 新版本。",
  "Which repositories and homebrew are offered to the consoles.": "向主机提供哪些仓库和 Homebrew。",
- "Write their texts, put their images, raise their age rating.": "撰写游戏文字、添加图片、提高年龄分级。"
+ "Write their texts, put their images, raise their age rating.": "撰写游戏文字、添加图片、提高年龄分级。",
+ "A wished game is out": "愿望单游戏已发售",
+ "A game you wished for is out.": "您想要的游戏已发售。",
+ "{count} games you wished for are out.": "您想要的 {count} 款游戏已发售。",
+ "{game} on the eShop": "eShop 上的 {game}",
+ "eShop": "eShop",
+ "The service that carries the e-mails can read them.": "传送电子邮件的服务可以读取其内容。",
+ "Q{quarter} {year}": "{year}年第{quarter}季度"
 }

@@ -5546,5 +5546,12 @@
  "The same, and it may read the sources again.": "Lo mismo, y puede volver a leer las fuentes.",
  "Try a source, look for homebrew releases.": "Probar una fuente, buscar nuevas versiones de homebrew.",
  "Which repositories and homebrew are offered to the consoles.": "Qué repositorios y qué homebrew se ofrecen a las consolas.",
- "Write their texts, put their images, raise their age rating.": "Escribir sus textos, poner sus imágenes, subir su edad recomendada."
+ "Write their texts, put their images, raise their age rating.": "Escribir sus textos, poner sus imágenes, subir su edad recomendada.",
+ "A wished game is out": "Ha salido un juego deseado",
+ "A game you wished for is out.": "Ha salido un juego que deseaba.",
+ "{count} games you wished for are out.": "Han salido {count} juegos que deseaba.",
+ "{game} on the eShop": "{game} en la eShop",
+ "eShop": "eShop",
+ "The service that carries the e-mails can read them.": "El servicio que transporta los correos puede leerlos.",
+ "Q{quarter} {year}": "T{quarter} {year}"
 }
