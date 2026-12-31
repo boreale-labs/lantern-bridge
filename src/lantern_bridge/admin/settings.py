@@ -27,6 +27,7 @@ from lantern_bridge.config import (
     APP_BACKUP_LIMITS,
     CACHE_GIB,
     CHOSEN_A_DAY,
+    GAME_SAVE_LIMITS,
     HISTORY_DAYS,
     INBOX_TEMPLATE,
     LIMIT_HOURS,
@@ -72,6 +73,7 @@ from lantern_bridge.config import (
     parse_offline,
     parse_pickups,
     parse_requests,
+    parse_saves,
     parse_sites,
     parse_telemetry,
     parse_two_factor,
@@ -893,6 +895,38 @@ _ALL: tuple[Topic, ...] = (
         ),
     ),
     Topic(
+        "saves",
+        "Game saves",
+        "archive",
+        "How much of the consoles' game saves is kept here",
+        (
+            Field(
+                "save_size_mib",
+                "Largest game save (MiB)",
+                "saves.size_mib",
+                "",
+                1,
+                GAME_SAVE_LIMITS["size_mib"],
+            ),
+            Field(
+                "save_kept",
+                "Saves kept of each game for one account",
+                "saves.kept",
+                "The oldest makes room for the new one.",
+                1,
+                GAME_SAVE_LIMITS["kept"],
+            ),
+            Field(
+                "save_account_mib",
+                "Space for the game saves of one account (MiB)",
+                "saves.account_mib",
+                "Once it is full, a new save is refused until some are erased.",
+                1,
+                GAME_SAVE_LIMITS["account_mib"],
+            ),
+        ),
+    ),
+    Topic(
         "app-backups",
         "App backups",
         "archive",
@@ -1109,7 +1143,7 @@ SUBJECTS: tuple[Subject, ...] = (
     _subject("Connections", "plug", "connections", "integrations", "api", "webhooks", "feeds", "sites", "recipes"),
     _subject("Alerts and e-mail", "bell", "notifications", "mail"),
     _subject("Access and security", "key", "access", "two-factor", "roles", "sessions"),
-    _subject("What people can do", "messages", "messages", "requests", "pickups"),
+    _subject("What people can do", "messages", "messages", "requests", "pickups", "saves"),
     _subject("What the consoles share", "statistics", "telemetry", "asks", "rankings", "app-backups"),
     _subject("Backup and transfer", "archive", "backup", "transfer"),
 )
@@ -1400,6 +1434,15 @@ def _requests(config: Config, f: Mapping[str, str]) -> None:
 
 def _pickups(config: Config, f: Mapping[str, str]) -> None:
     config.pickups = parse_pickups({**config.pickups.table(), "enabled": "pickups" in f})
+
+
+def _saves(config: Config, f: Mapping[str, str]) -> None:
+    limits = {k: number(f, f"save_{k}", getattr(config.saves, k)) for k in GAME_SAVE_LIMITS}
+    if limits["account_mib"] < limits["size_mib"]:
+        raise Refused(
+            "save_account_mib", "Write {least} at least: the largest save has to fit.", least=limits["size_mib"]
+        )
+    config.saves = parse_saves({**config.saves.table(), **limits})
 
 
 def _offline(config: Config, f: Mapping[str, str]) -> None:
@@ -1728,6 +1771,7 @@ EDITS: dict[str, Callable[[Config, Mapping[str, str]], None]] = {
     "messages": _messages,
     "requests": _requests,
     "pickups": _pickups,
+    "saves": _saves,
     "offline": _offline,
     "sites": _sites,
     "app-backups": _app_backups,
@@ -1795,6 +1839,7 @@ def states(
         "messages": switch(config.messages.enabled),
         "requests": switch(config.requests.enabled),
         "pickups": switch(config.pickups.enabled),
+        "saves": (t("{size} MiB per account", size=config.saves.account_mib), ""),
         "offline": (n("{count} day", "{count} days", config.offline.days), "")
         if config.offline.days
         else switch(False),

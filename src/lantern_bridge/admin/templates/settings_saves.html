@@ -1,0 +1,10 @@
+{% extends "settings_base.html" %}
+{% import "_settings.html" as ui with context %}
+{% block pane %}
+{{ ui.open() }}
+  <p class="dim small now">{{ _("Each person sees, downloads and erases their own on their page. When two consoles went separate ways, both saves are kept: this server never picks one.") }}</p>
+  {{ ui.number("save_size_mib", file.saves.size_mib) }}
+  {{ ui.number("save_kept", file.saves.kept) }}
+  {{ ui.number("save_account_mib", file.saves.account_mib) }}
+{{ ui.close() }}
+{% endblock %}

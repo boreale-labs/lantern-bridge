@@ -392,7 +392,7 @@ def _delete(args: argparse.Namespace, state: Path) -> None:
                 accounts=accounts,
                 public=config.public,
                 saves=runtime.saves,
-                encrypted_saves=False,
+                encrypted_saves=True,
             )
             lantern.delete_account(args.name)
             runtime.traffic.forget(args.name)

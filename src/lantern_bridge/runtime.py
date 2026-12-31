@@ -67,6 +67,7 @@ from lantern_bridge.fleet import FILE as COUNTS
 from lantern_bridge.fleet import Counts
 from lantern_bridge.game_cache import GameCache, Pieces
 from lantern_bridge.game_requests import GameRequests, open_requests
+from lantern_bridge.game_saves import BridgeGameSaves, open_game_saves
 from lantern_bridge.hashing import IGNORED_LIMIT, hash_many, scan_packages, workers
 from lantern_bridge.history import History
 from lantern_bridge.homebrew_sources import HomebrewSources, Known
@@ -438,9 +439,10 @@ class Runtime:
         self.services = Board(self)  # what the status page says
         self._services_thread: threading.Thread | None = None
         self.problems = Watch(state_dir / PROBLEMS)  # what needs attention, over time; looked at with each pass
-        # The first AeroFoil of the configuration keeps the saves and cheats, and is told of the requests.
+        # The first AeroFoil of the configuration mirrors the saves, keeps the cheats, and is told of the requests.
         self.ledger: Ledger | None = None
-        self.saves: AeroSaves | None = None
+        own = self.own_saves = open_game_saves(state_dir)
+        self.saves: BridgeGameSaves | AeroSaves | None = own
         self.cheats: Cheats | None = None
         self.aero: AerofoilSource | None = next((s for s in config.sources if isinstance(s, AerofoilSource)), None)
         #: Set by the application: decides an open request (``LanternApp.answer_request``).
@@ -452,7 +454,8 @@ class Runtime:
                 raise TypeError("an AeroFoil source needs an AeroFoil shop")
             logins = Logins(self.aero, shop)
             self.ledger = Ledger(state_dir / "upstream.sqlite3")
-            self.saves = AeroSaves(state_dir / "saves", logins, self.ledger)
+            if own is not None:
+                self.saves = AeroSaves(own, logins, self.ledger)
             if isinstance(library, BridgeLibrary):
                 self.cheats = Cheats(library, self.aero.id)
                 library.shop = shop if self.aero.user is not None else None

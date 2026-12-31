@@ -27,7 +27,7 @@ import secrets
 import sqlite3
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -40,10 +40,11 @@ from lantern.server.events import LibraryChange
 from lantern.server.files import FileRef
 from lantern.server.http import ProblemError
 from lantern.server.library import LIBRARY_FAMILIES
-from lantern.server.saves import ZIP_STARTS, FileSaveStore, UploadSession, new_save_id
+from lantern.server.saves import ZIP_STARTS, UploadSession, new_save_id
 
 from lantern_bridge.config import AerofoilSource
 from lantern_bridge.game_cache import GameCache, Pieces
+from lantern_bridge.game_saves import BridgeGameSaves
 from lantern_bridge.sources.aerofoil import AeroFoil, UpstreamSave
 from lantern_bridge.sources.tinfoil import UpstreamError
 
@@ -107,10 +108,11 @@ class Logins:
 
 
 class AeroSaves:
-    """Save backups: a folder, mirrored to the AeroFoil. It is a SaveStore."""
+    """The bridge's own game saves, mirrored to the AeroFoil. It is a LineageSaveStore. Encrypted backups stay here:
+    the AeroFoil keeps plain zip archives."""
 
-    def __init__(self, folder: Path, logins: Logins, ledger: Ledger, *, every: float = SAVES_EVERY) -> None:
-        self.inner = FileSaveStore(folder)
+    def __init__(self, inner: BridgeGameSaves, logins: Logins, ledger: Ledger, *, every: float = SAVES_EVERY) -> None:
+        self.inner = inner
         self.logins, self.ledger, self.every = logins, ledger, every
         self._seen: dict[str, float] = {}
 
@@ -118,7 +120,7 @@ class AeroSaves:
 
     def _push(self, user: str, save: Save, data: bytes) -> None:
         shop = self.logins.of(user)
-        if shop is None or save.kind not in MIRRORED:
+        if shop is None or save.kind not in MIRRORED or save.encryption is not None:
             return
         try:
             up = shop.put_save(save.title_id.upper(), save.kind or "account", save.note or "", data)
@@ -207,6 +209,12 @@ class AeroSaves:
                 log.warning("the backup %s is removed here, not on the AeroFoil: %s", save_id, error)
         self.ledger.run("DELETE FROM pair WHERE user=? AND save_id=?", user, save_id)
         return self.inner.drop(user, save_id)
+
+    def keep_device(self, user: str, save_id: str, device_id: str) -> None:
+        self.inner.keep_device(user, save_id, device_id)
+
+    def devices(self, user: str) -> Mapping[str, str]:
+        return self.inner.devices(user)
 
     def open_upload(self, session: UploadSession) -> None:
         self.inner.open_upload(session)

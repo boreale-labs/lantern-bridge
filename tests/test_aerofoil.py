@@ -22,6 +22,7 @@ from lantern.uid import new_uid
 from lantern_bridge.app import make_app
 from lantern_bridge.config import AerofoilSource, Config, Login, load, save
 from lantern_bridge.game_requests import GameRequests
+from lantern_bridge.game_saves import BridgeGameSaves
 from lantern_bridge.sources.aerofoil import AeroFoil
 from lantern_bridge.sources.tinfoil import UpstreamError
 from lantern_bridge.upstream import AeroSaves, BridgeLibrary, Cheats, Ledger, Logins
@@ -160,7 +161,7 @@ def _stores(
     who = Logins(source, shop, {"AF_ALICE": "pw"})
     library = BridgeLibrary(base="/api/lantern")
     return (
-        AeroSaves(tmp_path / "saves", who, ledger, every=0.0),
+        AeroSaves(BridgeGameSaves(tmp_path), who, ledger, every=0.0),
         GameRequests(tmp_path / "requests.sqlite3", lambda _: None, who, ledger),
         Cheats(library, "af"),
         library,
@@ -293,7 +294,7 @@ def test_nothing_is_mirrored_without_a_login(tmp_path: Path) -> None:
     source = AerofoilSource("af", BASE)  # no service account, no login
     shop = AeroFoil(BASE, client=fake.client())
     ledger = Ledger(tmp_path / "l.sqlite3")
-    saves = AeroSaves(tmp_path / "saves", Logins(source, shop, {}), ledger, every=0.0)
+    saves = AeroSaves(BridgeGameSaves(tmp_path), Logins(source, shop, {}), ledger, every=0.0)
     saves.keep("alice", *_save())
     assert fake.calls == [] and len(saves.saves("alice")) == 1
     ledger.close()

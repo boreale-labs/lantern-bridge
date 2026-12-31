@@ -90,6 +90,7 @@ def build(has: Collection[str], _: Callable[..., str]) -> Places:
         Tab("privacy", _("Who can read what"), "/account/privacy", "eye", _("What others know of this account")),
         *held(
             Tab("activity", _("Activity"), "/account/activity", "activity", _("What your devices did here")),
+            Tab("game-saves", _("Game saves"), "/account/game-saves", "save", _("What your consoles saved here")),
             Tab(
                 "app-backups",
                 _("App backups"),

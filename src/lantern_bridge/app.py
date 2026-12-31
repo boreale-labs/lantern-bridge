@@ -75,6 +75,9 @@ from lantern_bridge.feeds.store import FeedStore
 from lantern_bridge.fleet import counter
 from lantern_bridge.game_cache import GameCache
 from lantern_bridge.game_requests import FILE as REQUESTS_FILE
+from lantern_bridge.game_saves import FOLDER as SAVES_FOLDER
+from lantern_bridge.game_saves import limits_of as limits_of_saves
+from lantern_bridge.game_saves import over_the_room
 from lantern_bridge.history import machine_of
 from lantern_bridge.hook_events import Item
 from lantern_bridge.keeping import behind
@@ -721,6 +724,14 @@ def _build(
     accounts.sights = Sights(runtime.projection, shares, scopes=accounts.rights)
     seed = passes.signing_key(state_dir)  # before the file it depends on
     accounts.offline = passes.open_offline(state_dir) if seed is not None else None
+    if runtime.own_saves is not None:
+        names = [user.name for user in accounts.users()]
+        for name in over_the_room(runtime.own_saves, names, limits_of_saves(config.saves)):
+            logging.getLogger("lantern_bridge.game_saves").warning(
+                "the account %r keeps more game saves than `saves.account_mib` allows: none is erased for it, "
+                "and no new one is taken",
+                name,
+            )
     kept = config.messages
     messages = accounts.messages if kept.enabled else None
     runtime.unusable = {
@@ -733,6 +744,7 @@ def _build(
             ("site-lists", config.shares_lists, accounts.lists, LISTS_FILE),
             ("offline", config.offline.days > 0 and seed is not None, accounts.offline, passes.FILE),
             ("app-backups", config.app_backups.enabled, backups, BACKUPS_FOLDER),
+            ("saves", True, runtime.saves, SAVES_FOLDER),
         )
         if on and store is None
     }
@@ -769,7 +781,8 @@ def _build(
         accounts=accounts,
         public=config.public,
         saves=runtime.saves,
-        encrypted_saves=False,  # the AeroFoil keeps plain zip archives
+        encrypted_saves=True,  # kept as sent; the AeroFoil is only given the plain ones
+        save_limits=limits_of_saves(config.saves),
         requests=runtime.asks,
         messages=messages,
         sync=accounts.sync,
