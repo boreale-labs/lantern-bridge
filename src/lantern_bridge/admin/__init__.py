@@ -359,6 +359,7 @@ _STATIC = {
     "title.js": "text/javascript",
     "people.css": "text/css",
     "deck.css": "text/css",
+    "mine.css": "text/css",
     "watch.css": "text/css",
     "inbox.js": "text/javascript",
     "watch.js": "text/javascript",
@@ -478,6 +479,8 @@ _DONE = {
     "homebrew_source_removed": "The source is removed.",
     "homebrew_source_checking": "Reading the source again.",
     "homebrew_left_out": "The consoles no longer see it.",
+    "homebrew_approve": "The consoles are offered the new version.",
+    "homebrew_asks_set": "Saved.",
     "homebrew_back": "The consoles are offered the version before.",
     "homebrew_follow": "New versions are followed again.",
     "request_added": "Marked as added: whoever asked can see it.",
@@ -1356,7 +1359,9 @@ class Admin:
         risky, unread = (len(service.held()), len(service.failing())) if service is not None else (0, 0)
         risky += sum(bool(row.get("held")) for row in (runtime.releases.status() if runtime.releases else []))
         wrong = sum(1 for row in (runtime.releases.status() if runtime.releases else []) if row["error"])
-        put("homebrew", wrong + risky + unread, "bad" if wrong or risky else "wait")
+        ask = len(service.waiting()) if service is not None else 0
+        ask += sum(bool(row.get("waiting")) for row in (runtime.releases.status() if runtime.releases else []))
+        put("homebrew", wrong + risky + unread + ask, "bad" if wrong or risky else "wait")
         jobs = runtime.compressor.jobs() if runtime.compressor is not None else []
         failed = sum(1 for j in jobs if j.state == "failed" and time.time() - j.finished < 3600)
         busy = sum(1 for j in jobs if j.state in ("queued", "running"))
@@ -6149,6 +6154,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 "asset": r.asset,
                 "kind": r.kind,
                 "prerelease": r.prerelease,
+                "approve": r.approve,
                 **status_of.get(r.repo, {}),
             }
             if row.get("moved"):
@@ -6227,9 +6233,12 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if refused is not None or session is None:
             return refused or redirect("/login", request)
         repo, found = fields.get("repo", ""), admin.runtime.releases
-        done = found is not None and (
-            found.go_back(repo, fields.get("version", "")) if go == "back" else found.follow(repo)
-        )
+        done = False
+        if found is not None and go == "follow":
+            done = found.follow(repo)
+        elif found is not None:
+            act = found.go_back if go == "back" else found.approve
+            done = act(repo, fields.get("version", ""))
         if not done:
             return homebrew_view(request, session, 409, error=admin.tr(request)("That changed: read it again."))
         admin.runtime.history.event("settings_saved", "homebrew", repo, actor=session.name)
@@ -6242,6 +6251,26 @@ def mount(app: FastAPI, admin: Admin) -> None:
     @router.post("/homebrew/follow")
     async def homebrew_follow(request: Request) -> Response:
         return await homebrew_move(request, "follow")
+
+    @router.post("/homebrew/approve")
+    async def homebrew_approve(request: Request) -> Response:
+        return await homebrew_move(request, "approve")
+
+    @router.post("/homebrew/ask")
+    async def homebrew_ask(request: Request) -> Response:
+        """Whether a new version of a repository waits for a person before the consoles get it."""
+        on = False
+
+        def edit(config: Config, f: dict[str, str]) -> str | None:
+            nonlocal on
+            on = f.get("on") == "1"
+            for n, one in enumerate(config.homebrew):
+                if one.repo == f.get("repo", ""):
+                    config.homebrew[n] = dataclasses.replace(one, approve=on)
+                    return None
+            return "That repository is not there."
+
+        return await change(request, edit, "homebrew_asks_set")
 
     @router.post("/homebrew/check")
     async def homebrew_check(request: Request) -> Response:

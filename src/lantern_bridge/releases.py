@@ -26,6 +26,9 @@ The version served before the current one is kept, only one, so that an operator
 the repository there, and nothing new is taken until it is followed again: the two versions only change places, each
 time with a later build, so that the consoles see it. A version a grave risk took off the offer is never kept to be
 gone back to.
+
+A repository the settings say to `approve` waits for a person: a new version is read, checked and kept beside the one
+served, which stays, until somebody accepts it. The first version read, when nothing is served, is not waiting.
 """
 
 from __future__ import annotations
@@ -162,6 +165,11 @@ def stamp_of(text: object) -> int:
         return 0
 
 
+def _version_of(kept: dict[str, Any]) -> str:
+    """The name of a version kept: what its entry says, else its tag."""
+    return str((kept.get("entry") or {}).get("version") or kept.get("tag", ""))
+
+
 def _warned(entry: Homebrew, risks: tuple[Risk, ...]) -> Homebrew:
     """The entry as it is served: its known risks first, in its texts, since it has no field for them."""
     if not risks:
@@ -248,6 +256,7 @@ class Watch:
     told: bool = False  # whether that was said
     previous: dict[str, Any] = field(default_factory=dict)  # the other version kept (the `_VERSION` fields)
     frozen: bool = False  # an operator went back: nothing new is taken, and `previous` is the newer version
+    waiting: dict[str, Any] = field(default_factory=dict)  # a new version (`_VERSION`) a person has not accepted
     pulled: bool = False  # a grave risk nobody accepted took the version served off the offer
 
     @property
@@ -283,6 +292,8 @@ class Watch:
             "previous": str(self.previous.get("tag", "")),
             "previous_sha256": str(self.previous.get("sha256", "")),
             "frozen": self.frozen,
+            "waiting": "" if self.frozen else _version_of(self.waiting),
+            "waiting_sha256": "" if self.frozen else str(self.waiting.get("sha256", "")),
             "risks": [{"kind": r.kind, "what": r.what, "protect": r.protect} for r in self.risks],
             "held": ",".join(self.held),
             "consoles": ((self.entry or {}).get("package") or {}).get("consoles") or [],
@@ -312,6 +323,7 @@ class Releases:
     _wake: threading.Event = field(default_factory=threading.Event)
     _newer_schema: bool = False
     _came: list[tuple[str, str]] = field(default_factory=list)  # new versions, said together at the end of a turn
+    _waiting: list[tuple[str, str]] = field(default_factory=list)  # those that wait for a person, said likewise
     _extra: dict[str, Any] = field(default_factory=dict)  # what the file holds beside what is known: kept when written
     _extra_rows: dict[str, dict[str, Any]] = field(default_factory=dict)
     folder: Path = field(init=False)
@@ -357,8 +369,11 @@ class Releases:
                 self.watches[repo] = Watch(repo=repo, **known)
             except TypeError:
                 continue
+        asked = {r.repo for r in self.repos if r.approve}
         for watch in self.watches.values():
             self._serve(watch)
+            if watch.waiting and watch.repo not in asked:
+                self.approve(watch.repo, str(watch.waiting.get("sha256", "")))
 
     def _save(self) -> None:
         if self._newer_schema:
@@ -437,7 +452,11 @@ class Releases:
 
     def _forget(self, *files: str) -> None:
         """Removes the files no repository names any more."""
-        named = {one for w in self.watches.values() for one in (w.file, str(w.previous.get("file", "")))}
+        named = {
+            one
+            for w in self.watches.values()
+            for one in (w.file, str(w.previous.get("file", "")), str(w.waiting.get("file", "")))
+        }
         for one in set(files) - named - {""}:
             Path(one).unlink(missing_ok=True)
 
@@ -529,6 +548,9 @@ class Releases:
         came, self._came = self._came, []
         for ident, version in came:
             self.event("homebrew_version", ident, version)
+        waiting, self._waiting = self._waiting, []
+        for ident, version in waiting:
+            self.event("homebrew_waiting", ident, version)
 
     def _read(self, repo: Any, watch: Watch, force: bool) -> None:
         about = self._about(repo.repo)
@@ -560,6 +582,14 @@ class Releases:
         if same_release and not force and not watch.redo and self._unchanged(watch, asset, listed):
             watch.etag, watch.mark, watch.manifest_mark = etag, mark_of(asset), mark_of(listed)
             watch.pulled = bool(watch.held)
+            self._no_longer_waiting(watch)  # the repository is back to the version served
+            return
+        kept = (watch.waiting.get("tag"), watch.waiting.get("asset"))
+        marks = (watch.waiting.get("mark"), watch.waiting.get("manifest_mark"))
+        read_already = kept == (tag, asset["name"]) and marks == (mark_of(asset), mark_of(listed))
+        here = Path(str(watch.waiting.get("file", ""))).is_file()
+        if repo.approve and read_already and here and not force and not watch.redo:
+            watch.etag, watch.pulled = etag, bool(watch.held)  # it waits
             return
         size = int(asset.get("size", 0))
         if not 0 < size <= MAX_ASSET:
@@ -580,12 +610,80 @@ class Releases:
         with self._lock:
             if self._frozen(watch):
                 return  # somebody went back while this was being read
-            self._take(watch, entry, ref, self._keep(data, ref.sha256), tag=tag, asset=asset, listed=listed)
+            cached = self._keep(data, ref.sha256)
+            another = watch.entry is not None and old_id == entry.id and ref.sha256 != watch.sha256
+            if repo.approve and another:
+                self._wait(watch, entry, ref, cached, tag=tag, asset=asset, listed=listed)
+            else:
+                self._take(watch, entry, ref, cached, tag=tag, asset=asset, listed=listed)
             watch.etag = etag
 
     @staticmethod
     def _frozen(watch: Watch) -> bool:  # asked again: a page may have changed it during the download
         return watch.frozen
+
+    def _wait(
+        self,
+        watch: Watch,
+        entry: Homebrew,
+        ref: FileRef,
+        cached: Path,
+        *,
+        tag: str,
+        asset: dict[str, Any],
+        listed: dict[str, Any] | None,
+    ) -> None:
+        """Keeps a new version aside until a person accepts it: what is served does not move."""
+        said, gone = str(watch.waiting.get("sha256", "")), str(watch.waiting.get("file", ""))
+        watch.waiting = {
+            "tag": tag,
+            "asset": asset["name"],
+            "size": ref.size,
+            "sha256": ref.sha256,
+            "file": str(cached),
+            "mark": mark_of(asset),
+            "manifest_mark": mark_of(listed),
+            "entry": replace(entry, package=replace(entry.package, chunks=None)).to_json(),
+        }
+        watch.pulled = bool(watch.held)
+        watch.redo, watch.allowed_id = False, ""
+        self._forget(gone)
+        if ref.sha256 != said and not watch.held:
+            self._waiting.append((entry.id, entry.version or tag))
+
+    def _no_longer_waiting(self, watch: Watch) -> None:
+        with self._lock:
+            gone, watch.waiting = str(watch.waiting.get("file", "")), {}
+            self._forget(gone)
+
+    def approve(self, repo: str, sha256: str) -> bool:
+        """Serves the version that waits, as it was shown (its SHA-256): False when that can no longer be done."""
+        with self._lock:
+            watch = self.watches.get(repo)
+            if watch is None or watch.frozen or watch.held or watch.entry is None:
+                return False
+            found = watch.waiting
+            if not sha256 or found.get("sha256") != sha256 or not Path(str(found.get("file", ""))).is_file():
+                return False
+            entry = Homebrew.from_json(found["entry"])
+            entry = replace(entry, build=max(int(watch.entry.get("build") or 0) + 1, entry.build))
+            try:
+                ref = FileRef(str(found["file"]), int(found["size"]), sha256)
+                self.library.add_homebrew(_warned(entry, watch.risks), {entry.package.file: ref})
+            except ValueError as error:  # the version served stays
+                watch.error = f"It cannot be served: {error}"
+                self._save()
+                return False
+            old = str(watch.previous.get("file", ""))
+            watch.previous = {} if watch.pulled else {k: getattr(watch, k) for k in _VERSION}
+            replaced = watch.file
+            for key in _VERSION:
+                setattr(watch, key, found[key])
+            watch.entry = entry.to_json()
+            watch.waiting, watch.pulled, watch.error = {}, False, ""
+            self._forget(old, replaced)
+            self._save()
+        return True
 
     def _take(
         self,
@@ -626,7 +724,8 @@ class Releases:
         watch.redo, watch.allowed_id = False, ""
         # its chunk index is said again each time it is served, if it is still known
         watch.entry = replace(entry, package=replace(entry.package, chunks=None)).to_json()
-        self._forget(old, before)
+        waited, watch.waiting = str(watch.waiting.get("file", "")), {}
+        self._forget(old, before, waited)
 
     # -- going back ---------------------------------------------------------------------------------------
 

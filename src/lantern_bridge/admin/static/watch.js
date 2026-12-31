@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 JigSawFr
 // SPDX-License-Identifier: MIT
-// The overview, the pages that watch the bridge and those of people and consoles, the content and the bridge: once, as the page opens, the panes rise one after the other, the
+// The overview, the pages that watch the bridge and those of people and consoles, the content and the bridge, and a person's own: once, as the page opens, the panes rise one after the other, the
 // bars grow from their ground and the large figures count up. What the server sends later changes in place (app.js).
 // Without script, or for who asked for less motion, everything is simply there.
 (() => {
@@ -10,7 +10,7 @@
   const all = (selector) => [...document.querySelectorAll(selector)];
   const seen = (el) => el.getBoundingClientRect().top < window.innerHeight;
 
-  all(".home>section,.home .first,.home .beside>section,main .slab,table.roster tbody tr,.folk .asks>li,.folk main>.card,.folk .sheets>*,.deck ol.sources>.card,.deck #live>.card,.deck div.services>section,.deck .subjects>section,.deck .settings .pane>.card,.cards.rates>.tile,.overtime,.questions>.card").filter(seen).forEach((el, i) => {
+  all(".home>section,.home .first,.home .beside>section,main .slab,table.roster tbody tr,.folk .asks>li,.folk main>.card,.folk .sheets>*,.deck ol.sources>.card,.deck #live>.card,.deck div.services>section,.deck .subjects>section,.deck .settings .pane>.card,.cards.rates>.tile,.overtime,.questions>.card,.mine main>.card,.mine .sheets>*,.mine .kit>*,.mine .fiche .pane,.mine ul.sends>li,.mine ul.topics.mine>li,.mine .services>section").filter(seen).forEach((el, i) => {
     el.animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }],
       { duration: 360, delay: Math.min(i, 7) * 45, easing: ease, fill: "backwards" });
   });

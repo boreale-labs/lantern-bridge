@@ -13,10 +13,13 @@
 <link rel="manifest" href="/account/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/account/static/icon-192.png">
 <link rel="stylesheet" href="/account/static/app.css">
+{% if session %}<link rel="stylesheet" href="/account/static/watch.css">{% endif %}
+<link rel="stylesheet" href="/account/static/mine.css">
+{% block styles %}{% endblock %}
 </head>
 {# The page of the services is a page like the others, also for who is not signed in. #}
 {% set within = session or active == "status" %}
-<body class="{{ "app signed work" if session else "signed work" if within else "door" }}" data-cancel="{{ _('Cancel') }}" data-confirm-label="{{ _('Confirm') }}" data-copy="{{ _('Copy') }}" data-copied="{{ _('Copied') }}" data-show="{{ _('Show') }}" data-hide="{{ _('Hide') }}" data-working="{{ _('Working…') }}"{% if session %} data-finder="/account/find" data-pages='{{ finds | tojson }}' data-deeds='{{ menu.deeds | tojson }}' data-search="{{ _('Search') }}" data-find="{{ _('Search the pages, your games and your consoles') }}" data-close="{{ _('Close') }}" data-pages-name="{{ _('Pages') }}" data-actions="{{ _('Actions') }}" data-all-found="{{ _('Show everything') }}" data-nothing="{{ _('Nothing matches “{text}”.', text='{text}') }}"{% endif %}>
+<body class="{{ "app signed work mine" if session else "signed work mine" if within else "door" }}" data-cancel="{{ _('Cancel') }}" data-confirm-label="{{ _('Confirm') }}" data-copy="{{ _('Copy') }}" data-copied="{{ _('Copied') }}" data-show="{{ _('Show') }}" data-hide="{{ _('Hide') }}" data-working="{{ _('Working…') }}"{% if session %} data-finder="/account/find" data-pages='{{ finds | tojson }}' data-deeds='{{ menu.deeds | tojson }}' data-search="{{ _('Search') }}" data-find="{{ _('Search the pages, your games and your consoles') }}" data-close="{{ _('Close') }}" data-pages-name="{{ _('Pages') }}" data-actions="{{ _('Actions') }}" data-all-found="{{ _('Show everything') }}" data-nothing="{{ _('Nothing matches “{text}”.', text='{text}') }}"{% endif %}>
 <a class="skip" href="#content">{{ _("Skip to content") }}</a>
 {% block sky %}{% if within %}<div class="sky" aria-hidden="true"></div>{% endif %}{% endblock %}
 {% from "_icons.html" import icon %}
@@ -57,6 +60,7 @@
 <footer>{{ name }}{% if server_key %} · {{ _("This server's key") }} <code>{{ server_key }}</code>{% endif %}</footer>
 <script src="/account/static/app.js" defer></script>
 <script src="/account/static/sky.js" defer></script>
+<script src="/account/static/watch.js" defer></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

@@ -1,6 +1,6 @@
 {# Games as covers, for the first page and the shelf. `new` and `on` come from the page: what came lately, and where the
    person has each game. #}
-{% macro cover(t) %}<span class="cover square" aria-hidden="true"><span>{{ t.initials }}</span>{% if t.title_id in icons %}<img src="/account/game/{{ t.title_id }}/image/icon" alt="" loading="lazy">{% endif %}</span>{% endmacro %}
+{% macro cover(t) %}<span class="cover square" aria-hidden="true"><span>{{ t.initials }}</span>{% if t.title_id in icons %}<img class="back" src="/account/game/{{ t.title_id }}/image/icon" alt="" loading="lazy"><img src="/account/game/{{ t.title_id }}/image/icon" alt="" loading="lazy">{% endif %}</span>{% endmacro %}
 {% from "_figure.html" import figure with context %}
 {% macro shelf(titles, sort="") %}<ul class="covers">
   {% for t in titles %}{% set at = (on or {}).get(t.title_id, ()) %}{% set late = at | selectattr("late") | list %}{% set came = (new or {}).get(t.title_id) %}

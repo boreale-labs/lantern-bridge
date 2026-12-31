@@ -327,3 +327,24 @@ def test_going_back_to_the_version_before_and_following_again(client: TestClient
     assert [e.version for e in _service(client).library.homebrew(())] == ["2.0"]
     assert _post(client, f"{HOME}/back", repo="nobody/nothing", version="x").status_code == 409
     assert _post(client, f"{HOME}/follow", repo="nobody/nothing").status_code == 409
+
+
+def test_a_homebrew_can_ask_before_an_update_and_is_approved_from_its_page(client: TestClient, host: Host) -> None:
+    _post(client, f"{SHELF}/lamp", offer="1")
+    _service(client).pass_()
+    assert "Ask me first" in client.get(f"{SHELF}/lamp").text
+    assert _post(client, f"{SHELF}/lamp/ask", on="1").headers["location"].endswith("lamp?m=homebrew_asks_set")
+    host.app("lamp", nro("lamp again"), version="2.0", date="2026-12-20")
+    host.publish()
+    _service(client).recheck()
+    _service(client).pass_()
+    page = client.get(f"{SHELF}/lamp").text
+    assert "2.0 waits for your approval." in page and "Approve 2.0" in page
+    home = client.get(HOME).text
+    assert "Waiting for your approval" in home
+    shown = re.search(r'name="version" value="([^"]+)"', page)
+    assert shown is not None
+    assert "That changed" in _post(client, f"{SHELF}/lamp/approve", version="other").text
+    done = _post(client, f"{SHELF}/lamp/approve", version=shown[1])
+    assert done.headers["location"].endswith("lamp?m=homebrew_approve")
+    assert [e.version for e in _service(client).library.homebrew(())] == ["2.0"]

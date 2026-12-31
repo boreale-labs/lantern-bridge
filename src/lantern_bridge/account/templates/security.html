@@ -3,6 +3,7 @@
 {% block title %}{{ _("Security") }}{% endblock %}
 {% block body %}
 {% if made %}{{ keys.given(made, secret, api.address, own=true) }}{% endif %}
+<div class="sheets">
 {% include "shared/_ties.html" %}
 {% if access.password %}
 <form method="post" action="/account/security/password" class="card" id="change-password">
@@ -82,5 +83,6 @@
   {% endif %}
 </section>
 {% endif %}
+</div>
 {% endblock %}
 {% block scripts %}{% if passkeys is not none %}<script src="/account/static/passkeys.js" defer></script>{% endif %}{% endblock %}

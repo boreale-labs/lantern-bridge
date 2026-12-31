@@ -7,7 +7,7 @@
 {% include "_trouble.html" %}
 {% if account.rating_cap and account.rating_cap.age is not none %}<p class="lede">{{ _("The games here are those up to age {age}.", age=account.rating_cap.age) }} <a href="/account/me#age">{{ _("Who decides it?") }}</a></p>{% endif %}
 {% if total %}
-<form class="toolbar finder" method="get" action="/account/games" role="search" data-autosubmit data-results="shelf" data-lost="{{ _('The bridge does not answer: the list has not changed.') }}">
+<form class="toolbar finder glassbar" method="get" action="/account/games" role="search" data-autosubmit data-results="shelf" data-lost="{{ _('The bridge does not answer: the list has not changed.') }}">
   <label class="grow"><span class="unseen">{{ _("Search a game") }}</span> <span class="searchbox"><input type="search" name="q" id="q" value="{{ asked.q }}" placeholder="{{ _('Search a game') }}" maxlength="100" autocomplete="off" enterkeyhint="search"><kbd class="key" aria-hidden="true">/</kbd></span></label>
   <button type="button" class="ghost" data-folds data-count hidden aria-expanded="false">{{ _("Filters") }} <span class="dot info"{% if not asked.filters %} hidden{% endif %}>{{ asked.filters }}</span></button>
   {% if genres | length > 1 %}<label><span class="unseen">{{ _("Genre") }}</span> <select name="genre"><option value="">{{ _("All genres") }}</option>{% for g, label in genres | genres %}<option value="{{ g }}"{% if asked.genre == g %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>{% endif %}

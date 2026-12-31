@@ -4,7 +4,7 @@
 // app.css stays for a browser without script; this draws over its place (.sky), by night or at dawn with the theme.
 // A page with a scene of its own (the bridge and its houses) says where its lake starts with --horizon, and the
 // drawing puts its horizon there; any other page gets the landscape on the whole window, behind what one reads.
-// It is made for a TV or an old computer too: a canvas no wider than 1600 px, 25 pictures a second at most, fewer and
+// It is made for a TV or an old computer too: a canvas no wider than 1600 px, 16 pictures a second at most, fewer and
 // coarser, then none, when the machine does not follow, nothing while the tab is hidden, one still picture for who
 // asked for less motion.
 (() => {
@@ -14,7 +14,7 @@
   if (!sky || !cx) return;
   const root = document.documentElement;
   const still = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const scene = Boolean(sky.closest(".rise") || document.querySelector(".opening, main .ashore"));
+  const scene = Boolean(sky.closest(".rise") || document.querySelector(".opening"));
   const mark = document.createElement("i"); // where --horizon is, read back from the layout
   mark.className = "horizon";
   sky.classList.add("live");
@@ -311,7 +311,7 @@
     paintMirror();
   }
 
-  // -- the pace: 25 a second; on a machine that does not follow, 6 coarser ones, then the picture holds still ----------
+  // -- the pace: 16 a second; on a machine that does not follow, 6 coarser ones, then the picture holds still ----------
   // The sign that it does not follow is the browser's own frames coming late: what it takes to put a canvas on the
   // screen is not seen from here.
   let frame = 0, drawn = 0, seen = 0, clock = 0, gap = 16, since = 0;
@@ -331,7 +331,7 @@
     }
     seen = now;
     if (since > 2000 && gap > 45) return slower(); // not the first moments, while a page still loads
-    if (now - drawn < (level ? 160 : 40)) return;
+    if (now - drawn < (level ? 160 : 62)) return;
     clock += Math.min(now - (drawn || now), 250); // the time of the picture stops when the drawing does
     drawn = now;
     draw(clock);

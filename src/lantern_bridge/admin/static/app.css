@@ -1313,6 +1313,19 @@ table.wheres{width:100%;margin:.6rem 0 1.2rem;border-collapse:collapse}.wheres :
 .wants .setting.toggle>label{flex:1 1 calc(100% - 5rem)}.wants .setting.toggle>.hint{flex-basis:100%}.notices .pill,.wheres .pill{margin-inline-start:.3rem}:is(.notices,.push,.wants,.notices-head,.takes){max-width:56rem}
 .mebox a .dot{margin-inline-start:auto}
 
+/* -- at the door, and for whoever is signed out: the form on a pane of its own --------------------------------------- */
+.door main .auth,.signed:not(.app) main .auth{padding:1.6rem 1.7rem;border:1px solid var(--line);border-radius:1.5rem;background:var(--surface)}
+.door main .auth h1{margin-top:0;letter-spacing:-.035em}
+@media (prefers-reduced-motion:no-preference){
+  .door main>*{animation:lb-arrive .4s cubic-bezier(.23,1,.32,1) backwards}
+  @keyframes lb-arrive{from{opacity:0;transform:translateY(10px)}}
+}
+@media (max-width:40rem){.door main .auth,.signed:not(.app) main .auth{padding:1.2rem}}
+
+/* -- notifications, of a member and of the administration alike: readable on a wide screen ----------------------------- */
+.app main>:is(.notices-head,ul.notices),.app main>.card:is(.push,.wants),.app main>details.more>.notices{max-width:72rem}
+.app main>.card.own-device{max-width:56rem}
+
 /* -- the landscape in the flow of a page: at the door of the pages (_still.html), over the form; on a person's own first page
    (_own_opening.html), under their name. .rise is the room it takes, --air over its horizon and --water under it; the
    picture and the bridge stand on that line however tall the words before it are, and go up behind them. ------------- */
@@ -1595,9 +1608,7 @@ table.queued td.wide .pill{vertical-align:middle}table.queued .deeds{flex-wrap:n
 .room .coming{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem 1rem;margin-top:.9rem}.room .coming :is(p,form){margin:0}
 table.keeps progress.mini{margin-inline-start:auto}
 /* the game a web site led to */
-.picked{margin:1rem 0}.picked .cover.big{width:min(9rem,34vw)}.picked .about{flex:1 1 auto;gap:.6rem;align-content:start}.picked :is(p,h2,form){margin:0}.picked h2{font-size:clamp(1.35rem,1.1rem + 1.2vw,1.8rem);overflow-wrap:anywhere}
-.picked .do{margin-top:.4rem}.picked~.muted{max-width:62ch}.picked button{min-width:min(100%,12rem)}
-@media (max-width:40rem){.picked{align-items:center;text-align:center;gap:1rem}.picked .about{justify-items:center;width:100%}.picked .do{width:100%}.picked .do form,.picked button{width:100%}}
+.picked .about>:is(p,form){margin:0}.picked .do{margin-top:.4rem}.picked~.muted{max-width:62ch}.picked button{min-width:min(100%,12rem)}
 
 [data-folds]{display:none}@media (max-width:40rem){[data-folds]:not([hidden]){display:inline-flex}}
 .signed .tabs{margin-top:-.1rem}
@@ -1639,23 +1650,11 @@ button.ghost.bell[aria-pressed="true"]{border-color:var(--aurora);background:col
 .toolbar.search-follow{max-width:46rem;margin:1.2rem 0}
 @media (max-width:40rem){.follow{width:100%}.follow .deeds{flex-direction:column}.follow button{width:100%;text-align:center}}
 
-/* -- a game's page, for a person (game.html) and for an operator (title.html): the cover stands on the shore, its foot
-   where the lake of the picture starts, and the water mirrors it. --foot is that line, from the top of the page. ------ */
-:root:has(main .ashore){--stand:11.5rem;--foot:20rem}
-:root:has(.app main .ashore){--foot:16.2rem}
-:root:has(main .ashore) .sky{--horizon:var(--foot);--sky-height:calc(var(--foot) + 8.5rem)}
-:root:has(main .ashore) .sky::before{background:radial-gradient(40rem 17rem at min(46%,40rem) calc(var(--foot) - 6rem),rgb(var(--veil) / .62),transparent)}
-.ashore{position:relative;flex:none;width:var(--stand);height:calc(var(--stand) + 3.2rem)}
-.ashore .cover.big{position:absolute;inset:0 0 auto;width:var(--stand);border-radius:16px;box-shadow:0 .6rem 1.6rem rgb(var(--veil) / .38)}
-.ashore .mirrored.cover.big{top:calc(var(--stand) + 3px);transform:scaleY(-1);opacity:.42;box-shadow:none;-webkit-mask-image:linear-gradient(transparent 72%,#000);mask-image:linear-gradient(transparent 72%,#000)}
+/* -- a game's page, for a person (game.html) and for an operator (title.html): title.css lays it out; here is what
+   its panes and lists hold. ---------------------------------------------------------------------------------------- */
 .hero .about>.say{margin:0;font-size:1.2rem;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
-.hero:has(.ashore) h1{font-size:clamp(1.9rem,1.3rem + 2.4vw,3.1rem);letter-spacing:-.04em;overflow-wrap:anywhere}
 .acts{display:flex;flex-wrap:wrap;align-items:flex-start;gap:.5rem .7rem}.acts .sendto{width:auto;margin:0}.acts .sendto:has([open]){width:100%}.picked .acts .do{margin:0}
 .hero .about>p .i{vertical-align:-.2em}
-.game-page{display:grid;grid-template-columns:minmax(0,1fr) 20rem;gap:2rem 3rem;align-items:start;margin-bottom:2rem}
-.game-page>*{display:grid;gap:2.2rem;min-width:0}.game-page h2,.near h2{margin:0 0 .7rem;font-size:1.3rem}.game-page p{margin:0}.game-page section>*+p{margin-top:.7rem}
-.game-page .shots{margin:0}.game-page .shots img{height:12rem}.game-page .facts-list{margin:0}.game-page small{display:block;color:var(--mist);font-size:.88rem;font-weight:400}
-.game-page .fold{margin:.6rem 0 0}
 .berthed{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
 .berthed li{display:flex;align-items:center;gap:.4rem .9rem;min-height:60px;padding:.55rem .2rem;border-bottom:1px solid var(--line)}
 .berthed .i{flex:none;margin:0;color:var(--dusk)}.berthed .has .i,.berthed .way .i{color:var(--aurora)}.berthed .late .i{color:var(--warn)}
@@ -1667,28 +1666,17 @@ button.ghost.bell[aria-pressed="true"]{border-color:var(--aurora);background:col
 .parts{list-style:none;margin:0;padding:0}.parts li{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;padding:.6rem 0;border-bottom:1px solid var(--line)}
 .parts .what{min-width:0;padding-inline-start:1.1rem;position:relative}.parts .what::before{content:"";position:absolute;inset-inline-start:0;top:.55rem;width:.6rem;height:.6rem;border-radius:3px;background:var(--part)}
 .parts .base{--part:var(--aurora)}.parts .update{--part:var(--ice)}.parts .dlc{--part:var(--violet)}.parts .num{white-space:nowrap;font-variant-numeric:tabular-nums}
-.game-page .needs{margin-top:.8rem}
-.near{margin-top:2.4rem}.hero:has(.ashore)~.note{margin:0 0 1.6rem}.note.plain>.i{vertical-align:-.2em}
-/* the same, for an operator */
-.app .game-page .card:first-child{border-top:0;padding-top:0}.app .game-page .card{padding:1.2rem 0 0}.app .game-page>.main{gap:1.6rem}.app .game-page .beside .muted{margin-top:.4rem}
+.note.plain>.i{vertical-align:-.2em}
 .hero .holds a{text-decoration-color:color-mix(in srgb,currentColor 45%,transparent);color:inherit}.hero .badges:empty{display:none}
 .figures{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:1rem 1.6rem}
 .figures li{padding-top:.7rem;border-top:1px solid var(--line);line-height:1.35}.figures b{display:block;font:700 2.3rem/1.1 var(--display);letter-spacing:-.03em}.figures .late b{color:var(--warn)}
 .leads{list-style:none;margin:1rem 0 0;padding:0;display:flex;flex-wrap:wrap;gap:.2rem 1.4rem}.leads a{display:inline-flex;align-items:center;gap:.5rem;min-height:36px}.leads .i{margin:0}
-.game-page .line{display:block;overflow-wrap:anywhere}.pinning form{margin:.7rem 0 0}
 .filerow .more{flex:1 1 100%}.filerow .more>summary{display:inline-flex;align-items:center;min-height:32px;color:var(--mist);font-size:.9rem;cursor:pointer}.filerow .more dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.3rem 1.2rem;margin:.3rem 0 .7rem;font-size:.9rem}.filerow .more dd{margin:0;overflow-wrap:anywhere}.filerow .more dt{color:var(--mist)}
 .app .tale{margin:0 0 1.6rem}
-@media (max-width:80rem){.app .game-page{grid-template-columns:minmax(0,1fr) 16rem;gap:2rem}}
-@media (max-width:68rem){.app .game-page{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:62rem){.game-page{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:40rem){
-  :root:has(main .ashore){--stand:9.5rem;--foot:17.4rem}:root:has(.app main .ashore){--foot:17.4rem}
-  .hero:has(.ashore){gap:.2rem}.ashore{height:calc(var(--stand) + 2.4rem)}
-  .game-page .shots{margin-inline:-1rem;padding-inline:1rem}.game-page .shots img{height:9.5rem}
   .berthed .who{flex:1 1 7rem}
   .acts,.acts .sendto{width:100%}
 }
-@media (prefers-contrast:more),(forced-colors:active),print{.ashore{height:var(--stand)}.ashore .mirrored{display:none}}
 @media (forced-colors:active){.weights{display:none}}
 
 /* -- a game sent to a console: where to send it (_send.html), and how far it went (_sends.html) ---------------------- */

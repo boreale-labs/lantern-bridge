@@ -12,6 +12,7 @@
 </details>{% endif %}
 {% if not on %}<p class="note" role="status">{{ _("This server takes no telemetry any more. What it still has is below, for you to erase.") if shared else _("This server takes no telemetry.") }}</p>
 {% elif "account" not in account.scopes %}<p class="note" role="status">{{ _("Your account may not share telemetry: no app will ask you for it.") }}</p>{% endif %}
+{% if shared %}<div class="sheets">{% endif %}
 {% for entry, sheet in shared %}
 <article class="card">
   <h2>{{ entry.device }} · {{ sheet.apps[entry.homebrew][0] }}</h2>
@@ -35,6 +36,7 @@
 </article>
 {% else %}{% if on %}<p class="empty card">{{ _("Nothing. An app that can share it asks you first, on the console, and sends nothing before you agree.") }}</p>{% endif %}
 {% endfor %}
+{% if shared %}</div>{% endif %}
 {% if shared | length > 1 %}
 <form method="post" action="/account/telemetry/stop">
   <input type="hidden" name="csrf" value="{{ session.csrf }}">

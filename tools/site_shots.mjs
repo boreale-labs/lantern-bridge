@@ -112,11 +112,19 @@ async function take(language, port, more, names) {
         const shot = SHOTS[name];
         const page = shot.path.startsWith("/") ? own : desk;
         const [width, from, to, below = GAP, above = GAP] = shot[cut];
-        await page.setViewportSize({ width, height: 900 });
         for (const theme of ["light", "dark"]) {
+          await page.setViewportSize({ width, height: 900 });
           await page.emulateMedia({ colorScheme: theme });
           await page.goto(shot.path.startsWith("/") ? new URL(shot.path, admin).href : `${admin}/${shot.path}`);
           if (shot.link) await page.goto(new URL(await page.locator(shot.link).first().getAttribute("href"), admin).href);
+          // The menu stands beside the page on all but a phone: a picture of an element is taken of a window wider by
+          // it, and cut past it.
+          const menu = () => page.evaluate(() => Math.round(document.querySelector("main").getBoundingClientRect().left));
+          let left = from ? await menu() : 0;
+          if (left) {
+            await page.setViewportSize({ width: width + left, height: 900 });
+            left = await menu();
+          }
           if (shot.open) await page.locator(shot.open).first().click();
           await page.evaluate(() => document.fonts.ready);
           await page.waitForTimeout(400);
@@ -126,7 +134,7 @@ async function take(language, port, more, names) {
           const top = from ? Math.floor(await edge(from, "top")) - above : 0;
           const height = Math.ceil(await edge(to, "bottom")) + below - top;
           const png = join(work, `${language}-${name}-${cut}-${theme}.png`);
-          await page.screenshot({ path: png, fullPage: true, clip: { x: 0, y: top, width, height } });
+          await page.screenshot({ path: png, fullPage: true, clip: { x: left, y: top, width, height } });
           webp(png, join(folder, `${name}${cut === "phone" ? "-phone" : ""}-${theme}.webp`));
         }
       }
