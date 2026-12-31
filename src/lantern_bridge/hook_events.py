@@ -34,6 +34,7 @@ FAMILIES: Mapping[str, tuple[str, ...]] = {
     "source": ("source.down", "source.up", "source.degraded", "source.recovered"),
     "mirror": ("mirror.down", "mirror.up"),
     "request": ("request.created", "request.answered"),
+    "wish": ("wish.released",),
     "pairing": ("pairing.waiting",),
     "device": ("device.paired", "device.revoked"),
     "account": ("account.created", "account.changed", "account.deleted"),
@@ -63,7 +64,7 @@ FAMILIES: Mapping[str, tuple[str, ...]] = {
 TYPES = frozenset(kind for kinds in FAMILIES.values() for kind in kinds)
 #: The types that name an account or somebody's device: a page says so before one is chosen.
 NAMING = frozenset(
-    kind for family in ("request", "pairing", "device", "account", "message") for kind in FAMILIES[family]
+    kind for family in ("request", "wish", "pairing", "device", "account", "message") for kind in FAMILIES[family]
 )
 #: What *Send a test* sends; no destination chooses it.
 TEST = "webhook.test"

@@ -22,7 +22,8 @@ words for both. Its lines hold the ids of the problems, not their words: whoever
 
 `notices.sqlite3` (0600, `schema` 1 as `user_version`, sealed in the copies) holds the choices, quiet hours, when the
 summaries leave, the lines of the last `KEEP_DAYS` days, what each person follows (``follows.py``), the wished games
-whose release is waited for (``wish_releases.py``), the language they
+whose release is waited for (``wish_releases.py``), who agreed to have their releases sent to the home automation
+(``wish.released``, off until they say so), the language they
 last asked for a game in (``console_notes.py``), whose consoles a maintenance stopped (``maintenance_notices.py``), and
 what came to the library and is not told yet. A file of a newer schema is left alone and nobody is told anything.
 """
@@ -606,10 +607,24 @@ CREATE TABLE IF NOT EXISTS tongues (kind TEXT, name TEXT, created TEXT, lang TEX
     PRIMARY KEY (kind, name, created)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS awaited (kind TEXT, name TEXT, created TEXT, title TEXT, since TEXT NOT NULL,
     told INTEGER NOT NULL, PRIMARY KEY (kind, name, created, title)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS at_home (kind TEXT, name TEXT, created TEXT,
+    PRIMARY KEY (kind, name, created)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS vouched (name TEXT, source TEXT, role TEXT NOT NULL, at REAL NOT NULL,
     PRIMARY KEY (name, source)) WITHOUT ROWID;
 """
-_OWNED = ("choices", "quiet", "digests", "lines", "told", "browsers", "follows", "waited", "tongues", "awaited")
+_OWNED = (
+    "choices",
+    "quiet",
+    "digests",
+    "lines",
+    "told",
+    "browsers",
+    "follows",
+    "waited",
+    "tongues",
+    "awaited",
+    "at_home",
+)
 _WHO = "kind = ? AND name = ? AND created = ?"
 
 
@@ -714,6 +729,17 @@ class NoticeStore:
         """The language they last asked for a game in."""
         rows = self._read(f"SELECT lang FROM tongues WHERE {_WHO}", _key(who))  # noqa: S608
         return str(rows[0][0]) if rows else None
+
+    def at_home(self, who: Reader) -> bool:
+        """Whether they agreed to have the releases of their wishes sent to the webhooks of the server."""
+        return bool(self._read(f"SELECT 1 FROM at_home WHERE {_WHO}", _key(who)))  # noqa: S608
+
+    def set_at_home(self, who: Reader, on: bool) -> None:
+        with self._write() as db:
+            if on:
+                db.execute("INSERT OR IGNORE INTO at_home VALUES (?,?,?)", _key(who))
+            else:
+                db.execute(f"DELETE FROM at_home WHERE {_WHO}", _key(who))  # noqa: S608
 
     def set_tongue(self, who: Reader, lang: str) -> None:
         if self.tongue(who) != lang:
