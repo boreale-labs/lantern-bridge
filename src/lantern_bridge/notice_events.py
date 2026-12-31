@@ -37,6 +37,7 @@ from lantern_bridge.follows import BASE, GAME, SERIES, Shelf, came, part_of
 from lantern_bridge.game_requests import OPEN
 from lantern_bridge.group_mail import GroupMail
 from lantern_bridge.history import Event
+from lantern_bridge.hook_events import Item
 from lantern_bridge.mail import Mail
 from lantern_bridge.mail import person_of as mail_person
 from lantern_bridge.mail.store import Person
@@ -472,6 +473,7 @@ class Events:
         today = datetime.fromtimestamp(now, zone(store.quiet(who).zone)).date().isoformat()
         rows: dict[str, tuple[str, bool]] = {}
         out: list[tuple[Reader, Mapping[str, str], str, int]] = []
+        home: list[Item] = []  # the same releases, for the webhooks of an account that agreed
         # the row of no game says that this account was offered the subject: once, at its first wish
         if ids and "" not in kept and self.may(who, "wish_out"):
             self.notices.welcome(who, "wish_out")
@@ -493,9 +495,19 @@ class Events:
                 name = str(raw["name"]) if raw else wish.name or title_id
                 facts = {"out": wish_releases.line(title_id, day, found.url, name)}
                 out.append((who, facts, title_id, 1))
+                shown = self.runtime.game_name(title_id) or name
+                home.append({"account": user.name, "title_id": title_id, "name": shown, "day": day, "url": found.url})
                 rows[title_id] = (since, True)
         self.notices.tell_each("wish_out", out)
         store.await_releases(who, rows, [title for title in kept if title and title not in ids])
+        # after the rows are kept, so that a release is never sent twice
+        if home and self.runtime.webhooks is not None and store.at_home(who) and self.may(who, "wish_out"):
+            self.runtime.webhooks.tell("wish.released", *home)
+
+    def offers_home(self, who: Reader) -> bool:
+        """Whether their page asks if a release may go to the home automation: only when something would hear it."""
+        hooks = self.runtime.webhooks
+        return who.kind == ACCOUNT and hooks is not None and hooks.wanted("wish.released") and self.may(who, "wish_out")
 
     def tidy(self) -> None:
         """At each pass: what no line of the journal says, and what is left of people who are gone."""

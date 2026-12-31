@@ -5659,5 +5659,10 @@
   "Follow new versions again": "Volver a seguir las versiones nuevas",
   "The version you went back to was withdrawn for a serious risk. Follow new versions again to offer the latest.": "La versión a la que volvió se ha retirado por un riesgo grave. Vuelva a seguir las versiones nuevas para ofrecer la última.",
   "The consoles are offered the version before.": "Se ofrece a las consolas la versión anterior.",
-  "New versions are followed again.": "Se vuelven a seguir las versiones nuevas."
+  "New versions are followed again.": "Se vuelven a seguir las versiones nuevas.",
+  "Home automation": "Domótica",
+  "Wishes": "Deseos",
+  "Wished game out (of those who agree)": "Juego deseado publicado (de quienes lo aceptan)",
+  "When a wished game comes out, tell the home automation of this server too": "Cuando salga un juego deseado, avisar también a la domótica de este servidor",
+  "The webhooks and the API of the administrator then receive your account name, the game, the day and its eShop page.": "Los webhooks y la API del administrador reciben entonces el nombre de su cuenta, el juego, el día y su página en la eShop."
 }

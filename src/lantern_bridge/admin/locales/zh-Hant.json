@@ -5659,5 +5659,10 @@
   "Follow new versions again": "重新跟隨新版本",
   "The version you went back to was withdrawn for a serious risk. Follow new versions again to offer the latest.": "您退回到的版本因嚴重風險已被撤下。重新跟隨新版本即可提供最新版。",
   "The consoles are offered the version before.": "已向主機提供上一個版本。",
-  "New versions are followed again.": "已重新跟隨新版本。"
+  "New versions are followed again.": "已重新跟隨新版本。",
+  "Home automation": "家庭自動化",
+  "Wishes": "願望",
+  "Wished game out (of those who agree)": "願望遊戲發售（僅限同意者）",
+  "When a wished game comes out, tell the home automation of this server too": "願望遊戲發售時，同時通知本伺服器的家庭自動化",
+  "The webhooks and the API of the administrator then receive your account name, the game, the day and its eShop page.": "管理員的 Webhook 與 API 會收到你的帳戶名稱、遊戲、發售日期及其 eShop 頁面。"
 }

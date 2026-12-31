@@ -701,8 +701,12 @@ and its first pairing. Then:
   when it was wished is never told. An e-mail names the game, so the service
   that carries it reads that name; a device notification names nothing. The
   days are those of Atlas (`platforms/switch/dates.json`), read once a day and
-  compared on the bridge: nothing about a wish leaves it. With `atlas = false`,
-  none of this shows.
+  compared on the bridge: nothing about a wish leaves it, unless its owner
+  agrees to tell the home automation. With `atlas = false`, none of this shows.
+- **The home automation.** When one of your [webhooks](webhooks.md) takes
+  *Wished game out*, or the API is on, *My notifications* offers each person to
+  tell it too when a wished game comes out. It is off until they tick it, and
+  the event then names their account and the game.
 - **Games still to come.** *Upcoming*, beside *My wishes*, lists the games Atlas
   announces, month by month, those with only a quarter or a year after them,
   with their cover, their page in the eShop and a button that adds one to the
