@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 {% block look %}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/admin/static/watch.css">{% endblock %}
+{% block scripts %}<script src="/admin/static/watch.js" defer></script>{% endblock %}
 {% block title %}{{ _("Home") }}{% endblock %}
 {% block head %}{% include "_place.html" %}<div data-live="/admin/?fragment=opening" data-parts>{% include "_opening.html" %}</div>{% endblock %}
 {% macro cover(pick) %}{% set t = titles.get(pick.id) %}<span class="cover tone-{{ t.tone if t else 4 }}" aria-hidden="true"><span>{{ t.initials if t else pick.name[:1] | upper }}</span>{% if pick.id in icons %}<img src="/admin/library/{{ pick.id }}/image/icon" alt="" loading="lazy">{% endif %}</span>{% endmacro %}
@@ -28,12 +30,10 @@
   {% if came %}
   <section aria-labelledby="came-title">
     <div class="heading"><h2 id="came-title">{{ _("New in the library") }}</h2><a href="/admin/library">{{ _("Open the library") }}</a></div>
-    <div class="picks">
-      <ul>
-        {% for pick in came %}<li>{{ cover(pick) }}<span class="what">{{ called(pick) }}<span class="more">{{ {"game": _("Game"), "update": _("Update"), "homebrew": _("Homebrew")}[pick.kind] }}{% if pick.version %} {{ pick.version | version }}{% endif %}</span></span><span class="value">{{ pick.at.timestamp() | when }}</span></li>
-        {% endfor %}
-      </ul>
-    </div>
+    <ul class="jackets">
+      {% for pick in came %}{% set t = titles.get(pick.id) %}<li><span class="cover tone-{{ t.tone if t else 4 }}" aria-hidden="true"><span>{{ t.initials if t else pick.name[:1] | upper }}</span>{% if pick.id in icons %}<img class="back" src="/admin/library/{{ pick.id }}/image/icon" alt="" loading="lazy"><img src="/admin/library/{{ pick.id }}/image/icon" alt="" loading="lazy">{% endif %}</span><span class="what">{{ called(pick) }}<span class="more">{{ {"game": _("Game"), "update": _("Update"), "homebrew": _("Homebrew")}[pick.kind] }}{% if pick.version %} {{ pick.version | version }}{% endif %}</span><span class="value">{{ pick.at.timestamp() | when }}</span></span></li>
+      {% endfor %}
+    </ul>
   </section>
   {% endif %}
 </div>

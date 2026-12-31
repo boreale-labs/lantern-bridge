@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% block styles %}<link rel="stylesheet" href="/admin/static/watch.css">{% endblock %}
+{% block scripts %}<script src="/admin/static/watch.js" defer></script>{% endblock %}
 {% block title %}{{ _("Network") }}{% endblock %}
 {% block body %}
 {% set small = true %}{% include "_place.html" %}
