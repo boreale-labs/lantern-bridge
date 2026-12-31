@@ -834,6 +834,10 @@ fuente, su primera lectura y su primera vinculación. Después:
   tener instalado, están en `sync.sqlite3`. Al eliminar una cuenta se borran
   los suyos. La copia de seguridad no contiene ninguno.
 
+### Servicios
+
+*Configuración › Servicios* indica qué pueden usar las aplicaciones además de los juegos: las copias de apps y las partidas guardadas, cada una *Desactivado*, *Opcional* (predeterminado), *Propuesto* o *Exigido*. Una consola que pide un servicio exigido y cuyo usuario lo rechaza no se vincula; las ya vinculadas nunca se bloquean, y a una aplicación demasiado antigua para pedirlo se le indica que se actualice. Desactivado, no se recibe nada nuevo y lo guardado se puede seguir recuperando y borrando. La telemetría y los mensajes tienen sus propias páginas.
+
 ### Copias de apps
 
 - **Qué son.** Una app de la consola (un homebrew que habla Lantern) puede

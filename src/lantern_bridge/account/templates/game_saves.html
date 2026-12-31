@@ -4,6 +4,7 @@
 <p class="lede">{{ _("The game saves your consoles keep here, to bring one back after a lost card or to go on with a game on another console.") }}</p>
 <p class="note plain">{{ _("An encrypted save cannot be read by this server: only your recovery phrase opens it on a console. A save that is not encrypted can also be downloaded here.") }}</p>
 {% if "saves" not in account.scopes %}<p class="note" role="status">{{ _("Your account may not send game saves. Ask the person who runs the server for this right.") }}</p>{% endif %}
+{% if not taking %}<p class="note" role="status">{{ _("This server takes no new save. Those kept here can still be taken back and erased.") }}</p>{% endif %}
 {% if games %}
 <p class="muted">{{ _("{used} used of {room}.", used=used | size, room=room | size) }} {{ _("The server keeps the last {count} of each game, and erases the older ones. It never erases the latest of a console, nor one side of a game that went two ways.", count=kept) }}</p>
 {% if used > room %}<p class="note" role="status">{{ _("Your saves take more than the room this server gives an account. They are all kept, and no new one is taken until you erase some.") }}</p>{% endif %}
@@ -26,5 +27,5 @@
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
   <button class="danger" name="all" value="1" data-confirm="{{ _('Erase all your game saves, of every game? It cannot be undone.') }}">{{ _("Erase all my game saves") }}</button>
 </form>
-{% else %}<p class="empty card">{{ _("Nothing yet. A save starts from the app, on the console.") }}</p>{% endif %}
+{% elif taking %}<p class="empty card">{{ _("Nothing yet. A save starts from the app, on the console.") }}</p>{% endif %}
 {% endblock %}

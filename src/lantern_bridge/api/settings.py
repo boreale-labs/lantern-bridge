@@ -241,6 +241,9 @@ class AppBackupsSettings(Topic):
         description="What an app's backup says it holds, and its version: `refused` asks for none and erases what was "
         "kept of it; `required` takes no new backup that does not say it.",
     )
+    level: Literal["optional", "proposed", "required"] | None = Field(
+        None, description="Whether the apps are proposed or required to send them, before a console pairs."
+    )
 
 
 _Choice = Literal[
@@ -311,6 +314,13 @@ class BackupSettings(Topic):
     )
 
 
+class SavesSettings(Topic):
+    enabled: bool | None = Field(None, description="Whether new game saves are taken; those kept are still given.")
+    level: Literal["optional", "proposed", "required"] | None = Field(
+        None, description="Whether the apps are proposed or required to send them, before a console pairs."
+    )
+
+
 class Settings(Document):
     """The settings a token may read: what the file of the bridge holds."""
 
@@ -329,6 +339,7 @@ class Settings(Document):
     pickups: PickupsSettings
     offline: OfflineSettings
     app_backups: AppBackupsSettings
+    saves: SavesSettings
     telemetry: TelemetrySettings
     rankings: RankingsSettings
     backup: BackupSettings
@@ -352,6 +363,7 @@ class SettingsChange(Asked):
     pickups: PickupsSettings | None = None
     offline: OfflineSettings | None = None
     app_backups: AppBackupsSettings | None = None
+    saves: SavesSettings | None = None
     telemetry: TelemetrySettings | None = None
     rankings: RankingsSettings | None = None
     backup: BackupSettings | None = None
@@ -445,6 +457,9 @@ KEYS = {
     "app_backups.account_mib": "app_backups.account_mib",
     "app_backups.account_kept": "app_backups.account_kept",
     "app_backups.parts": "app_backups.parts",
+    "app_backups.level": "app_backups.level",
+    "saves.enabled": "saves.enabled",
+    "saves.level": "saves.level",
     "telemetry.enabled": "telemetry.enabled",
     "telemetry.sections": "telemetry.sections",
     "telemetry.days": "telemetry.days",

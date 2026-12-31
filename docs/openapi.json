@@ -6702,6 +6702,23 @@
             ],
             "title": "Parts",
             "description": "What an app's backup says it holds, and its version: `refused` asks for none and erases what was kept of it; `required` takes no new backup that does not say it."
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "optional",
+                  "proposed",
+                  "required"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level",
+            "description": "Whether the apps are proposed or required to send them, before a console pairs."
           }
         },
         "additionalProperties": false,
@@ -11833,6 +11850,14 @@
             "type": "array",
             "title": "Agreed",
             "description": "What this server requires that its user agreed to share, on the console."
+          },
+          "agreed_services": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Agreed Services",
+            "description": "The services this server requires that its user agreed to use: `app_backups`, `saves`."
           }
         },
         "type": "object",
@@ -13367,6 +13392,42 @@
         "type": "object",
         "title": "Said"
       },
+      "SavesSettings": {
+        "properties": {
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled",
+            "description": "Whether new game saves are taken; those kept are still given."
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "optional",
+                  "proposed",
+                  "required"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level",
+            "description": "Whether the apps are proposed or required to send them, before a console pairs."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SavesSettings"
+      },
       "Settings": {
         "properties": {
           "schema": {
@@ -13420,6 +13481,9 @@
           "app_backups": {
             "$ref": "#/components/schemas/AppBackupsSettings"
           },
+          "saves": {
+            "$ref": "#/components/schemas/SavesSettings"
+          },
           "telemetry": {
             "$ref": "#/components/schemas/TelemetrySettings"
           },
@@ -13447,6 +13511,7 @@
           "pickups",
           "offline",
           "app_backups",
+          "saves",
           "telemetry",
           "rankings",
           "backup"
@@ -13600,6 +13665,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/AppBackupsSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "saves": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SavesSettings"
               },
               {
                 "type": "null"

@@ -833,6 +833,10 @@ son premier appairage. Ensuite :
   avoir installé, sont dans `sync.sqlite3`. Supprimer un compte efface les
   siens. La sauvegarde n'en contient aucun.
 
+### Services
+
+*Réglages › Services* dit ce que les applications peuvent utiliser en plus des jeux : les sauvegardes d'apps et les sauvegardes de jeu, chacune *Désactivé*, *Facultatif* (par défaut), *Proposé* ou *Exigé*. Une console qui demande un service exigé et dont l'utilisateur le refuse ne s'appaire pas ; celles déjà appairées ne sont jamais bloquées, et une application trop ancienne pour le demander est invitée à se mettre à jour. Désactivé, rien de nouveau n'est reçu et ce qui est gardé peut toujours être repris et effacé. La télémétrie et les messages ont leurs propres pages.
+
 ### Sauvegardes d'apps
 
 - **Ce que c'est.** Une app de la console (un homebrew qui parle Lantern) peut

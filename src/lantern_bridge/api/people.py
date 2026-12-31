@@ -562,6 +562,7 @@ def _add_pairings(routes: Routes, reader: Reader, admin: Admin, accounts: Bridge
                     state="seen" if e.seen else "waiting",
                     left=desk.left(e),
                     agreed=list(e.agreed),
+                    agreed_services=list(e.agreed_services),
                 )
                 for e in items
             ],

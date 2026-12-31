@@ -43,6 +43,7 @@ from lantern_bridge.config import (
     RANKINGS,
     SECOND_DAYS,
     SECOND_FOR,
+    SERVICE_LEVELS,
     SITES_MOST,
     STATUS_READERS,
     TELEMETRY_CHOICES,
@@ -162,6 +163,16 @@ _ALL: tuple[Topic, ...] = (
         "Ready to paste in Home Assistant, Grafana, Homepage, Homarr and Uptime Kuma",
         (),
         "connections/recipes",
+    ),
+    Topic(
+        "services",
+        "Services",
+        "plug",
+        "What the apps may use beyond the games, and whether they are asked to",
+        (
+            Field("service_app_backups", "App backups", "app_backups.level"),
+            Field("service_saves", "Game saves", "saves.level"),
+        ),
     ),
     Topic(
         "general",
@@ -1145,6 +1156,7 @@ def _subject(label: str, icon: str, *keys: str) -> Subject:
 
 SUBJECTS: tuple[Subject, ...] = (
     _subject("General", "settings", "general", "about"),
+    _subject("Services", "plug", "services"),
     _subject("Games", "library", "atlas", "inbox", "cache"),
     _subject("Speed and network", "gauge", "speed", "limits", "queue", "networks", "offline"),
     _subject("Connections", "plug", "connections", "integrations", "api", "webhooks", "feeds", "sites", "recipes"),
@@ -1179,6 +1191,9 @@ _BY_KEY[_WITHOUT.key] = (Topic("", _WITHOUT.label, "", ""), _WITHOUT)
 #: Set by the same control as what is required: only its name is needed too.
 _PROPOSED = Field("", "Proposed", "telemetry.proposed")
 _BY_KEY[_PROPOSED.key] = (TOPICS["asks"], _PROPOSED)
+#: Set by the same control as the level of the game saves.
+_SAVES_ON = Field("", "Game saves taken", "saves.enabled")
+_BY_KEY[_SAVES_ON.key] = (TOPICS["services"], _SAVES_ON)
 
 
 # -- what the forms change ------------------------------------------------------------------------------------
@@ -1199,6 +1214,28 @@ def _address(f: Mapping[str, str], name: str) -> str | None:
         return parse_address(f.get(name, "").strip(), name)
     except ConfigError as error:
         raise Refused(name, ADDRESS) from error
+
+
+#: What the page Services offers of each service that has levels: `off` turns it off, the others are its level.
+SERVICE_CHOICES = ("off", *SERVICE_LEVELS)
+
+
+def service_said(on: bool, level: str) -> str:
+    return level if on else "off"
+
+
+def _services(config: Config, f: Mapping[str, str]) -> None:
+    said = {
+        "app_backups": f.get("service_app_backups", service_said(config.app_backups.enabled, config.app_backups.level)),
+        "saves": f.get("service_saves", service_said(config.saves.enabled, config.saves.level)),
+    }
+    for name, choice in said.items():
+        if choice not in SERVICE_CHOICES:
+            raise Refused(f"service_{name}", "Choose one of the four.")
+    on = {name: choice != "off" for name, choice in said.items()}
+    level = {name: choice if on[name] else "optional" for name, choice in said.items()}
+    config.app_backups = replace(config.app_backups, enabled=on["app_backups"], level=level["app_backups"])
+    config.saves = replace(config.saves, enabled=on["saves"], level=level["saves"])
 
 
 def _general(config: Config, f: Mapping[str, str]) -> None:
@@ -1760,6 +1797,7 @@ def _backup(config: Config, f: Mapping[str, str]) -> None:
 
 #: What the form of each page does to the settings. A form has every field of its page: a box it does not hold is off.
 EDITS: dict[str, Callable[[Config, Mapping[str, str]], None]] = {
+    "services": _services,
     "general": _general,
     "about": _about,
     "speed": _speed,
@@ -1817,7 +1855,9 @@ def states(
     linked = [name for name, on in (("MQTT", config.mqtt is not None), ("Prometheus", config.metrics)) if on]
     limits = sum(map(bool, config.limits.table().values()))
     every = t("Every day") if config.backup.every == "daily" else t("Every week (Monday)")
+    used = (config.app_backups.enabled, config.saves.enabled, config.telemetry.enabled, config.messages.enabled)
     said = {
+        "services": (n("{count} service on", "{count} services on", sum(used)), ""),
         "general": (config.name, ""),
         "about": (t("Nothing published") if config.about == About() else config.about.provider or t("Published"), ""),
         "speed": (n("{count} file at once", "{count} files at once", threads) if threads else t("Automatic"), ""),
@@ -1847,7 +1887,9 @@ def states(
         "messages": switch(config.messages.enabled),
         "requests": switch(config.requests.enabled),
         "pickups": switch(config.pickups.enabled),
-        "saves": (t("{size} MiB per account", size=config.saves.account_mib), ""),
+        "saves": (t("{size} MiB per account", size=config.saves.account_mib), "")
+        if config.saves.enabled
+        else switch(False),
         "offline": (n("{count} day", "{count} days", config.offline.days), "")
         if config.offline.days
         else switch(False),

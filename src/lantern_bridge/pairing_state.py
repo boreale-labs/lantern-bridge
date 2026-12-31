@@ -35,6 +35,7 @@ class Standing:
     left: int
     total: int
     agreed: tuple[str, ...] = ()
+    agreed_services: tuple[str, ...] = ()
 
     @property
     def over(self) -> bool:
@@ -49,6 +50,7 @@ class _Kept:
     poll: str
     device: str
     agreed: tuple[str, ...]
+    agreed_services: tuple[str, ...]
     until: float  # by the desk's clock: when its code ends
     viewers: set[str]
     decided: str | None = None  # approved, refused
@@ -91,7 +93,9 @@ class Followed:
                 del self._kept[gone]
             kept = self._kept.get(entry.id)
             if kept is None and len(self._kept) < _MOST:
-                kept = self._kept[entry.id] = _Kept(entry.poll, entry.device, entry.agreed, entry.until, set())
+                kept = self._kept[entry.id] = _Kept(
+                    entry.poll, entry.device, entry.agreed, entry.agreed_services, entry.until, set()
+                )
             if kept is not None:
                 kept.viewers.add(viewer)
         return self._read(desk, entry.id, kept) if kept is not None else _standing(desk, entry)
@@ -121,7 +125,9 @@ class Followed:
                     )
                     if kept.decided == "approved" and late:
                         kept.end = "ended"  # nobody saw the console take it before the code's end
-                return Standing(pairing_id, kept.device, kept.end, 0, int(desk.expires), kept.agreed)
+                return Standing(
+                    pairing_id, kept.device, kept.end, 0, int(desk.expires), kept.agreed, kept.agreed_services
+                )
             if entry.state in ("approved", "refused"):
                 kept.decided = entry.state
         return _standing(desk, entry)
@@ -130,9 +136,18 @@ class Followed:
 def _standing(desk: PairingDesk, entry: Pending) -> Standing:
     state = entry.state if entry.state in ("approved", "refused") else "seen" if entry.seen else "waiting"
     left = 0 if state == "refused" else desk.left(entry)
-    return Standing(entry.id, entry.device, state, left, int(desk.expires), entry.agreed)
+    return Standing(entry.id, entry.device, state, left, int(desk.expires), entry.agreed, entry.agreed_services)
 
 
 def names(choices: tuple[str, ...]) -> list[str]:
     """The choices a console's user agreed to, in the words of the pages (translated there)."""
     return [SECTION_NAMES.get(c) or USE_NAMES.get(c, c) for c in choices]
+
+
+#: The services of spec § 5.12 that may be required, in the words of the pages.
+SERVICE_NAMES = {"app_backups": "App backups", "saves": "Game saves"}
+
+
+def service_names(services: tuple[str, ...]) -> list[str]:
+    """The required services a console's user agreed to, in the words of the pages (translated there)."""
+    return [SERVICE_NAMES.get(s, s) for s in services]

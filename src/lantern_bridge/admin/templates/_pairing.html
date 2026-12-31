@@ -7,6 +7,7 @@
   <p class="note">{% if server_key %}{{ _("Approve only a device you have in front of you, whose screen shows this very code and this server's key.") }}{% else %}{{ _("Approve only a device you have in front of you, whose screen shows this very code.") }}{% endif %}</p>
   <p>{{ _("Asks for") }}: {{ rights(p.scopes) }}</p>
   {% if p.agreed and not staged %}<p class="agreed small">{{ icon("check", 16) }} {{ _("Its user agreed to share what this server requires:") }} {% for name in agreed_names(p.agreed) %}{{ _(name) }}{{ ", " if not loop.last }}{% endfor %}</p>{% endif %}
+  {% if p.agreed_services and not staged %}<p class="agreed small">{{ icon("check", 16) }} {{ _("Its user agreed to use what this server requires:") }} {% for name in service_names(p.agreed_services) %}{{ _(name) }}{{ ", " if not loop.last }}{% endfor %}</p>{% endif %}
   <p class="muted small">{{ _("asked") }} {{ p.created | stamp }} · {{ _("expires") }} {{ p.expires | stamp }}{% if lefts is defined and p.id in lefts %} · <span class="count">{{ _("Time left:") }} <span data-clock>{{ "%d:%02d" | format(lefts[p.id] // 60, lefts[p.id] % 60) }}</span></span>{% endif %}{% if p.key %} · {{ _("The device's own key") }} <code>{{ fingerprint(p.key) }}</code>{% endif %}</p>
   <p class="error small" data-expired hidden>{{ _("Its code is over. Ask for a new one on the console.") }}</p>
   {% if not users %}<p class="small">{{ _("The account says whose console it is. “family” is created now: change it to give each person their own.") }}</p>{% endif %}

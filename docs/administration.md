@@ -580,6 +580,16 @@ rich = true        # false: what an administrator sends is a text and its priori
 views = true       # false: nobody is asked whether they saw a message, and what was said is erased
 ```
 
+## Services
+
+*Settings › Services* says what the apps may use beyond the games (spec § 5.12). Nothing is sent before the person of a console agrees to it in their app, service by service.
+
+- **Levels**, for app backups and game saves. *Off*: nothing new is taken; what is kept is still listed, taken back and erased. *Optional* (the default): each app asks when its person first uses it. *Proposed*: the app may show it already chosen, saying that the server proposes it. *Required*: a console that asks for the right of that service and refuses it does not pair (`403 agreement_required`, an invitation's too, which is not spent). The pairing pages and `/v1/pairings` of the API say what was agreed to.
+- **Consoles already paired are never blocked** by a service, whatever its level.
+- **An older app**, which cannot say that its person agreed, no longer pairs with a server that requires a service it asks the right of: it is told to update.
+- **Telemetry and messages** have no level: the first says what it asks on *What this server asks for*, and each console turns messages off on its side. The page shows them with their settings.
+- In `config.toml`: `saves.enabled`, `saves.level` and `app_backups.level` (`optional`, `proposed` or `required`); `app_backups.enabled` turns app backups off. Absent, every service is on and optional.
+
 ## Game saves
 
 The bridge keeps the game saves a Lantern app sends (spec § 9), with or without an AeroFoil, in `saves/`. Each person sees them, downloads the plain ones and erases any at `/account/game-saves`; they are in their *Download a copy* and are erased with their account.
@@ -594,6 +604,8 @@ The bridge keeps the game saves a Lantern app sends (spec § 9), with or without
 size_mib = 1024      # the largest save (1 to 16384)
 kept = 10            # of each game for one account (1 to 100)
 account_mib = 2048   # what one account keeps, all its games together
+# enabled = false    # no new save; those kept are still given and erased
+# level = "proposed" # or "required": see Services
 ```
 
 ## App backups
@@ -608,6 +620,7 @@ A Lantern app may keep backups of its own data on the server (Lantern spec § 9.
 ```toml
 [app_backups]
 enabled = true
+# level = "proposed" # or "required": see Services
 size_mib = 8         # the largest backup (1 to 64)
 kept = 10            # of each app on each console: the oldest goes (1 to 100)
 device_mib = 128     # what one console keeps, all its apps together

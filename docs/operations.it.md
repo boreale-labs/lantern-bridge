@@ -833,6 +833,10 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   installato, sono in `sync.sqlite3`. Eliminare un account cancella i suoi. Il
   backup non ne contiene nessuno.
 
+### Servizi
+
+*Impostazioni › Servizi* dice che cosa possono usare le app oltre ai giochi: i backup delle app e i salvataggi di gioco, ciascuno *Disattivato*, *Facoltativo* (predefinito), *Proposto* o *Richiesto*. Una console che chiede un servizio richiesto e il cui utente lo rifiuta non si abbina; quelle già abbinate non vengono mai bloccate, e a un'app troppo vecchia per chiederlo viene detto di aggiornarsi. Disattivato, non si riceve niente di nuovo e ciò che è conservato si può ancora riprendere e cancellare. La telemetria e i messaggi hanno le proprie pagine.
+
 ### Backup delle app
 
 - **Che cosa sono.** Un'app della console (un homebrew che parla Lantern) può

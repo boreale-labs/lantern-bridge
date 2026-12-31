@@ -15,6 +15,7 @@
   </dl>
   <p class="note">{% if server_key %}{{ _("Approve only a device you have in front of you, whose screen shows this very code and this server's key.") }}{% else %}{{ _("Approve only a device you have in front of you, whose screen shows this very code.") }}{% endif %} {{ _("If somebody sent you this link or this code, refuse: you would open your account to their device.") }}</p>
   {% if entry.agreed %}<p class="agreed small">{{ icon("check", 16) }} {{ _("You agreed on the device to share what this server requires:") }} {% for name in agreed_names(entry.agreed) %}{{ _(name) }}{{ ", " if not loop.last }}{% endfor %}</p>{% endif %}
+  {% if entry.agreed_services %}<p class="agreed small">{{ icon("check", 16) }} {{ _("You agreed on the device to use what this server requires:") }} {% for name in service_names(entry.agreed_services) %}{{ _(name) }}{{ ", " if not loop.last }}{% endfor %}</p>{% endif %}
   {% if held %}
   <p class="error" role="alert">{{ _("This console is suspended: your account cannot let it back in.") }}</p>
   {% else %}

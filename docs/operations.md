@@ -803,6 +803,10 @@ and its first pairing. Then:
   installed, are in `sync.sqlite3`. Deleting an account erases its own. The
   backup does not hold any of them.
 
+### Services
+
+*Settings › Services* says what the apps may use beyond the games: app backups and game saves, each *Off*, *Optional* (the default), *Proposed* or *Required*. A console that asks for a required service and whose person refuses it does not pair; those already paired are never blocked, and an app too old to ask is told to update. Off, nothing new is taken and what is kept can still be taken back and erased. Telemetry and messages have their own pages.
+
 ### App backups
 
 - **What they are.** An app on a console (a homebrew that speaks Lantern) may

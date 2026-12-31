@@ -220,6 +220,10 @@ class Pairing(BaseModel):
     agreed: list[str] = Field(
         default_factory=list, description="What this server requires that its user agreed to share, on the console."
     )
+    agreed_services: list[str] = Field(
+        default_factory=list,
+        description="The services this server requires that its user agreed to use: `app_backups`, `saves`.",
+    )
 
 
 class Pairings(Listed):

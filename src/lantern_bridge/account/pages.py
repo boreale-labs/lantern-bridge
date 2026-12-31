@@ -303,6 +303,7 @@ class Space:
         self.env.filters.update(admin.env.filters)
         self.env.globals["still"] = admin.env.globals["still"]
         self.env.globals["agreed_names"] = admin.env.globals["agreed_names"]
+        self.env.globals["service_names"] = admin.env.globals["service_names"]
         self.env.globals["fingerprint"] = lambda key: sig.short_fingerprint(key) if key else ""
 
     # -- a request ---------------------------------------------------------------
@@ -1765,6 +1766,7 @@ def mount(app: FastAPI, space: Space) -> None:
             used=sum(save.size for save in mine),
             room=kept.account_mib << 20,
             kept=kept.kept,
+            taking=kept.enabled,
             kinds=game_saves.KINDS,
         )
 
