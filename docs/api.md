@@ -68,15 +68,42 @@ address the answer is `403`, `forbidden`. The address is the one the bridge
 sees: behind a reverse proxy that `trusted_proxies` does not name, that is the
 proxy's. The card of the token shows the address it was last used from.
 
+## Limit a token to some sources or accounts
+
+A token of the bridge may be limited to some sources, to some accounts, or
+both: *Limit to some sources or accounts* in the form, `--source` and
+`--only-account` in a terminal (repeated). Nothing ticked, nothing is limited. A
+member's token is limited to its account already.
+
+- **Sources.** The library, its sheets, files, issues, ignored files, tasks and
+  what is kept read as if the other sources did not exist: a game held only
+  elsewhere answers `404`, a copy elsewhere is no duplicate, and reading "every
+  source" reads those of the token. The text of a sheet is the game's, whichever
+  source gave it; homebrew is closed. Accounts are not concerned.
+- **Accounts.** The accounts, their consoles, invitations, requests and messages
+  are those of the list: another one answers `404` or `not_found`, and no list
+  nor total counts it. It creates no account, writes to nobody else (nor to
+  everyone), and sees the consoles that wait for nobody. The library is not
+  concerned. An account that is deleted leaves the token limited: another one
+  made later under the same name does not come in.
+
+Whatever speaks of the whole bridge at once is closed to a limited token (`403`):
+the status, the traffic, the events, the journal, the statistics, the waiting
+line, the settings, the backups, the webhooks, the mirrors and the maintenance.
+The card of the token says which of its rights open nothing for that reason.
+An address added to the API is closed to limited tokens until it says that it
+keeps to them. `GET /token` gives `sources` and `accounts`.
+
 ## The card of a token, and narrowing it
 
-On the pages, the name of a token opens its card: its rights, its addresses,
+On the pages, the name of a token opens its card: its rights, its limits,
 its last use, its latest lines in the journal, and *Revoke*. There, or with
-`token narrow`, a token loses rights or is limited to fewer addresses, at once
-and with the same secret. It never gains any: for more, make another one.
+`token narrow`, a token loses rights, or is limited to fewer addresses, sources
+or accounts, at once and with the same secret. It never gains any: for more, make another one.
 
 The journal keeps what was refused to a token that is good: one line a day for a
-right it lacks, and one for an address it is not taken from.
+right it lacks, one for an address it is not taken from, and one for what its
+limits keep closed.
 
 ## Rights
 
@@ -198,7 +225,7 @@ curl -H "Authorization: Bearer $TOKEN" http://bridge.lan:8080/api/bridge/v1/stat
 | --- | --- | --- |
 | 400 | `bad_request` | a filter, a date, a cursor or a field the address does not know, or a `confirm` that is not the right one |
 | 401 | `unauthorized` | no token, or one that is wrong, expired or revoked |
-| 403 | `forbidden` | the token lacks the right, is not taken from this address, or the caller is not on the local network |
+| 403 | `forbidden` | the token lacks the right, is not taken from this address, is limited, or the caller is not on the local network |
 | 403 | `https_required` | from outside, without HTTPS |
 | 403 | `account_frozen` | the account of a member's token is frozen |
 | 403 | `protected` | only an administrator may change this account, or give this right, on the pages |

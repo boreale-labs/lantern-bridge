@@ -5583,7 +5583,6 @@
  "Created": "Creado",
  "Any address": "Cualquier dirección",
  "Narrow it": "Restringirlo",
- "Untick a right or shorten the list of addresses: it applies at once. To give it more, make another token.": "Desmarca un permiso o acorta la lista de direcciones: se aplica al momento. Para darle más, crea otro token.",
  "Narrow the token {name}? What it loses stops at once.": "¿Restringir el token {name}? Lo que pierde deja de funcionar al momento.",
  "Narrow the token": "Restringir el token",
  "Its latest lines in the journal": "Sus últimas líneas en el diario",
@@ -5592,5 +5591,15 @@
  "API token narrowed": "Token de API restringido",
  "API token refused": "Token de API rechazado",
  "without the right {name}": "sin el permiso {name}",
- "from the address {name}": "desde la dirección {name}"
+ "from the address {name}": "desde la dirección {name}",
+ "A member's token is limited to its account already.": "El token de un miembro ya está limitado a su cuenta.",
+ "A token is only narrowed: make another one for more sources.": "Un token solo se restringe: crea otro para más orígenes.",
+ "A token is only narrowed: make another one for more accounts.": "Un token solo se restringe: crea otro para más cuentas.",
+ "Limit to some sources or accounts": "Limitar a algunos orígenes o cuentas",
+ "Tick none to limit nothing. Ticked, the token sees and acts on those only, and it opens nothing that speaks of the whole server: journal, statistics, events, settings.": "No marques nada para no limitar. Con casillas marcadas, el token ve y actúa solo sobre ellas, y no abre nada que hable de todo el servidor: registro, estadísticas, eventos, ajustes.",
+ "It opens nothing to a token with these limits.": "No abre nada a un token con estos límites.",
+ "Only the sources {names}": "Solo los orígenes {names}",
+ "Only the accounts {names}": "Solo las cuentas {names}",
+ "Untick a right, a source or an account, or shorten the list of addresses: it applies at once. To give it more, make another token.": "Desmarca un permiso, un origen o una cuenta, o acorta la lista de direcciones: se aplica al momento. Para darle más, crea otro token.",
+ "outside its limits: {name}": "fuera de sus límites: {name}"
 }

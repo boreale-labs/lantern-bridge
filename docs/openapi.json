@@ -54,7 +54,7 @@
     "/token": {
       "get": {
         "summary": "The token of this request",
-        "description": "What it may do now and when it ends: enough for a program to check what it was given.\n\nAny token.\n\nOpen to members' tokens.",
+        "description": "What it may do now and when it ends: enough for a program to check what it was given.\n\nAny token.\n\nOpen to members' tokens.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "get_token",
         "responses": {
           "200": {
@@ -160,7 +160,7 @@
     "/library/titles": {
       "get": {
         "summary": "The titles, by name",
-        "description": "The library as it was two minutes ago at most; a file changed in the pages shows at once. A member gets those their console would show.\n\nRight: `library.read`.\n\nOpen to members' tokens.",
+        "description": "The library as it was two minutes ago at most; a file changed in the pages shows at once. A member gets those their console would show.\n\nRight: `library.read`.\n\nOpen to members' tokens.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "list_titles",
         "parameters": [
           {
@@ -367,7 +367,7 @@
     "/library/titles/{title_id}": {
       "get": {
         "summary": "A title and its files",
-        "description": "A member gets the files this server gives out, without where they are.\n\nRight: `library.read`.\n\nOpen to members' tokens.",
+        "description": "A member gets the files this server gives out, without where they are.\n\nRight: `library.read`.\n\nOpen to members' tokens.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "get_title",
         "parameters": [
           {
@@ -414,7 +414,7 @@
     "/library/arrivals": {
       "get": {
         "summary": "The versions by the date they came, the last first",
-        "description": "Those that were there before the bridge noted dates have none, and are not listed. Ask again with `since` to read only what came meanwhile.\n\nRight: `library.read`.\n\nOpen to members' tokens.",
+        "description": "Those that were there before the bridge noted dates have none, and are not listed. Ask again with `since` to read only what came meanwhile.\n\nRight: `library.read`.\n\nOpen to members' tokens.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "list_arrivals",
         "parameters": [
           {
@@ -507,7 +507,7 @@
     "/library/homebrew": {
       "get": {
         "summary": "The homebrew this server follows, by name",
-        "description": "A member gets those their console would show.\n\nRight: `library.read`.\n\nOpen to members' tokens.",
+        "description": "A member gets those their console would show.\n\nRight: `library.read`.\n\nOpen to members' tokens.\n\nOpen to tokens limited to some accounts.",
         "operationId": "list_homebrew",
         "parameters": [
           {
@@ -582,7 +582,7 @@
     "/library/issues": {
       "get": {
         "summary": "What there is to look at in the library",
-        "description": "The same file twice, two files for one version, an add-on without its game, a name that says another game than its content. The files are in the sheet of the title.\n\nRight: `library.read`.",
+        "description": "The same file twice, two files for one version, an add-on without its game, a name that says another game than its content. The files are in the sheet of the title.\n\nRight: `library.read`.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "list_issues",
         "parameters": [
           {
@@ -657,7 +657,7 @@
     "/library/ignored": {
       "get": {
         "summary": "The files the library leaves out, and why",
-        "description": "Right: `library.read`.",
+        "description": "Right: `library.read`.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "list_ignored",
         "parameters": [
           {
@@ -732,7 +732,7 @@
     "/sources": {
       "get": {
         "summary": "The sources, in the order of the settings",
-        "description": "How each is and what it holds. It names no path and no address.\n\nRight: `status.read`.",
+        "description": "How each is and what it holds. It names no path and no address.\n\nRight: `status.read`.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "list_sources",
         "responses": {
           "200": {
@@ -820,7 +820,7 @@
     "/tasks": {
       "get": {
         "summary": "The conversions, the last asked for first",
-        "description": "The fifty last ones since the bridge started. The hashing still to do is in the status and the sources.\n\nRight: `status.read`.",
+        "description": "The fifty last ones since the bridge started. The hashing still to do is in the status and the sources.\n\nRight: `status.read`.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "list_tasks",
         "responses": {
           "200": {
@@ -856,7 +856,7 @@
     "/tasks/{task_id}": {
       "get": {
         "summary": "A task",
-        "description": "Right: `status.read`.",
+        "description": "Right: `status.read`.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "get_task",
         "parameters": [
           {
@@ -1177,7 +1177,7 @@
     "/sources/read": {
       "post": {
         "summary": "Reads every source again now",
-        "description": "Asked for again within ten seconds, it is the same reading.\n\nRight: `sources.scan`.",
+        "description": "Asked for again within ten seconds, it is the same reading.\n\nRight: `sources.scan`.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "read_sources",
         "responses": {
           "202": {
@@ -1213,7 +1213,7 @@
     "/sources/{source_id}/read": {
       "post": {
         "summary": "Reads a source again now",
-        "description": "Asked for again within ten seconds, it is the same reading.\n\nRight: `sources.scan`.",
+        "description": "Asked for again within ten seconds, it is the same reading.\n\nRight: `sources.scan`.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "read_source",
         "parameters": [
           {
@@ -1260,7 +1260,7 @@
     "/sources/{source_id}/test": {
       "post": {
         "summary": "Tries whether a source can be read",
-        "description": "A folder is looked at; a shop is asked for its files, which may take a while. Nothing is changed. One trial of a source at a time.\n\nRight: `sources.scan`.\n\nAt most 10 of these a minute.",
+        "description": "A folder is looked at; a shop is asked for its files, which may take a while. Nothing is changed. One trial of a source at a time.\n\nRight: `sources.scan`.\n\nAt most 10 of these a minute.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "test_source",
         "parameters": [
           {
@@ -1307,7 +1307,7 @@
     "/sources/{source_id}/rehash": {
       "post": {
         "summary": "Hashes every file of a source again",
-        "description": "They leave the library until it is done, which takes hours for a big one: `confirm` is the id of the source.\n\nRight: `sources.hash`.\n\nAt most 10 of these a minute.",
+        "description": "They leave the library until it is done, which takes hours for a big one: `confirm` is the id of the source.\n\nRight: `sources.hash`.\n\nAt most 10 of these a minute.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "rehash_source",
         "parameters": [
           {
@@ -1364,7 +1364,7 @@
     "/library/rehash": {
       "post": {
         "summary": "Hashes files again, first in line",
-        "description": "Up to 500 titles and files at once. They leave the library until they are hashed. Each line has its result: one that is not found stops none of the others.\n\nRight: `sources.hash`.\n\nAt most 10 of these a minute.",
+        "description": "Up to 500 titles and files at once. They leave the library until they are hashed. Each line has its result: one that is not found stops none of the others.\n\nRight: `sources.hash`.\n\nAt most 10 of these a minute.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "rehash_files",
         "requestBody": {
           "content": {
@@ -1410,7 +1410,7 @@
     "/library/files/{file_id}": {
       "delete": {
         "summary": "Deletes a file from the disk, for good",
-        "description": "Only in a folder the settings open to changes. Asked for again, there is no such file.\n\nRight: `files.delete`.",
+        "description": "Only in a folder the settings open to changes. Asked for again, there is no such file.\n\nRight: `files.delete`.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "delete_file",
         "parameters": [
           {
@@ -1469,7 +1469,7 @@
     "/library/files/{file_id}/convert": {
       "post": {
         "summary": "Compresses a file, or decompresses it",
-        "description": "NSP to NSZ and XCI to XCZ, or back, in a folder the settings open to changes. The answer is the task, and `Location` its address. Asked for again before it is done, it is the same task.\n\nRight: `library.convert`.",
+        "description": "NSP to NSZ and XCI to XCZ, or back, in a folder the settings open to changes. The answer is the task, and `Location` its address. Asked for again before it is done, it is the same task.\n\nRight: `library.convert`.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "convert_file",
         "parameters": [
           {
@@ -1526,7 +1526,7 @@
     "/tasks/{task_id}/cancel": {
       "post": {
         "summary": "Stops a task",
-        "description": "The folder is left as it was. One that runs takes a moment to stop: read it again. Stopped already, nothing happens; finished, it is too late (409).\n\nRight: `library.convert`.",
+        "description": "The folder is left as it was. One that runs takes a moment to stop: read it again. Stopped already, nothing happens; finished, it is too late (409).\n\nRight: `library.convert`.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "cancel_task",
         "parameters": [
           {
@@ -1573,7 +1573,7 @@
     "/library/files/{ident}/game": {
       "put": {
         "summary": "Says which game an ignored file is",
-        "description": "For a file the list of the ignored ones calls `assignable`, or one whose game was said before. It joins the library once it is hashed. What the file says itself wins: a game its header contradicts is refused (409).\n\nRight: `library.match`.",
+        "description": "For a file the list of the ignored ones calls `assignable`, or one whose game was said before. It joins the library once it is hashed. What the file says itself wins: a game its header contradicts is refused (409).\n\nRight: `library.match`.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "choose_game",
         "parameters": [
           {
@@ -1628,7 +1628,7 @@
       },
       "delete": {
         "summary": "Forgets which game a file was said to be",
-        "description": "It goes back to the ignored files. Asked for again, there is nothing to forget (404).\n\nRight: `library.match`.",
+        "description": "It goes back to the ignored files. Asked for again, there is nothing to forget (404).\n\nRight: `library.match`.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "forget_game",
         "parameters": [
           {
@@ -1675,7 +1675,7 @@
     "/library/homebrew/repositories": {
       "get": {
         "summary": "The repositories of GitHub whose releases are served as homebrew, by name",
-        "description": "Right: `library.read`.",
+        "description": "Right: `library.read`.\n\nOpen to tokens limited to some accounts.",
         "operationId": "list_repositories",
         "parameters": [
           {
@@ -1750,7 +1750,7 @@
     "/library/homebrew/repositories/{owner}/{name}": {
       "put": {
         "summary": "Follows a repository of GitHub",
-        "description": "Its last release is served as homebrew once it is read. Followed already in the same way, nothing happens; in another way, stop following it first (409). It is a change of the settings: the streams of events start again.\n\nRight: `homebrew.write`.\n\nAt most 10 of these a minute.",
+        "description": "Its last release is served as homebrew once it is read. Followed already in the same way, nothing happens; in another way, stop following it first (409). It is a change of the settings: the streams of events start again.\n\nRight: `homebrew.write`.\n\nAt most 10 of these a minute.\n\nOpen to tokens limited to some accounts.",
         "operationId": "follow_repository",
         "parameters": [
           {
@@ -1816,7 +1816,7 @@
       },
       "delete": {
         "summary": "Stops following a repository of GitHub",
-        "description": "Its homebrew leaves the library. Asked for again, it is not there (404).\n\nRight: `homebrew.write`.\n\nAt most 10 of these a minute.",
+        "description": "Its homebrew leaves the library. Asked for again, it is not there (404).\n\nRight: `homebrew.write`.\n\nAt most 10 of these a minute.\n\nOpen to tokens limited to some accounts.",
         "operationId": "unfollow_repository",
         "parameters": [
           {
@@ -1874,7 +1874,7 @@
     "/library/homebrew/check": {
       "post": {
         "summary": "Asks GitHub again for the last releases, and reads the homebrew sources again",
-        "description": "Asked for again within ten seconds, it is the same check. Without a token of GitHub in the settings, GitHub answers 60 times an hour.\n\nRight: `sources.scan`.",
+        "description": "Asked for again within ten seconds, it is the same check. Without a token of GitHub in the settings, GitHub answers 60 times an hour.\n\nRight: `sources.scan`.\n\nOpen to tokens limited to some accounts.",
         "operationId": "check_homebrew",
         "responses": {
           "202": {
@@ -1910,7 +1910,7 @@
     "/library/homebrew/sources": {
       "get": {
         "summary": "The sources of homebrew of this server, Bivouac first, and how each is",
-        "description": "Right: `library.read`.",
+        "description": "Right: `library.read`.\n\nOpen to tokens limited to some accounts.",
         "operationId": "list_homebrew_sources",
         "parameters": [
           {
@@ -1985,7 +1985,7 @@
     "/library/homebrew/sources/{source}/homebrew": {
       "get": {
         "summary": "What a source lists for the Switch and the Switch 2, by id, offered here or not",
-        "description": "Right: `library.read`.",
+        "description": "Right: `library.read`.\n\nOpen to tokens limited to some accounts.",
         "operationId": "list_source_homebrew",
         "parameters": [
           {
@@ -2070,7 +2070,7 @@
     "/library/homebrew/sources/{source}/homebrew/{homebrew}": {
       "put": {
         "summary": "Offers a homebrew of a source to the consoles",
-        "description": "The server takes its file once from its author, checks it, and serves it from then on (`coming`, then `offered`). One that may damage a console or open it to others is offered only when `accept` names each of these risks (409, which says them).\n\nRight: `homebrew.write`.\n\nAt most 10 of these a minute.",
+        "description": "The server takes its file once from its author, checks it, and serves it from then on (`coming`, then `offered`). One that may damage a console or open it to others is offered only when `accept` names each of these risks (409, which says them).\n\nRight: `homebrew.write`.\n\nAt most 10 of these a minute.\n\nOpen to tokens limited to some accounts.",
         "operationId": "offer_homebrew",
         "parameters": [
           {
@@ -2137,7 +2137,7 @@
       },
       "delete": {
         "summary": "Stops offering a homebrew of a source, now and when everything of the source is offered",
-        "description": "Right: `homebrew.write`.\n\nAt most 10 of these a minute.",
+        "description": "Right: `homebrew.write`.\n\nAt most 10 of these a minute.\n\nOpen to tokens limited to some accounts.",
         "operationId": "leave_homebrew_out",
         "parameters": [
           {
@@ -2196,7 +2196,7 @@
     "/library/titles/{title_id}/sheet": {
       "get": {
         "summary": "The sheet of a game, field by field",
-        "description": "What was written by hand, what the sources say without it, where each field shown comes from, and what the sheet lacks.\n\nRight: `library.read`.",
+        "description": "What was written by hand, what the sources say without it, where each field shown comes from, and what the sheet lacks.\n\nRight: `library.read`.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "get_sheet",
         "parameters": [
           {
@@ -2241,7 +2241,7 @@
       },
       "patch": {
         "summary": "Writes texts and the age rating of a game",
-        "description": "A field written goes before every source; one that is `null` or empty goes back to them. An age rating lower than the sources' opens the game to more people: give it again in `confirm`, or the answer is 409. A change of rating that opens the game to younger people also takes the right `sheets.age`, else the answer is 403.\n\nRight: `sheets.write`.",
+        "description": "A field written goes before every source; one that is `null` or empty goes back to them. An age rating lower than the sources' opens the game to more people: give it again in `confirm`, or the answer is 409. A change of rating that opens the game to younger people also takes the right `sheets.age`, else the answer is 403.\n\nRight: `sheets.write`.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "change_sheet",
         "parameters": [
           {
@@ -2296,7 +2296,7 @@
       },
       "delete": {
         "summary": "Leaves a whole sheet to the sources again, its images included",
-        "description": "When that opens the game to younger people, it also takes the right `sheets.age`.\n\nRight: `sheets.write`.",
+        "description": "When that opens the game to younger people, it also takes the right `sheets.age`.\n\nRight: `sheets.write`.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "revert_sheet",
         "parameters": [
           {
@@ -2343,7 +2343,7 @@
     "/library/titles/{title_id}/sheet/images/{kind}": {
       "put": {
         "summary": "Puts the icon or the banner of a game",
-        "description": "The body is the image itself: a PNG, a JPEG or a GIF of 8 MiB and 4096 pixels a side at most. It takes the place of the one of the sources, and of one put before.\n\nRight: `sheets.write`.",
+        "description": "The body is the image itself: a PNG, a JPEG or a GIF of 8 MiB and 4096 pixels a side at most. It takes the place of the one of the sources, and of one put before.\n\nRight: `sheets.write`.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "put_image",
         "parameters": [
           {
@@ -2425,7 +2425,7 @@
       },
       "delete": {
         "summary": "Removes the images of one kind put by hand: those of the sources come back",
-        "description": "Right: `sheets.write`.",
+        "description": "Right: `sheets.write`.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "revert_images",
         "parameters": [
           {
@@ -2486,7 +2486,7 @@
     "/library/titles/{title_id}/sheet/images/screenshots": {
       "post": {
         "summary": "Adds a screenshot to a game",
-        "description": "The body is the image itself, as for an icon. Those put by hand take the place of the sources', eight at most; the same image sent twice is one.\n\nRight: `sheets.write`.",
+        "description": "The body is the image itself, as for an icon. Those put by hand take the place of the sources', eight at most; the same image sent twice is one.\n\nRight: `sheets.write`.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "add_screenshot",
         "parameters": [
           {
@@ -2557,7 +2557,7 @@
     "/library/titles/{title_id}/sheet/images/screenshots/{file}": {
       "delete": {
         "summary": "Removes one screenshot put by hand",
-        "description": "Right: `sheets.write`.",
+        "description": "Right: `sheets.write`.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "remove_screenshot",
         "parameters": [
           {
@@ -2649,7 +2649,7 @@
     "/cache/files": {
       "get": {
         "summary": "The files that are kept or are to be, by name, and why",
-        "description": "Right: `library.read`.",
+        "description": "Right: `library.read`.\n\nOpen to tokens limited to some sources.",
         "operationId": "list_kept",
         "parameters": [
           {
@@ -2724,7 +2724,7 @@
     "/cache/pins/{title_id}": {
       "put": {
         "summary": "Pins a game: it always stays here",
-        "description": "Its game, its newest update and its add-ons are read ahead, in the hours of the settings, and never make room for others. Only a game that a shop or a slow folder has can be pinned (404). Pinned again, nothing changes.\n\nRight: `library.pin`.",
+        "description": "Its game, its newest update and its add-ons are read ahead, in the hours of the settings, and never make room for others. Only a game that a shop or a slow folder has can be pinned (404). Pinned again, nothing changes.\n\nRight: `library.pin`.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "pin_title",
         "parameters": [
           {
@@ -2769,7 +2769,7 @@
       },
       "delete": {
         "summary": "Unpins a game",
-        "description": "What is here of it stays while consoles ask for it. A game that is not pinned is left as it is.\n\nRight: `library.pin`.",
+        "description": "What is here of it stays while consoles ask for it. A game that is not pinned is left as it is.\n\nRight: `library.pin`.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "unpin_title",
         "parameters": [
           {
@@ -2816,7 +2816,7 @@
     "/cache/read": {
       "post": {
         "summary": "Reads what is missing now",
-        "description": "The pinned games and the new updates that are not here yet, without waiting for the hours of the settings. Asked for again within ten seconds, it is the same reading.\n\nRight: `sources.scan`.",
+        "description": "The pinned games and the new updates that are not here yet, without waiting for the hours of the settings. Asked for again within ten seconds, it is the same reading.\n\nRight: `sources.scan`.\n\nOpen to tokens limited to some accounts.",
         "operationId": "read_ahead",
         "responses": {
           "202": {
@@ -2852,7 +2852,7 @@
     "/accounts": {
       "get": {
         "summary": "The accounts, by name",
-        "description": "Nothing is said of how a person signs in to their own pages, nor of their address for the e-mails.\n\nRight: `people.read`.",
+        "description": "Nothing is said of how a person signs in to their own pages, nor of their address for the e-mails.\n\nRight: `people.read`.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "list_accounts",
         "parameters": [
           {
@@ -2958,7 +2958,7 @@
       },
       "post": {
         "summary": "Creates an account",
-        "description": "Then invite its consoles. A name that is taken answers 409.\n\nRight: `accounts.write`.",
+        "description": "Then invite its consoles. A name that is taken answers 409.\n\nRight: `accounts.write`.\n\nOpen to tokens limited to some sources.",
         "operationId": "create_account",
         "requestBody": {
           "required": true,
@@ -3004,7 +3004,7 @@
     "/accounts/{name}": {
       "get": {
         "summary": "An account",
-        "description": "Right: `people.read`.",
+        "description": "Right: `people.read`.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "get_account",
         "parameters": [
           {
@@ -3050,7 +3050,7 @@
       },
       "patch": {
         "summary": "Changes the rights of an account, its age limit, or freezes it",
-        "description": "Its consoles lose the rights it loses, and it stays signed in to none while it is frozen. The same again changes nothing.\n\nRight: `accounts.write`.",
+        "description": "Its consoles lose the rights it loses, and it stays signed in to none while it is frozen. The same again changes nothing.\n\nRight: `accounts.write`.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "change_account",
         "parameters": [
           {
@@ -3106,7 +3106,7 @@
       },
       "delete": {
         "summary": "Deletes an account and everything kept of it, for good",
-        "description": "Its consoles, its saves and those of its apps, its requests, its messages, its own tokens. One at a time.\n\nRight: `people.delete`.",
+        "description": "Its consoles, its saves and those of its apps, its requests, its messages, its own tokens. One at a time.\n\nRight: `people.delete`.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "delete_account",
         "parameters": [
           {
@@ -3166,7 +3166,7 @@
     "/accounts/group": {
       "post": {
         "summary": "Freezes, thaws or changes the rights of up to 500 accounts",
-        "description": "Each line has its result: one that is not found stops none of the others.\n\nRight: `accounts.write`.\n\nAt most 10 of these a minute.",
+        "description": "Each line has its result: one that is not found stops none of the others.\n\nRight: `accounts.write`.\n\nAt most 10 of these a minute.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "change_accounts",
         "requestBody": {
           "content": {
@@ -3212,7 +3212,7 @@
     "/devices": {
       "get": {
         "summary": "The consoles that are paired, by account",
-        "description": "What a console says of itself (its games, its system, how long it is played) is not here: its user agreed to show it to who runs the server, not to a program that sends it elsewhere.\n\nRight: `people.read`.",
+        "description": "What a console says of itself (its games, its system, how long it is played) is not here: its user agreed to show it to who runs the server, not to a program that sends it elsewhere.\n\nRight: `people.read`.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "list_devices",
         "parameters": [
           {
@@ -3355,7 +3355,7 @@
     "/devices/{device_id}": {
       "get": {
         "summary": "A console",
-        "description": "Right: `people.read`.",
+        "description": "Right: `people.read`.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "get_device",
         "parameters": [
           {
@@ -3401,7 +3401,7 @@
       },
       "patch": {
         "summary": "Renames a console, takes rights away from it, sets its age limit, or suspends it",
-        "description": "A suspended console stays paired and is answered nothing. The same again changes nothing.\n\nRight: `devices.write`.",
+        "description": "A suspended console stays paired and is answered nothing. The same again changes nothing.\n\nRight: `devices.write`.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "change_device",
         "parameters": [
           {
@@ -3457,7 +3457,7 @@
       },
       "delete": {
         "summary": "Signs a console out",
-        "description": "Its saves stay with its account. To come back, it is paired again.\n\nRight: `devices.write`.",
+        "description": "Its saves stay with its account. To come back, it is paired again.\n\nRight: `devices.write`.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "revoke_device",
         "parameters": [
           {
@@ -3505,7 +3505,7 @@
     "/devices/group": {
       "post": {
         "summary": "Suspends, resumes, revokes or takes rights away from up to 500 consoles",
-        "description": "Each line has its result: one that is not found stops none of the others.\n\nRight: `devices.write`.\n\nAt most 10 of these a minute.",
+        "description": "Each line has its result: one that is not found stops none of the others.\n\nRight: `devices.write`.\n\nAt most 10 of these a minute.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "change_devices",
         "requestBody": {
           "content": {
@@ -3551,7 +3551,7 @@
     "/pairings": {
       "get": {
         "summary": "The consoles that wait to be let in, the first to come first",
-        "description": "Each waits ten minutes. Its code is on its screen, and not here: whoever has it could let it in elsewhere.\n\nRight: `people.read`.",
+        "description": "Each waits ten minutes. Its code is on its screen, and not here: whoever has it could let it in elsewhere.\n\nRight: `people.read`.\n\nOpen to tokens limited to some sources.",
         "operationId": "list_pairings",
         "parameters": [
           {
@@ -3626,7 +3626,7 @@
     "/pairings/{pairing_id}/approve": {
       "post": {
         "summary": "Lets a console in, for an account",
-        "description": "`code` is what the console shows: it says that it is the one you mean.\n\nRight: `pairings.approve`.",
+        "description": "`code` is what the console shows: it says that it is the one you mean.\n\nRight: `pairings.approve`.\n\nOpen to tokens limited to some sources.",
         "operationId": "approve_pairing",
         "parameters": [
           {
@@ -3684,7 +3684,7 @@
     "/pairings/{pairing_id}/refuse": {
       "post": {
         "summary": "Refuses a console that waits",
-        "description": "Right: `pairings.approve`.",
+        "description": "Right: `pairings.approve`.\n\nOpen to tokens limited to some sources.",
         "operationId": "refuse_pairing",
         "parameters": [
           {
@@ -3732,7 +3732,7 @@
     "/invitations": {
       "get": {
         "summary": "The invitations that still work, the oldest first",
-        "description": "One that is used up, revoked or over is forgotten; its consoles keep its id.\n\nRight: `people.read`.",
+        "description": "One that is used up, revoked or over is forgotten; its consoles keep its id.\n\nRight: `people.read`.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "list_invitations",
         "parameters": [
           {
@@ -3822,7 +3822,7 @@
       },
       "post": {
         "summary": "Makes an invitation for each of up to 200 accounts",
-        "description": "A console that gives the code is let in at once, with the rights of the account: the code is given this once, and is a secret. Asked for again, it makes others.\n\nRight: `invitations.write`.\n\nAt most 10 of these a minute.",
+        "description": "A console that gives the code is let in at once, with the rights of the account: the code is given this once, and is a secret. Asked for again, it makes others.\n\nRight: `invitations.write`.\n\nAt most 10 of these a minute.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "invite",
         "requestBody": {
           "required": true,
@@ -3868,7 +3868,7 @@
     "/invitations/{invitation_id}": {
       "delete": {
         "summary": "Ends an invitation. The consoles that came by it stay",
-        "description": "Right: `invitations.write`.",
+        "description": "Right: `invitations.write`.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "revoke_invitation",
         "parameters": [
           {
@@ -3916,7 +3916,7 @@
     "/requests": {
       "get": {
         "summary": "The games people ask for, the last asked first",
-        "description": "A member gets their own.\n\nRight: `requests.read`.\n\nOpen to members' tokens.",
+        "description": "A member gets their own.\n\nRight: `requests.read`.\n\nOpen to members' tokens.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "list_requests",
         "parameters": [
           {
@@ -4141,7 +4141,7 @@
     "/requests/answers": {
       "post": {
         "summary": "Answers up to 1,000 requests: the game was added, or no",
-        "description": "Who asked is told. An answer is final. A game that comes to the library answers its requests by itself.\n\nRight: `requests.answer`.\n\nAt most 10 of these a minute.",
+        "description": "Who asked is told. An answer is final. A game that comes to the library answers its requests by itself.\n\nRight: `requests.answer`.\n\nAt most 10 of these a minute.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "answer_requests",
         "requestBody": {
           "content": {
@@ -4187,7 +4187,7 @@
     "/messages": {
       "get": {
         "summary": "The messages, the newest first: the conversations and the announcements",
-        "description": "Those sent to consoles chosen by what they say of themselves are left out: to have received one tells what a console has.\n\nRight: `messages.read`.",
+        "description": "Those sent to consoles chosen by what they say of themselves are left out: to have received one tells what a console has.\n\nRight: `messages.read`.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "list_messages",
         "parameters": [
           {
@@ -4317,7 +4317,7 @@
       },
       "post": {
         "summary": "Writes to an account, or to everyone",
-        "description": "It leaves at once. The same `client_id` with the same text is the same message (200), and with another text a conflict (409).\n\nRight: `messages.send`.",
+        "description": "It leaves at once. The same `client_id` with the same text is the same message (200), and with another text a conflict (409).\n\nRight: `messages.send`.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "send_message",
         "requestBody": {
           "required": true,
@@ -4363,7 +4363,7 @@
     "/messages/{message_id}/recipients": {
       "get": {
         "summary": "Whom a message of the server was sent to, by name: who saw it, and who answered what",
-        "description": "A person who does not say what they saw is `unknown`, never `not_seen`.\n\nRight: `messages.read`.",
+        "description": "A person who does not say what they saw is `unknown`, never `not_seen`.\n\nRight: `messages.read`.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "list_recipients",
         "parameters": [
           {
@@ -4448,7 +4448,7 @@
     "/conversations": {
       "get": {
         "summary": "The accounts that wrote or were written to: those that wait for an answer first, then the last",
-        "description": "Right: `messages.read`.",
+        "description": "Right: `messages.read`.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "list_conversations",
         "parameters": [
           {
@@ -4541,7 +4541,7 @@
     "/conversations/{account}/settle": {
       "post": {
         "summary": "Says that a conversation needs no answer, up to a message",
-        "description": "It waits again when the person writes.\n\nRight: `messages.send`.",
+        "description": "It waits again when the person writes.\n\nRight: `messages.send`.\n\nOpen to tokens limited to some sources or accounts.",
         "operationId": "settle_conversation",
         "parameters": [
           {
@@ -15056,6 +15056,36 @@
             ],
             "title": "Networks",
             "description": "The addresses and networks it is taken from. Absent: any the API answers to."
+          },
+          "sources": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sources",
+            "description": "The sources it is limited to, by their id. Absent: every source."
+          },
+          "accounts": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accounts",
+            "description": "The accounts it is limited to, those that are still there. Absent: every account."
           }
         },
         "type": "object",

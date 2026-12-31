@@ -10,14 +10,17 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Literal
 
 from fastapi import Request
-from lantern.server.http import bad_request
+from lantern.server.http import bad_request, not_found
 from pydantic import BaseModel, Field
 
 from lantern_bridge import actions
 from lantern_bridge.api.answers import Listed, Queued
-from lantern_bridge.api.reading import Cursor, Reader, Size
+from lantern_bridge.api.door import Caller
+from lantern_bridge.api.reading import Cursor, Reader, Size, within
+from lantern_bridge.api.rights import ACCOUNTS, BOTH, SOURCES
 from lantern_bridge.api.routes import Document, Routes, stamp
 from lantern_bridge.api.writing import actor_of, refusals
+from lantern_bridge.config import FolderSource
 
 if TYPE_CHECKING:
     from lantern.server.paging import SortKey
@@ -140,14 +143,15 @@ def add_routes(routes: Routes, reader: Reader) -> None:
             open=now.open,
         )
 
-    @routes.add("GET", "/cache/files", "library.read", KeptList)
+    @routes.add("GET", "/cache/files", "library.read", KeptList, keeps=(SOURCES,))
     def list_kept(request: Request, cursor: Cursor = None, page_size: Size = None) -> KeptList:
         """The files that are kept or are to be, by name, and why."""
-        lines = sorted((_line(row) for row in runtime.keeper.rows()), key=_place)
+        rows = (row for row in runtime.keeper.rows() if within(request, row.source or ""))
+        lines = sorted((_line(row) for row in rows), key=_place)
         items, said = reader.cut(request, lines, _place, cursor, page_size)
         return KeptList(items=items, **said)
 
-    @routes.add("PUT", "/cache/pins/{title_id}", "library.pin", Pin)
+    @routes.add("PUT", "/cache/pins/{title_id}", "library.pin", Pin, keeps=BOTH)
     def pin_title(request: Request, title_id: str) -> Pin:
         """Pins a game: it always stays here.
 
@@ -156,7 +160,7 @@ def add_routes(routes: Routes, reader: Reader) -> None:
         """
         return _pin(request, title_id, True)
 
-    @routes.add("DELETE", "/cache/pins/{title_id}", "library.pin", Pin)
+    @routes.add("DELETE", "/cache/pins/{title_id}", "library.pin", Pin, keeps=BOTH)
     def unpin_title(request: Request, title_id: str) -> Pin:
         """Unpins a game.
 
@@ -168,11 +172,17 @@ def add_routes(routes: Routes, reader: Reader) -> None:
         ident = title_id.upper()
         if len(ident) != 16 or not set(ident) <= set("0123456789ABCDEF"):
             raise bad_request("A title id is 16 hexadecimal digits.")
+        caller: Caller = request.state.caller
+        if caller.sources is not None:  # only a game that one of its own sources has to keep
+            title = reader.library(request).catalog.titles.get(ident)
+            slow = {s.id for s in runtime.config.sources if isinstance(s, FolderSource) and s.slow}
+            if title is None or not any(f.source in runtime.shops or f.source in slow for f in title.files):
+                raise not_found("No such game in a shop or a slow folder.")
         with refusals():
             actions.pin(runtime, ident, on, actor=actor_of(request))
         return Pin(title_id=ident, pinned=on)
 
-    @routes.add("POST", "/cache/read", "sources.scan", Queued, status=202)
+    @routes.add("POST", "/cache/read", "sources.scan", Queued, status=202, keeps=(ACCOUNTS,))
     def read_ahead(request: Request) -> Queued:
         """Reads what is missing now.
 

@@ -6,7 +6,9 @@ A token is ``lbr_`` and 256 random bits. It is shown once, when it is made; only
 for a secret nobody chose. It belongs to the bridge, or to a member: the holder of an account, named with the moment
 that account was made, so that another account of the same name later takes nothing over.
 
-It may be limited to some addresses (`addresses.py`). Once made, it can only be narrowed.
+It may be limited to some addresses (`addresses.py`), and a token of the bridge to some sources of games and some
+accounts. Once made, it can only be narrowed. An account is kept with the moment it was made, as for a member's token:
+a limit never passes to another account of the same name, and an emptied account leaves the token limited, not free.
 
 The file is not in the bridge's backup. One of a newer schema is left alone, and the API then opens to nobody.
 """
@@ -15,6 +17,7 @@ from __future__ import annotations
 
 import contextlib
 import hashlib
+import json
 import logging
 import os
 import re
@@ -35,8 +38,8 @@ log = logging.getLogger("lantern_bridge.api")
 
 FILE = "api-tokens.sqlite3"
 #: 2: one right for each action (see `rights.taken_over`). 3: the addresses a token is limited to; an older bridge
-#: would take it from anywhere, so it opens to nobody instead.
-SCHEMA = 3
+#: would take it from anywhere, so it opens to nobody instead. 4: the sources and accounts it is limited to, likewise.
+SCHEMA = 4
 PREFIX = "lbr_"
 #: Days a token may live; None: without an end, for a token of the bridge only.
 LIFETIMES = (30, 90, 365, None)
@@ -50,7 +53,9 @@ KEEP_EXPIRED = 30 * 86400
 NOTE_EVERY = 60.0
 
 _FORM = re.compile(r"lbr_[A-Za-z0-9_-]{43}")
-_COLUMNS = "id, name, account, account_created, rights, made_by, created, expires, used, address, networks"
+_COLUMNS = (
+    "id, name, account, account_created, rights, made_by, created, expires, used, address, networks, sources, accounts"
+)
 
 
 class TokenError(ValueError):
@@ -81,6 +86,16 @@ class Token:
     used: int | None
     address: str
     networks: tuple[str, ...] = ()  # empty: from anywhere the API answers
+    sources: tuple[str, ...] = ()  # empty: every source
+    accounts: tuple[tuple[str, str], ...] = ()  # name and moment it was made; empty: every account
+
+    @property
+    def account_names(self) -> tuple[str, ...]:
+        return tuple(name for name, _ in self.accounts)
+
+    @property
+    def limited(self) -> bool:
+        return bool(self.sources or self.accounts)
 
     @property
     def member(self) -> bool:
@@ -90,8 +105,26 @@ class Token:
         return self.expires is not None and self.expires <= (time.time() if now is None else now)
 
 
-def _token(row: tuple[str, str, str, str, str, str, int, int | None, int | None, str, str]) -> Token:
-    return Token(row[0], row[1], row[2], row[3], ordered(row[4].split()), *row[5:10], tuple(row[10].split()))
+def _token(row: tuple[str, str, str, str, str, str, int, int | None, int | None, str, str, str, str]) -> Token:
+    return Token(
+        row[0],
+        row[1],
+        row[2],
+        row[3],
+        ordered(row[4].split()),
+        *row[5:10],
+        tuple(row[10].split()),
+        tuple(json.loads(row[11] or "[]")),
+        tuple((name, created) for name, created in json.loads(row[12] or "[]")),
+    )
+
+
+def _kept(entries: Collection[object]) -> str:
+    return json.dumps(entries, ensure_ascii=False, separators=(",", ":")) if entries else ""
+
+
+def _accounts(users: Collection[User]) -> tuple[tuple[str, str], ...]:
+    return tuple(sorted({(user.name, user.created) for user in users}))
 
 
 def _listed(networks: str | Collection[str]) -> tuple[str, ...]:
@@ -102,6 +135,19 @@ def _listed(networks: str | Collection[str]) -> tuple[str, ...]:
     if len(found) > addresses.MOST:
         raise TokenError("A token takes {most} addresses at most.", "networks", most=addresses.MOST)
     return found
+
+
+def _narrowed_accounts(old: tuple[tuple[str, str], ...], wanted: Collection[User | str]) -> tuple[tuple[str, str], ...]:
+    """`wanted`, of a token limited to `old`: its accounts stay with the moment they had, so that a later account of
+    the same name never comes in."""
+    if not old:
+        if any(isinstance(one, str) for one in wanted):
+            raise TokenError("No such account.", "accounts")
+        return _accounts([one for one in wanted if isinstance(one, User)])
+    names = {one if isinstance(one, str) else one.name for one in wanted}
+    if names - {name for name, _ in old}:
+        raise TokenError("A token is only narrowed: make another one for more accounts.", "accounts")
+    return tuple(pair for pair in old if pair[0] in names)
 
 
 def _digest(secret: str) -> str:
@@ -134,7 +180,8 @@ class TokenStore:
                     "CREATE TABLE tokens (id TEXT PRIMARY KEY, hash TEXT NOT NULL UNIQUE, name TEXT NOT NULL, "
                     "account TEXT NOT NULL, account_created TEXT NOT NULL, rights TEXT NOT NULL, "
                     "made_by TEXT NOT NULL, created INTEGER NOT NULL, expires INTEGER, used INTEGER, "
-                    "address TEXT NOT NULL DEFAULT '', networks TEXT NOT NULL DEFAULT '')"
+                    "address TEXT NOT NULL DEFAULT '', networks TEXT NOT NULL DEFAULT '', "
+                    "sources TEXT NOT NULL DEFAULT '', accounts TEXT NOT NULL DEFAULT '')"
                 )
                 db.execute("CREATE UNIQUE INDEX tokens_name ON tokens (account, name COLLATE NOCASE)")
                 db.execute("CREATE TABLE secrets (name TEXT PRIMARY KEY, value BLOB NOT NULL)")
@@ -145,7 +192,10 @@ class TokenStore:
                     for ident, account, rights in db.execute("SELECT id, account, rights FROM tokens").fetchall():
                         new = " ".join(taken_over(rights.split(), member=bool(account)))
                         db.execute("UPDATE tokens SET rights = ? WHERE id = ?", (new, ident))
-                db.execute("ALTER TABLE tokens ADD COLUMN networks TEXT NOT NULL DEFAULT ''")
+                if version < 3:
+                    db.execute("ALTER TABLE tokens ADD COLUMN networks TEXT NOT NULL DEFAULT ''")
+                db.execute("ALTER TABLE tokens ADD COLUMN sources TEXT NOT NULL DEFAULT ''")
+                db.execute("ALTER TABLE tokens ADD COLUMN accounts TEXT NOT NULL DEFAULT ''")
                 db.execute(f"PRAGMA user_version = {SCHEMA}")
             db.execute("COMMIT")
         except BaseException:
@@ -203,11 +253,15 @@ class TokenStore:
         owner: User | None = None,
         member_rights: Collection[str] = (),
         networks: str | Collection[str] = (),
+        sources: Collection[str] = (),
+        accounts: Collection[User] = (),
     ) -> tuple[str, Token]:
         """A new token: its secret, which is not kept, and what is. With `owner`, it is that member's, and
         `member_rights` are those the settings let members have."""
         name = name.strip()
         self.check(name, rights, days=days, networks=networks)
+        if owner is not None and (sources or accounts):
+            raise TokenError("A member's token is limited to its account already.")
         if owner is None and (theirs := sorted(set(rights) & MEMBERS_ONLY)):
             raise TokenError("Only a member's token may have: {rights}.", "rights", rights=", ".join(theirs))
         if owner is not None:
@@ -230,6 +284,8 @@ class TokenStore:
             used=None,
             address="",
             networks=_listed(networks),
+            sources=tuple(sorted(set(sources))),
+            accounts=_accounts(accounts),
         )
         limit = MAX_BRIDGE if owner is None else MAX_MEMBER
         with self._write() as db:
@@ -244,7 +300,7 @@ class TokenStore:
             ).fetchone():
                 raise TokenError("A token has that name already.", "name")
             db.execute(
-                f"INSERT INTO tokens (hash, {_COLUMNS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",  # noqa: S608  (our own names)
+                f"INSERT INTO tokens (hash, {_COLUMNS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",  # noqa: S608  (our own names)
                 (
                     _digest(secret),
                     made.id,
@@ -258,6 +314,8 @@ class TokenStore:
                     None,
                     "",
                     " ".join(made.networks),
+                    _kept(made.sources),
+                    _kept(made.accounts),
                 ),
             )
         return secret, made
@@ -271,10 +329,17 @@ class TokenStore:
         return found
 
     def narrow(
-        self, ident: str, *, rights: Collection[str] | None = None, networks: str | Collection[str] | None = None
+        self,
+        ident: str,
+        *,
+        rights: Collection[str] | None = None,
+        networks: str | Collection[str] | None = None,
+        sources: Collection[str] | None = None,
+        accounts: Collection[User | str] | None = None,
     ) -> tuple[Token, Token] | None:
-        """Takes rights from a token, or limits it to fewer addresses, at once: what it was and what it is, or None
-        when there is none. Nothing is ever added: that takes another token. None for one of the two keeps it."""
+        """Takes rights from a token, or limits it to fewer addresses, sources or accounts, at once: what it was and
+        what it is, or None when there is none. Nothing is ever added: that takes another token. None keeps one as it
+        is. In `accounts`, a name alone is one the limit has already, which may be gone since."""
         new_networks = None if networks is None else _listed(networks)
         with self._write() as db:
             old = self._one("id", ident)
@@ -288,10 +353,19 @@ class TokenStore:
                 raise TokenError("A token needs at least one right.", "rights")
             if not addresses.narrows(listed, old.networks):
                 raise TokenError("A token is only narrowed: make another one for a wider list.", "networks")
+            of_sources = old.sources if sources is None else tuple(sorted(set(sources)))
+            of_accounts = old.accounts if accounts is None else _narrowed_accounts(old.accounts, accounts)
+            if old.member and (of_sources or of_accounts):
+                raise TokenError("A member's token is limited to its account already.")
+            if old.sources and not (of_sources and set(of_sources) <= set(old.sources)):
+                raise TokenError("A token is only narrowed: make another one for more sources.", "sources")
+            if old.accounts and not (of_accounts and set(of_accounts) <= set(old.accounts)):
+                raise TokenError("A token is only narrowed: make another one for more accounts.", "accounts")
             db.execute(
-                "UPDATE tokens SET rights = ?, networks = ? WHERE id = ?", (" ".join(kept), " ".join(listed), ident)
+                "UPDATE tokens SET rights = ?, networks = ?, sources = ?, accounts = ? WHERE id = ?",
+                (" ".join(kept), " ".join(listed), _kept(of_sources), _kept(of_accounts), ident),
             )
-        return old, replace(old, rights=kept, networks=listed)
+        return old, replace(old, rights=kept, networks=listed, sources=of_sources, accounts=of_accounts)
 
     def forget(self, account: str) -> None:
         """Ends every token of a deleted account."""

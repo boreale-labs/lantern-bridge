@@ -5699,7 +5699,6 @@
  "Created": "Создан",
  "Any address": "Любой адрес",
  "Narrow it": "Ограничить",
- "Untick a right or shorten the list of addresses: it applies at once. To give it more, make another token.": "Снимите право или сократите список адресов: это действует сразу. Чтобы дать больше, создайте новый токен.",
  "Narrow the token {name}? What it loses stops at once.": "Ограничить токен {name}? То, чего он лишится, сразу перестанет работать.",
  "Narrow the token": "Ограничить токен",
  "Its latest lines in the journal": "Последние записи в журнале",
@@ -5708,5 +5707,15 @@
  "API token narrowed": "Токен API ограничен",
  "API token refused": "Токен API отклонён",
  "without the right {name}": "без права {name}",
- "from the address {name}": "с адреса {name}"
+ "from the address {name}": "с адреса {name}",
+ "A member's token is limited to its account already.": "Токен участника уже ограничен его учётной записью.",
+ "A token is only narrowed: make another one for more sources.": "Токен можно только сузить: для других источников создайте новый.",
+ "A token is only narrowed: make another one for more accounts.": "Токен можно только сузить: для других учётных записей создайте новый.",
+ "Limit to some sources or accounts": "Ограничить некоторыми источниками или учётными записями",
+ "Tick none to limit nothing. Ticked, the token sees and acts on those only, and it opens nothing that speaks of the whole server: journal, statistics, events, settings.": "Ничего не отмечайте, чтобы не ограничивать. Если отметить, токен видит и изменяет только это и не открывает ничего обо всём сервере: журнал, статистику, события, настройки.",
+ "It opens nothing to a token with these limits.": "Токену с такими ограничениями это ничего не открывает.",
+ "Only the sources {names}": "Только источники {names}",
+ "Only the accounts {names}": "Только учётные записи {names}",
+ "Untick a right, a source or an account, or shorten the list of addresses: it applies at once. To give it more, make another token.": "Снимите право, источник или учётную запись либо сократите список адресов: это действует сразу. Чтобы дать больше, создайте новый токен.",
+ "outside its limits: {name}": "вне его ограничений: {name}"
 }

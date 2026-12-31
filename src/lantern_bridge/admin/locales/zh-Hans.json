@@ -5583,7 +5583,6 @@
  "Created": "创建时间",
  "Any address": "任意地址",
  "Narrow it": "收紧",
- "Untick a right or shorten the list of addresses: it applies at once. To give it more, make another token.": "取消某项权限或缩短地址列表会立即生效。要给予更多权限，请另建令牌。",
  "Narrow the token {name}? What it loses stops at once.": "收紧令牌 {name}？失去的权限会立即停止。",
  "Narrow the token": "收紧令牌",
  "Its latest lines in the journal": "日志中的最近记录",
@@ -5592,5 +5591,15 @@
  "API token narrowed": "API 令牌已收紧",
  "API token refused": "API 令牌被拒",
  "without the right {name}": "缺少权限 {name}",
- "from the address {name}": "来自地址 {name}"
+ "from the address {name}": "来自地址 {name}",
+ "A member's token is limited to its account already.": "成员的令牌本来就限于其账户。",
+ "A token is only narrowed: make another one for more sources.": "令牌只能收紧：要增加来源，请另建令牌。",
+ "A token is only narrowed: make another one for more accounts.": "令牌只能收紧：要增加账户，请另建令牌。",
+ "Limit to some sources or accounts": "限于某些来源或账户",
+ "Tick none to limit nothing. Ticked, the token sees and acts on those only, and it opens nothing that speaks of the whole server: journal, statistics, events, settings.": "不勾选则不作限制。勾选后，令牌只能查看和操作所选项，并且无法打开涉及整个服务器的内容：日志、统计、事件、设置。",
+ "It opens nothing to a token with these limits.": "对有此限制的令牌，它什么也打不开。",
+ "Only the sources {names}": "仅来源 {names}",
+ "Only the accounts {names}": "仅账户 {names}",
+ "Untick a right, a source or an account, or shorten the list of addresses: it applies at once. To give it more, make another token.": "取消某项权限、来源或账户，或缩短地址列表，会立即生效。要给予更多权限，请另建令牌。",
+ "outside its limits: {name}": "超出其限制：{name}"
 }

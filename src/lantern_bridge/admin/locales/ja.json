@@ -5583,7 +5583,6 @@
  "Created": "作成日",
  "Any address": "すべてのアドレス",
  "Narrow it": "制限を強める",
- "Untick a right or shorten the list of addresses: it applies at once. To give it more, make another token.": "権限のチェックを外すか、アドレスの一覧を減らすと、すぐに反映されます。増やすには別のトークンを作成してください。",
  "Narrow the token {name}? What it loses stops at once.": "トークン {name} の制限を強めますか？失われる操作はすぐに使えなくなります。",
  "Narrow the token": "制限を強める",
  "Its latest lines in the journal": "ジャーナルの最近の記録",
@@ -5592,5 +5591,15 @@
  "API token narrowed": "API トークン制限",
  "API token refused": "API トークン拒否",
  "without the right {name}": "権限 {name} がありません",
- "from the address {name}": "アドレス {name} から"
+ "from the address {name}": "アドレス {name} から",
+ "A member's token is limited to its account already.": "メンバーのトークンは、すでにそのアカウントに限定されています。",
+ "A token is only narrowed: make another one for more sources.": "トークンは制限することしかできません。ソースを増やすには別のトークンを作成してください。",
+ "A token is only narrowed: make another one for more accounts.": "トークンは制限することしかできません。アカウントを増やすには別のトークンを作成してください。",
+ "Limit to some sources or accounts": "ソースまたはアカウントを限定する",
+ "Tick none to limit nothing. Ticked, the token sees and acts on those only, and it opens nothing that speaks of the whole server: journal, statistics, events, settings.": "何もチェックしなければ限定しません。チェックすると、トークンはそれらだけを参照・操作し、サーバー全体に関わるもの（ジャーナル、統計、イベント、設定）は開けなくなります。",
+ "It opens nothing to a token with these limits.": "この限定のあるトークンには何も開きません。",
+ "Only the sources {names}": "ソース {names} のみ",
+ "Only the accounts {names}": "アカウント {names} のみ",
+ "Untick a right, a source or an account, or shorten the list of addresses: it applies at once. To give it more, make another token.": "権限、ソース、アカウントのチェックを外すか、アドレスの一覧を減らすと、すぐに反映されます。増やすには別のトークンを作成してください。",
+ "outside its limits: {name}": "限定の範囲外: {name}"
 }

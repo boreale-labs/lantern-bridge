@@ -5583,7 +5583,6 @@
  "Created": "Erstellt am",
  "Any address": "Jede Adresse",
  "Narrow it": "Einschränken",
- "Untick a right or shorten the list of addresses: it applies at once. To give it more, make another token.": "Entfernen Sie ein Recht oder kürzen Sie die Adressliste: Es gilt sofort. Für mehr erstellen Sie ein neues Token.",
  "Narrow the token {name}? What it loses stops at once.": "Token {name} einschränken? Was es verliert, endet sofort.",
  "Narrow the token": "Token einschränken",
  "Its latest lines in the journal": "Die letzten Einträge im Journal",
@@ -5592,5 +5591,15 @@
  "API token narrowed": "API-Token eingeschränkt",
  "API token refused": "API-Token abgewiesen",
  "without the right {name}": "ohne das Recht {name}",
- "from the address {name}": "von der Adresse {name}"
+ "from the address {name}": "von der Adresse {name}",
+ "A member's token is limited to its account already.": "Das Token eines Mitglieds ist bereits auf sein Konto beschränkt.",
+ "A token is only narrowed: make another one for more sources.": "Ein Token wird nur eingeschränkt: Erstellen Sie für weitere Quellen ein neues.",
+ "A token is only narrowed: make another one for more accounts.": "Ein Token wird nur eingeschränkt: Erstellen Sie für weitere Konten ein neues.",
+ "Limit to some sources or accounts": "Auf bestimmte Quellen oder Konten beschränken",
+ "Tick none to limit nothing. Ticked, the token sees and acts on those only, and it opens nothing that speaks of the whole server: journal, statistics, events, settings.": "Nichts ankreuzen, um nichts zu beschränken. Angekreuzt sieht und bedient das Token nur diese und öffnet nichts, was den ganzen Server betrifft: Protokoll, Statistiken, Ereignisse, Einstellungen.",
+ "It opens nothing to a token with these limits.": "Für ein Token mit diesen Beschränkungen öffnet es nichts.",
+ "Only the sources {names}": "Nur die Quellen {names}",
+ "Only the accounts {names}": "Nur die Konten {names}",
+ "Untick a right, a source or an account, or shorten the list of addresses: it applies at once. To give it more, make another token.": "Entfernen Sie ein Recht, eine Quelle oder ein Konto oder kürzen Sie die Adressliste: Es gilt sofort. Für mehr erstellen Sie ein neues Token.",
+ "outside its limits: {name}": "außerhalb seiner Beschränkungen: {name}"
 }

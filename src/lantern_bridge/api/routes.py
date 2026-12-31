@@ -36,6 +36,7 @@ from lantern_bridge.api.door import Caller, Door, Gate, LacksRight, problem
 from lantern_bridge.api.limits import HEAVY, Limits
 from lantern_bridge.api.live import EventStream, Live
 from lantern_bridge.api.paging import Pages
+from lantern_bridge.api.rights import BOTH
 
 if TYPE_CHECKING:
     from lantern_bridge.accounts import BridgeAccounts
@@ -99,6 +100,12 @@ class TokenSheet(Document):
     expires: str | None = Field(None, description="Absent: it has no end.")
     networks: list[str] | None = Field(
         None, description="The addresses and networks it is taken from. Absent: any the API answers to."
+    )
+    sources: list[str] | None = Field(
+        None, description="The sources it is limited to, by their id. Absent: every source."
+    )
+    accounts: list[str] | None = Field(
+        None, description="The accounts it is limited to, those that are still there. Absent: every account."
     )
 
 
@@ -198,6 +205,7 @@ class _Route(APIRoute):
     check: Callable[[Request], Caller] | None = None
     right: str | None = None
     members = heavy = upload = False
+    keeps: tuple[str, ...] = ()
     turns: Callable[[str], AbstractAsyncContextManager[None]]
     tell: Callable[[Token, str, str], None]
 
@@ -265,11 +273,13 @@ class Routes:
         heavy: bool = False,
         status: int = 200,
         upload: bool = False,
+        keeps: tuple[str, ...] = (),
     ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
         """A route. `right`: the one it asks for, or None for one any good token opens. `members`: see
         `Door.needs`. `stream`: it answers events, whose data are of this model. `heavy`: it makes the
         bridge work long, or reaches many at once, and a token has few of them a minute. `status`: 202 for what
-        goes on after the answer. `upload`: its body is an image, and not a document. The function's name is the
+        goes on after the answer. `upload`: its body is an image, and not a document. `keeps`: the limits of a
+        token the route keeps to (`Door.needs`): none, and no limited token gets in. The function's name is the
         operation's, the first line of its text the summary."""
 
         def added(function: Callable[..., Any]) -> Callable[..., Any]:
@@ -288,6 +298,7 @@ class Routes:
                         asks,
                         "Open to members' tokens." if members else "",
                         f"At most {HEAVY[0]} of these a minute." if heavy else "",
+                        f"Open to tokens limited to some {' or '.join(keeps)}." if keeps else "",
                     )
                     if x
                 ),
@@ -302,10 +313,11 @@ class Routes:
             )
             route = self.app.router.routes[-1]
             assert isinstance(route, _Route)  # noqa: S101
-            route.check = self.door.needs(right, members=members, heavy=heavy)
+            route.check = self.door.needs(right, members=members, heavy=heavy, keeps=keeps)
             route.turns = self.door.limits.turns.turn
             route.tell = self.door.tell
             route.right, route.members, route.heavy, route.upload = right, members, heavy, upload
+            route.keeps = keeps
             return function
 
         return added
@@ -339,7 +351,7 @@ def _add_routes(routes: Routes, runtime: Runtime, live: Live) -> None:
         """
         return _status(runtime)
 
-    @routes.add("GET", "/token", None, TokenSheet, members=True)
+    @routes.add("GET", "/token", None, TokenSheet, members=True, keeps=BOTH)
     def get_token(request: Request) -> TokenSheet:
         """The token of this request.
 
@@ -355,6 +367,8 @@ def _add_routes(routes: Routes, runtime: Runtime, live: Live) -> None:
             created=stamp(token.created),
             expires=stamp(token.expires) if token.expires is not None else None,
             networks=list(token.networks) or None,
+            sources=sorted(caller.sources) if caller.sources is not None else None,
+            accounts=sorted(caller.accounts) if caller.accounts is not None else None,
         )
 
     @routes.add("GET", "/events", None, Event, stream=True)

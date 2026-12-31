@@ -97,6 +97,7 @@ from lantern_bridge.api.people_answers import (
     Settled,
 )
 from lantern_bridge.api.reading import Cursor, Moment, Reader, Size, account_of, allows, listing, moment, text
+from lantern_bridge.api.rights import BOTH, SOURCES
 from lantern_bridge.api.routes import Routes, stamp
 from lantern_bridge.api.writing import Who, actor_of, refusals
 from lantern_bridge.game_requests import OPEN, REASON_BYTES
@@ -190,10 +191,21 @@ def _add_accounts(routes: Routes, reader: Reader, admin: Admin, accounts: Bridge
             raise not_found("No such account.")
         return user
 
-    def sheet(name: str) -> AccountSheet:
-        return AccountSheet(**_account(runtime, known(name), accounts.devices(name)))
+    def mine(request: Request, name: str) -> sdk.User:
+        """An account the token may know of."""
+        if not request.state.caller.sees(name):
+            raise not_found("No such account.")
+        return known(name)
 
-    @routes.add("GET", "/accounts", "people.read", Accounts)
+    def shown(request: Request, user: sdk.User, devices: Sequence[sdk.Device]) -> dict[str, Any]:
+        found = _account(runtime, user, devices)
+        found["looked_after_by"] = [name for name in found["looked_after_by"] if request.state.caller.sees(name)]
+        return found
+
+    def sheet(request: Request, name: str) -> AccountSheet:
+        return AccountSheet(**shown(request, known(name), accounts.devices(name)))
+
+    @routes.add("GET", "/accounts", "people.read", Accounts, keeps=BOTH)
     def list_accounts(
         request: Request,
         q: Search = "",
@@ -205,20 +217,25 @@ def _add_accounts(routes: Routes, reader: Reader, admin: Admin, accounts: Bridge
 
         Nothing is said of how a person signs in to their own pages, nor of their address for the e-mails.
         """
-        found = [u for u in accounts.users() if q.lower() in u.name.lower() and (state is None or u.state == state)]
+        found = [
+            u
+            for u in accounts.users()
+            if request.state.caller.sees(u.name) and q.lower() in u.name.lower() and (state is None or u.state == state)
+        ]
         items, said = reader.cut(request, found, lambda u: (u.name,), cursor, page_size, q, state)
         held: dict[str, list[sdk.Device]] = {u.name: [] for u in items}
         for device in accounts.devices():
             if device.user in held:
                 held[device.user].append(device)
-        return Accounts(items=[Account(**_account(runtime, u, held[u.name])) for u in items], **said)
+        return Accounts(items=[Account(**shown(request, u, held[u.name])) for u in items], **said)
 
-    @routes.add("GET", "/accounts/{name}", "people.read", AccountSheet)
-    def get_account(name: Named) -> AccountSheet:
+    @routes.add("GET", "/accounts/{name}", "people.read", AccountSheet, keeps=BOTH)
+    def get_account(request: Request, name: Named) -> AccountSheet:
         """An account."""
-        return sheet(name)
+        mine(request, name)
+        return sheet(request, name)
 
-    @routes.add("POST", "/accounts", "accounts.write", AccountSheet, status=201)
+    @routes.add("POST", "/accounts", "accounts.write", AccountSheet, status=201, keeps=(SOURCES,))
     def create_account(request: Request, asked: NewAccount) -> AccountSheet:
         """Creates an account.
 
@@ -234,16 +251,16 @@ def _add_accounts(routes: Routes, reader: Reader, admin: Admin, accounts: Bridge
             people.add_account(
                 accounts, runtime, asked.name, scopes, cap, state=asked.state, role=ROLE, actor=actor_of(request)
             )
-        return sheet(asked.name)
+        return sheet(request, asked.name)
 
-    @routes.add("PATCH", "/accounts/{name}", "accounts.write", AccountSheet)
+    @routes.add("PATCH", "/accounts/{name}", "accounts.write", AccountSheet, keeps=BOTH)
     def change_account(request: Request, name: Named, asked: AccountChange) -> AccountSheet:
         """Changes the rights of an account, its age limit, or freezes it.
 
         Its consoles lose the rights it loses, and it stays signed in to none while it is frozen. The same again
         changes nothing.
         """
-        user = known(name)
+        user = mine(request, name)
         scopes = _scopes(asked.scopes) if asked.scopes is not None else None
         cap = _cap(asked.rating_cap) if "rating_cap" in asked.model_fields_set else UNSET
         with refusals():
@@ -252,16 +269,17 @@ def _add_accounts(routes: Routes, reader: Reader, admin: Admin, accounts: Bridge
             )
             if asked.state is not None:
                 people.set_accounts_state(lantern, runtime, [name], asked.state, actor=actor_of(request))
-        return sheet(name)
+        return sheet(request, name)
 
-    @routes.add("POST", "/accounts/group", "accounts.write", Grouped, heavy=True)
+    @routes.add("POST", "/accounts/group", "accounts.write", Grouped, heavy=True, keeps=BOTH)
     def change_accounts(request: Request, asked: AccountGroup) -> Grouped:
         """Freezes, thaws or changes the rights of up to 500 accounts.
 
         Each line has its result: one that is not found stops none of the others.
         """
         by, names = actor_of(request), list(dict.fromkeys(asked.accounts))
-        users, add, remove = {u.name: u for u in accounts.users()}, _scopes(asked.add), _scopes(asked.remove)
+        users = {u.name: u for u in accounts.users() if request.state.caller.sees(u.name)}
+        add, remove = _scopes(asked.add), _scopes(asked.remove)
         if (asked.do == "scopes") != bool(add or remove):
             raise bad_request("add and remove go with scopes, and scopes with one of them.")
         if any(s not in presets.grantable(ROLE) for s in add):
@@ -297,7 +315,7 @@ def _add_accounts(routes: Routes, reader: Reader, admin: Admin, accounts: Bridge
 
     # In the server's own loop: it may change the settings, as the pages do (`Admin.drop_login`).
 
-    @routes.add("DELETE", "/accounts/{name}", "people.delete", AccountGone)
+    @routes.add("DELETE", "/accounts/{name}", "people.delete", AccountGone, keeps=BOTH)
     async def delete_account(
         request: Request,
         name: Named,
@@ -307,7 +325,7 @@ def _add_accounts(routes: Routes, reader: Reader, admin: Admin, accounts: Bridge
 
         Its consoles, its saves and those of its apps, its requests, its messages, its own tokens. One at a time.
         """
-        user = await asyncio.to_thread(known, name)
+        user = await asyncio.to_thread(mine, request, name)
         if confirm != name:
             raise bad_request("confirm is the name of the account.")
         with refusals():
@@ -350,24 +368,24 @@ def _by_owner(device: sdk.Device) -> tuple[str, str, str]:
 def _add_devices(routes: Routes, reader: Reader, admin: Admin, accounts: BridgeAccounts) -> None:
     runtime, lantern = reader.runtime, admin.lantern
 
-    def known(device_id: str) -> sdk.Device:
+    def known(request: Request, device_id: str) -> sdk.Device:
         found = accounts.device(device_id)
-        if found is None:
+        if found is None or not request.state.caller.sees(found.user):
             raise not_found("No such console.")
         return found
 
     def sheet(found: sdk.Device) -> dict[str, Any]:
         return _device(runtime, found, {d.id for d in lantern.held_devices(found.user)})
 
-    def mine(device_id: str) -> sdk.Device:
+    def mine(request: Request, device_id: str) -> sdk.Device:
         """A console a token may change."""
-        found = known(device_id)
+        found = known(request, device_id)
         owner = accounts.user(found.user)
         if owner is not None and not people.may_change(runtime, owner, ROLE):
             raise ProblemError(403, "protected", people.HELD)
         return found
 
-    @routes.add("GET", "/devices", "people.read", Devices)
+    @routes.add("GET", "/devices", "people.read", Devices, keeps=BOTH)
     def list_devices(  # noqa: PLR0917 (they are the filters of the address)
         request: Request,
         q: Annotated[str, Query(max_length=100, description="Part of its name or of its account's.")] = "",
@@ -393,7 +411,8 @@ def _add_devices(routes: Routes, reader: Reader, admin: Admin, accounts: BridgeA
         found = [
             d
             for d in accounts.devices(account)
-            if (asked in d.device.lower() or asked in d.user.lower())
+            if request.state.caller.sees(d.user)
+            and (asked in d.device.lower() or asked in d.user.lower())
             and (state is None or d.suspended == (state == "suspended"))
             and idle(d)
         ]
@@ -401,18 +420,18 @@ def _add_devices(routes: Routes, reader: Reader, admin: Admin, accounts: BridgeA
         held = {d.id for d in lantern.held_devices(account)}
         return Devices(items=[Device(**_device(runtime, d, held)) for d in items], **said)
 
-    @routes.add("GET", "/devices/{device_id}", "people.read", DeviceSheet)
-    def get_device(device_id: Named) -> DeviceSheet:
+    @routes.add("GET", "/devices/{device_id}", "people.read", DeviceSheet, keeps=BOTH)
+    def get_device(request: Request, device_id: Named) -> DeviceSheet:
         """A console."""
-        return DeviceSheet(**sheet(known(device_id)))
+        return DeviceSheet(**sheet(known(request, device_id)))
 
-    @routes.add("PATCH", "/devices/{device_id}", "devices.write", DeviceSheet)
+    @routes.add("PATCH", "/devices/{device_id}", "devices.write", DeviceSheet, keeps=BOTH)
     def change_device(request: Request, device_id: Named, asked: DeviceChange) -> DeviceSheet:
         """Renames a console, takes rights away from it, sets its age limit, or suspends it.
 
         A suspended console stays paired and is answered nothing. The same again changes nothing.
         """
-        found, by = mine(device_id), actor_of(request)
+        found, by = mine(request, device_id), actor_of(request)
         scopes = _scopes(asked.scopes) if asked.scopes is not None else None
         if scopes is not None and (more := [s for s in scopes if s not in found.scopes]):
             raise ProblemError(409, "conflict", f"This console lacks {more[0]}: a right comes back by a new pairing.")
@@ -423,20 +442,20 @@ def _add_devices(routes: Routes, reader: Reader, admin: Admin, accounts: BridgeA
             people.limit_device(accounts, runtime, found, scopes=scopes, rating_cap=cap, actor=by)
             if asked.state is not None:
                 people.suspend_devices(lantern, runtime, [device_id], asked.state == "suspended", actor=by)
-        return DeviceSheet(**sheet(known(device_id)))
+        return DeviceSheet(**sheet(known(request, device_id)))
 
-    @routes.add("DELETE", "/devices/{device_id}", "devices.write", DeviceGone)
+    @routes.add("DELETE", "/devices/{device_id}", "devices.write", DeviceGone, keeps=BOTH)
     def revoke_device(request: Request, device_id: Named) -> DeviceGone:
         """Signs a console out.
 
         Its saves stay with its account. To come back, it is paired again.
         """
-        found = mine(device_id)
+        found = mine(request, device_id)
         if not people.revoke_devices(lantern, runtime, [found.id], actor=actor_of(request)):
             raise not_found("No such console.")
         return DeviceGone(id=found.id)
 
-    @routes.add("POST", "/devices/group", "devices.write", Grouped, heavy=True)
+    @routes.add("POST", "/devices/group", "devices.write", Grouped, heavy=True, keeps=BOTH)
     def change_devices(request: Request, asked: DeviceGroup) -> Grouped:
         """Suspends, resumes, revokes or takes rights away from up to 500 consoles.
 
@@ -446,7 +465,7 @@ def _add_devices(routes: Routes, reader: Reader, admin: Admin, accounts: BridgeA
         if (asked.do == "scopes") != bool(remove):
             raise bad_request("remove goes with scopes, and scopes with it.")
         held = {u.name for u in accounts.users() if not people.may_change(runtime, u, ROLE)}
-        every = {d.id: d for d in accounts.devices()}
+        every = {d.id: d for d in accounts.devices() if request.state.caller.sees(d.user)}
         lines, todo = dict[str, str](), list[str]()
         for ident in dict.fromkeys(asked.devices):
             if (found := every.get(ident)) is None:
@@ -490,7 +509,7 @@ def _add_pairings(routes: Routes, reader: Reader, admin: Admin, accounts: Bridge
     desk = lantern.desk
     assert desk is not None  # noqa: S101 (the bridge always keeps accounts)
 
-    @routes.add("GET", "/pairings", "people.read", Pairings)
+    @routes.add("GET", "/pairings", "people.read", Pairings, keeps=(SOURCES,))
     def list_pairings(request: Request, cursor: Cursor = None, page_size: Size = None) -> Pairings:
         """The consoles that wait to be let in, the first to come first.
 
@@ -517,7 +536,7 @@ def _add_pairings(routes: Routes, reader: Reader, admin: Admin, accounts: Bridge
             **said,
         )
 
-    @routes.add("POST", "/pairings/{pairing_id}/approve", "pairings.approve", Paired)
+    @routes.add("POST", "/pairings/{pairing_id}/approve", "pairings.approve", Paired, keeps=(SOURCES,))
     def approve_pairing(request: Request, pairing_id: Named, asked: Approval) -> Paired:
         """Lets a console in, for an account.
 
@@ -544,7 +563,7 @@ def _add_pairings(routes: Routes, reader: Reader, admin: Admin, accounts: Bridge
             )
         return Paired(id=entry.id, account=user.name, scopes=list(granted))
 
-    @routes.add("POST", "/pairings/{pairing_id}/refuse", "pairings.approve", Refused)
+    @routes.add("POST", "/pairings/{pairing_id}/refuse", "pairings.approve", Refused, keeps=(SOURCES,))
     def refuse_pairing(request: Request, pairing_id: Named) -> Refused:
         """Refuses a console that waits."""
         entry = desk.by_id(pairing_id)
@@ -560,7 +579,7 @@ def _add_pairings(routes: Routes, reader: Reader, admin: Admin, accounts: Bridge
 def _add_invitations(routes: Routes, reader: Reader, admin: Admin, accounts: BridgeAccounts) -> None:
     runtime = reader.runtime
 
-    @routes.add("GET", "/invitations", "people.read", Invitations)
+    @routes.add("GET", "/invitations", "people.read", Invitations, keeps=BOTH)
     def list_invitations(
         request: Request,
         account: Annotated[str | None, Query(max_length=64)] = None,
@@ -571,7 +590,7 @@ def _add_invitations(routes: Routes, reader: Reader, admin: Admin, accounts: Bri
 
         One that is used up, revoked or over is forgotten; its consoles keep its id.
         """
-        found = [i for i in accounts.invitations() if account in (None, i.user)]
+        found = [i for i in accounts.invitations() if account in (None, i.user) and request.state.caller.sees(i.user)]
         items, said = reader.cut(request, found, lambda i: (i.created, i.id), cursor, page_size, account)
         return Invitations(
             items=[
@@ -590,7 +609,7 @@ def _add_invitations(routes: Routes, reader: Reader, admin: Admin, accounts: Bri
             **said,
         )
 
-    @routes.add("POST", "/invitations", "invitations.write", Invited, heavy=True)
+    @routes.add("POST", "/invitations", "invitations.write", Invited, heavy=True, keeps=BOTH)
     def invite(request: Request, response: Response, asked: NewInvitations) -> Invited:
         """Makes an invitation for each of up to 200 accounts.
 
@@ -600,7 +619,8 @@ def _add_invitations(routes: Routes, reader: Reader, admin: Admin, accounts: Bri
         note = " ".join(asked.note.split())
         if not note.isprintable():
             raise bad_request("note is a plain text.")
-        users, lines = {u.name: u for u in accounts.users()}, list[InvitationLine]()
+        users = {u.name: u for u in accounts.users() if request.state.caller.sees(u.name)}
+        lines = list[InvitationLine]()
         room, base = people.MOST_INVITATIONS - len(accounts.invitations()), admin.address(request)
         for name in dict.fromkeys(asked.accounts):
             user = users.get(name)
@@ -629,10 +649,11 @@ def _add_invitations(routes: Routes, reader: Reader, admin: Admin, accounts: Bri
         response.headers["Cache-Control"] = "no-store"
         return Invited(items=lines, dry_run=asked.dry_run)
 
-    @routes.add("DELETE", "/invitations/{invitation_id}", "invitations.write", InvitationGone)
+    @routes.add("DELETE", "/invitations/{invitation_id}", "invitations.write", InvitationGone, keeps=BOTH)
     def revoke_invitation(request: Request, invitation_id: Named) -> InvitationGone:
         """Ends an invitation. The consoles that came by it stay."""
-        found = next((i for i in accounts.invitations() if i.id == invitation_id), None)
+        caller: Caller = request.state.caller
+        found = next((i for i in accounts.invitations() if i.id == invitation_id and caller.sees(i.user)), None)
         owner = accounts.user(found.user) if found is not None else None
         if owner is not None and not people.may_change(runtime, owner, ROLE):
             raise ProblemError(403, "protected", people.HELD)
@@ -677,7 +698,7 @@ def _add_requests(routes: Routes, reader: Reader, admin: Admin) -> None:
             raise _off("requests")
         return Speaker(scopes=frozenset(user.scopes), name=user.name, rating_cap=user.rating_cap)
 
-    @routes.add("GET", "/requests", "requests.read", GameRequests, members=True)
+    @routes.add("GET", "/requests", "requests.read", GameRequests, members=True, keeps=BOTH)
     def list_requests(  # noqa: PLR0917 (they are the filters of the address)
         request: Request,
         status: Annotated[Literal["open", "done", "declined"] | None, Query()] = None,
@@ -700,7 +721,9 @@ def _add_requests(routes: Routes, reader: Reader, admin: Admin) -> None:
         rows = [
             (-_seconds(r.created), r.id, r)
             for r in store.requests(member.name if member is not None else account)
-            if status in (None, r.status) and (start is None or _seconds(r.updated or r.created) >= start)
+            if request.state.caller.sees(r.user)
+            and status in (None, r.status)
+            and (start is None or _seconds(r.updated or r.created) >= start)
         ]
         rows.sort(key=lambda row: row[:2])
         items, said = reader.cut(request, rows, lambda row: row[:2], cursor, page_size, status, account, since)
@@ -734,7 +757,7 @@ def _add_requests(routes: Routes, reader: Reader, admin: Admin) -> None:
         lantern.h_request_delete(ServerRequest("DELETE", "/"), speaker(request), (request_id,))
         return RequestGone(id=request_id)
 
-    @routes.add("POST", "/requests/answers", "requests.answer", Answered, heavy=True)
+    @routes.add("POST", "/requests/answers", "requests.answer", Answered, heavy=True, keeps=BOTH)
     def answer_requests(request: Request, asked: Answers) -> Answered:
         """Answers up to 1,000 requests: the game was added, or no.
 
@@ -745,7 +768,7 @@ def _add_requests(routes: Routes, reader: Reader, admin: Admin) -> None:
             raise _off("requests")
         if len(word.encode()) > REASON_BYTES or (word and asked.answer != "declined"):
             raise bad_request(f"reason goes with declined, and is {REASON_BYTES} bytes at most.")
-        status = {r.id: r.status for r in store.requests()}
+        status = {r.id: r.status for r in store.requests() if request.state.caller.sees(r.user)}
         lines = {
             ident: "not_found" if ident not in status else "answered" if status[ident] == OPEN else "not_open"
             for ident in dict.fromkeys(asked.requests)
@@ -791,7 +814,7 @@ def _add_messages(routes: Routes, reader: Reader, admin: Admin, accounts: Bridge
     runtime, lantern = reader.runtime, admin.lantern
     days = runtime.config.messages.days
 
-    @routes.add("GET", "/messages", "messages.read", Messages)
+    @routes.add("GET", "/messages", "messages.read", Messages, keeps=BOTH)
     def list_messages(  # noqa: PLR0917 (they are the filters of the address)
         request: Request,
         account: Annotated[str | None, Query(max_length=64, description="A conversation.")] = None,
@@ -807,6 +830,7 @@ def _add_messages(routes: Routes, reader: Reader, admin: Admin, accounts: Bridge
         """
         store, start = _store(runtime), moment(since, "since")
         asked: dict[str, Any] = {
+            "among": request.state.caller.accounts,
             "user": account,
             "sender": sender,
             "since": stamp(start) if start is not None else None,
@@ -826,7 +850,7 @@ def _add_messages(routes: Routes, reader: Reader, admin: Admin, accounts: Bridge
             next=following,
         )
 
-    @routes.add("POST", "/messages", "messages.send", MessageSheet, status=201)
+    @routes.add("POST", "/messages", "messages.send", MessageSheet, status=201, keeps=BOTH)
     def send_message(request: Request, response: Response, asked: NewMessage) -> MessageSheet:
         """Writes to an account, or to everyone.
 
@@ -836,9 +860,18 @@ def _add_messages(routes: Routes, reader: Reader, admin: Admin, accounts: Bridge
         store = _store(runtime)
         if (asked.account is None) != (asked.everyone is True):
             raise bad_request("Give account, or everyone: true, and not both.")
-        if asked.account is not None and accounts.user(asked.account) is None:
+        caller: Caller = request.state.caller
+        if caller.accounts is not None and asked.account is None:
+            raise ProblemError(403, "forbidden", "This token is limited to some accounts: it writes to one of them.")
+        if asked.account is not None and (accounts.user(asked.account) is None or not caller.sees(asked.account)):
             raise not_found("No such account.")
         before = store.find("server", "", asked.client_id)
+        if caller.accounts is not None:
+            if before is not None and not caller.sees(before.user):
+                raise ProblemError(409, "conflict", "This client_id is taken.")
+            answered = store.line(asked.reply_to, days=days) if asked.reply_to else None
+            if answered is not None and answered.user != asked.account:
+                raise bad_request("reply_to is a message of this conversation.")
         kept = lantern.write_message(
             asked.body,
             user=asked.account,
@@ -857,20 +890,21 @@ def _add_messages(routes: Routes, reader: Reader, admin: Admin, accounts: Bridge
             runtime.history.event("message_sent", asked.account or "", detail, actor=actor_of(request))
         return MessageSheet(**_message(kept))
 
-    @routes.add("GET", "/messages/{message_id}/recipients", "messages.read", Receipts)
+    @routes.add("GET", "/messages/{message_id}/recipients", "messages.read", Receipts, keeps=BOTH)
     def list_recipients(request: Request, message_id: Named, cursor: Cursor = None, page_size: Size = None) -> Receipts:
         """Whom a message of the server was sent to, by name: who saw it, and who answered what.
 
         A person who does not say what they saw is `unknown`, never `not_seen`.
         """
         store = _store(runtime)
-        found = store.line(message_id, days=days)
+        caller: Caller = request.state.caller
+        found = store.line(message_id, days=days, among=caller.accounts)
         if found is None or found.sender != "server":
             raise not_found("No such message of the server.")
         users = {u.name: u for u in accounts.users()}
         sent = views.follow(store, found, users)
         answered = {r.user: r.answered for r in store.recipients(found.id)}
-        readers = sorted(sent.readers, key=lambda r: r.user)
+        readers = sorted((r for r in sent.readers if caller.sees(r.user)), key=lambda r: r.user)
         items, said = reader.cut(request, readers, lambda r: (r.user,), cursor, page_size)
         shared = runtime.config.messages.views
         seen = {views.SEEN: "seen", views.NOT_YET: "not_seen"} if shared else {}
@@ -892,7 +926,7 @@ def _add_messages(routes: Routes, reader: Reader, admin: Admin, accounts: Bridge
 def _add_conversations(routes: Routes, reader: Reader, accounts: BridgeAccounts) -> None:
     runtime = reader.runtime
 
-    @routes.add("GET", "/conversations", "messages.read", Conversations)
+    @routes.add("GET", "/conversations", "messages.read", Conversations, keeps=BOTH)
     def list_conversations(
         request: Request,
         waiting: Annotated[bool | None, Query(description="`true`: only those that wait for an answer.")] = None,
@@ -900,7 +934,11 @@ def _add_conversations(routes: Routes, reader: Reader, accounts: BridgeAccounts)
         page_size: Size = None,
     ) -> Conversations:
         """The accounts that wrote or were written to: those that wait for an answer first, then the last."""
-        found = [c for c in _store(runtime).conversations() if waiting in (None, c.waiting)]
+        found = [
+            c
+            for c in _store(runtime).conversations()
+            if waiting in (None, c.waiting) and request.state.caller.sees(c.user)
+        ]
         items, said = reader.cut(
             request, found, lambda c: (int(not c.waiting), -c.last.seq), cursor, page_size, str(waiting)
         )
@@ -917,14 +955,15 @@ def _add_conversations(routes: Routes, reader: Reader, accounts: BridgeAccounts)
             **said,
         )
 
-    @routes.add("POST", "/conversations/{account}/settle", "messages.send", Settled)
-    def settle_conversation(account: Named, asked: Settle) -> Settled:
+    @routes.add("POST", "/conversations/{account}/settle", "messages.send", Settled, keeps=BOTH)
+    def settle_conversation(request: Request, account: Named, asked: Settle) -> Settled:
         """Says that a conversation needs no answer, up to a message.
 
         It waits again when the person writes.
         """
         store = _store(runtime)
-        found = next((c for c in store.conversations() if c.user == account), None)
+        caller: Caller = request.state.caller
+        found = next((c for c in store.conversations() if c.user == account and caller.sees(account)), None)
         if found is None or accounts.user(account) is None:
             raise not_found("No such conversation.")
         if found.waiting and found.last.id == asked.up_to:
