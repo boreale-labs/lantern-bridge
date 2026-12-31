@@ -63,6 +63,7 @@ PAUSE = 600.0  # a picture or a translation that could not be read is not asked 
 PICTURES_FOR = 30 * 24 * 3600.0  # a picture is read again after this, when it is shown
 MAX_PICTURES = 256 << 20
 UNTIL_IT_MOVES = 30 * 24 * 3600.0  # what cannot be served is not downloaded each day to say so again
+LASTING = 24 * 3600.0  # a homebrew that could not be fetched for this long is said to the operators
 PLATFORM = "switch"
 SHOTS = 6
 
@@ -219,6 +220,8 @@ class Served:
     error: str = ""
     path: str = ""  # the file in the way, when it is one
     next: float = 0.0
+    since: float = 0.0  # since when it cannot be fetched; 0: it can
+    told: bool = False  # whether that was said
 
 
 @dataclass(frozen=True, slots=True)
@@ -371,6 +374,7 @@ class HomebrewSources:
         self._small = threading.Lock()  # one small file is read at a time
         self._wake = threading.Event()
         self._stirred = True  # somebody chose something, or nothing was looked at yet
+        self._came: list[tuple[str, str]] = []  # the new versions of this turn, said together at its end
         self._locked = False  # the state file is a newer version's
         self._extra: dict[str, Any] = {}
         self._load()
@@ -817,6 +821,8 @@ class HomebrewSources:
             one.error, one.path = "The bridge could not write it on its disk.", ""
             one.next = self.clock() + RETRY
         else:
+            if any(one.hashes[c] != hashes[c] for c in hashes.keys() & one.hashes.keys()):
+                self._came.append((one.ident, row.version))  # not the first file taken: another one than before
             published = max((_stamp(f.date) for f in files.values()), default=0)
             one.build = max(published, one.build + 1)
             one.hashes, one.packages, one.error, one.path, one.next = hashes, packages, "", "", 0.0
@@ -1014,6 +1020,39 @@ class HomebrewSources:
             self.tidy()
             self._save()
             self.settled()
+        self.announce()
+
+    def announce(self) -> None:
+        """Says the new versions taken since the last time, together so that they make one notice, and each homebrew
+        that could not be fetched for `LASTING`, once for as long as it lasts."""
+        came, self._came = self._came, []
+        for ident, version in came:
+            self.event("homebrew_version", ident, version)
+        now, moved = self.clock(), False
+        for key, shelf in self.shelves.items():
+            if not shelf.config.enabled:
+                continue
+            for one in [*self.served[key].values()]:
+                # A file that was never here and is refused for good is said on its page: nothing is waiting for it.
+                failing = bool(one.error) and not one.held and (bool(one.packages) or one.next - now <= RETRY)
+                since = (one.since or now) if failing else 0.0
+                told = one.told and failing
+                if failing and not told and now - since >= LASTING:
+                    self.event("homebrew_failing", one.ident)
+                    told = True
+                if (since, told) != (one.since, one.told):
+                    one.since, one.told, moved = since, told, True
+        if moved:
+            self._save()
+
+    def lasting(self) -> int:
+        """How many homebrew of the sources could not be fetched for `LASTING`."""
+        return sum(
+            one.told
+            for key, shelf in self.shelves.items()
+            if shelf.config.enabled
+            for one in [*self.served[key].values()]
+        )
 
     def wake(self) -> None:
         self._stirred = True

@@ -73,6 +73,7 @@ _FAMILY_RIGHTS = {
     "maintenance": "status.read",
     "task": "status.read",
     "backup": "status.read",
+    "homebrew": "library.read",
     "bridge": "status.read",
     "mirror": "status.read",
 }

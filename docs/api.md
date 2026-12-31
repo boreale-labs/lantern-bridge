@@ -660,7 +660,7 @@ data: {"schema":1,"type":"source.down","timestamp":"2026-12-24T12:00:00Z","bridg
 | Right | Events it opens |
 | --- | --- |
 | `status.read` | `source`, `task`, `mirror`, `backup`, and of `bridge`: `started`, `update_available`, `health_changed` |
-| `library.read` | `library` |
+| `library.read` | `library`, `homebrew` |
 | `requests.read` | `request` |
 | `people.read` | `pairing`, `device`, `account` |
 | `messages.read` | `message` (that there is one, never its text) |
