@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from lantern_bridge import health
+from lantern_bridge import services as registry
 from lantern_bridge.config import RommSource
 
 if TYPE_CHECKING:
@@ -280,24 +281,13 @@ def _extras(runtime: Runtime, checks: Checks) -> list[Service]:
 def _people(runtime: Runtime, checks: Checks) -> list[Service]:
     config = runtime.config
     out = []
-    for key, name, on, good, href in (
-        ("messages", "Messages", config.messages.enabled, "Messages go through.", "/admin/messages"),
-        ("requests", "Game requests", config.requests.enabled, "You can ask for a game.", "/admin/requests"),
-        (
-            "pickups",
-            "Games sent to a console",
-            config.pickups.enabled,
-            "You can send a game to your consoles.",
-            "/admin/config/pickups",
-        ),
-        (
-            "app-backups",
-            "App backups",
-            config.app_backups.enabled,
-            "Your apps can keep their backups here.",
-            "/admin/app-backups",
-        ),
+    for key, service, good, href in (
+        ("messages", "messages", "Messages go through.", "/admin/messages"),
+        ("requests", "requests", "You can ask for a game.", "/admin/requests"),
+        ("pickups", "pickups", "You can send a game to your consoles.", "/admin/config/pickups"),
+        ("app-backups", "app_backups", "Your apps can keep their backups here.", "/admin/app-backups"),
     ):
+        name, on = registry.BY_KEY[service].label, registry.on(config, service)
         state = OFF if not on else DOWN if f"store-{key}" in checks else OK
         text = {OFF: "", OK: good, DOWN: "This does not work for now."}[state]
         out.append(Service(key, _USED, name, state, text, href=href if on else f"/admin/config/{key}"))
@@ -319,7 +309,7 @@ def _behind(runtime: Runtime, checks: Checks) -> list[Service]:
         "mqtt",
         _BEHIND,
         "Home Assistant (MQTT)",
-        checks.get("mqtt") if config.mqtt is not None else None,
+        checks.get("mqtt") if registry.on(config, "mqtt") else None,
         "The link is up.",
         "The link is cut.",
         "/admin/config/integrations",
