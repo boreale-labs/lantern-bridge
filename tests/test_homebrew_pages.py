@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 from homebrew_host import HOUSE, PNG, SOURCE, Host
 from lantern_bridge import health
 from lantern_bridge.api import BASE
-from lantern_bridge.api.rights import RIGHTS
+from lantern_bridge.api.rights import BRIDGE_RIGHTS
 from lantern_bridge.config import BIVOUAC, ApiPlan, HomebrewSource, load
 from lantern_bridge.homebrew_sources import HomebrewSources
 from lantern_bridge.open_source import Fetcher, folder_name
@@ -277,7 +277,7 @@ def api(tmp_path: Path, host: Host) -> Any:
 def _ask(app: Any, method: str, path: str, body: Any = None, status: int = 200) -> Any:
 
     answer = _outside(app).request(
-        method, BASE + path, headers=_bearer(app, *RIGHTS), **({"json": body} if body is not None else {})
+        method, BASE + path, headers=_bearer(app, *BRIDGE_RIGHTS), **({"json": body} if body is not None else {})
     )
     assert answer.status_code == status, answer.text
     return answer.json()

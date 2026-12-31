@@ -164,7 +164,7 @@ def add_routes(routes: Routes, reader: Reader) -> None:
             items=[_delivery(d, one.resume_at) for d in found], total=store.count(one.id), next=following
         )
 
-    @routes.add("POST", "/webhooks/{webhook}/test", "settings.write", Webhook, status=202)
+    @routes.add("POST", "/webhooks/{webhook}/test", "webhooks.run", Webhook, status=202)
     def test_webhook(webhook: str) -> Webhook:
         """Sends a trial.
 
@@ -173,7 +173,7 @@ def add_routes(routes: Routes, reader: Reader) -> None:
         """
         return _do(webhook, lambda hooks, one: hooks.test(one.id))
 
-    @routes.add("POST", "/webhooks/{webhook}/deliveries/{delivery}/again", "settings.write", Webhook, status=202)
+    @routes.add("POST", "/webhooks/{webhook}/deliveries/{delivery}/again", "webhooks.run", Webhook, status=202)
     def send_again(webhook: str, delivery: int) -> Webhook:
         """Sends one call again now.
 
@@ -187,7 +187,7 @@ def add_routes(routes: Routes, reader: Reader) -> None:
 
         return _do(webhook, again)
 
-    @routes.add("POST", "/webhooks/{webhook}/pause", "settings.write", Webhook)
+    @routes.add("POST", "/webhooks/{webhook}/pause", "webhooks.run", Webhook)
     def pause_webhook(request: Request, webhook: str) -> Webhook:
         """Pauses a webhook.
 
@@ -202,7 +202,7 @@ def add_routes(routes: Routes, reader: Reader) -> None:
 
         return _do(webhook, pause)
 
-    @routes.add("POST", "/webhooks/{webhook}/resume", "settings.write", Webhook)
+    @routes.add("POST", "/webhooks/{webhook}/resume", "webhooks.run", Webhook)
     def resume_webhook(request: Request, webhook: str) -> Webhook:
         """Turns a webhook on again.
 

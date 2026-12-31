@@ -348,7 +348,7 @@ def test_the_api_says_and_does_the_same(tmp_path: Path) -> None:
     cache = app.state.cache
     try:
         assert _do(app, "GET", "/cache", None, "status.read")["games"] == 0
-        assert _do(app, "PUT", f"/cache/pins/{MOSS.lower()}", None, "library.write") == {
+        assert _do(app, "PUT", f"/cache/pins/{MOSS.lower()}", None, "library.pin") == {
             "schema": 1,
             "title_id": MOSS,
             "pinned": True,
@@ -358,7 +358,7 @@ def test_the_api_says_and_does_the_same(tmp_path: Path) -> None:
         assert _do(app, "PUT", "/cache/pins/0100DDDD00000000", status=404)["code"] == "not_found"
         assert _do(app, "PUT", "/cache/pins/nothing", status=400)["code"] == "bad_request"
         assert _do(app, "GET", "/cache")["waiting"] == 2
-        _do(app, "POST", "/cache/read", None, "status.run", status=202)
+        _do(app, "POST", "/cache/read", None, "sources.scan", status=202)
         _fill(app, 2)
         first = _do(app, "GET", "/cache/files?page_size=1", None, "library.read")
         assert first["total"] == 2 and first["items"][0]["title_id"] == MOSS

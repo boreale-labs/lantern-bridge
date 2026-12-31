@@ -147,7 +147,7 @@ def add_routes(routes: Routes, reader: Reader) -> None:
         items, said = reader.cut(request, lines, _place, cursor, page_size)
         return KeptList(items=items, **said)
 
-    @routes.add("PUT", "/cache/pins/{title_id}", "library.write", Pin)
+    @routes.add("PUT", "/cache/pins/{title_id}", "library.pin", Pin)
     def pin_title(request: Request, title_id: str) -> Pin:
         """Pins a game: it always stays here.
 
@@ -156,7 +156,7 @@ def add_routes(routes: Routes, reader: Reader) -> None:
         """
         return _pin(request, title_id, True)
 
-    @routes.add("DELETE", "/cache/pins/{title_id}", "library.write", Pin)
+    @routes.add("DELETE", "/cache/pins/{title_id}", "library.pin", Pin)
     def unpin_title(request: Request, title_id: str) -> Pin:
         """Unpins a game.
 
@@ -172,7 +172,7 @@ def add_routes(routes: Routes, reader: Reader) -> None:
             actions.pin(runtime, ident, on, actor=actor_of(request))
         return Pin(title_id=ident, pinned=on)
 
-    @routes.add("POST", "/cache/read", "status.run", Queued, status=202)
+    @routes.add("POST", "/cache/read", "sources.scan", Queued, status=202)
     def read_ahead(request: Request) -> Queued:
         """Reads what is missing now.
 

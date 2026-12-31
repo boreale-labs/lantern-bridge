@@ -20,7 +20,7 @@ from lantern_bridge import health
 from lantern_bridge.admin import presets, words
 from lantern_bridge.api import BASE, reading
 from lantern_bridge.api.reading import AT_LEAST, TOLD
-from lantern_bridge.api.rights import MEMBER_RIGHTS, RIGHTS
+from lantern_bridge.api.rights import BRIDGE_RIGHTS, MEMBER_RIGHTS
 from lantern_bridge.compress import Job
 from lantern_bridge.config import ApiPlan, FolderSource
 from lantern_bridge.fleet import Census, Counts
@@ -107,7 +107,7 @@ def test_each_address_asks_for_its_right_and_no_other_gives_it(tmp_path: Path, p
     app = _shelf(tmp_path)
     client = _client(app)
     assert client.get(BASE + path).status_code == 401
-    refused = client.get(BASE + path, headers=_bearer(app, *(r for r in RIGHTS if r != right)))
+    refused = client.get(BASE + path, headers=_bearer(app, *(r for r in BRIDGE_RIGHTS if r != right)))
     assert refused.status_code == 403 and right in refused.json()["detail"]
     assert client.get(BASE + path, headers=_bearer(app, right)).status_code in (200, 404)
 
@@ -125,7 +125,7 @@ def test_no_answer_names_a_folder_nor_what_a_shop_said(tmp_path: Path) -> None:
     runtime._reach("more", runtime.stats.sources["more"], UpstreamError("https://shop.example.org/key-abc said 502"))
     runtime.history.event("backup_failed", detail="/srv/private place is full")
     runtime.history.event("settings", "boss (owner)", "saved from 192.0.2.7: name", actor="boss")
-    everything = _bearer(app, *RIGHTS)
+    everything = _bearer(app, *BRIDGE_RIGHTS)
     for path in READS:
         text = _client(app).get(BASE + path, headers=everything).text
         for secret in ("private place", str(tmp_path), "shop.example.org", "192.0.2.7"):

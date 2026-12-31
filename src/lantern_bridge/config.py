@@ -984,6 +984,8 @@ def parse_api(raw: object) -> ApiPlan:
         if not isinstance(value, bool):
             raise ConfigError(f"`api.{key}` must be true or false")
     rights = parse_list(raw.get("member_rights"), "api.member_rights")
+    # The name it had before one right for each action. To remove, with `rename_api_rights`, after the first release.
+    rights = ["requests.ask" if right == "requests.write" else right for right in rights]
     if unknown := sorted(set(rights) - set(MEMBER_RIGHTS)):
         raise ConfigError(f"`api.member_rights` takes {', '.join(MEMBER_RIGHTS)}, not {', '.join(unknown)}")
     known = {"enabled", "lan_only", "member_rights"}
@@ -2313,6 +2315,19 @@ def load(path: Path) -> Config:
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as error:
         raise ConfigError(f"{path}: not valid TOML ({error})") from error
     return _parse(data)
+
+
+def rename_api_rights(path: Path) -> bool:
+    """Writes the settings again when they still name a right of the API that changed its name, so that the old one
+    is gone from the file; whether it did. To remove after the first release."""
+    try:
+        said = tomllib.loads(path.read_bytes().decode()).get("api", {})
+    except FileNotFoundError:
+        return False
+    if "requests.write" not in (said.get("member_rights") or ()):
+        return False
+    save(path, load(path))
+    return True
 
 
 def save(path: Path, config: Config) -> None:

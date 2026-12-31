@@ -15,10 +15,11 @@ from fastapi.testclient import TestClient
 
 from lantern_bridge.admin import attention, tokens
 from lantern_bridge.admin.i18n import CATALOGS, FR
+from lantern_bridge.admin.permissions import TOKEN_RIGHTS
 from lantern_bridge.api import BASE
 from lantern_bridge.api import live as events
 from lantern_bridge.api import tokens as kept
-from lantern_bridge.api.rights import MEMBER_RIGHTS, MEMBER_ROUTED, OF_EVENTS, RIGHTS, ROUTED
+from lantern_bridge.api.rights import BRIDGE_RIGHTS, IN_ROUTES, MEMBER_RIGHTS, MEMBER_ROUTED, OF_EVENTS, RIGHTS, ROUTED
 from lantern_bridge.api.routes import _Route
 from lantern_bridge.config import ApiPlan, load
 from test_account_pages import _bridge, _operator, _post, _signed
@@ -59,12 +60,13 @@ def _files(app: Any) -> bytes:
 
 
 def test_every_right_has_its_words_its_group_and_every_language() -> None:
-    assert set(tokens.WORDS) == set(RIGHTS) == {right for _, group in tokens.GROUPS for right in group}
+    assert set(tokens.WORDS) == set(BRIDGE_RIGHTS) == {right for _, group in tokens.GROUPS for right in group}
+    assert set(TOKEN_RIGHTS) == set(RIGHTS), "who may hand each right is said, or making such a token fails"
     assert set(tokens.OWN) == set(MEMBER_RIGHTS)
     texts = {text for x in (*tokens.WORDS.values(), *tokens.OWN.values()) for text in (x.label, x.what, x.risk) if text}
     texts |= {text for _, label, what in tokens.KINDS for text in (label, what)} | {tokens.ENDLESS}
     texts |= {tokens.serves(right, own=own) for right in MEMBER_RIGHTS for own in (True, False)} - {""}
-    texts |= {tokens.serves(right) for right in RIGHTS} - {""}
+    texts |= {tokens.serves(right) for right in BRIDGE_RIGHTS} - {""}
     texts |= {"account deleted", "account frozen", "no right left"}
     source = Path(kept.__file__).read_text(encoding="utf-8")
     texts |= set(re.findall(r'TokenError\(\s*"([^"]+)"', source))
@@ -80,7 +82,7 @@ def test_what_the_pages_say_no_route_uses_is_what_no_route_uses(tmp_path: Path) 
         if isinstance(route, _Route) and route.right is not None:
             asked.add(route.right)
             of_members |= {route.right} if route.members else set()
-    assert asked == ROUTED and of_members == MEMBER_ROUTED
+    assert asked | IN_ROUTES == ROUTED and of_members == MEMBER_ROUTED
     assert set(events.RIGHTS.values()) - ROUTED == OF_EVENTS
 
 
@@ -139,7 +141,7 @@ def test_a_right_that_can_do_harm_is_asked_twice_and_so_is_a_token_without_an_en
     assert asked.status_code == 200 and "for good" in asked.text and not SECRET.search(asked.text)
     assert app.state.accounts.tokens.everyone() == []
     # an answer given for one thing is not one for another
-    more = _make(boss, **{**custom, "right.people.write": "on", "days": "never"}, sure="files.delete")
+    more = _make(boss, **{**custom, "right.pairings.approve": "on", "days": "never"}, sure="files.delete")
     assert "let consoles in" in more.text and "never ends" in more.text and not SECRET.search(more.text)
     again = _make(boss, **custom, back="1")
     assert re.search(r'name="right\.files\.delete" checked', again.text) and 'value="Status screen"' in again.text

@@ -21,7 +21,7 @@ from lantern.models import RatingCap
 
 from lantern_bridge.admin.netguard import counted_by
 from lantern_bridge.api import BASE, limits, routes
-from lantern_bridge.api.rights import RIGHTS
+from lantern_bridge.api.rights import BRIDGE_RIGHTS
 from lantern_bridge.api.routes import _Route
 from test_api import MEMBERS, STATUS, TOKEN, _bearer, _client, _code, _made, _store
 from test_api_reading import _shelf
@@ -55,7 +55,7 @@ def _members(client: TestClient, count: int, **changes: Any) -> list[dict[str, s
 
 def test_an_answer_says_what_is_left(tmp_path: Path) -> None:
     client = _client(tmp_path)
-    headers = _made(client, *RIGHTS)
+    headers = _made(client, *BRIDGE_RIGHTS)
     for left in (119, 118):
         answer = client.get(STATUS, headers=headers)
         assert answer.headers["ratelimit-policy"] == '"token";q=120;w=60, "address";q=600;w=60'
@@ -69,7 +69,10 @@ def test_an_answer_says_what_is_left(tmp_path: Path) -> None:
 
 def test_what_is_heavy_is_asked_a_few_times_a_minute_and_the_rest_goes_on(tmp_path: Path) -> None:
     client = _client(tmp_path)
-    headers, other = _made(client, *RIGHTS), _bearer(_store(client).create("Other", RIGHTS, made_by="boss")[0])
+    headers, other = (
+        _made(client, *BRIDGE_RIGHTS),
+        _bearer(_store(client).create("Other", BRIDGE_RIGHTS, made_by="boss")[0]),
+    )
     asked = {"do": "freeze", "accounts": ["nobody"], "dry_run": True}
     for _ in range(limits.HEAVY[0]):
         assert client.post(f"{BASE}/accounts/group", headers=headers, json=asked).status_code == 200
@@ -118,7 +121,7 @@ def test_an_address_is_counted_whatever_its_tokens(tmp_path: Path, monkeypatch: 
     client = _client(tmp_path)
     monkeypatch.setattr(_limits(client).address, "count", 3)
     for n in range(3):
-        headers = _bearer(_store(client).create(f"n{n}", RIGHTS, made_by="boss")[0])
+        headers = _bearer(_store(client).create(f"n{n}", BRIDGE_RIGHTS, made_by="boss")[0])
         assert client.get(TOKEN, headers=headers).status_code == 200
     assert _code(client.get(TOKEN, headers=headers)) == (429, "slow_down")
 
@@ -130,7 +133,7 @@ def test_an_ipv6_network_is_one_caller() -> None:
 
 def test_a_change_of_the_settings_starts_no_count_again(tmp_path: Path) -> None:
     client = _client(tmp_path)
-    headers, before = _made(client, *RIGHTS), _limits(client)
+    headers, before = _made(client, *BRIDGE_RIGHTS), _limits(client)
     motd = f"{BASE}/settings"
     assert client.patch(motd, headers=headers, json={"general": {"motd": "one"}}).json()["applied"] is True
     assert _limits(client) is before
@@ -193,7 +196,7 @@ def test_a_token_that_asks_a_hundred_things_at_once_leaves_the_threads_to_the_ot
 ) -> None:
     client = _client(tmp_path)
     slow, headers = _Slow(client, monkeypatch), _made(client, "journal.read")
-    others = [_bearer(_store(client).create(f"n{n}", RIGHTS, made_by="boss")[0]) for n in range(6)]
+    others = [_bearer(_store(client).create(f"n{n}", BRIDGE_RIGHTS, made_by="boss")[0]) for n in range(6)]
 
     async def play() -> None:
         async with _wire(client) as wire:
@@ -219,7 +222,7 @@ def test_a_request_does_not_wait_for_its_turn_for_ever(tmp_path: Path, monkeypat
     monkeypatch.setattr(limits, "PATIENCE", 0.2)
     slow, tokens = (
         _Slow(client, monkeypatch),
-        [_bearer(_store(client).create(f"n{n}", RIGHTS, made_by="boss")[0]) for n in range(5)],
+        [_bearer(_store(client).create(f"n{n}", BRIDGE_RIGHTS, made_by="boss")[0]) for n in range(5)],
     )
 
     async def play() -> None:
@@ -245,7 +248,7 @@ def test_a_request_does_not_wait_for_its_turn_for_ever(tmp_path: Path, monkeypat
 
 def test_a_body_that_does_not_come_is_not_waited_for(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     client = _client(tmp_path)
-    headers = _made(client, *RIGHTS)
+    headers = _made(client, *BRIDGE_RIGHTS)
     monkeypatch.setattr(routes, "BODY_TIME", 0.1)
 
     async def body() -> Any:
@@ -267,7 +270,7 @@ def test_a_body_that_does_not_come_is_not_waited_for(tmp_path: Path, monkeypatch
 )
 def test_a_filter_nobody_knows_is_refused_and_not_passed_over(tmp_path: Path, path: str) -> None:
     client = _client(tmp_path)
-    assert _code(client.get(BASE + path, headers=_made(client, *RIGHTS))) == (400, "bad_request")
+    assert _code(client.get(BASE + path, headers=_made(client, *BRIDGE_RIGHTS))) == (400, "bad_request")
 
 
 @pytest.mark.parametrize(
@@ -284,7 +287,7 @@ def test_a_filter_nobody_knows_is_refused_and_not_passed_over(tmp_path: Path, pa
 )
 def test_a_body_made_to_break_something_is_a_bad_request(tmp_path: Path, body: bytes) -> None:
     client = _client(tmp_path)
-    headers = _made(client, *RIGHTS) | {"Content-Type": "application/json"}
+    headers = _made(client, *BRIDGE_RIGHTS) | {"Content-Type": "application/json"}
     answer = client.post(f"{BASE}/invitations", headers=headers, content=body)
     assert _code(answer) == (400, "bad_request") and "Traceback" not in answer.text
 
