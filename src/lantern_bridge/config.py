@@ -670,6 +670,8 @@ TELEMETRY_SECTIONS = ("system", "apps", "homebrew", "play", "transfers")
 #: What a server may do with them, and the four of which a document needs one (SPEC.md § 5.10).
 TELEMETRY_USES = ("view", "statistics", "messages", "rankings", "downloads", "history")
 TELEMETRY_MAIN_USES = TELEMETRY_USES[:4]
+#: The uses the owner can only refuse by `telemetry.refused`: the others have a switch of their own.
+TELEMETRY_REFUSABLE = ("view", "statistics", "downloads")
 #: What the owner may propose or require: a section or a use, in the order the pages show them.
 TELEMETRY_CHOICES = TELEMETRY_SECTIONS + TELEMETRY_USES
 #: How long a console's history may be kept, in days; 0 keeps it without an end.
@@ -697,6 +699,7 @@ class TelemetryPlan:
     required: tuple[str, ...] = ()  # the sections and uses without which no console uses this server
     proposed: tuple[str, ...] = ()  # those the apps may show already chosen, saying that the server proposes them
     held_from: str | None = None  # a time in UTC: the consoles paired by then are held to `required` only from then
+    refused: tuple[str, ...] = ()  # those of TELEMETRY_REFUSABLE this server does not make, so never asks for
     # Everything this version does not know, kept to be written back.
     extra: dict[str, Any] = field(default_factory=dict, repr=False)
 
@@ -708,6 +711,8 @@ class TelemetryPlan:
             asks["proposed"] = list(self.proposed)
         if self.held_from:
             asks["held_from"] = self.held_from
+        if self.refused:
+            asks["refused"] = list(self.refused)
         return {
             **self.extra,
             **asks,
@@ -900,6 +905,9 @@ def parse_telemetry(raw: object) -> TelemetryPlan:
         raise ConfigError("`telemetry.required` and `telemetry.proposed` must not name the same choice")
     if required and not set(required) & set(TELEMETRY_MAIN_USES):
         raise ConfigError(f"`telemetry.required` must name one of {', '.join(TELEMETRY_MAIN_USES)} at least")
+    refused = _choices(raw, "refused")
+    if set(refused) - set(TELEMETRY_REFUSABLE):
+        raise ConfigError(f"`telemetry.refused` must list some of {', '.join(TELEMETRY_REFUSABLE)}")
     known = {f.name for f in fields(TelemetryPlan)} - {"extra"}
     extra = {k: v for k, v in raw.items() if k not in known}
     return TelemetryPlan(
@@ -916,6 +924,7 @@ def parse_telemetry(raw: object) -> TelemetryPlan:
         required,
         proposed,
         _held_from(raw.get("held_from")),
+        refused,
         extra=extra,
     )
 

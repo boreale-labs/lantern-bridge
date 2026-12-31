@@ -1822,6 +1822,7 @@ form.aged{display:flex;flex-wrap:wrap;align-items:flex-end;gap:.8rem 1.4rem}form
 .three label{position:relative;margin:0;cursor:pointer}.three input{position:absolute;inset:0;opacity:0;margin:0;width:100%;height:100%;cursor:pointer}
 .three span{display:block;padding:.4rem .9rem;min-height:36px;border-radius:999px;color:var(--mist);font-size:.9rem;line-height:1.6;white-space:nowrap;transition:background .15s,color .15s}
 .three input:checked+span{background:var(--hover);color:var(--snow);box-shadow:inset 0 0 0 1px var(--line)}
+.three .refused input:checked+span{background:rgb(var(--danger-rgb) / .14);color:var(--danger);box-shadow:inset 0 0 0 1px rgb(var(--danger-rgb) / .45)}
 .three .proposed input:checked+span{background:rgb(var(--aurora-rgb) / .14);color:var(--aurora);box-shadow:inset 0 0 0 1px rgb(var(--aurora-rgb) / .4)}
 .three .required input:checked+span{background:rgb(var(--warn-rgb) / .14);color:var(--warn);box-shadow:inset 0 0 0 1px rgb(var(--warn-rgb) / .45)}
 .three input:focus-visible+span{outline:2px solid var(--aurora);outline-offset:2px}.three input:disabled+span{opacity:.55;cursor:default}

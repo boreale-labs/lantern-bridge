@@ -271,6 +271,11 @@ class TelemetrySettings(Topic):
     proposed: list[_Choice] | None = Field(
         None, description="Those the apps may show already chosen, saying that this server proposes them."
     )
+    refused: list[Literal["view", "statistics", "downloads"]] | None = Field(
+        None,
+        description="The uses this server does not make, so never asks for: what the consoles sent for them alone is "
+        "erased.",
+    )
     held_from: str | None = Field(
         None,
         max_length=40,
@@ -443,6 +448,7 @@ KEYS = {
     "telemetry.required": "telemetry.required",
     "telemetry.proposed": "telemetry.proposed",
     "telemetry.held_from": "telemetry.held_from",
+    "telemetry.refused": "telemetry.refused",
     "rankings.enabled": "telemetry.rankings",
     "rankings.lists": "telemetry.rankings_kinds",
     "rankings.accounts": "telemetry.rankings_accounts",
