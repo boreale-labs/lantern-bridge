@@ -247,6 +247,18 @@ def test_a_certificate_of_ones_own_is_told_apart(monkeypatch: pytest.MonkeyPatch
     assert secure_address.look("https://bridge.lan", "me") == secure_address.OWN
 
 
+def test_the_arrival_folder_is_offered_beside_the_steps(tmp_path: Path) -> None:
+    client = _admin(_client(tmp_path))
+    assert "aside-step" not in client.get("/admin/start").text  # nothing to file into yet
+    games = tmp_path / "games"
+    games.mkdir(exist_ok=True)
+    _add(client, str(games))
+    page = client.get("/admin/start").text
+    assert "aside-step" in page and "Optional" in page
+    assert _open(page) == "Let the bridge read them"  # it is not a step
+    assert "aside-step" in client.get("/admin/start?fragment=1").text
+
+
 def test_the_last_step_turns_the_backups_on(tmp_path: Path) -> None:
     client = _ready(tmp_path)
     client.base_url = "https://bridge.lan"

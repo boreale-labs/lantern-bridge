@@ -118,6 +118,21 @@ encontrar. Hay dos salidas:
 No uses `network_mode: host` para el puente mismo solo para obtener el anuncio:
 elimina el aislamiento de red del que dependen las restricciones anteriores.
 
+### La carpeta de llegada
+
+Opcional y desactivada de forma predeterminada. Deja en una carpeta las copias de tus propios cartuchos y juegos: el puente las comprueba, les pone nombre y las coloca en una carpeta de la biblioteca, y aparta lo que no puede colocar. No se borra ni se sobrescribe nada.
+
+- Monta la carpeta de llegada y la carpeta de la biblioteca bajo **un solo** directorio, ambas con permiso de escritura para el usuario del puente (uid `10001` en la imagen). Con dos montajes, cada archivo se copia en lugar de renombrarse:
+
+  ```yaml
+  volumes:
+    - ./config:/config
+    - /srv/lantern:/data   # /data/arrival, /data/games
+  ```
+- Permite modificar archivos en esa fuente (*Fuentes*) y activa la carpeta en *Ajustes › Juegos › Carpeta de llegada*. *Biblioteca › Llegadas* muestra lo que espera, lo que se colocó y lo que se apartó.
+
+[Todo sobre la carpeta de llegada](sources.md#the-arrival-folder) (en inglés).
+
 ## 2. Respaldo y restauración
 
 Respalda la configuración, el índice (con los hashes ya calculados) y el

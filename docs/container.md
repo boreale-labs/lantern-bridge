@@ -39,6 +39,14 @@ services:
     restart: unless-stopped
 ```
 
+[The arrival folder](sources.md#the-arrival-folder), off by default, is the case where a folder is mounted for writing. Put it and the folder of the library that receives its files under one mount, both writable by uid 10001 (with two mounts every file is copied instead of renamed):
+
+```yaml
+    volumes:
+      - ./config:/config
+      - /srv/lantern:/data   # /data/arrival, /data/games
+```
+
 The same image can be [a mirror of a bridge](mirrors.md#with-a-machine-that-does-only-that), and nothing else.
 
 A container that [stands in for another bridge](standby.md#the-day-a-machine-breaks) needs a second published port, `8090` unless you choose another, and room in its volume for the copies.

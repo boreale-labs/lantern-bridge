@@ -5335,6 +5335,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             active="overview",
             guide=found,
             said=attention.READING[found.reading],
+            arrival=found.step != 1 and file.inbox is None,
             state=state,
             saved=[x.id for x in file.sources],
             offered=admin.folders() if found.step == 1 else [],

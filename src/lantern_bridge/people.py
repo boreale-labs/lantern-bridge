@@ -24,7 +24,6 @@ from lantern.server.accounts import ACCOUNT_NAME, UNSET, AccountError, Suspensio
 from lantern.server.pairing import SuspendedKey
 
 from lantern_bridge.actions import Refused
-from lantern_bridge.admin.roles import BEYOND, Granted, covers
 from lantern_bridge.family import MOST
 from lantern_bridge.game_requests import DECLINED, DONE
 from lantern_bridge.line import Kind, LineOff, Rank
@@ -61,6 +60,8 @@ ROLES_NOT_WRITTEN = "The roles could not be kept: the logs of the bridge say why
 
 def outranks(runtime: Runtime, user: User, role: str | None) -> bool:
     """Whether this account holds, by its roles, something that who asks with `role` does not."""
+    from lantern_bridge.admin.roles import covers  # here: that package reads this module
+
     people = runtime.people
     target = people.standing(user) if people is not None else None
     if people is None or target is None:
@@ -127,6 +128,8 @@ def set_roles(
     """Gives an account these roles and no other; the roles it holds then. `role`: what who asks holds, None from the
     machine itself (the command line). `keep`: the cookie of a session that stays when the account gains a role.
     Refused `role`, `protected`, `roles`, `last_owner` or `not_done`."""
+    from lantern_bridge.admin.roles import BEYOND, Granted, covers  # here: that package reads this module
+
     people = runtime.people
     if people is None:
         raise Refused("not_done", ROLES_NOT_WRITTEN)
@@ -163,6 +166,8 @@ def set_password_for(runtime: Runtime, user: User, password: str, *, role: str |
     """Sets the password of an account that holds a role, for the person who cannot open a link over HTTPS: every
     session of the account ends. `role`: what who asks holds, None from the machine itself (the command line).
     Refused `protected`, `roles` (the account holds none), `password` (too short) or `not_done`."""
+    from lantern_bridge.admin.roles import Granted, covers  # here: that package reads this module
+
     people = runtime.people
     if people is None:
         raise Refused("not_done", ROLES_NOT_WRITTEN)
