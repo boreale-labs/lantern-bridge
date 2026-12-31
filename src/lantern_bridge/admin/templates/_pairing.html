@@ -10,11 +10,19 @@
   <p class="muted small">{{ _("asked") }} {{ p.created | stamp }} · {{ _("expires") }} {{ p.expires | stamp }}{% if lefts is defined and p.id in lefts %} · <span class="count">{{ _("Time left:") }} <span data-clock>{{ "%d:%02d" | format(lefts[p.id] // 60, lefts[p.id] % 60) }}</span></span>{% endif %}{% if p.key %} · {{ _("The device's own key") }} <code>{{ fingerprint(p.key) }}</code>{% endif %}</p>
   <p class="error small" data-expired hidden>{{ _("Its code is over. Ask for a new one on the console.") }}</p>
   {% if not users %}<p class="small">{{ _("The account says whose console it is. “family” is created now: change it to give each person their own.") }}</p>{% endif %}
+  {% set blocked = stopped is defined and p.id in stopped %}
+  {% if blocked %}{% include "_suspended.html" %}
+  {% elif cautions %}
+  <div class="note" role="note">
+    <p>{{ _("Something is suspended on these accounts. An app whose data was erased comes back with a new key: before approving for one of them, check that this is not the suspended console.") }}</p>
+    <ul>{% for s in cautions %}<li><strong>{{ s.account }}</strong> · {% if s.frozen %}{{ _("frozen account") }}{% if s.consoles %}, {% endif %}{% endif %}{% if s.consoles %}{{ _("suspended: {names}", names=s.consoles | join(", ")) }}{% endif %}</li>{% endfor %}</ul>
+  </div>
+  {% endif %}
   <form method="post" action="/admin/pairings/{{ p.id }}" class="row">
     <input type="hidden" name="csrf" value="{{ session.csrf }}">{% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
     <label>{{ _("Account") }} <input name="user" list="users" value="{{ account_chosen or (users[0] if users else 'family') }}" maxlength="64" required></label>
     <label>{{ _("Its rights, if it has none yet") }} <select name="preset">{% for key in ["full", "child", "guest"] %}<option value="{{ key }}">{{ preset_labels[key] }}</option>{% endfor %}</select></label>
-    <button name="decision" value="approve">{{ _("Approve") }}</button>
+    {% if not blocked %}<button name="decision" value="approve">{{ _("Approve") }}</button>{% endif %}
     <button name="decision" value="refuse" class="danger">{{ _("Refuse") }}</button>
   </form>
 </article>

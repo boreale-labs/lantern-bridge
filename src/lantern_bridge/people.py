@@ -16,10 +16,12 @@ from __future__ import annotations
 import logging
 import sqlite3
 from collections.abc import Collection, Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any, Literal
 
 from lantern.server.accounts import ACCOUNT_NAME, UNSET, AccountError, ordered_scopes, parse_time, utc
+from lantern.server.pairing import SuspendedKey
 
 from lantern_bridge.actions import Refused
 from lantern_bridge.admin.roles import BEYOND, Granted, covers
@@ -30,7 +32,7 @@ from lantern_bridge.line import Kind, LineOff, Rank
 if TYPE_CHECKING:
     from lantern.models import RatingCap
     from lantern.server import LanternApp
-    from lantern.server.accounts import Accounts, Device, Invitation, User
+    from lantern.server.accounts import Accounts, Device, Hold, Invitation, User
     from lantern.server.pairing import Pending
 
     from lantern_bridge.runtime import Runtime
@@ -258,6 +260,54 @@ def suspend_devices(
         done.append(found.id)
     log.info("%d console(s) are now %s", len(done), state)
     return done
+
+
+SUSPENDED_PAIRING = "This console is suspended: lift the suspension before letting it in."
+
+
+def holds_of(accounts: Accounts | None) -> list[Hold]:
+    """The keys of the suspended consoles that signed out: none of them is paired again (spec § 5.11)."""
+    ask = getattr(accounts, "holds", None)
+    return list(ask()) if ask is not None else []
+
+
+@dataclass(frozen=True)
+class Suspended:
+    """What is suspended under an account, for whoever approves a console for it."""
+
+    account: str
+    frozen: bool
+    consoles: tuple[str, ...]
+
+
+def suspensions(accounts: Accounts | None) -> list[Suspended]:
+    """The accounts that are frozen or have a suspended console, one that signed out included: an app whose data was
+    erased makes a new key, which only a person can notice (spec § 5.11, L-5.11-12)."""
+    if accounts is None:
+        return []
+    consoles: dict[str, list[str]] = {}
+    for device in accounts.devices():
+        if device.suspended:
+            consoles.setdefault(device.user, []).append(device.device)
+    for hold in holds_of(accounts):
+        consoles.setdefault(hold.user, []).append(hold.device)
+    frozen = {u.name for u in accounts.users() if u.state != "active"}
+    return [
+        Suspended(name, name in frozen, tuple(consoles.get(name, ())))
+        for name in sorted(frozen | consoles.keys(), key=str.casefold)
+    ]
+
+
+def release_hold(lantern: LanternApp, runtime: Runtime, hold_id: str, *, actor: str = "") -> Hold | None:
+    """Lifts the suspension of a console that signed out: it can be paired again. None when there is none."""
+    accounts = lantern.accounts
+    found = next((h for h in holds_of(accounts) if h.id == hold_id), None)
+    release = getattr(accounts, "release_hold", None)
+    if found is None or release is None or not release(hold_id):
+        return None
+    log.info("the suspension of a console that signed out was lifted")
+    runtime.history.event("device_changed", found.user, f"{found.device[:48]}: active", actor=actor)
+    return found
 
 
 def revoke_devices(lantern: LanternApp, runtime: Runtime, ids: Collection[str], *, actor: str = "") -> list[str]:
@@ -563,7 +613,10 @@ def approve_pairing(
     right that who approves may not give."""
     _guard(runtime, user, role)
     assert lantern.desk is not None  # noqa: S101
-    granted = lantern.desk.approve(entry, user.name, scopes, rating_cap)
+    try:
+        granted = lantern.desk.approve(entry, user.name, scopes, rating_cap)
+    except SuspendedKey:
+        raise Refused("suspended", SUSPENDED_PAIRING) from None
     log.info("a pairing was approved for %s: %s", user.name, ", ".join(granted) or "no scope")
     runtime.history.event("paired", user.name, entry.device[:64], actor=actor)
     return granted

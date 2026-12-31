@@ -5505,7 +5505,6 @@
  "The camera could not start. Type the code.": "De camera kon niet starten. Typ de code.",
  "The bridge does not know it: the HTTPS certificate is held in front of it. If your device asks you to compare a key, ask the person who runs the server for it.": "De bridge kent hem niet: het HTTPS-certificaat staat ervoor. Vraagt je apparaat een sleutel te vergelijken, vraag die dan aan de beheerder van de server.",
  "Approve only a device you have in front of you, whose screen shows this very code.": "Keur alleen een apparaat goed dat je voor je hebt en waarvan het scherm precies deze code toont.",
- "This console is suspended. Lift the suspension, or what you approve here is a second way in for it.": "Deze console is geschorst. Hef de schorsing op, anders is wat je hier goedkeurt een tweede toegang voor haar.",
  "Lift the suspension of {name} ({account})": "Schorsing van {name} ({account}) opheffen",
  "This console is suspended: your account cannot let it back in.": "Deze console is geschorst: je account kan haar niet weer binnenlaten.",
  "It asks for rights your account does not have:": "Ze vraagt rechten die je account niet heeft:",
@@ -5601,5 +5600,13 @@
  "Only the sources {names}": "Alleen de bronnen {names}",
  "Only the accounts {names}": "Alleen de accounts {names}",
  "Untick a right, a source or an account, or shorten the list of addresses: it applies at once. To give it more, make another token.": "Vink een recht, een bron of een account uit, of kort de adreslijst in: het geldt meteen. Voor meer maak je een nieuw token.",
- "outside its limits: {name}": "buiten zijn beperkingen: {name}"
+ "outside its limits: {name}": "buiten zijn beperkingen: {name}",
+ "This console is suspended: it cannot be approved until the suspension is lifted.": "Deze console is geschorst: ze kan pas worden goedgekeurd als de schorsing is opgeheven.",
+ "Something is suspended on these accounts. An app whose data was erased comes back with a new key: before approving for one of them, check that this is not the suspended console.": "Op deze accounts is iets geschorst. Een app waarvan de gegevens zijn gewist, komt terug met een nieuwe sleutel: controleer voor je voor een van deze accounts goedkeurt dat dit niet de geschorste console is.",
+ "frozen account": "bevroren account",
+ "suspended: {names}": "geschorst: {names}",
+ "Signed out while suspended": "Afgemeld tijdens de schorsing",
+ "These consoles cannot be paired again until you lift the suspension.": "Deze consoles kunnen pas weer worden gekoppeld als je de schorsing opheft.",
+ "One of your consoles is suspended. If this is that console, refuse it.": "Een van je consoles is geschorst. Is dit die console, weiger ze dan.",
+ "This console is suspended: lift the suspension before letting it in.": "Deze console is geschorst: hef de schorsing op voor je ze toelaat."
 }

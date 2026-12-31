@@ -17,7 +17,18 @@
   {% endfor %}
   </tbody>
 </table></div>
-{% elif not invitations %}<div class="empty card"><p>{{ _("No console yet.") }} {% if editable %}{{ _("Add one, and give its code to {name}.", name=account.name) }}{% endif %}</p></div>
+{% elif not invitations and not holds %}<div class="empty card"><p>{{ _("No console yet.") }} {% if editable %}{{ _("Add one, and give its code to {name}.", name=account.name) }}{% endif %}</p></div>
+{% endif %}
+{% if holds %}
+<h2>{{ _("Signed out while suspended") }}</h2>
+<p class="muted">{{ _("These consoles cannot be paired again until you lift the suspension.") }}</p>
+<div class="scroll"><table class="list">
+  <thead><tr><th scope="col">{{ _("Console") }}</th><th scope="col">{{ _("Signed out") }}</th><td></td></tr></thead>
+  <tbody>
+  {% for h in holds %}<tr><td class="lead">{{ h.device }} <span class="pill wait">{{ _("suspended") }}</span></td><td data-label="{{ _('Signed out') }}">{{ h.created | stamp }}</td><td>{% if can("/admin/holds/" ~ h.id ~ "/release", "POST") %}<form method="post" action="/admin/holds/{{ h.id }}/release"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost" aria-label="{{ _('Lift the suspension of {name} ({account})', name=h.device, account=account.name) }}">{{ _("Lift the suspension") }}</button></form>{% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
 {% endif %}
 {% if invitations %}
 <h2>{{ _("Open invitations") }}</h2>

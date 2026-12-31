@@ -1,0 +1,82 @@
+/* SPDX-FileCopyrightText: 2026 JigSawFr
+   SPDX-License-Identifier: MIT */
+/* The overview and the pages that watch the bridge (activity, traffic, network, statistics): what is measured lies on
+   panes over the landscape, large figures first, in as many columns as the window holds. No frosted glass here: these
+   pages move under the living sky, and a blur over it costs a small machine dearly. watch.js brings them in. */
+.slab,.home>section,.home :is(.first section,.beside>section),.work .questions>.card,.work .overtime{border-radius:1.5rem;background:var(--surface);border:1px solid var(--line)}
+.slab{min-width:0;padding:1.3rem 1.5rem}
+.slab>h2:first-child,.slab>section>h2:first-child{margin-top:0}
+.slab .card,.slab .scroll,.slab .cards>.tile{background:none;border:0;border-radius:0}
+.slab .card,.slab .verdict{margin:0}
+.work .slab .scroll{padding-inline:0}
+.slab .scroll:has(>table){background:none;border:0;border-radius:0}
+.work .slab :is(.toolbar,.countbar){padding-inline:0;background:none}
+.work .slab .quiet{flex-wrap:nowrap;align-items:baseline;padding:0;background:none;border:0}
+.slab .cards{margin-top:1.2rem;gap:.4rem 1.2rem}
+.slab .cards>.tile{padding:.4rem 0}
+.tile .n{font-size:clamp(2.3rem,1.5rem + 1.6vw,3.4rem);letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+.slab .tile .n{font-size:clamp(1.8rem,1.2rem + 1vw,2.6rem)}
+.work h2{letter-spacing:-.025em}
+
+/* -- the overview: the newest games as their covers, and three columns where the window holds them ------------------ */
+.jackets{list-style:none;margin:.6rem 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(7.5rem,1fr));gap:1.2rem .9rem}
+.jackets li{position:relative;display:grid;gap:.5rem;align-content:start;min-width:0}
+.jackets .cover{width:100%;aspect-ratio:3/4;border-radius:.9rem;box-shadow:0 1.2rem 2rem -1.4rem #000,inset 0 0 0 1px rgb(255 255 255 / .1)}
+.jackets .cover span{font-size:1.5rem}
+.jackets .cover img{object-fit:contain}
+.jackets .cover img.back{object-fit:cover;filter:blur(14px) saturate(1.3) brightness(.75);transform:scale(1.25)}
+.jackets .what{display:grid;gap:.1rem;min-width:0}
+.jackets .what>:first-child{color:var(--snow);font-weight:600;line-height:1.3;text-decoration:none;overflow-wrap:anywhere}
+.jackets a::after{content:"";position:absolute;inset:0}
+.jackets .value,.jackets .more{color:var(--mist);font-size:.85rem;text-align:left}
+.jackets a:focus-visible{outline:none}.jackets li:has(a:focus-visible){outline:2px solid var(--aurora);outline-offset:4px;border-radius:.9rem}
+@media (prefers-reduced-motion:no-preference){.jackets .cover{transition:transform .25s cubic-bezier(.23,1,.32,1)}}
+@media (hover:hover) and (pointer:fine){.jackets li:hover .cover{transform:translateY(-.3rem)}}
+@media (max-width:40rem){.jackets{grid-template-columns:repeat(auto-fill,minmax(min(6rem,100%),1fr))}}
+.home .jackets time{white-space:normal}
+@media (min-width:131.25em){
+  .home{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:auto;gap:2.2rem}
+  .beside{grid-area:auto}
+}
+
+/* -- the pages that watch: they take the width the window has -------------------------------------------------------- */
+@media (min-width:75em){body.work:not(.tv) main{max-width:140rem;padding-inline:clamp(1rem,3vw,4.5rem)}}
+body.work:not(.tv) main>.lede{max-width:46rem}
+
+/* activity: the journal on a pane, a line a rule under the next, in two columns on a very wide screen */
+.journal .timeline{display:block;margin:.4rem 0}
+.journal .timeline .ev{background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:.6rem .2rem;break-inside:avoid}
+.journal .timeline .day{break-after:avoid}
+.journal .timeline .day:first-child h3{margin-top:.2rem}
+@media (hover:hover) and (pointer:fine){.journal .timeline .ev:hover{background:var(--hover)}}
+@media (min-width:131.25em){body:not(.tv) .journal .timeline{columns:2;column-gap:3rem}}
+
+/* traffic: the machines and the days side by side */
+.two{display:grid;grid-template-columns:minmax(0,1fr);gap:1.4rem;align-items:start;margin-top:1.4rem}
+@media (min-width:110em){body:not(.tv) .two{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}}
+.rates{margin-bottom:1.4rem}
+body:not(.tv) .day24 .daychart svg,body:not(.tv) .daychart.network svg{height:clamp(6rem,16vh,13rem)}
+
+/* network: the way of the games first, then panes */
+.netgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:1.4rem;align-items:start}
+.netgrid>*{min-width:0;margin-block:0}
+.netgrid>.shares{gap:1.4rem}
+@media (min-width:110em){
+  body:not(.tv) .netgrid{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:row dense}
+  body:not(.tv) .netgrid>:not(.slab,.shares),body:not(.tv) .netgrid>:is(.full,.all){grid-column:1 / -1}
+  body:not(.tv) .netgrid>.said{grid-row:span 2}
+  body:not(.tv) .netgrid>.shares{grid-column:2}
+}
+
+/* statistics: the answer large, the questions in as many columns as fit */
+.work .answer>:first-child{font-size:clamp(2.6rem,1.4rem + 3.4vw,5rem)}
+.work .overtime{padding:1.3rem 1.5rem}
+.work .questions>.card{padding:1.3rem 1.5rem;margin:0}
+body:not(.tv) .overtime .plot{--plot:clamp(12rem,26vh,22rem)}
+@media (min-width:131.25em){
+  .work .questions{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .work .questions>.lacks{grid-column:1 / -1}
+}
+@media (max-width:40rem){.slab,.work .questions>.card,.work .overtime{padding:1.1rem}}
+body.tv .day24{margin-bottom:1.2rem}
+.work .questions{row-gap:1.4rem}
