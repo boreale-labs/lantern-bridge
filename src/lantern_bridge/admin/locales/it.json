@@ -5651,5 +5651,10 @@
   "September": "settembre",
   "October": "ottobre",
   "November": "novembre",
-  "December": "dicembre"
+  "December": "dicembre",
+  "Home automation": "Domotica",
+  "Wishes": "Desideri",
+  "Wished game out (of those who agree)": "Gioco desiderato uscito (di chi acconsente)",
+  "When a wished game comes out, tell the home automation of this server too": "Quando esce un gioco desiderato, avvisa anche la domotica di questo server",
+  "The webhooks and the API of the administrator then receive your account name, the game, the day and its eShop page.": "I webhook e l'API dell'amministratore ricevono allora il nome del tuo account, il gioco, il giorno e la sua pagina sull'eShop."
 }

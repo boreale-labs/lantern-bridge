@@ -2620,5 +2620,8 @@
  "Neither the file nor its name says which game it is": "Nem o arquivo nem o nome dele dizem de qual jogo se trata",
  "The same file is already in the library": "O mesmo arquivo já está na biblioteca",
  "Another file of the same version is already in the library": "Já há na biblioteca outro arquivo da mesma versão",
- "A file of that name is already there": "Já existe um arquivo com esse nome"
+ "A file of that name is already there": "Já existe um arquivo com esse nome",
+ "Home automation": "Automação residencial",
+ "When a wished game comes out, tell the home automation of this server too": "Quando um jogo desejado for lançado, avisar também a automação residencial deste servidor",
+ "The webhooks and the API of the administrator then receive your account name, the game, the day and its eShop page.": "Os webhooks e a API do administrador recebem então o nome da sua conta, o jogo, o dia e a página dele na eShop."
 }

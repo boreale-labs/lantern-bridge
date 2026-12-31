@@ -5651,5 +5651,10 @@
   "September": "9月",
   "October": "10月",
   "November": "11月",
-  "December": "12月"
+  "December": "12月",
+  "Home automation": "ホームオートメーション",
+  "Wishes": "ウィッシュ",
+  "Wished game out (of those who agree)": "ウィッシュのゲームが発売（同意した人のみ）",
+  "When a wished game comes out, tell the home automation of this server too": "ウィッシュに入れたゲームが発売されたら、このサーバーのホームオートメーションにも知らせる",
+  "The webhooks and the API of the administrator then receive your account name, the game, the day and its eShop page.": "管理者のWebhookとAPIに、アカウント名、ゲーム、発売日、eShopのページが送られます。"
 }

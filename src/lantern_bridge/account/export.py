@@ -325,6 +325,7 @@ class Export:
         quiet, digest = notices.quiet(who), notices.digest(who)
         return {
             "choices": [{"subject": s, "to": channel} for s, channel in sorted(notices.choices(who))],
+            **_known(releases_to_home_automation=True if notices.at_home(who) else None),
             **_known(
                 quiet_hours={
                     "from": _clock(quiet.start),

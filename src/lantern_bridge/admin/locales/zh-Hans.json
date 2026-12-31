@@ -5651,5 +5651,10 @@
   "September": "9月",
   "October": "10月",
   "November": "11月",
-  "December": "12月"
+  "December": "12月",
+  "Home automation": "家庭自动化",
+  "Wishes": "愿望",
+  "Wished game out (of those who agree)": "愿望游戏发售（仅限同意者）",
+  "When a wished game comes out, tell the home automation of this server too": "愿望游戏发售时，同时通知本服务器的家庭自动化",
+  "The webhooks and the API of the administrator then receive your account name, the game, the day and its eShop page.": "管理员的 Webhook 和 API 将收到你的账户名、游戏、发售日期及其 eShop 页面。"
 }

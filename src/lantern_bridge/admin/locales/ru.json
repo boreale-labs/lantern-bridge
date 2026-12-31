@@ -5768,5 +5768,10 @@
   "October": "октябрь",
   "November": "ноябрь",
   "December": "декабрь",
-  "In {count} days|few": "Через {count} дня"
+  "In {count} days|few": "Через {count} дня",
+  "Home automation": "Умный дом",
+  "Wishes": "Желаемые игры",
+  "Wished game out (of those who agree)": "Вышла желаемая игра (у тех, кто согласен)",
+  "When a wished game comes out, tell the home automation of this server too": "Когда выйдет желаемая игра, сообщать об этом и умному дому этого сервера",
+  "The webhooks and the API of the administrator then receive your account name, the game, the day and its eShop page.": "Тогда вебхуки и API администратора получают имя вашей учётной записи, игру, день и её страницу в eShop."
 }

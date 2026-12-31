@@ -5651,5 +5651,10 @@
   "September": "9월",
   "October": "10월",
   "November": "11월",
-  "December": "12월"
+  "December": "12월",
+  "Home automation": "홈 자동화",
+  "Wishes": "위시",
+  "Wished game out (of those who agree)": "위시 게임 출시(동의한 사람)",
+  "When a wished game comes out, tell the home automation of this server too": "위시 게임이 출시되면 이 서버의 홈 자동화에도 알리기",
+  "The webhooks and the API of the administrator then receive your account name, the game, the day and its eShop page.": "관리자의 웹훅과 API가 계정 이름, 게임, 출시일, eShop 페이지를 받게 됩니다."
 }

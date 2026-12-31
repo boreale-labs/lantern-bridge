@@ -101,6 +101,8 @@ class Side:
     address: Callable[[Any], Mailbox | None] = lambda _signed: None  # where their e-mail goes, once confirmed
     mail_page: str = "/account/security#mail"  # where that address is given
     alerts: Alerts | None = None  # what goes wrong on the bridge, in words
+    #: Whether their page asks if the releases of their wishes may go to the webhooks of the server.
+    offers_home: Callable[[Reader], bool] = lambda _who: False
 
 
 def _clock(minutes: int) -> str:
@@ -197,6 +199,7 @@ def add(router: APIRouter, side: Side) -> None:
             address=side.address(person.signed),
             mail_page=side.mail_page,
             digest=notices.store.digest(who) or Digest(),
+            home=notices.store.at_home(who) if side.offers_home(who) else None,
             carries=notices.carries,
             on=notices.choices(who),
             quiet=quiet,
@@ -243,6 +246,9 @@ def add(router: APIRouter, side: Side) -> None:
                 if (wanted := _wanted(person.fields, key, channel)) != was:
                     notices.set(person.who, key, channel, wanted)
             notices.store.set_quiet(person.who, quiet)
+            # only when the page asked: a form without the box takes no agreement back
+            if "home_asked" in person.fields and side.offers_home(person.who):
+                notices.store.set_at_home(person.who, "home" in person.fields)
             if f"{CONSOLE}:request_answered" in person.fields and notices.store.tongue(person.who) is None:
                 notices.store.set_tongue(person.who, side.lang(request))
             if mailed:
