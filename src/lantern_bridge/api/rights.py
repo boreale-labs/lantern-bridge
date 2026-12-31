@@ -89,6 +89,8 @@ _WHOLE = (  # what tells of the whole bridge at once: no limit keeps to it
     "settings.write",
     "backup.run",
     "webhooks.run",
+    "inbox.read",  # the arrival folder is no source of anybody's
+    "inbox.undo",
 )
 #: The rights that open nothing to a token with such a limit; a test compares them with the routes.
 CLOSED = {SOURCES: frozenset((*_WHOLE, "homebrew.write")), ACCOUNTS: frozenset((*_WHOLE, "pairings.approve"))}
