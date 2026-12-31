@@ -478,11 +478,13 @@ class AppBackups:
     device_mib: int = 128  # what one console keeps, all its apps together
     account_mib: int = 256  # what one account keeps, all its consoles together
     account_kept: int = 200  # and how many
+    parts: str = "optional"  # whether the apps say what a backup holds: one of APP_BACKUP_ASKS
     # Everything this version does not know, kept to be written back.
     extra: dict[str, Any] = field(default_factory=dict, repr=False)
 
     def table(self) -> dict[str, Any]:
-        return {**self.extra, "enabled": self.enabled, **{key: getattr(self, key) for key in APP_BACKUP_LIMITS}}
+        limits = {key: getattr(self, key) for key in APP_BACKUP_LIMITS}
+        return {**self.extra, "enabled": self.enabled, "parts": self.parts, **limits}
 
 
 #: The most each limit may be; the least is 1. 64 MiB for one backup is the specification's (§ 9.5).
@@ -493,6 +495,9 @@ APP_BACKUP_LIMITS = {
     "account_mib": 102_400,
     "account_kept": 5000,
 }
+
+#: What a server may say of the kinds of data a backup holds (spec § 9.5): refused, it takes none and keeps none.
+APP_BACKUP_ASKS = ("refused", "optional", "proposed", "required")
 
 
 @dataclass
@@ -808,10 +813,13 @@ def parse_app_backups(raw: object) -> AppBackups:
         if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= most:
             raise ConfigError(f"`app_backups.{key}` must be a number from 1 to {most}")
         limits[key] = value
+    parts = raw.get("parts", AppBackups().parts)
+    if parts not in APP_BACKUP_ASKS:
+        raise ConfigError(f"`app_backups.parts` must be one of {', '.join(APP_BACKUP_ASKS)}")
     if not limits["size_mib"] <= limits["device_mib"] <= limits["account_mib"]:
         raise ConfigError("`app_backups`: one backup fits in what a console keeps, and a console in its account")
-    extra = {k: v for k, v in raw.items() if k != "enabled" and k not in APP_BACKUP_LIMITS}
-    return AppBackups(enabled, **limits, extra=extra)
+    extra = {k: v for k, v in raw.items() if k not in ("enabled", "parts") and k not in APP_BACKUP_LIMITS}
+    return AppBackups(enabled, **limits, parts=parts, extra=extra)
 
 
 def parse_requests(raw: object) -> GameRequestsPlan:

@@ -155,7 +155,7 @@ from lantern_bridge.admin.settings import ENV_NAME
 from lantern_bridge.admin.watching import requests as waiting_requests
 from lantern_bridge.api import BASE as API_BASE
 from lantern_bridge.api.tokens import LIFETIMES, TokenError, TokensOff, TokenStore
-from lantern_bridge.app_backups import app_names
+from lantern_bridge.app_backups import PART_NAMES, app_names
 from lantern_bridge.arrivals import Arrival, Arrivals
 from lantern_bridge.catalog import (
     FIRST_DOWN,
@@ -4292,6 +4292,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             seen=admin.runtime.traffic.clients.get(f"device:{device_id}"),
             app_backups=kept_for(found.user, device_id),
             app_names=app_names(admin.runtime.projection.library),
+            part_names=PART_NAMES,
+            parts_asked=admin.config.app_backups.parts,
             kind=machines([found]).get(found.id),
             in_force=in_force.age if in_force is not None else None,
             ranked=queue_page.rank_of(admin, "console", device_id),
@@ -4686,7 +4688,9 @@ def mount(app: FastAPI, admin: Admin) -> None:
         elif key == "asks":
             sections, uses = settings.ask_rows(file, typed)
             accounts = admin.lantern.accounts
+            store = admin.space.accounts.app_backups if admin.space is not None else None
             extra = {
+                "apps_told": store.told() if store is not None else 0,
                 "ask_sections": sections,
                 "ask_uses": uses,
                 "refused_now": [r.choice for r in (*sections, *uses) if settings.said_now(file, r.choice) == "refused"],
@@ -5445,6 +5449,14 @@ def mount(app: FastAPI, admin: Admin) -> None:
                             "telemetry_erase",
                             "Refusing erases what the consoles already sent of it: tick the box to confirm, or leave "
                             "the line as it was.",
+                        )
+                if key == "asks" and f.get("ask_app_backups") == "refused" and "erase_app_parts" not in f:
+                    kept = admin.space.accounts.app_backups if admin.space is not None else None
+                    if config.app_backups.parts != "refused" and kept is not None and kept.told():
+                        raise settings.Refused(
+                            "app_backup_parts_erase",
+                            "Refusing erases what the app backups already said they hold: tick the box to confirm, or "
+                            "leave the line as it was.",
                         )
                 settings.EDITS[key](config, f)
                 if key == "about":
@@ -6608,6 +6620,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 "holds": [h for h in people.holds_of(accounts) if h.user == name],
                 "app_backups": kept_for(name),
                 "app_names": app_names(admin.runtime.projection.library),
+                "part_names": PART_NAMES,
+                "parts_asked": admin.config.app_backups.parts,
                 "says": {e.device_id: s.page for s in told(name) for e in s.entries},
             }
         else:

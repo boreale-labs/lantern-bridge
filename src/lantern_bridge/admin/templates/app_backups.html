@@ -5,7 +5,7 @@
 {% import "_list.html" as lists with context %}
 {% block title %}{{ _("App backups") }}{% endblock %}
 {% block body %}
-<p class="lede">{{ _("What the consoles' apps keep here of their own data, such as settings and play history. It is encrypted on the console: you see whose it is, when it came and how large it is, never what it holds.") }}</p>
+<p class="lede">{{ _("What the consoles' apps keep here of their own data, such as settings and play history. It is encrypted on the console: you see whose it is, when it came and how large it is, never what it holds.") }}{% if limits.parts != "refused" %} {{ _("Where its owner agreed, the page of the account also says what kinds of data a backup holds.") }}{% endif %}</p>
 {% if not usable %}<p class="error" role="alert">{{ _("The app backups cannot be read, or come from a newer version of the bridge: none is taken or given. The log says more.") }}</p>
 {% elif not on %}<p class="note" role="status">{{ _("The bridge takes no new app backup. Those it has can still be taken back and erased by their owners.") if list.every else _("App backups are off.") }} {% if can("/admin/config") %}<a href="/admin/config/app-backups">{{ _("Settings") }}</a>{% endif %}</p>{% endif %}
 {% if list.every %}{% set gone = list.rows | rejectattr("user", "in", known) | first is defined %}

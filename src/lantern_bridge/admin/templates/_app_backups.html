@@ -2,7 +2,7 @@
 <div class="scroll"><table class="list">
   <thead><tr><th>{{ _("App") }}</th>{% if by_device %}<th>{{ _("Device") }}</th>{% endif %}<th>{{ _("Received") }}</th><th class="num">{{ _("Size") }}</th></tr></thead>
   <tbody>
-  {% for e in app_backups %}<tr><td class="lead">{{ app_names.get(e.homebrew, e.homebrew) }}</td>{% if by_device %}<td>{{ e.device or "–" }}</td>{% endif %}<td data-label="{{ _('Received') }}">{{ e.created | stamp }}</td><td class="num">{{ e.size | size }}</td></tr>
+  {% for e in app_backups %}<tr><td class="lead">{{ app_names.get(e.homebrew, e.homebrew) }}{% if e.parts %}<span class="dim small holds">{% for p in e.parts %}{{ _(part_names[p]) if p in part_names else p }}{{ ", " if not loop.last }}{% endfor %} · {{ _("version {version}", version=e.app_version) }}</span>{% elif parts_asked != "refused" %}<span class="dim small holds">{{ _("Contents not said") }}</span>{% endif %}</td>{% if by_device %}<td>{{ e.device or "–" }}</td>{% endif %}<td data-label="{{ _('Received') }}">{{ e.created | stamp }}</td><td class="num">{{ e.size | size }}</td></tr>
   {% endfor %}
   </tbody>
 </table></div>

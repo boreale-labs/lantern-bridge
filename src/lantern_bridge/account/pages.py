@@ -80,7 +80,7 @@ from lantern_bridge.admin.i18n import COOKIE as LANG_COOKIE
 from lantern_bridge.admin.i18n import HTML_LANG, LANGUAGES, NAMES, counter, flag, marked
 from lantern_bridge.api import BASE as API_BASE
 from lantern_bridge.api.tokens import LIFETIMES, MAX_MEMBER, TokenError, TokensOff
-from lantern_bridge.app_backups import app_names
+from lantern_bridge.app_backups import PART_NAMES, app_names
 from lantern_bridge.atlas import genres_of
 from lantern_bridge.catalog import BUZZ, PRESS, TRENDING, TitleInfo
 from lantern_bridge.config import ATLAS_SITE, TELEMETRY_SECTIONS, parse_mailbox
@@ -1717,6 +1717,8 @@ def mount(app: FastAPI, space: Space) -> None:
             active="app-backups",
             entries=entries,
             names=app_names(space.runtime.projection.library),
+            part_names=PART_NAMES,
+            parts_asked=kept.parts,
             paired={d.id for d in accounts.devices(who[1].name)},
             used=sum(e.size for e in entries),
             room=kept.account_mib << 20,

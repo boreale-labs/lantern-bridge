@@ -817,6 +817,11 @@ and its first pairing. Then:
   page, with the name of the account and of the device. Each person sees at
   `/account/telemetry` what their consoles sent, and stops it there: one part,
   one app or everything. What is stopped is erased here at once.
+- **What a backup of an app says it holds.** On the same page, *Refused*,
+  *Optional* (the default), *Proposed* or *Required*. Where the person agrees in
+  the app, you see the kinds of data in a backup and the app's version, never
+  the data. *Required* stops only new backups that do not say it. *Refused*
+  erases what was said, and keeps the backups.
 - **What you ask for.** *Settings › What this server asks for* says, for each
   thing a console can share, whether it is *Optional* (the app asks, and the
   line starts at No), *Proposed* (the line starts at Yes, and the person may

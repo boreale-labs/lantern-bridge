@@ -142,6 +142,22 @@ class BridgeAppBackups(FileAppBackups):
             super().forget(user)
         return count
 
+    def forget_parts(self) -> None:
+        """Erases what each backup said it holds, and keeps the backups: what a server does once it asks no more."""
+        with self._lock:
+            self._fresh()
+            try:
+                super().forget_parts()
+            except OSError as error:  # tried again at the next start; nothing is shown meanwhile
+                self._seen = (0, 0, 0)
+                log.error("what the apps' backups hold is still written in %s: %s", FOLDER, type(error).__name__)
+
+    def told(self) -> int:
+        """How many backups say what they hold."""
+        with self._lock:
+            self._fresh()
+            return sum(isinstance(raw, dict) and ("parts" in raw or "app_version" in raw) for raw in self._entries())
+
     # -- for the pages ---------------------------------------------------------------------------
 
     def held(self) -> list[Held]:
@@ -180,6 +196,26 @@ class BridgeAppBackups(FileAppBackups):
             for path in folder.iterdir():
                 if path.name not in named and time.time() - path.stat().st_mtime > _STRAY:
                     path.unlink(missing_ok=True)
+
+
+def _n(text: str) -> str:
+    """Marks a text for translation; the template translates it."""
+    return text
+
+
+#: The kinds of data our apps name in a backup; any other is shown as its id.
+PART_NAMES = {
+    "settings": _n("Settings"),
+    "activity": _n("Activity"),
+    "owners": _n("Homebrew accounts"),
+    "names": _n("Names"),
+    "covers": _n("Thumbnails"),
+    "profiles": _n("Profiles"),
+    "rules": _n("Rules"),
+    "controls": _n("Parental controls"),
+    "wishlist": _n("Wish list"),
+    "put_away": _n("Games set aside"),
+}
 
 
 def app_names(library: Library) -> dict[str, str]:

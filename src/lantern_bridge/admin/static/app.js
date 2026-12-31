@@ -1122,14 +1122,22 @@
   // -- what the server asks for: the warning and the day only count once something is required ----------
   for (const more of document.querySelectorAll("[data-asks-required]")) {
     const form = more.closest("form");
-    const look = () => { more.hidden = !form.querySelector('.askset input[value="required"]:checked'); };
+    const look = () => { more.hidden = !form.querySelector('.askset:not([data-own]) input[value="required"]:checked'); };
     form.addEventListener("change", look);
     look();
   }
   // What a line newly refused erases, and the box that confirms it, show only then
   for (const more of document.querySelectorAll("[data-asks-refused]")) {
     const form = more.closest("form");
-    const look = () => { more.hidden = !form.querySelector('.askline:not([data-refused]) input[value="refused"]:checked'); };
+    const look = () => { more.hidden = !form.querySelector('.askset:not([data-own]) .askline:not([data-refused]) input[value="refused"]:checked'); };
+    form.addEventListener("change", look);
+    look();
+  }
+
+  // What refusing erases of the apps' backups, and the box that confirms it
+  for (const more of document.querySelectorAll("[data-apps-refused]")) {
+    const form = more.closest("form");
+    const look = () => { more.hidden = !form.querySelector('input[name="ask_app_backups"][value="refused"]:checked'); };
     form.addEventListener("change", look);
     look();
   }

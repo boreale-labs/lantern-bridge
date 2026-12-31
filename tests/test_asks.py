@@ -108,7 +108,9 @@ def test_the_page_sets_each_choice_and_the_day(tmp_path: Path) -> None:
     app = _bridge(tmp_path)
     boss = _operator(app)
     page = boss.get("/admin/config/asks")
-    assert page.status_code == 200 and page.text.count('value="optional" checked') == 11  # five sections, six uses
+    assert (
+        page.status_code == 200 and page.text.count('value="optional" checked') == 12
+    )  # five sections, six uses, the apps' backups
     assert 'value="required" checked' not in page.text and 'value="proposed" checked' not in page.text
     assert "An app that is older than this choice can no longer pair" in page.text
     form = {"ask_play": "required", "ask_view": "required", "ask_history": "proposed"}
