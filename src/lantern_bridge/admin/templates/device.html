@@ -1,7 +1,9 @@
 {# A console: what it says of itself, over the weeks it was played, and its access. `sheet` is None when it shares nothing here. #}
 {% extends "base.html" %}
 {% import "_machine.html" as machine with context %}
-{% block look %}{% endblock %}
+{% block look %} folk{% endblock %}
+{% block scripts %}<script src="/admin/static/watch.js" defer></script>{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/admin/static/watch.css"><link rel="stylesheet" href="/admin/static/people.css">{% endblock %}
 {% set parent = ("/admin/devices", _("Consoles")) %}
 {% block title %}{{ device.device }}{% endblock %}
 {% block sky %}<div class="sky high" aria-hidden="true"></div>{% endblock %}
@@ -26,12 +28,12 @@
 <div class="console-page">
 <div class="heard">
 {% if kind %}
-  <section>
+  <section class="slab">
     <p class="muted">{{ _("It was paired as a console is, but nobody plays on it. What it does here has a page of its own.") }}</p>
     {% if can(machine.page(kind, device.user)) %}<p><a class="button" href="{{ machine.page(kind, device.user) }}">{{ machine.name(kind) }}</a></p>{% endif %}
   </section>
 {% elif not sheet %}
-  <section>
+  <section class="slab">
     {% if asks %}<h2>{{ _("Its games stay with it") }}</h2>
     <p class="muted">{{ _("On this console, nobody agreed to show you its games or its play time, or none of its apps offers to. That is chosen on the console.") }}</p>
     {% else %}<p class="muted">{{ _("Telemetry is off: no console is asked, and nothing is taken.") }}</p>{% endif %}
@@ -45,31 +47,31 @@
   </dl>
   {% if sheet.modules %}<p class="muted"><span class="dim">{{ _("In the background") }}</span> {% for name, version in sheet.modules %}{{ name }}{% if version %} {{ version }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
   {% if view == "games" %}
-  <section>
+  <section class="slab">
     <h2>{% if late %}{{ _n("{count} game out of {total} has an update", "{count} games out of {total} have an update", late, total=sheet.installed | number) }}{% else %}{{ _("Games") }}{% endif %}</h2>
     {% include "_telemetry_games.html" %}
   </section>
   {% elif view == "homebrew" %}
-  <section>
+  <section class="slab">
     <h2>{{ _("Homebrew") }}</h2>
     {% include "_telemetry_homebrew.html" %}
   </section>
   {% elif view == "history" %}
-  <section>
+  <section class="slab">
     <h2 id="history">{{ _("History") }}</h2>
     <p class="muted">{{ _h("Its user chose to have the history of this console kept, since {day}. They can stop it at any time, which erases it.", day=history.since | string | date) }}</p>
     {% include "_history.html" %}
   </section>
   {% endif %}
   {% if sheet.speed and view != "history" %}
-  <section>
+  <section class="slab">
     <h2 id="speed">{{ _("Download speed") }}</h2>
     {% include "_telemetry_speed.html" %}
   </section>
   {% endif %}
   {% include "_telemetry_silent.html" %}
   {% if weeks and view != "history" %}
-  <details class="fold"><summary>{{ _("Play time by week") }}</summary>
+  <details class="fold slab"><summary>{{ _("Play time by week") }}</summary>
     <div class="scroll"><table class="list">
       <thead><tr><th scope="col">{{ _("Week of") }}</th><th scope="col" class="num">{{ _("Played") }}</th></tr></thead>
       <tbody>
@@ -79,7 +81,7 @@
     </table></div>
   </details>
   {% endif %}
-  <details class="fold"><summary>{{ _("Sent by") }}</summary>
+  <details class="fold slab"><summary>{{ _("Sent by") }}</summary>
     <p class="muted">{{ _("What this console said last, which its user agreed to show you.") }}</p>
     <div class="scroll"><table class="list">
       <thead><tr><th scope="col">{{ _("App") }}</th><th scope="col">{{ _("Device") }}</th><th scope="col">{{ _("What") }}</th><th scope="col">{{ _("Received") }}</th></tr></thead>
@@ -95,7 +97,7 @@
   {% endfor %}
 {% endif %}
 {% if app_backups %}
-  <section>
+  <section class="slab">
     <h2 id="app-backups">{{ _("App backups") }}</h2>
     {% set by_device = false %}{% include "_app_backups.html" %}
   </section>

@@ -1,0 +1,88 @@
+/* SPDX-FileCopyrightText: 2026 JigSawFr
+   SPDX-License-Identifier: MIT */
+/* The pages of people and consoles (body.folk): each person and each console is a card of its own over the landscape,
+   the rest lies on the same panes as the pages that watch the bridge (watch.css), and watch.js brings them in. The
+   markup stays a table, so the order by a column, the ticks and the search work as before. On a phone the lists keep
+   the rows of app.css. No frosted glass, as in watch.css. */
+.folk main :is(.card,.scroll,.picks,.stage),.folk .askbox{border-radius:1.5rem}
+.folk main .card .scroll{border-radius:0}
+.folk main h2{letter-spacing:-.025em}
+@media (min-width:75em){body.folk.wide main{max-width:140rem;padding-inline:clamp(1rem,3vw,4.5rem)}}
+body.folk.wide main>.lede{max-width:46rem}
+.folk .avatar[class*=tone-]{background:linear-gradient(150deg,hsl(var(--h) 62% 46%),hsl(var(--h2) 60% 34%));color:#fff}
+.folk .avatar.machine{border-radius:.7rem;background:var(--tint);color:var(--snow)}
+.folk table.talks .avatar{display:inline-grid;margin-inline-end:.6rem;vertical-align:middle}
+.folk table.talks td{padding-block:.95rem}
+
+/* -- cards: accounts, consoles, invitations ------------------------------------------------------------------------- */
+@media (min-width:40.01rem){
+  body.folk main .scroll:has(>table.roster){background:none;border:0;border-radius:0;overflow:visible;padding:0}
+  .folk table.roster,.folk table.roster thead,.folk table.roster tbody{display:block}
+  .folk table.roster thead tr{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-bottom:1rem}
+  .folk table.roster thead :is(th,td){display:none;width:auto;min-width:0;padding:0;border:0}
+  .folk table.roster thead th:has(a,input){display:flex;align-items:center}
+  .folk table.roster thead th:has(a) a{display:inline-flex;align-items:center;gap:.3rem;min-height:36px;padding:0 .95rem;border-radius:999px;background:var(--surface);border:1px solid var(--line);color:var(--mist)}
+  .folk table.roster thead th[aria-sort] a{background:var(--snow);border-color:var(--snow);color:var(--abyss)}
+  .folk table.roster thead th.tick{margin-inline-end:.3rem}
+  .folk table.roster tbody{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr));gap:1rem}
+  .folk table.roster tbody tr{position:relative;display:flex;flex-direction:column;gap:.45rem;min-width:0;padding:1.25rem 1.35rem;border-radius:1.5rem;background:var(--surface);border:1px solid var(--line)}
+  .folk table.roster tbody td{display:flow-root;min-width:0;padding:0;border:0;background:none;box-shadow:none;text-align:end;overflow-wrap:anywhere}
+  .folk table.roster tbody td[data-k]::before{content:attr(data-k);float:left;margin-inline-end:1rem;color:var(--dusk);font-weight:400;text-align:start}
+  .folk table.roster tbody td.lead{order:-1;display:flex;text-align:start;margin-bottom:.55rem;padding-inline-end:2rem;min-height:2.75rem;align-items:center;font-size:1.1rem}
+  .folk table.roster td.lead .who-row{gap:.35rem .65rem}
+  .folk table.roster td.lead .avatar{width:2.75rem;height:2.75rem;font-size:1rem}
+  .folk table.roster td.lead>.avatar{margin-inline-end:.65rem}
+  .folk table.roster tbody td.tick{position:absolute;top:1.35rem;inset-inline-end:1.25rem}
+  .folk table.roster tbody tr:has(.tick :checked){border-color:var(--aurora);box-shadow:0 0 0 1px var(--aurora)}
+  .folk table.roster tbody td.deed{white-space:normal}
+  .folk table.roster .under{display:inline;margin-inline-start:.4rem}
+  .folk table.roster tbody td:empty{display:none}
+  /* the whole card opens what its name opens */
+  .folk table.roster .lead a:first-of-type::after{content:"";position:absolute;inset:0;border-radius:1.5rem}
+  .folk table.roster :is(button,input,td:not(.lead) a,.lead a~a){position:relative;z-index:1}
+  .folk table.roster .lead a:first-of-type:focus-visible{outline:none}
+  .folk table.roster tr:has(.lead a:first-of-type:focus-visible){outline:2px solid var(--aurora);outline-offset:3px}
+  .folk table.roster tbody tr:hover .lead a:first-of-type{text-decoration:none}
+}
+@media (min-width:40.01rem) and (hover:hover) and (pointer:fine){
+  .folk table.roster tbody tr:has(.lead a):hover{border-color:rgb(var(--aurora-rgb) / .55);box-shadow:0 1.6rem 2.6rem -1.8rem #000}
+}
+@media (prefers-reduced-motion:no-preference){.folk table.roster tbody tr{transition:border-color .2s,box-shadow .2s,translate .25s cubic-bezier(.23,1,.32,1)}}
+@media (prefers-reduced-motion:no-preference) and (hover:hover) and (pointer:fine){.folk table.roster tbody tr:has(.lead a):hover{translate:0 -.2rem}}
+
+@media (max-width:40rem){.folk .avatar.machine{display:none}}
+
+/* invitations: the code is what one comes for */
+.folk .given-code code{font-size:1.15rem;letter-spacing:.08em;color:var(--aurora)}
+.folk table.invites tbody td.wide{text-align:start}
+.folk table.invites tbody td.deed{margin-top:.5rem}
+
+/* -- game requests: each on its pane, the cover larger, side by side where the window holds two ---------------------- */
+.folk main ul.picks.asks{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,30rem),1fr));gap:1rem;background:none;border:0;border-radius:0}
+.folk main .asks li{align-content:center;border:1px solid var(--line);border-radius:1.5rem;background:var(--surface);padding:1.15rem 1.25rem}
+.folk .asks .cover{width:4rem;border-radius:.8rem;box-shadow:0 1rem 1.6rem -1.2rem #000}
+.folk .asks .cover span{font-size:1.15rem}
+
+/* -- pairing: nothing waits, a quiet watch is kept ------------------------------------------------------------------- */
+.folk main .quiet-wait{display:grid;justify-items:center;gap:1.4rem;text-align:center;padding:3rem 1.5rem}
+.folk .quiet-wait p{max-width:34rem;margin:0}
+.radar{position:relative;display:grid;place-items:center;width:4.5rem;height:4.5rem;border-radius:50%;background:var(--tint);color:var(--aurora)}
+.radar::before,.radar::after{content:"";position:absolute;inset:0;border-radius:50%;border:1px solid var(--aurora);opacity:0}
+@media (prefers-reduced-motion:no-preference){
+  .radar::before,.radar::after{animation:radar 3.2s cubic-bezier(.23,1,.32,1) infinite}
+  .radar::after{animation-delay:1.6s}
+}
+@keyframes radar{from{opacity:.7;transform:scale(1)}to{opacity:0;transform:scale(1.9)}}
+.folk main .pairing .code{font-size:clamp(1.3rem,5vw,2rem)}
+.folk main .pairing .compare{border-radius:1.1rem}
+
+/* -- the pages of one thing: their forms side by side on a wide screen ----------------------------------------------- */
+.sheets>*{break-inside:avoid}
+.sheets>.card{margin-block:0 1rem}
+@media (min-width:90em){
+  body.folk.wide .sheets{columns:2;column-gap:1rem}
+}
+
+/* a console: each part of what it says on a pane of its own */
+.folk .console-page .heard>.slab{margin-top:1.2rem}
+.folk .console-page .heard>.fold.slab{margin-bottom:0;padding-block:.9rem}

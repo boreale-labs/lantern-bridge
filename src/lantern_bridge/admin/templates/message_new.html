@@ -2,12 +2,13 @@
    Without the script everything is still sent, but an image. What is typed is a draft the bridge keeps (outbox.py): the
    script saves it as one types, else a button does. The preview is _preview.html, drawn by static/console.css. #}
 {% extends "base.html" %}
+{% block look %} work folk{% endblock %}
 {% set chosen = to == "consoles" %}
 {% set parent = (where ~ view.query(), _("Write to consoles you choose")) if chosen else ("/admin/messages", _("Messages")) %}
 {% block title %}{{ _("New message") }}{% endblock %}
-{% block styles %}<link rel="stylesheet" href="/admin/static/editor.css">
+{% block styles %}<link rel="stylesheet" href="/admin/static/watch.css"><link rel="stylesheet" href="/admin/static/people.css"><link rel="stylesheet" href="/admin/static/editor.css">
 <link rel="stylesheet" href="/admin/static/console.css">{% endblock %}
-{% block scripts %}<script src="/admin/static/when.js" defer></script><script src="/admin/static/editor.js" defer></script>{% endblock %}
+{% block scripts %}<script src="/admin/static/watch.js" defer></script><script src="/admin/static/when.js" defer></script><script src="/admin/static/editor.js" defer></script>{% endblock %}
 {% block body %}
 {% import "_editor.html" as edit with context %}
 {% if not on %}<p class="empty card">{{ _("Messages are off.") }} <a href="/admin/config/messages">{{ _("Settings") }}</a></p>

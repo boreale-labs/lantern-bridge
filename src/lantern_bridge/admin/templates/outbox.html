@@ -1,5 +1,8 @@
 {# The drafts, what waits for its time and what did not leave, in one list (outgoing.py), then the templates. #}
 {% extends "base.html" %}
+{% block look %} work folk wide{% endblock %}
+{% block scripts %}<script src="/admin/static/watch.js" defer></script>{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/admin/static/watch.css"><link rel="stylesheet" href="/admin/static/people.css">{% endblock %}
 {% import "_list.html" as lists with context %}
 {% block title %}{{ _("To send") }}{% endblock %}
 {% block action %}{% if on %}<a class="button" href="/admin/messages/new">{{ icon("plus", 18) }}{{ _("New message") }}</a>{% endif %}{% endblock %}

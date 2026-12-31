@@ -1,4 +1,7 @@
 {% extends "base.html" %}
+{% block look %} work folk{% endblock %}
+{% block scripts %}<script src="/admin/static/watch.js" defer></script>{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/admin/static/watch.css"><link rel="stylesheet" href="/admin/static/people.css">{% endblock %}
 {% set parent = ("/admin/messages", _("Messages")) %}
 {% block title %}{{ _("Write to consoles you choose") }}{% endblock %}
 {% block body %}
