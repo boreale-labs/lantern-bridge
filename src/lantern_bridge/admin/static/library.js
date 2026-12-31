@@ -5,23 +5,9 @@
 (() => {
   const wide = window.matchMedia("(min-width: 118.75em)"); // where app.css gives the panel its column
   const known = new Map(); // a panel already fetched
-  const colours = new WeakMap(); // an image and the colour read from it
   let shown = "", timer = 0;
 
-  // The colour of a cover: its average, lifted to where it lights a night sky.
-  const colourOf = (img) => {
-    if (!img || !img.complete || !img.naturalWidth) return null;
-    if (colours.has(img)) return colours.get(img);
-    const dot = document.createElement("canvas");
-    dot.width = dot.height = 1;
-    const c = dot.getContext("2d", { willReadFrequently: true });
-    c.drawImage(img, 0, 0, 1, 1);
-    const [r, g, b] = c.getImageData(0, 0, 1, 1).data;
-    const peak = Math.max(r, g, b, 1);
-    const colour = [r, g, b].map((v) => Math.min(255, Math.round((v * 235) / peak)));
-    colours.set(img, colour);
-    return colour;
-  };
+  const colourOf = window.lbColour; // covers.js
   const tint = (colour) => window.dispatchEvent(new CustomEvent("lb-tone", { detail: colour }));
 
   const panel = () => document.querySelector(".glance");
@@ -72,6 +58,16 @@
     else if (panel()) panel().hidden = true;
   };
   const results = document.getElementById("results");
+  // what the page of a game needs to go back to this shelf and to walk it (title.js)
+  const remember = () => {
+    const games = [...document.querySelectorAll("#results [data-glance]")].map((card) => {
+      const link = card.matches("a") ? card : card.querySelector(".lead a");
+      const name = link && (link.querySelector("strong") || link);
+      return link ? [link.pathname.split("/").pop(), name.textContent.trim()] : null;
+    }).filter(Boolean);
+    try { sessionStorage.setItem("lb-shelf", JSON.stringify({ from: location.pathname + location.search, games })); } catch { /* private browsing */ }
+  };
+  window.addEventListener("pagehide", remember);
   if (results) new MutationObserver(first).observe(results, { childList: true });
   wide.addEventListener("change", first);
   // the cards come in one after the other when the page opens, not while one types

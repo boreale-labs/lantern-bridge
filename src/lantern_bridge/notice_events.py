@@ -14,6 +14,7 @@ import logging
 import sqlite3
 import time
 from collections.abc import Collection, Mapping, Sequence
+from datetime import datetime
 from itertools import islice
 
 from lantern.server import LanternApp
@@ -23,6 +24,7 @@ from lantern.server.messages import StoredMessage
 from lantern.server.pairing import Pending
 from lantern.server.title_requests import StoredRequest
 
+from lantern_bridge import wish_releases
 from lantern_bridge.account.errors import PeopleSchemaError
 from lantern_bridge.accounts import BridgeAccounts
 from lantern_bridge.admin.auth import Office, Session
@@ -40,12 +42,12 @@ from lantern_bridge.mail import person_of as mail_person
 from lantern_bridge.mail.store import Person
 from lantern_bridge.maintenance_notices import Herald
 from lantern_bridge.notice_mail import MailChannel
-from lantern_bridge.notices import ACCOUNT, DIGEST, MAIL, OPERATOR, Digest, Notices, Reader, subject
+from lantern_bridge.notices import ACCOUNT, DIGEST, MAIL, OPERATOR, Digest, Notices, Reader, subject, zone
 from lantern_bridge.problems import Problem
 from lantern_bridge.push import Push
 from lantern_bridge.runtime import Runtime
 from lantern_bridge.sight import Limit
-from lantern_bridge.wish_list import wishes
+from lantern_bridge.wish_list import Wish, wishes
 
 log = logging.getLogger("lantern_bridge.notices")
 
@@ -63,10 +65,14 @@ JOURNAL = (
 #: Those whose line is about a game; the others name a source or an account.
 _GAMES = ("converted",)
 MAX_GAMES = 200  # named in one notice
+#: The platforms of a wish whose releases Atlas dates.
+_CONSOLES = ("switch", "switch-2")
 #: Seconds after which what came is told although files still wait to be read: since the last thing that came (a file
 #: that cannot be read waits for ever), and since the first.
 SETTLED = 600.0
 HELD = 6 * 3600.0
+#: Seconds between two looks at the wished games that may have come out.
+WISHES_EVERY = 600.0
 
 
 def reader_of(user: User) -> Reader:
@@ -103,7 +109,7 @@ class Events:
         self.notices, self.push, self.runtime = notices, push, runtime
         self.lantern, self.accounts, self.operators = lantern, accounts, operators
         self.mail = mail
-        self.letters = MailChannel(mail, user=self.account, game=self.game, counter=counter)
+        self.letters = MailChannel(mail, user=self.account, game=self.game, wished=self.wished_name, counter=counter)
         self.consoles = ConsoleChannel(
             lantern, user=self.account, reads=self.reads, game=self.asked_for, lang=self.tongue, counter=counter
         )
@@ -113,7 +119,7 @@ class Events:
         if runtime.maintenance is not None:
             maintenance = runtime.maintenance
             self.alerts.opened = lambda: maintenance.opened
-        self._swept = 0.0
+        self._swept = self._wished_at = 0.0
 
     # -- who ------------------------------------------------------------------------------------------------------
 
@@ -161,6 +167,9 @@ class Events:
             return self.runtime.asks is not None and bool(self.runtime.family.children(user))
         if key == "sent_game":
             return self.lantern.pickups_on and self.accounts.pickups is not None and "pickups" in user.scopes
+        if key == "wish_out":
+            there = self.accounts.sync is not None and self.runtime.atlas is not None
+            return there and "sync.write" in user.scopes
         return key not in ("games", "followed") or "library" in user.scopes
 
     def sees(self, who: Reader, problem: Problem) -> bool:
@@ -188,6 +197,12 @@ class Events:
     def game(self, user: User, title_id: str) -> str | None:
         """The name of a game a notice may give an account."""
         return None if self.limit(user).hides(title_id) else self.runtime.game_name(title_id)
+
+    def wished_name(self, user: User, title_id: str, name: str) -> str | None:
+        """The name of a wished game that came out: the library may not have it, so `name` is Atlas's."""
+        if self.limit(user).hides(title_id):
+            return None
+        return self.runtime.game_name(title_id) or name
 
     def asked_for(self, user: User, request: StoredRequest) -> tuple[str, bool] | None:
         """The name of a game an account asked for, and whether its apps can open its sheet; None for a game an age
@@ -399,10 +414,60 @@ class Events:
             return set()
         return {self.shelf.same(w.title_id) for w in listed if w.platform == "switch"}
 
+    def releases(self) -> None:
+        """The wished games that came out, told once to each account. A game that is out when it is first seen wished
+        is never told of, so that the first look sends nothing about the past."""
+        sync, atlas = self.accounts.sync, self.runtime.atlas
+        if not self.notices.usable or sync is None or atlas is None:
+            return
+        try:
+            for user in self.accounts.users():
+                self._releases(user, wishes(sync, user.name))
+        except sqlite3.Error as error:
+            log.error("the releases of the wished games could not be told: %s", type(error).__name__)
+
+    def _releases(self, user: User, wished: Sequence[Wish]) -> None:
+        store, who, atlas = self.notices.store, reader_of(user), self.runtime.atlas
+        kept = store.awaited(who)
+        ids = {w.title_id.upper(): w for w in wished if w.platform in _CONSOLES}
+        if atlas is None or not (ids or kept):
+            return
+        now = time.time()
+        today = datetime.fromtimestamp(now, zone(store.quiet(who).zone)).date().isoformat()
+        rows: dict[str, tuple[str, bool]] = {}
+        out: list[tuple[Reader, Mapping[str, str], str, int]] = []
+        # the row of no game says that this account was offered the subject: once, at its first wish
+        if ids and "" not in kept and self.may(who, "wish_out"):
+            self.notices.welcome(who, "wish_out")
+            rows[""] = (today, True)
+        lang = self.tongue(who, user) if ids else ""
+        for title_id, wish in ids.items():
+            raw = atlas.dates(title_id)
+            found = wish_releases.release(raw, lang)
+            day = found.day if found is not None else None
+            if title_id not in kept:
+                rows[title_id] = (today, day is not None and day <= today)
+                continue
+            since, told = kept[title_id]
+            if told or found is None or day is None or day > today:
+                continue
+            if day < since:  # it was out before anybody here wished for it
+                rows[title_id] = (since, True)
+            elif not self.limit(user).hides(title_id):  # an age not known yet: told once it is, if it may be
+                name = str(raw["name"]) if raw else wish.name or title_id
+                facts = {"out": wish_releases.line(title_id, day, found.url, name)}
+                out.append((who, facts, title_id, 1))
+                rows[title_id] = (since, True)
+        self.notices.tell_each("wish_out", out)
+        store.await_releases(who, rows, [title for title in kept if title and title not in ids])
+
     def tidy(self) -> None:
         """At each pass: what no line of the journal says, and what is left of people who are gone."""
         self.games()
         now = time.time()
+        if now - self._wished_at >= WISHES_EVERY:
+            self._wished_at = now
+            self.releases()
         if now - self._swept < 3600:
             return
         self._swept = now
