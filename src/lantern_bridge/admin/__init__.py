@@ -346,8 +346,12 @@ _STATIC = {
     "push.js": "text/javascript",
     "share.js": "text/javascript",
     "site-list.js": "text/javascript",
+    "covers.js": "text/javascript",
     "library.js": "text/javascript",
     "sky.js": "text/javascript",
+    "slide.js": "text/javascript",
+    "title.css": "text/css",
+    "title.js": "text/javascript",
     "theme.js": "text/javascript",
     "when.js": "text/javascript",
     "bridge.svg": "image/svg+xml",
@@ -3149,6 +3153,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         here = runtime.browser.catalog().titles
         close = title_page.alike(atlas.similar(title.title_id) if atlas else (), here, (title.title_id,))
         asked = demand_of(session, title)
+        before, after = title_page.neighbours(here.values(), title)
         accounts, linked = admin.lantern.accounts, [share.account for share in runtime.shares.given()]
         return admin.page(
             request,
@@ -3156,6 +3161,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             session,
             active="library",
             title=title,
+            before=before,
+            after=after,
             issues=runtime.browser.catalog().flagged().get(title.title_id, []),
             sheet=sheet,
             provenance=runtime.projection.provenance.get(title.title_id, {}),

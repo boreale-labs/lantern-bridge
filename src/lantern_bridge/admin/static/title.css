@@ -1,0 +1,96 @@
+/* The page of one game (title.html), and the sheet one writes for it (sheet.html): the cover large beside the name, then
+   panes of glass in as many columns as the window holds. The library links this file too, so that the cover slides from
+   one page to the other. */
+@media (prefers-reduced-motion:no-preference){
+  @view-transition{navigation:auto}
+  ::view-transition-group(*){animation-duration:.36s;animation-timing-function:cubic-bezier(.23,1,.32,1)}
+}
+
+.topline{display:flex;justify-content:space-between;align-items:center;gap:1rem;margin-bottom:clamp(1rem,2.5vh,2.2rem)}
+.topline .crumb{margin:0}
+.steps{display:flex;gap:.5rem;min-width:0}
+.steps a{display:inline-flex;align-items:center;gap:.4rem;min-width:0;min-height:44px;padding:.3rem .9rem;border-radius:999px;background:var(--surface);color:var(--snow);font-size:.9rem;text-decoration:none}
+.steps a[hidden]{display:none}
+.steps a span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:14rem}
+.steps a .i{flex:none;margin:0}
+
+.work main .hero{display:grid;grid-template-columns:clamp(11rem,17vw,19rem) minmax(0,1fr);align-items:end;gap:clamp(1.4rem,3vw,3.5rem);margin:0;padding:0;background:none;border:0}
+.hero>.cover{width:100%;aspect-ratio:3/4;border-radius:1.3rem;view-transition-name:lb-cover;box-shadow:0 2.4rem 4rem -2rem rgb(var(--c,var(--aurora-rgb)) / .75),inset 0 0 0 1px rgb(255 255 255 / .14)}
+.hero>.cover span{font-size:3rem}
+.hero>.cover img{object-fit:contain}
+.hero>.cover img.back{object-fit:cover;filter:blur(18px) saturate(1.3) brightness(.75);transform:scale(1.25)}
+.hero .about{display:grid;gap:.4rem;justify-items:start;min-width:0}
+.work main .hero h1{margin:0;font-size:clamp(2.2rem,1rem + 4vw,5.2rem);line-height:1.05;letter-spacing:-.04em;overflow-wrap:anywhere}
+.hero .about>p{margin:0;overflow-wrap:anywhere}
+.hero .about>.say{font-size:1.2rem}
+.hero .acts{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:.8rem}
+.hero .acts:not(:has(>*)){display:none}
+.hero .acts form{margin:0}
+
+.fiche{display:grid;grid-template-columns:minmax(0,1fr);gap:1.4rem;align-items:start;margin-top:clamp(1.8rem,4.5vh,3.5rem)}
+.fiche .col{display:flex;flex-direction:column;gap:1.4rem;min-width:0}
+.fiche .col:not(:has(>*)){display:none}
+.fiche .pane{min-width:0;margin:0;padding:1.4rem 1.5rem;border-radius:1.5rem;background:var(--surface);backdrop-filter:var(--blur)}
+.fiche .pane h2{margin:0 0 .9rem;font-size:1.2rem}
+.fiche .pane p{margin:0}.fiche .pane>*+p{margin-top:.7rem}
+.fiche .pane small{display:block;color:var(--mist);font-size:.85rem;font-weight:400}
+.fiche .facts-list{margin:0;padding:0;background:none;border:0;border-radius:0}
+.fiche .facts-list dd{overflow-wrap:anywhere}
+.fiche .line{display:block;overflow-wrap:anywhere}
+.fiche .pinning form{margin:.7rem 0 0}
+.fiche .fold summary{cursor:pointer;font-weight:600}
+.fiche .fold[open] summary{margin-bottom:.9rem}
+.fiche .tale{margin:0}.fiche .credit{margin:.6rem 0 0}
+.fiche .check{border-inline-start:4px solid var(--warn)}
+
+.fiche .figures{grid-template-columns:repeat(auto-fit,minmax(9rem,1fr))}
+.fiche .figures li{border:0;padding:0}
+.fiche .figures b{font:500 clamp(2.4rem,1.4rem + 2vw,4rem)/1 var(--display);margin-bottom:.5rem}
+.meter{display:block;width:100%;height:.3rem;margin:0 0 .6rem;border-radius:999px;overflow:hidden;background:var(--track)}
+.meter rect{fill:rgb(var(--aurora-rgb))}
+.late .meter rect{fill:var(--warn)}
+@media (prefers-reduced-motion:no-preference){
+  .meter rect{animation:lb-grow .6s cubic-bezier(.23,1,.32,1) .1s backwards}
+}
+@keyframes lb-grow{from{transform:scaleX(0)}}
+
+/* a file is a line in its pane, not a box of its own */
+.fiche .filerow{padding:.8rem 0;background:none;border:0;border-top:1px solid var(--line);border-radius:0}
+.fiche .filelist{gap:0}
+
+.fiche .near .covers{grid-template-columns:repeat(auto-fill,minmax(5.5rem,1fr));gap:1rem .7rem;margin:0}
+.fiche .near .covers .cover{aspect-ratio:3/4;border-radius:.7rem}
+.fiche .near .covers strong{font-size:.8rem;font-weight:500}
+
+main>.shots{margin:1.6rem 0 0;gap:1rem}
+main>.shots img{height:clamp(9rem,16vw,18rem);border-radius:1rem}
+
+@media (min-width:75em){
+  .fiche{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);grid-template-rows:auto 1fr}
+  .fiche .asked{grid-row:1 / span 2}
+  .fiche .known,.fiche .around{grid-column:2}
+}
+@media (min-width:131.25em){
+  .fiche{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto}
+  .fiche .asked,.fiche .known,.fiche .around{grid-row:1;grid-column:auto}
+}
+@media (max-width:40rem){
+  .work main .hero{grid-template-columns:minmax(0,1fr);justify-items:start}
+  .hero>.cover{width:11rem}
+  .steps a span{display:none}
+  .fiche .pane{padding:1.1rem}
+}
+
+/* -- the panel beside the shelf shows the top of this page: the cover small, the name under it */
+.peekbody .hero{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem;justify-items:start;margin:0;padding:0;background:none;border:0}
+.peekbody .hero>.cover{width:10rem;view-transition-name:none}
+.peekbody .hero h1{font-size:1.8rem;letter-spacing:-.03em}
+
+/* -- what one writes in place of the sources (sheet.html): a pane a field, in columns ------------------------------ */
+.sheet-edit{max-width:none;margin-top:1.2rem}
+.sheet-edit .fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,22rem),1fr));gap:1rem;align-items:start}
+.sheet-edit .fields .field{padding:1.1rem 1.2rem;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);backdrop-filter:var(--blur)}
+.sheet-edit .fields .field.mine{border-color:var(--aurora)}
+.sheet-edit .fields .wide{grid-column:1 / -1}
+.sheet-edit h2{margin:1rem 0 0}
+.peekbody .facts-list:not(:has(>*)),.fiche .facts-list:not(:has(>*)){display:none}
