@@ -1021,6 +1021,15 @@ _ALL: tuple[Topic, ...] = (
                 "Their apps ask for what is newly required and say this day. Past it, at midnight UTC, a console "
                 "that has not agreed is held. Without a day, it is held at once.",
             ),
+            Field(
+                "app_backup_parts",
+                "What an app's backup says it holds",
+                "app_backups.parts",
+                "The kinds of data in it, such as settings or parental controls, and the app's version: never a name, "
+                "a count or a size. Refused: the app does not ask, and the bridge keeps none. Optional: the box starts "
+                "unticked. Proposed: it starts ticked, and says that this server proposes it. Required: who refuses "
+                "makes no new backup here, and the rest still works.",
+            ),
         ),
     ),
     Topic(
@@ -1108,7 +1117,9 @@ SUBJECTS: tuple[Subject, ...] = (
 TOPICS: dict[str, Topic] = {topic.key: topic for subject in SUBJECTS for topic in subject.topics}
 #: What only counts with a shop or a slow folder among the sources, and what only counts with the telemetry.
 _FAR = frozenset({"cache", "remote_rate", "limit_shops"})
-_COUNTED = frozenset(field.name for topic in ("rankings", "asks") for field in TOPICS[topic].fields)
+_COUNTED = frozenset(field.name for topic in ("rankings", "asks") for field in TOPICS[topic].fields) - {
+    "app_backup_parts"  # of the apps' backups, whatever the telemetry does
+}
 
 
 def needless(config: Config, *, far: bool) -> frozenset[str]:
@@ -1536,7 +1547,11 @@ def asked(config: Config) -> tuple[tuple[str, ...], tuple[str, ...]]:
 
 
 def _asks(config: Config, f: Mapping[str, str]) -> None:
-    if not config.telemetry.enabled:  # every line is greyed out
+    parts = f.get("ask_app_backups", config.app_backups.parts)
+    if parts not in ASKS:
+        raise Refused("app_backup_parts", "Choose one of the four.")
+    config.app_backups = replace(config.app_backups, parts=parts)
+    if not config.telemetry.enabled:  # every line of the telemetry is greyed out
         return
     offered = asking(config)
     said = {c: f.get(f"ask_{c}", said_now(config, c) if c not in offered else "optional") for c in ask_choices(config)}
@@ -1803,10 +1818,11 @@ def states(
 
 def _asks_said(config: Config, t: Callable[..., str], n: Callable[..., str]) -> tuple[str, str]:
     required, proposed = asked(config)
-    if required:
-        return n("{count} choice required", "{count} choices required", len(required)), ""
-    if proposed:
-        return n("{count} choice proposed", "{count} choices proposed", len(proposed)), ""
+    apps = config.app_backups.parts
+    if required or apps == "required":
+        return n("{count} choice required", "{count} choices required", len(required) + (apps == "required")), ""
+    if proposed or apps == "proposed":
+        return n("{count} choice proposed", "{count} choices proposed", len(proposed) + (apps == "proposed")), ""
     return t("Everything is optional"), ""
 
 
@@ -1864,6 +1880,7 @@ LOSSES = {
     "telemetry": OLD_TELEMETRY,
     "cache": CACHE_GOES,
     "archives": OLD_ARCHIVES,
+    "app_backup_parts": "What the app backups said they hold is erased at once.",
 }
 
 
@@ -1886,6 +1903,7 @@ def lost(before: Config, after: Config, histories: int) -> list[str]:
         "telemetry": now.days < was.days,
         "cache": before.cache.enabled and (not after.cache.enabled or after.cache.directory != before.cache.directory),
         "archives": after.backup.keep < before.backup.keep,
+        "app_backup_parts": before.app_backups.parts != "refused" and after.app_backups.parts == "refused",
     }
     return [key for key in LOSSES if told[key]]
 

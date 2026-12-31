@@ -42,7 +42,7 @@ def _seal(size: int = 500) -> bytes:
     return e2e.APP_MAGIC + bytes.fromhex(KEY_ID) + os.urandom(size - 16)
 
 
-def _send(console: TestClient, data: bytes, homebrew: str = GUARD) -> Any:
+def _send(console: TestClient, data: bytes, homebrew: str = GUARD, parts: str | None = None) -> Any:
     return console.post(
         f"{API}/app-backups/{homebrew}?platform=switch",
         content=data,
@@ -50,6 +50,7 @@ def _send(console: TestClient, data: bytes, homebrew: str = GUARD) -> Any:
             "Content-Type": "application/octet-stream",
             "Content-Digest": format_digest(sha256_hex(data)),
             "Lantern-Save-Encryption": f"{e2e.APP_SCHEME}; key_id={KEY_ID}",
+            **({"Lantern-App-Backup-Parts": parts, "Lantern-App-Version": "1.5.0"} if parts else {}),
         },
     )
 
@@ -108,6 +109,90 @@ def test_the_page_writes_the_settings(tmp_path: Path) -> None:
         boss, "/admin/config/app-backups", "/admin/config/app-backups", **{**form, "app_backup_size_mib": "30"}
     )
     assert refused.status_code == 400
+
+
+# -- what a backup says it holds ------------------------------------------------
+
+
+def _asked(console: TestClient) -> str | None:
+    asked: str | None = console.get("/.well-known/lantern").json()["limits"].get("app_backup_parts")
+    return asked
+
+
+def _set_parts(boss: TestClient, value: str, **more: str) -> Any:
+    return _post(boss, "/admin/config/asks", "/admin/config/asks", ask_app_backups=value, **more)
+
+
+def test_the_parts_setting_stands(tmp_path: Path) -> None:
+    assert AppBackups().parts == "optional" and parse_app_backups({"parts": "required"}).table()["parts"] == "required"
+    with pytest.raises(ConfigError, match=r"app_backups\.parts"):
+        parse_app_backups({"parts": "always"})
+
+
+def test_what_a_backup_says_it_holds_is_kept_and_shown(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    console = _full(app)
+    assert _asked(console) == "optional"
+    said = _send(console, _seal(), parts="settings, controls, later_kind").json()
+    assert (said["parts"], said["app_version"]) == (["settings", "controls", "later_kind"], "1.5.0")
+    assert _send(console, _seal(), SHELF).status_code == 201  # optional: saying nothing is taken too
+    boss = _operator(app)
+    device = app.state.accounts.devices("lea")[0].id
+    for browser, path in (
+        (boss, "/admin/accounts/lea"),
+        (boss, f"/admin/devices/{device}"),
+        (_signed(app), "/account/app-backups"),
+    ):
+        page = browser.get(path).text
+        assert "Settings, Parental controls, later_kind" in page and "version 1.5.0" in page, path
+        assert "Contents not said" in page, path
+
+
+def test_required_takes_no_new_backup_that_says_nothing(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    boss = _operator(app)
+    assert _set_parts(boss, "required").status_code == 303
+    console = _full(app)
+    assert _asked(console) == "required"
+    refused = _send(console, _seal())
+    assert (refused.status_code, refused.json()["code"]) == (403, "forbidden")
+    assert _send(console, _seal(), parts="settings").status_code == 201
+    assert "1 choice required" in boss.get("/admin/config").text
+
+
+def test_refusing_erases_what_was_said_once_confirmed(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    console = _full(app)
+    ident = _send(console, _seal(), parts="settings").json()["backup_id"]
+    boss = _operator(app)
+    page = boss.get("/admin/config/asks").text
+    assert 'name="erase_app_parts"' in page and "1 backup says it." in page
+    refused = _set_parts(boss, "refused")
+    assert refused.status_code == 400 and "tick the box to confirm" in refused.text
+    assert app.state.accounts.app_backups.told() == 1
+    assert _set_parts(boss, "refused", erase_app_parts="on").status_code == 303
+    assert app.state.admin_pages.config.app_backups.parts == "refused"
+    index = json.loads((tmp_path / "state" / FOLDER / "index.json").read_text())
+    assert [e["backup_id"] for e in index["backups"]] == [ident] and "parts" not in index["backups"][0]
+    assert "app_version" not in index["backups"][0]
+    assert "Contents not said" not in _signed(app).get("/account/app-backups").text
+
+
+def test_a_bridge_that_refuses_asks_nothing_and_keeps_none(tmp_path: Path) -> None:
+    app = _bridge(tmp_path, app_backups=AppBackups(parts="refused"))
+    console = _full(app)
+    assert _asked(console) is None
+    said = _send(console, _seal(), parts="settings")
+    assert said.status_code == 201 and "parts" not in said.json()
+
+
+def test_a_start_keeps_what_was_said(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    _send(_full(app), _seal(), parts="settings")
+    games = tmp_path / "games"
+    config = app.state.runtime.config
+    again = make_app(config, tmp_path / "state", run=False)
+    assert games.is_dir() and again.state.accounts.app_backups.told() == 1
 
 
 # -- a console, its person and the operator --------------------------------------------

@@ -2,13 +2,13 @@
 {% import "_settings.html" as ui with context %}
 {# What the server proposes and requires of the telemetry (SPEC.md § 5.10, "What a server asks for"): one line a
    choice, three states. Nothing is proposed nor required until somebody says so here. #}
-{% macro line(row) %}<div class="askline" role="radiogroup" aria-labelledby="a-{{ row.choice }}"{% if row.choice in refused_now %} data-refused{% endif %}>
+{% macro line(row, off=false) %}<div class="askline" role="radiogroup" aria-labelledby="a-{{ row.choice }}"{% if row.choice in refused_now %} data-refused{% endif %}>
   <p class="what"><strong id="a-{{ row.choice }}">{{ _(row.label) }}</strong><small>{{ _(row.hint) }}</small></p>
-  <p class="three">{% for value, label in (("refused", _("Refused")), ("optional", _("Optional")), ("proposed", _("Proposed")), ("required", _("Required"))) %}<label class="{{ value }}"><input type="radio" name="ask_{{ row.choice }}" value="{{ value }}"{% if row.now == value %} checked{% endif %}{% if locked or not file.telemetry.enabled %} disabled{% endif %}><span>{{ label }}</span></label>{% endfor %}</p>
+  <p class="three">{% for value, label in (("refused", _("Refused")), ("optional", _("Optional")), ("proposed", _("Proposed")), ("required", _("Required"))) %}<label class="{{ value }}"><input type="radio" name="ask_{{ row.choice }}" value="{{ value }}"{% if row.now == value %} checked{% endif %}{% if locked or off %} disabled{% endif %}><span>{{ label }}</span></label>{% endfor %}</p>
 </div>{% endmacro %}
 {% block pane %}
 {% set required, proposed = asked_now %}
-{% if not file.telemetry.enabled %}<p class="note">{{ _("The telemetry is off: nothing is asked of the consoles.") }} <a href="/admin/config/telemetry">{{ _("Telemetry") }}</a></p>{% endif %}
+{% if not file.telemetry.enabled %}<p class="note">{{ _("The telemetry is off: nothing of what a console says of itself is asked for.") }} <a href="/admin/config/telemetry">{{ _("Telemetry") }}</a></p>{% endif %}
 {% if ask_gone %}<p class="note">{{ _("No longer asked for, because this server stopped offering it: {names}. Saving this page forgets it.", names=ask_gone | join(", ")) }}</p>{% endif %}
 <p class="lede">{{ _("By default every choice is optional: each app asks, every line starts at No, and a console that shares nothing uses this server like any other.") }}</p>
 {{ ui.open() }}
@@ -16,9 +16,9 @@
     <legend>{{ _(fields.telemetry_asks.label) }}</legend>
     {{ ui.about("telemetry_asks") }}
     <h3>{{ _("What a console says") }}</h3>
-    {% for row in ask_sections %}{{ line(row) }}{% endfor %}
+    {% for row in ask_sections %}{{ line(row, not file.telemetry.enabled) }}{% endfor %}
     <h3>{{ _("What this server does with it") }}</h3>
-    {% for row in ask_uses %}{{ line(row) }}{% endfor %}
+    {% for row in ask_uses %}{{ line(row, not file.telemetry.enabled) }}{% endfor %}
   </fieldset>
   {% if kept_consoles %}<div class="warned" data-asks-refused>
     <p class="note">{{ icon("warn", 18) }} <span><strong>{{ _("Refusing something erases what was already received of it.") }}</strong> {{ _("At once, for every console, and it cannot be undone: a server does not keep what it no longer asks for. To keep it, leave the line as it is.") }} {{ _n("{count} console has sent something.", "{count} consoles have sent something.", kept_consoles) }}</span></p>
@@ -35,5 +35,20 @@
     <p class="dim small now">{{ _n("{count} console is paired now.", "{count} consoles are paired now.", paired) }}{% if required %} {% if held %}<a href="/admin/devices?kind=held">{{ _n("{count} is held: it does not share what is required.", "{count} are held: they do not share what is required.", held) }}</a>{% else %}{{ _("None is held.") }}{% endif %}{% endif %}</p>
   </div>
   <p class="dim small">{{ _("In European law, a box ticked in advance is no consent, and neither is one that access depends on. What you propose or require here is yours to decide, and to answer for.") }} {{ _("Holding a console erases nothing and revokes nothing: its user still sees what this server has, agrees again, erases it or signs out.") }}</p>
+  {% set apps = file.app_backups.parts %}
+  <fieldset class="setting askset" id="f-app_backup_parts" data-own aria-describedby="{{ "e-app_backup_parts " if wrong and wrong[0] == "app_backup_parts" }}h-app_backup_parts">
+    <legend>{{ _(fields.app_backup_parts.label) }}</legend>
+    {{ ui.about("app_backup_parts") }}
+    <div class="askline" role="radiogroup" aria-labelledby="a-app_backups">
+      <p class="what"><strong id="a-app_backups">{{ _("App backups") }}</strong><small>{{ _("The kinds of data, and the app's version") }}</small></p>
+      <p class="three">{% for value, label in (("refused", _("Refused")), ("optional", _("Optional")), ("proposed", _("Proposed")), ("required", _("Required"))) %}<label class="{{ value }}"><input type="radio" name="ask_app_backups" value="{{ value }}"{% if apps == value %} checked{% endif %}{% if locked %} disabled{% endif %}><span>{{ label }}</span></label>{% endfor %}</p>
+    </div>
+  </fieldset>
+  {% if apps_told and apps != "refused" %}<div class="warned" data-apps-refused{% if not (wrong and wrong[0] == "app_backup_parts_erase") %} hidden{% endif %}>
+    <p class="note">{{ icon("warn", 18) }} <span><strong>{{ _("Refusing erases what the app backups said they hold.") }}</strong> {{ _("The backups stay. It cannot be undone.") }} {{ _n("{count} backup says it.", "{count} backups say it.", apps_told) }}</span></p>
+    <label class="check"><input type="checkbox" name="erase_app_parts" id="f-app_backup_parts_erase"{% if wrong and wrong[0] == "app_backup_parts_erase" %} aria-describedby="e-app_backup_parts_erase" aria-invalid="true" autofocus{% endif %}{% if locked %} disabled{% endif %}> {{ _("Erase what they said") }}</label>
+    {% if wrong and wrong[0] == "app_backup_parts_erase" %}<p class="error small" id="e-app_backup_parts_erase">{{ wrong[1] }}</p>{% endif %}
+  </div>{% endif %}
+  <p class="dim small">{{ _("Required: an app that is older than this choice can no longer back up here. It still pairs, takes its backups back and erases them.") }}</p>
 {{ ui.close() }}
 {% endblock %}

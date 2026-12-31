@@ -6684,6 +6684,24 @@
             ],
             "title": "Account Kept",
             "description": "For one account."
+          },
+          "parts": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "refused",
+                  "optional",
+                  "proposed",
+                  "required"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parts",
+            "description": "What an app's backup says it holds, and its version: `refused` asks for none and erases what was kept of it; `required` takes no new backup that does not say it."
           }
         },
         "additionalProperties": false,
@@ -13662,7 +13680,7 @@
             },
             "type": "array",
             "title": "Erases",
-            "description": "What it erases: `messages`, `views`, `telemetry`, `telemetry_sections`, `histories`, `older_histories`, `cache` or `archives`. More may come."
+            "description": "What it erases: `messages`, `views`, `telemetry`, `telemetry_sections`, `histories`, `older_histories`, `cache`, `archives` or `app_backup_parts`. More may come."
           },
           "dry_run": {
             "type": "boolean",

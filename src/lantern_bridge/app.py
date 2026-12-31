@@ -780,6 +780,8 @@ def _build(
         app_backups=backups,
         app_backups_mode="off" if backups is None else "open" if config.app_backups.enabled else "closed",
         app_backup_limits=limits_of(config.app_backups),
+        # None erases what the store kept of it, here and at every later start
+        app_backup_parts=None if backups is None or config.app_backups.parts == "refused" else config.app_backups.parts,
         telemetry=telemetry,
         telemetry_settings=settings_of(
             config.telemetry, messages=messages is not None, activity_days=runtime.diary.kept_days

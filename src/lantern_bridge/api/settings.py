@@ -236,6 +236,11 @@ class AppBackupsSettings(Topic):
     device_mib: int | None = _within("app_backup_device_mib", description="For one console.")
     account_mib: int | None = _within("app_backup_account_mib", description="For one account.")
     account_kept: int | None = _within("app_backup_account_kept", description="For one account.")
+    parts: Literal["refused", "optional", "proposed", "required"] | None = Field(
+        None,
+        description="What an app's backup says it holds, and its version: `refused` asks for none and erases what was "
+        "kept of it; `required` takes no new backup that does not say it.",
+    )
 
 
 _Choice = Literal[
@@ -358,7 +363,7 @@ class SettingsChanged(Document):
     changed: list[str] = Field(description="The settings that change, such as `messages.days`.")
     erases: list[str] = Field(
         description="What it erases: `messages`, `views`, `telemetry`, `telemetry_sections`, `histories`, "
-        "`older_histories`, `cache` or `archives`. More may come."
+        "`older_histories`, `cache`, `archives` or `app_backup_parts`. More may come."
     )
     dry_run: bool
     applied: bool = Field(
@@ -439,6 +444,7 @@ KEYS = {
     "app_backups.device_mib": "app_backups.device_mib",
     "app_backups.account_mib": "app_backups.account_mib",
     "app_backups.account_kept": "app_backups.account_kept",
+    "app_backups.parts": "app_backups.parts",
     "telemetry.enabled": "telemetry.enabled",
     "telemetry.sections": "telemetry.sections",
     "telemetry.days": "telemetry.days",

@@ -720,6 +720,9 @@ def app_backups(app) -> None:  # type: ignore[no-untyped-def]
                 size=len(data),
                 sha256=format_digest(sha256_hex(data)),
                 encryption=AppEncryption(scheme=e2e.APP_SCHEME, key_id=(bytes([number]) * 8).hex()),
+                # one older backup says nothing, as those sent before an app could say it
+                parts=None if number == 0 else ["settings", "activity", "names", "covers", "profiles", "controls"],
+                app_version=None if number == 0 else "1.5.0",
             ),
             data,
         )

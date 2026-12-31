@@ -4,6 +4,7 @@
 {{ ui.open() }}
   {{ ui.toggle("app_backups", file.app_backups.enabled) }}
   <p class="dim small now">{{ _("Turned off, no new one is taken; those kept can still be taken back and erased by their owners.") }}</p>
+  <p class="dim small now">{{ _("Whether an app says what its backup holds is set on another page.") }} <a href="/admin/config/asks#f-app_backup_parts">{{ _("What this server asks for") }}</a></p>
   <div class="depends">
     {{ ui.number("app_backup_size_mib", file.app_backups.size_mib) }}
     {{ ui.number("app_backup_kept", file.app_backups.kept) }}
