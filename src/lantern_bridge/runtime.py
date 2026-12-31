@@ -30,6 +30,7 @@ from lantern_bridge import (
     asking,
     associations,
     cleanup,
+    inbox,
     keeping,
     package_facts,
     remote,
@@ -138,6 +139,8 @@ log = logging.getLogger("lantern_bridge.runtime")
 
 #: Seconds between two scans once the queue is empty.
 IDLE = 60.0
+#: Seconds between two looks at the arrival folder.
+INBOX_EVERY = 15.0
 # While files wait to be hashed, the sources are read again at most this often (a big library takes seconds per pass).
 RESCAN_WHILE_BUSY = 30.0
 #: Seconds between two reads of a shop's index.
@@ -391,6 +394,8 @@ class Runtime:
         self.hashing = False  # files of the folders are being hashed now
         self.chunk_reader = ChunkReader(self)  # reads again the files hashed before their pieces were
         self._chunk_thread: threading.Thread | None = None
+        self.inbox = self._arrivals(config) if config.inbox is not None else None
+        self._inbox_thread: threading.Thread | None = None
         self.keeper = keeping.Keeper(self, state_dir)  # which of them are read before anybody asks
         self.network: Network | None = None  # where the time of the downloads goes; likewise
         self.pacer: Pacer | None = None  # how fast each console may take its games; likewise
@@ -470,6 +475,42 @@ class Runtime:
         atlas, asked = self.atlas, self.projection.sheet_id(title_id)
         known = atlas.get(asked) if atlas is not None else None
         return known.name if known is not None else (atlas.title_name(asked) if atlas is not None else None)
+
+    def _arrivals(self, config: Config) -> inbox.Inbox:
+        assert config.inbox is not None  # noqa: S101
+        return inbox.Inbox(
+            config.inbox,
+            inbox.library_of(config),
+            self.state_dir,
+            known=lambda: inbox.known_in(self.index, self.roots),
+            others=tuple(self.roots.values()),
+            name_of=self.game_name,
+            paused=lambda: self.in_maintenance,
+            stopped=lambda: self._stop.is_set(),  # noqa: PLW0108 (the event is made after this)
+            tell=lambda kind, title_id, detail, actor: self.history.event(kind, title_id, detail, actor=actor),
+            changed=self._filed,
+        )
+
+    def _filed(self) -> None:
+        """A file came into a folder or left it: the folders are read again now."""
+        self._scanned_at = None
+        self.browser.forget()
+        self.wake()
+
+    def _inbox_loop(self, engine: inbox.Inbox) -> None:
+        """The arrival folder, on its own thread: a big file takes a while to read, and holds nothing else back."""
+        said = ""
+        while not self._stop.wait(INBOX_EVERY):
+            if not self.listed:
+                continue  # the folders were not read yet: what the library has is not known
+            try:
+                engine.step()
+            except Exception:
+                log.exception("the arrival folder could not be handled; trying again")
+            if engine.problem != said:
+                said = engine.problem
+                if said:
+                    log.warning("the arrival folder is left alone: %s", said)
 
     def _shop(self, source: ShopSource, guard: Guard | None = None) -> Shop:
         shop = self._client(source, guard)
@@ -1470,6 +1511,11 @@ class Runtime:
             target=self.chunk_reader.run, args=(self._stop,), name="lantern-bridge-chunks", daemon=True
         )
         self._chunk_thread.start()
+        if self.inbox is not None:
+            self._inbox_thread = threading.Thread(
+                target=self._inbox_loop, args=(self.inbox,), name="lantern-bridge-inbox", daemon=True
+            )
+            self._inbox_thread.start()
         for source in self.shops:
             hasher = threading.Thread(
                 target=self._remote_loop, args=(source,), name=f"lantern-bridge-remote-{source}", daemon=True
@@ -1551,6 +1597,7 @@ class Runtime:
             self._thread,
             *self._remote_threads,
             self._chunk_thread,
+            self._inbox_thread,
             self._atlas_thread,
             self._backup_thread,
             self._updates_thread,
@@ -1563,6 +1610,8 @@ class Runtime:
                 thread.join(timeout=10)
 
     def close(self) -> None:
+        if self.inbox is not None:
+            self.inbox.close()
         for shop in self.shops.values():
             shop.close()
         if self.atlas_images is not None:

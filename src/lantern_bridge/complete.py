@@ -94,6 +94,7 @@ DATABASES = (
     "packages.sqlite3",
     "upstream.sqlite3",
     "problems.sqlite3",
+    "inbox.sqlite3",  # what was filed from the arrival folder, and can be taken back
 )
 #: Who signs in, and the roles each holds. `ADMIN` is the operators of before the accounts held the roles: a copy made
 #: then still has it, and the bridge takes it over when it starts (`takeover.py`, with which this entry goes).
@@ -142,7 +143,7 @@ LEFT_OUT = (
     "cache", "cache.sqlite3", "atlas.json", "atlas-*.json", "atlas-images", "nlib", "shop-images", "homebrew",
     "ages.json", "network.sqlite3", "status.sqlite3", "compress-ratios.json", "backups", "copies.json",
     "config.toml.previous",
-    "prod.keys", "keys.txt", "secrets.json.lock",
+    "prod.keys", "keys.txt", "secrets.json.lock", "inbox.lock",
     "mirroring.json",  # the copies of another bridge, which says again what it wants
     "mirroring-withdrawn.json",  # and what it withdrew
     OFFLINE,
