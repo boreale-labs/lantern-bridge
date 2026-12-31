@@ -35,6 +35,7 @@ from functools import partial
 from pathlib import Path
 
 import demo_homebrew
+import httpx
 import uvicorn
 from lantern import e2e
 from lantern import signatures as sig
@@ -57,6 +58,7 @@ from lantern_bridge.account.diary import Content
 from lantern_bridge.admin import network_page, presets
 from lantern_bridge.app import make_app
 from lantern_bridge.atlas import Atlas
+from lantern_bridge.atlas_images import AtlasImages
 from lantern_bridge.config import MBPS, Config, FolderSource, LanternSource, LimitsPlan, QueuePlan, TelemetryPlan
 from lantern_bridge.follows import Follow
 from lantern_bridge.history import Delta
@@ -356,6 +358,51 @@ def covers(app) -> None:  # type: ignore[no-untyped-def]
     projection.refresh()
 
 
+#: Games to come, made up: the name, the days from today (or the start of a vague period), its precision, the drawing.
+UPCOMING = (
+    ("Glasswater Run", 2, "day", "tidepool-racers", "01"),
+    ("Pinewater Post", 4, "day", "lumen-drift", "01"),
+    ("Clockwork Meadow", 6, "day", "paper-comet", "04"),
+    ("Driftwood Parade", 13, "day", "kite-valley", "01"),
+    ("Hollow Bell", 16, "day", "saltmarsh-detective", "01"),
+    ("The Cartographer's Owl", 9, "day", "moss-ember", "01"),
+    ("Sky Allotment", 23, "day", "orchard-knights", "04"),
+    ("Midnight Ferry Club", 31, "day", "cinder-harbor", "01"),
+    ("Quarry Lights", 44, "day", "ember-quarry", "04"),
+    ("Snowline Post", 58, "day", "frostline-tales", "01"),
+    ("Comet Kitchen", 66, "month", "paper-comet", "01"),
+    ("Deep Valley Radio", 150, "quarter", "kite-valley", "04"),
+    ("Saltwind", 400, "year", "saltmarsh-detective", "01"),
+)
+
+
+def upcoming_games(app, state: Path, games: dict) -> dict:  # type: ignore[no-untyped-def, type-arg]
+    """What ``dates.json`` would announce, with the covers Atlas would name, drawn ones standing for IGDB's."""
+    listed, drawn, today = {}, {}, datetime.now(UTC).date()
+    for n, (name, days, precision, cover, prefix) in enumerate(UPCOMING, 1):
+        title, when = f"{prefix}00ABCE{n:04X}0000", today + timedelta(days=days)
+        start = when if precision == "day" else when.replace(day=1)
+        if precision == "quarter":
+            start = start.replace(month=(start.month - 1) // 3 * 3 + 1)
+        elif precision == "year":
+            start = start.replace(month=1)
+        day = int(f"{start:%Y%m%d}")
+        listed[title] = {"name": name, "expected": [day, precision]}
+        if precision == "day":
+            listed[title] = {"name": name, "eshop": {"US": [day, f"7001000000{n:04d}"]}}
+        games[title] = {"name": name, "igdb_cover": f"demo{n:03d}"}
+        drawn[f"demo{n:03d}"] = cover
+    if PICTURES is not None:
+
+        def give(request: httpx.Request) -> httpx.Response:
+            ident = request.url.path.rsplit("/", 1)[-1].removesuffix(".jpg")
+            return httpx.Response(200, content=(PICTURES / f"{drawn[ident]}.png").read_bytes())
+
+        client = httpx.Client(transport=httpx.MockTransport(give))
+        app.state.runtime.atlas_images = AtlasImages(state / "atlas-images", client=client, pause=0)
+    return listed
+
+
 def series(app, state: Path) -> None:  # type: ignore[no-untyped-def]
     """What Atlas would say of the games, as its copies would give it: the series of some, what the press and the
     players thought, the games most like each, how well known it is and where else it is sold; made up too."""
@@ -384,6 +431,7 @@ def series(app, state: Path) -> None:  # type: ignore[no-untyped-def]
         "popular": popular,
         "also": {ids[0]: {"steam": ["1"], "gog": ["frostline-tales"]}},
     }
+    sides["dates"] = upcoming_games(app, state, games)
     for kind, listed in sides.items():
         copy = state / ("atlas.json" if kind == "games" else f"atlas-{kind}.json")
         document = {"schema": 1, "games": listed}

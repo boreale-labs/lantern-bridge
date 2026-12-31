@@ -41,7 +41,7 @@ from lantern.server.pairing import Limiter, Pending
 from lantern.server.title_requests import StoredRequest
 
 from lantern_bridge import composer, console_history, kept_lists, links, notice_pages, tls, wish_list, wish_releases
-from lantern_bridge.account import export, family_pages, own_network, picks, places, sends
+from lantern_bridge.account import export, family_pages, own_network, picks, places, sends, upcoming
 from lantern_bridge.account import find as finding
 from lantern_bridge.account import game as facts_of
 from lantern_bridge.account.diary import Line
@@ -190,6 +190,7 @@ _DONE = {
     "sends_cleared": "What is over was removed from this page.",
     "wish_added": "The game is in your wishes.",
     "wish_removed": "The game is no longer in your wishes.",
+    "wish_full": "Your wishes are full: remove some first.",
     "followed": "You follow it. What is new for it is on My notifications.",
     "unfollowed": "You no longer follow it.",
     "request_removed": "The request is removed from your page.",
@@ -477,6 +478,7 @@ class Space:
             for key, on in (
                 ("games", self.browses(user)),
                 ("wishes", self.wants(user)),
+                ("upcoming", self.wants(user) and self.runtime.atlas is not None),
                 ("follows", self.watches(user)),
                 ("sent", self.sends.on(user)),
                 ("requests", self.asks(user)),
@@ -526,6 +528,14 @@ class Space:
         """Whether the pages speak of the games wished for: this account may keep some, or did."""
         store = self.accounts.sync
         return store is not None and ("sync.write" in user.scopes or bool(wish_list.wishes(store, user.name)))
+
+    def coming(self, user: User, lang: str) -> list[upcoming.Coming]:
+        """The games still to come that this account may hear of."""
+        atlas = self.runtime.atlas
+        if atlas is None:
+            return []
+        limit = self.accounts.limit(user)
+        return upcoming.coming(atlas.announced(), lang, datetime.now(UTC).date(), limit.hides)
 
     def may_follow(self, user: User) -> bool:
         return self.notices.usable and user.state == "active" and "library" in user.scopes
@@ -2203,6 +2213,7 @@ def mount(app: FastAPI, space: Space) -> None:
             last=last,
             browses=browses,
             sending=space.sends.on(who[1]),
+            coming=space.wants(user) and space.runtime.atlas is not None and bool(space.runtime.atlas.announced()),
         )
 
     @router.post("/wishes/remove")
@@ -2216,6 +2227,110 @@ def mount(app: FastAPI, space: Space) -> None:
             caller = Account(scopes=frozenset(who[1].scopes), name=who[1].name)
             wish_list.change(space.lantern, caller, key, None, wished=False)
         return redirect("/wishes?m=wish_removed#content")
+
+    # -- the games to come (upcoming.py) -----------------------------------------------------------
+
+    def upcoming_address(q: str, console: str, page: int) -> str:
+        said = {"q": q, "console": console, "page": str(page) if page > 1 else ""}
+        query = urlencode({k: v for k, v in said.items() if v})
+        return f"/upcoming?{query}" if query else "/upcoming"
+
+    def asked_of(said: Mapping[str, str]) -> tuple[str, str, int]:
+        console, page = said.get("console", ""), said.get("page", "1")
+        number = int(page) if page.isascii() and page.isdigit() and len(page) < 4 else 1
+        return said.get("q", "")[:100], console if console in upcoming.CONSOLES else "", max(1, number)
+
+    @router.get("/upcoming")
+    async def upcoming_page(request: Request) -> Response:
+        who, _, refused = await authed(request)
+        if who is None:
+            return refused or redirect("/login")
+        user, store = who[1], space.accounts.sync
+        if not space.wants(user) or space.runtime.atlas is None:
+            raise HTTPException(404)
+        q, console, number = asked_of(request.query_params)
+        lang = admin.lang(request)
+
+        def look() -> dict[str, Any]:
+            every = space.coming(user, lang)
+            found = upcoming.narrowed(every, q, console)
+            last = max(1, (len(found) + upcoming.PAGE - 1) // upcoming.PAGE)
+            page = min(number, last)
+            shown = found[(page - 1) * upcoming.PAGE : page * upcoming.PAGE]
+            wished = wish_list.wishes(store, user.name) if store is not None else []
+            return {
+                "months": upcoming.months(shown),
+                "total": len(found),
+                "any": bool(every),
+                "consoles": sorted({g.console for g in every}),
+                "number": page,
+                "last": last,
+                "wished": {w.title_id for w in wished if w.platform == "switch"},
+                "have": {g.title_id for g in shown if space.here_for(user, g.title_id) is not None},
+            }
+
+        return space.page(
+            request,
+            "upcoming.html",
+            who,
+            query=request.url.query,
+            active="upcoming",
+            q=q,
+            console=console,
+            may=space.can(user)["wish"],
+            month_names=upcoming.MONTHS,
+            soon=upcoming.SOON,
+            address=upcoming_address,
+            **await asyncio.to_thread(look),
+        )
+
+    @router.get("/upcoming/{title_id}/cover")
+    async def upcoming_cover(title_id: str, request: Request) -> Response:
+        """The cover Atlas names for a game still to come, taken once by the bridge and served from here."""
+        who, _, refused = await authed(request)
+        if who is None:
+            return refused or redirect("/login")
+        atlas, images = space.runtime.atlas, space.runtime.atlas_images
+        if atlas is None or images is None or title_id not in atlas.announced() or space.hides(who[1], title_id):
+            return Response("No such image.", 404, headers=_HEADERS)
+        known = atlas.get(title_id)
+        cover = known.cover if known is not None else None
+        stored = await asyncio.to_thread(images.obtain, "cover", cover) if cover else None
+        try:
+            data = await asyncio.to_thread(stored.path.read_bytes) if stored is not None else None
+        except OSError:
+            data = None
+        if stored is None or data is None:
+            return Response("No such image.", 404, headers=_HEADERS)
+        kind = "jpeg" if stored.extension == "jpg" else stored.extension
+        return Response(
+            data,
+            media_type=f"image/{kind}",
+            headers={**_HEADERS, "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff"},
+        )
+
+    @router.post("/upcoming/wish")
+    async def wish_upcoming(request: Request) -> Response:
+        who, fields, refused = await authed(request)
+        if refused is not None or who is None:
+            return refused or redirect("/login")
+        if not admin.own_form(request):
+            return old_form(request)
+        user, ident = who[1], fields.get("id", "")
+        one = next((g for g in space.coming(user, admin.lang(request)) if g.title_id == ident), None)
+        if one is None or not space.can(user)["wish"]:
+            return old_form(request)  # it came out meanwhile, or the right was taken back
+        wished = fields.get("wished") == "yes"
+        q, console, number = asked_of(fields)
+        caller = Account(scopes=frozenset(user.scopes), name=user.name)
+        back = upcoming_address(q, console, number)
+        done = "wish_added" if wished else "wish_removed"
+        try:
+            wish_list.change(space.lantern, caller, f"switch/{ident}", one.name, wished=wished)
+        except ProblemError as problem:
+            done = "wish_full" if problem.status == 413 else "wish_not_now"
+        joint = "&" if "?" in back else "?"
+        return redirect(f"{back}{joint}m={done}#game-{ident}")
 
     # -- what they follow (follows.py) -------------------------------------------------------------
 
