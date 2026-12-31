@@ -8,7 +8,7 @@
 {% elif asks %}
 <form method="post" action="/admin/config/api/new" class="card">
   <input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="sure" value="{{ wanted.seal }}">
-  <input type="hidden" name="name" value="{{ wanted.name }}"><input type="hidden" name="kind" value="{{ wanted.kind }}"><input type="hidden" name="days" value="{{ wanted.days if wanted.days is not none else 'never' }}">
+  <input type="hidden" name="name" value="{{ wanted.name }}"><input type="hidden" name="kind" value="{{ wanted.kind }}"><input type="hidden" name="from" value="{{ wanted.networks }}"><input type="hidden" name="days" value="{{ wanted.days if wanted.days is not none else 'never' }}">
   {% for right in wanted.rights %}<input type="hidden" name="right.{{ right }}" value="on">{% endfor %}
   <p>{{ _("Whoever has the token {name} can use it as you would:", name=wanted.name) }}</p>
   <ul class="risks">{% for _key, text in asks %}<li>{{ icon("warn") }}<span>{{ _(text) }}</span></li>{% endfor %}</ul>
@@ -27,6 +27,7 @@
     {% if wrong == "rights" %}<p class="error small" role="alert">{{ said }}</p>{% endif %}
     {% for group, rights in words.GROUPS %}<fieldset class="group"><legend>{{ _(group) }}</legend><div class="ticks wide">{% for right in rights %}{{ keys.tick(right) }}{% endfor %}</div></fieldset>{% endfor %}
   </div>
+  {{ keys.addresses(wanted.networks, wrong, said, _("Empty: from anywhere the API answers.")) }}
   {{ keys.lasts(days) }}
   {% if wrong == "days" %}<p class="error small" role="alert">{{ said }}</p>{% endif %}
   <p class="row"><button>{{ _("Create the token") }}</button> <a class="button ghost" href="/admin/config/api">{{ _("Cancel") }}</a></p>

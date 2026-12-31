@@ -19,6 +19,13 @@
   <p class="hint" id="h-name">{{ _("What it is for: you find it again by this name.") }}</p>
   {% if wrong == "name" and said %}<p class="error small" role="alert" id="e-name">{{ said }}</p>{% endif %}
 </div>{% endmacro %}
+{# The addresses a token is taken from. #}
+{% macro addresses(value, wrong, said, hint) %}<div class="setting wide">
+  <label for="t-from">{{ _("Allowed addresses") }}</label>
+  <input id="t-from" name="from" value="{{ value }}" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="192.0.2.10 192.0.2.0/24" aria-describedby="{{ "e-from " if wrong == "networks" }}h-from"{% if wrong == "networks" %} aria-invalid="true" autofocus{% endif %}>
+  <p class="hint" id="h-from">{{ hint }} {{ _("Addresses or networks, separated by spaces, as the bridge sees them.") }}</p>
+  {% if wrong == "networks" and said %}<p class="error small" role="alert" id="e-from">{{ said }}</p>{% endif %}
+</div>{% endmacro %}
 {# The token itself, the only time it is shown, and how to use it. #}
 {% macro given(made, secret, address, own=false) %}<section class="card give token" aria-labelledby="token-made">
   <h2 id="token-made" tabindex="-1" autofocus>{{ _("The token {name} is ready", name=made.name) }}</h2>
@@ -39,8 +46,9 @@
 {% macro state(token, why) %}{% if why == "ended" %}<span class="pill bad">{{ _("ended") }}</span>{% elif why %}<span class="pill bad">{{ _(why) }}</span>{% elif words.soon(token) %}<span class="pill wait">{{ _("ends soon") }}</span>{% endif %}{% endmacro %}
 {# A line of a list: its name and its rights, its last use, its end, and the way to revoke it. `now`: `standing()`. #}
 {% macro row(token, now, action, own=false, who=true) %}{% set why, rights = now %}<tr>
-  <td class="lead"><span id="n-{{ token.id }}" dir="auto">{{ token.name }}</span> {{ state(token, why) }}
+  <td class="lead"><span id="n-{{ token.id }}" dir="auto">{% if own %}{{ token.name }}{% else %}<a href="/admin/config/api/token/{{ token.id }}">{{ token.name }}</a>{% endif %}</span> {{ state(token, why) }}
     {% if not own %}<span class="under">{% if token.member %}{{ _("Account") }} {% if can("/admin/accounts/" ~ token.account) %}<a href="/admin/accounts/{{ token.account }}">{{ token.account }}</a>{% else %}{{ token.account }}{% endif %}{% else %}{{ _("Made by {name}", name=token.made_by) }}{% endif %}</span>{% endif %}
+    {% if token.networks %}<span class="under">{{ _("Only from {addresses}", addresses=token.networks | join(", ")) }}</span>{% endif %}
     <details class="more"><summary>{{ _n("{count} right", "{count} rights", rights | length) }}</summary>{{ opens(rights, own) }}</details></td>
   <td data-label="{{ _('Last used') }}">{% if token.used %}{{ words.on(token.used) | date }}{% if token.address %} <span class="under">{{ token.address }}</span>{% endif %}{% else %}{{ _("Never") }}{% endif %}</td>
   <td data-label="{{ _('Ends') }}">{% if token.expires is not none %}{{ words.on(token.expires) | date }}{% else %}{{ _("Never") }}{% endif %}</td>

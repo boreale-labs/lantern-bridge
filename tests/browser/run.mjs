@@ -146,6 +146,10 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
     assert.deepEqual((await (await ask()).json()).rights, ["files.delete"]);
     await page.getByRole("link", { name: "See the tokens" }).click();
     assert.ok(!(await page.content()).includes(secret), "the token is shown again");
+    await page.locator("table.tokens").getByRole("link", { name }).click();
+    await page.getByRole("heading", { name: "Narrow it" }).waitFor();
+    assert.ok(await noSideScroll(page), "the card of the token scrolls sideways");
+    await page.goto(`${BASE}/config/api`);
     await page.getByRole("button", { name: `Revoke ${name}` }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Revoke" }).click();
     await landed(page, /m=token_revoked$/);
@@ -600,6 +604,22 @@ await test("the journal follows the server: a new line slides in by itself", { w
   await other.close();
 });
 
+// after the journal's: each step here is a line of it
+await test("a token is narrowed on its card, once confirmed", { width: 1200, height: 800 }, async (page) => {
+  await page.goto(`${BASE}/config/api/new`);
+  await page.getByLabel("Name", { exact: true }).fill("Narrowed");
+  await page.getByRole("button", { name: "Create the token" }).click();
+  const secret = await page.locator("code.secret").innerText();
+  const ask = () => fetch(`${new URL(BASE).origin}/api/bridge/v1/token`, { headers: { Authorization: `Bearer ${secret}` } });
+  await page.getByRole("link", { name: "See the tokens" }).click();
+  await page.locator("table.tokens").getByRole("link", { name: "Narrowed" }).click();
+  await page.getByLabel("Allowed addresses").fill("192.0.2.7");
+  await page.getByRole("button", { name: "Narrow the token" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Narrow the token" }).click();
+  await landed(page, /m=token_narrowed$/);
+  assert.equal((await ask()).status, 403, "the token is taken from another address");
+});
+
 await test("settings: a box finds a setting on any page, and leads to it", { width: 1280, height: 800 }, async (page) => {
   await page.goto(`${BASE}/config`);
   assert.equal(await page.locator(".subjects section").count(), 9, "nine subjects");
@@ -935,6 +955,22 @@ await test("the command box finds titles by name, and the live blocks look old w
   await page.waitForFunction(() => Number(getComputedStyle(document.querySelector("[data-live]")).opacity) < 1); // it fades
   await page.context().setOffline(false);
   await page.waitForSelector("body:not([data-down])", { timeout: 8000 });
+});
+
+await test("the library: the page of a game walks the shelf one came from, by its links and by the arrows", { width: 1200, height: 800 }, async (page) => {
+  // no slide here: a key pressed while the cover is still sliding makes Chromium report the dropped transition
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(`${BASE}/library?sort=name&dir=desc`);
+  const games = await page.locator("#results a.game").evaluateAll((all) => all.map((a) => a.getAttribute("href")));
+  await page.locator("#results a.game").first().click();
+  await page.waitForURL(`**${games[0]}`);
+  assert.equal(await page.locator("[data-steps] [rel=prev]").isVisible(), false);
+  assert.equal(await page.locator("[data-steps] [rel=next]").getAttribute("href"), games[1]);
+  assert.equal(await page.locator("[data-back]").getAttribute("href"), "/admin/library?sort=name&dir=desc");
+  await page.keyboard.press("ArrowRight");
+  await page.waitForURL(`**${games[1]}`);
+  await page.keyboard.press("ArrowLeft");
+  await page.waitForURL(`**${games[0]}`);
 });
 
 await test("the library: on a wide screen, the title under the pointer is told beside the shelf", { width: 2200, height: 1200 }, async (page) => {
@@ -2525,7 +2561,7 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
       await page.getByLabel("Name", { exact: true }).fill(name);
       await page.getByLabel("Address to call").fill(`http://127.0.0.1:${receiver.address().port}/hook/very-secret`);
       const events = page.getByRole("group", { name: "Events" });
-      assert.equal(await events.getByRole("checkbox").count(), 36, "every event can be chosen");
+      assert.equal(await events.getByRole("checkbox").count(), 38, "every event can be chosen");
       assert.ok(await events.getByRole("group", { name: "Library" }).getByLabel("Files added").isChecked());
       await fits("the form");
       await page.getByRole("button", { name: "Add", exact: true }).click();

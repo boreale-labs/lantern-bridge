@@ -71,6 +71,7 @@
   "faq_12_a": "Sì: un archivio S3 o compatibile, un server WebDAV come Nextcloud o un server SFTP, senza montare nulla e senza mai scriverci. Il bridge mostra prima quanto c'è da leggere, perché ogni file viene scaricato per intero una volta e alcuni servizi lo fanno pagare; comincia solo quando glielo dici. Ciò che le console prendono resta poi sul bridge.",
   "faq_11_q": "Perché un download è lento?",
   "faq_11_a": "Lo dice il bridge. La pagina Rete segue ogni download dallo shop alla console e indica che cosa lo frena: uno shop lento, il disco, il processore del bridge, la connessione o il Wi-Fi della console. Le console il cui utente accetta dicono anche che cosa le rallenta dal loro lato. Conserva solo cifre: mai quale gioco, né un indirizzo intero. Dia un nome alle Sue reti e dirà in quale luogo. Quando più console scaricano, si dividono la velocità in modo equo, e può impostare un limite per certe ore, un luogo, un account o una console.",
+  "api_description": "Cosa può leggere e fare sul bridge uno script o un altro programma, con quale token e quale permesso. Il riferimento è in inglese.",
   "ops_description": "Come far funzionare il ponte in produzione: installazione irrobustita, backup e ripristino, l'indice, le fonti che smettono di rispondere, gli aggiornamenti e l'accesso alle pagine.",
   "nav_does": "Cosa fa",
   "nav_start": "Per iniziare",

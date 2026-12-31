@@ -71,6 +71,7 @@
   "faq_12_a": "Ja: ein S3- oder kompatibler Speicher, ein WebDAV-Server wie Nextcloud oder ein SFTP-Server, ohne etwas einzuhängen und ohne je dort zu schreiben. Die Bridge zeigt zuerst, wie viel zu lesen ist, denn jede Datei wird einmal ganz heruntergeladen und manche Speicher berechnen das; sie beginnt erst, wenn du es sagst. Was Konsolen holen, bleibt danach auf der Bridge.",
   "faq_11_q": "Warum ist ein Download langsam?",
   "faq_11_a": "Die Bridge sagt es Ihnen. Die Seite Netzwerk verfolgt jeden Download vom Shop bis zur Konsole und nennt, was ihn bremst: ein langsamer Shop, das Laufwerk, der Prozessor der Bridge, Ihre Verbindung oder das WLAN der Konsole. Konsolen, deren Nutzer zustimmen, sagen auch, was sie auf ihrer Seite bremst. Sie behält nur Zahlen: nie, welches Spiel, und keine vollständige Adresse. Geben Sie Ihren Netzwerken einen Namen, und sie sagt, an welchem Ort. Laden mehrere Konsolen herunter, teilen sie sich die Geschwindigkeit gerecht, und Sie können ein Limit für bestimmte Zeiten, einen Ort, ein Konto oder eine Konsole setzen.",
+  "api_description": "Was ein Skript oder ein anderes Programm auf der Bridge lesen und tun kann, mit welchem Token und welchem Recht. Die Referenz ist auf Englisch.",
   "ops_description": "So betreiben Sie die Bridge im Produktivbetrieb: gehärtete Installation, Sicherung und Wiederherstellung, Index, Quellen, die nicht mehr antworten, Aktualisierungen und Zugang zu den Seiten.",
   "nav_does": "Was sie kann",
   "nav_start": "Erste Schritte",

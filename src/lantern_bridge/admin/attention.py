@@ -191,6 +191,9 @@ def _asked(runtime: Runtime, check: health.Check) -> Item | None:
     if kind == "homebrew-risks":
         text = "A serious risk is now known for a homebrew: the consoles no longer see it"
         return Item(level, text, href="/admin/homebrew", link="Homebrew")
+    if kind == "homebrew-failing":
+        text = "Homebrew that could not be fetched for more than a day: {name}"
+        return Item(level, text, {"name": check.detail}, href="/admin/homebrew", link="Homebrew")
     if kind == "homebrew-sources":
         text = "The homebrew source {name} cannot be read: what was read before stays"
         return Item(level, text, {"name": check.code}, detail=detail, href="/admin/homebrew", link="Homebrew")
