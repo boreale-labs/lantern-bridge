@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import os
 import sys
 import time
@@ -10,7 +11,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from lantern_bridge import SPEC_DRAFT, associations, build, package_facts
-from lantern_bridge.config import ConfigError, load, load_or_create, save
+from lantern_bridge.config import ConfigError, load, load_or_create, rename_api_rights, save
 
 _DEFAULT_CONFIG = Path(os.environ.get("LANTERN_BRIDGE_CONFIG", "config.toml"))
 _CONFIG_HELP = "the configuration file, created with a new uid when absent (default: ./config.toml)"
@@ -466,6 +467,8 @@ def _serve(args: argparse.Namespace) -> int:
     while True:
         try:
             config = load_or_create(args.config)
+            with contextlib.suppress(OSError):  # a read-only file still reads right
+                rename_api_rights(args.config)  # to remove after the first release
         except ConfigError as error:
             print(f"lantern-bridge: {error}", file=sys.stderr)
             return 1

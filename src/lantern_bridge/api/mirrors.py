@@ -151,7 +151,7 @@ def add_routes(routes: Routes, runtime: Runtime) -> None:
         """One mirror, and how it does."""
         return OneMirror.model_validate(_line(known(mirror)[1]))
 
-    @routes.add("POST", "/mirrors/{mirror}/pause", "status.run", OneMirror)
+    @routes.add("POST", "/mirrors/{mirror}/pause", "mirrors.run", OneMirror)
     def pause_mirror(request: Request, mirror: str) -> OneMirror:
         """Sends no more console to a mirror. It keeps its copies up to date.
 
@@ -159,7 +159,7 @@ def add_routes(routes: Routes, runtime: Runtime) -> None:
         """
         return done(request, mirror, "paused", ("on", "paused"), "mirror_paused")
 
-    @routes.add("POST", "/mirrors/{mirror}/resume", "status.run", OneMirror)
+    @routes.add("POST", "/mirrors/{mirror}/resume", "mirrors.run", OneMirror)
     def resume_mirror(request: Request, mirror: str) -> OneMirror:
         """Sends consoles again to a mirror that was paused.
 
@@ -167,7 +167,7 @@ def add_routes(routes: Routes, runtime: Runtime) -> None:
         """
         return done(request, mirror, "on", ("on", "paused"), "mirror_accepted")
 
-    @routes.add("POST", "/mirrors/{mirror}/copy-again", "status.run", OneMirror, heavy=True)
+    @routes.add("POST", "/mirrors/{mirror}/copy-again", "mirrors.run", OneMirror, heavy=True)
     def copy_mirror_again(request: Request, mirror: str) -> OneMirror:
         """Has a mirror erase its copies and take them again.
 

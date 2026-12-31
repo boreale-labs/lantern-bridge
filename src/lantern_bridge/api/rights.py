@@ -15,59 +15,78 @@ from collections.abc import Collection
 
 RIGHTS = (
     "status.read",
-    "status.run",
+    "sources.scan",
+    "sources.hash",
+    "mirrors.run",
     "maintenance.write",
     "library.read",
-    "library.write",
+    "library.match",
+    "library.convert",
+    "library.pin",
+    "homebrew.write",
     "sheets.write",
+    "sheets.age",
     "files.delete",
     "people.read",
-    "people.write",
+    "accounts.write",
     "people.delete",
+    "devices.write",
+    "pairings.approve",
+    "invitations.write",
+    "queue.write",
     "requests.read",
-    "requests.write",
+    "requests.ask",
+    "requests.answer",
     "messages.read",
     "messages.send",
     "journal.read",
     "statistics.read",
     "settings.read",
     "settings.write",
+    "backup.run",
+    "webhooks.run",
 )
+
+#: Rights only a member's token may hold: what they open is done in the name of an account.
+MEMBERS_ONLY = frozenset({"requests.ask"})
+
+#: What a token of the bridge may hold.
+BRIDGE_RIGHTS = tuple(right for right in RIGHTS if right not in MEMBERS_ONLY)
 
 #: Ready-made choices. None holds a right that deletes, reaches people or changes the settings.
 TEMPLATES: dict[str, tuple[str, ...]] = {
     "read": ("status.read", "library.read", "requests.read"),
-    "automation": ("status.read", "status.run", "library.read", "requests.read"),
+    "automation": ("status.read", "sources.scan", "library.read", "requests.read"),
 }
 
 #: What a member's token may hold at most, and the scope the account needs for each.
-MEMBER_RIGHTS = {"library.read": "library", "requests.read": "requests", "requests.write": "requests"}
+MEMBER_RIGHTS = {"library.read": "library", "requests.read": "requests", "requests.ask": "requests"}
+
+#: The rights of the file of schema 1, each with those that took its place: together they open what it opened, so that
+#: a token made before keeps exactly what it could do. Read once, by `TokenStore` and the settings file.
+#: To remove, with `taken_over`, after the first release.
+_SPLIT: dict[str, tuple[str, ...]] = {
+    "status.run": ("sources.scan", "sources.hash", "mirrors.run"),
+    "library.write": ("library.match", "library.convert", "library.pin", "homebrew.write"),
+    "sheets.write": ("sheets.write", "sheets.age"),
+    "people.write": ("accounts.write", "devices.write", "pairings.approve", "invitations.write", "queue.write"),
+    "settings.write": ("settings.write", "backup.run", "webhooks.run"),
+}
+
+
+def taken_over(rights: Collection[str], *, member: bool) -> tuple[str, ...]:
+    """The rights of today that open what `rights`, of schema 1, opened. `member`: they are a member's token's, which
+    could only ask for games with ``requests.write``; the bridge's own could only answer."""
+    asked = {"requests.write": ("requests.ask",) if member else ("requests.answer",)}
+    return ordered({new for old in rights for new in (asked.get(old) or _SPLIT.get(old, (old,)))})
+
 
 #: The rights a route asks for today, those only the events of ``GET /events`` do, and those of a route a member's
 #: token opens: the pages say of any other that nothing uses it yet. A lot that adds a route adds its right here; a
 #: test compares them with the routes and the events.
-ROUTED = frozenset(
-    {
-        "status.read",
-        "status.run",
-        "maintenance.write",
-        "journal.read",
-        "statistics.read",
-        "library.read",
-        "library.write",
-        "sheets.write",
-        "files.delete",
-        "people.read",
-        "people.write",
-        "people.delete",
-        "requests.read",
-        "requests.write",
-        "messages.read",
-        "messages.send",
-        "settings.read",
-        "settings.write",
-    }
-)
+ROUTED = frozenset(RIGHTS)
+#: Those a route asks for only for some of what it does: no route names them as its own.
+IN_ROUTES = frozenset({"sheets.age"})
 OF_EVENTS: frozenset[str] = frozenset()
 MEMBER_ROUTED = frozenset(MEMBER_RIGHTS)
 

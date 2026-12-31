@@ -567,7 +567,7 @@ def add_routes(routes: Routes, runtime: Runtime, admin: Admin) -> None:
         """
         return _backup(runtime)
 
-    @routes.add("POST", "/backup", "settings.write", Backup, status=202)
+    @routes.add("POST", "/backup", "backup.run", Backup, status=202)
     def make_backup(request: Request, response: Response) -> Backup:
         """Makes a backup now.
 

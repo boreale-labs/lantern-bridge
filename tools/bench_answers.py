@@ -166,7 +166,7 @@ def measure(work: Path, many: int, kept: int) -> None:
     app = make_app(settings(UID, games), work / "state", run=False)
     app.state.runtime.cycle(batch=100)
     tokens = _fill(app, many, kept)
-    token = app.state.accounts.tokens.create("Bench", ["requests.write"], made_by="boss")[0]
+    token = app.state.accounts.tokens.create("Bench", ["requests.answer"], made_by="boss")[0]
     here, there = multiprocessing.get_context("spawn").Pipe()
     with serve(app) as port:
         player = multiprocessing.get_context("spawn").Process(target=_consoles, args=(port, tokens, there), daemon=True)

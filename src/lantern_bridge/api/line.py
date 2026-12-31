@@ -153,7 +153,7 @@ def add_routes(routes: Routes, runtime: Runtime, accounts: BridgeAccounts, line:
             ],
         )
 
-    @routes.add("POST", "/queue/places/{place}/pass", "people.write", Queue)
+    @routes.add("POST", "/queue/places/{place}/pass", "queue.write", Queue)
     def give_pass(request: Request, place: Place) -> Queue:
         """Gives a place a fast pass, for this time.
 
@@ -162,12 +162,12 @@ def add_routes(routes: Routes, runtime: Runtime, accounts: BridgeAccounts, line:
         """
         return done(request, place, "pass")
 
-    @routes.add("POST", "/queue/places/{place}/move", "people.write", Queue)
+    @routes.add("POST", "/queue/places/{place}/move", "queue.write", Queue)
     def move_place(request: Request, place: Place, asked: Move) -> Queue:
         """Puts a place before all the others, or after them."""
         return done(request, place, asked.to)
 
-    @routes.add("DELETE", "/queue/places/{place}", "people.write", Queue)
+    @routes.add("DELETE", "/queue/places/{place}", "queue.write", Queue)
     def remove_place(request: Request, place: Place) -> Queue:
         """Takes a place or a turn away.
 
@@ -190,7 +190,7 @@ def add_routes(routes: Routes, runtime: Runtime, accounts: BridgeAccounts, line:
             raise ProblemError(500, "not_done", error.text) from None
         return ranked_now()
 
-    @routes.add("PUT", "/queue/ranks/{kind}/{name}", "people.write", Ranks)
+    @routes.add("PUT", "/queue/ranks/{kind}/{name}", "queue.write", Ranks)
     def set_rank(request: Request, kind: Kind, name: Name, asked: RankChange) -> Ranks:
         """Has an account or a console always go before the others (`fast`), or after them (`last`).
 
@@ -198,7 +198,7 @@ def add_routes(routes: Routes, runtime: Runtime, accounts: BridgeAccounts, line:
         """
         return ranked(request, kind, name, asked.rank)
 
-    @routes.add("DELETE", "/queue/ranks/{kind}/{name}", "people.write", Ranks)
+    @routes.add("DELETE", "/queue/ranks/{kind}/{name}", "queue.write", Ranks)
     def forget_rank(request: Request, kind: Kind, name: Name) -> Ranks:
         """Has it wait like everybody again."""
         return ranked(request, kind, name, None)

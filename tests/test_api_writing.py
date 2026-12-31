@@ -13,7 +13,7 @@ import pytest
 
 from lantern_bridge import actions
 from lantern_bridge.api import BASE, writing
-from lantern_bridge.api.rights import MEMBER_RIGHTS, RIGHTS
+from lantern_bridge.api.rights import BRIDGE_RIGHTS, MEMBER_RIGHTS
 from lantern_bridge.api.routes import MOST_BODY
 from lantern_bridge.compress import KEEP, Compressor, QueueFull
 from lantern_bridge.config import ApiPlan, FolderSource, HomebrewRepo, TinfoilSource, load, save
@@ -30,24 +30,24 @@ REPO = "/library/homebrew/repositories/example/tool"
 BREW = "/library/homebrew/sources/0123456789abcdef/homebrew"
 #: Every address that acts: the right it asks for, and a body it takes.
 WRITES: dict[tuple[str, str], tuple[str, dict[str, Any] | None]] = {
-    ("POST", "/sources/read"): ("status.run", None),
-    ("POST", "/sources/open/read"): ("status.run", None),
-    ("POST", "/sources/open/test"): ("status.run", None),
-    ("POST", "/sources/open/rehash"): ("status.run", {"confirm": "open"}),
-    ("POST", "/library/rehash"): ("status.run", {"titles": [MOSS]}),
+    ("POST", "/sources/read"): ("sources.scan", None),
+    ("POST", "/sources/open/read"): ("sources.scan", None),
+    ("POST", "/sources/open/test"): ("sources.scan", None),
+    ("POST", "/sources/open/rehash"): ("sources.hash", {"confirm": "open"}),
+    ("POST", "/library/rehash"): ("sources.hash", {"titles": [MOSS]}),
     ("DELETE", f"{FILE}?confirm=x"): ("files.delete", None),
-    ("POST", f"{FILE}/convert"): ("library.write", {}),
-    ("POST", "/tasks/1/cancel"): ("library.write", None),
-    ("PUT", f"{FILE}/game"): ("library.write", {"kind": "base", "game": MOSS, "size": 1}),
-    ("DELETE", f"{FILE}/game"): ("library.write", None),
-    ("PUT", REPO): ("library.write", {}),
-    ("DELETE", REPO): ("library.write", None),
-    ("POST", "/library/homebrew/check"): ("status.run", None),
-    ("PUT", f"{BREW}/lamp"): ("library.write", {}),
-    ("DELETE", f"{BREW}/lamp"): ("library.write", None),
-    ("PUT", f"/cache/pins/{MOSS}"): ("library.write", None),
-    ("DELETE", f"/cache/pins/{MOSS}"): ("library.write", None),
-    ("POST", "/cache/read"): ("status.run", None),
+    ("POST", f"{FILE}/convert"): ("library.convert", {}),
+    ("POST", "/tasks/1/cancel"): ("library.convert", None),
+    ("PUT", f"{FILE}/game"): ("library.match", {"kind": "base", "game": MOSS, "size": 1}),
+    ("DELETE", f"{FILE}/game"): ("library.match", None),
+    ("PUT", REPO): ("homebrew.write", {}),
+    ("DELETE", REPO): ("homebrew.write", None),
+    ("POST", "/library/homebrew/check"): ("sources.scan", None),
+    ("PUT", f"{BREW}/lamp"): ("homebrew.write", {}),
+    ("DELETE", f"{BREW}/lamp"): ("homebrew.write", None),
+    ("PUT", f"/cache/pins/{MOSS}"): ("library.pin", None),
+    ("DELETE", f"/cache/pins/{MOSS}"): ("library.pin", None),
+    ("POST", "/cache/read"): ("sources.scan", None),
 }
 
 
@@ -74,7 +74,7 @@ def _do(app: Any, method: str, path: str, body: Any = None, *rights: str, status
     answer = _client(app).request(
         method,
         BASE + path,
-        headers=_bearer(app, *(rights or RIGHTS)),
+        headers=_bearer(app, *(rights or BRIDGE_RIGHTS)),
         **({"json": body} if body is not None else {}),
         **how,
     )
@@ -106,7 +106,7 @@ def test_each_asks_for_its_right_and_is_closed_to_members(tmp_path: Path, call: 
         return answer
 
     assert ask({}).status_code == 401
-    refused = ask(_bearer(app, *(r for r in RIGHTS if r != right)))
+    refused = ask(_bearer(app, *(r for r in BRIDGE_RIGHTS if r != right)))
     assert refused.status_code == 403 and right in refused.json()["detail"]
     assert ask(_member(app)).status_code == 403
     assert {p.name for p in (tmp_path / "games").iterdir()} == before
@@ -121,7 +121,7 @@ def test_a_body_is_bounded_and_a_word_nobody_knows_is_refused(tmp_path: Path) ->
     answer = _client(app).post(
         f"{BASE}/library/rehash",
         content=b'{"titles": ["a"]}',
-        headers=_bearer(app, *RIGHTS) | {"Content-Type": "text/plain"},
+        headers=_bearer(app, *BRIDGE_RIGHTS) | {"Content-Type": "text/plain"},
     )
     assert answer.status_code == 400
 
@@ -277,7 +277,7 @@ def ready(tmp_path: Path, tool: Path) -> Any:
 
 def test_a_file_is_converted_and_the_task_followed(ready: Any, tmp_path: Path) -> None:
     path = f"/library/files/{_files(ready)[UPDATE]['id']}/convert"
-    answer = _client(ready).post(BASE + path, headers=_bearer(ready, "library.write"), json={"level": 10})
+    answer = _client(ready).post(BASE + path, headers=_bearer(ready, "library.convert"), json={"level": 10})
     task = answer.json()
     assert answer.status_code == 202 and answer.headers["location"] == f"{BASE}/tasks/{task['id']}"
     assert task["kind"] == "compress" and task["format"] == "nsz" and task["title_id"] == MOSS
@@ -309,9 +309,9 @@ def test_asking_twice_is_one_task_and_stopping_twice_one_stop(
 
 def test_the_original_goes_only_for_a_token_that_may_delete(ready: Any, tmp_path: Path) -> None:
     path, body = f"/library/files/{_files(ready)[UPDATE]['id']}/convert", {"delete_original": True}
-    refused = _do(ready, "POST", path, body, "library.write", status=403)
+    refused = _do(ready, "POST", path, body, "library.convert", status=403)
     assert "files.delete" in refused["detail"] and _do(ready, "GET", "/tasks")["total"] == 0
-    task = _do(ready, "POST", path, body, "library.write", "files.delete", status=202)
+    task = _do(ready, "POST", path, body, "library.convert", "files.delete", status=202)
     assert _over(ready, task["id"])["state"] == "done" and not (tmp_path / "games" / UPDATE).exists()
 
 

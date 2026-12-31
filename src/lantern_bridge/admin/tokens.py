@@ -34,7 +34,9 @@ class Right:
 
 WORDS: dict[str, Right] = {
     "status.read": Right("See how the bridge is", "Its health, its sources, its tasks, its backups, a newer version."),
-    "status.run": Right("Start tasks", "Read the sources again, check the files again, try a source."),
+    "sources.scan": Right("Read the sources again", "Try a source, look for homebrew releases."),
+    "sources.hash": Right("Check the files again", "Every file of a source, or those chosen."),
+    "mirrors.run": Right("Run the mirrors", "Pause one, resume it, or have it take its copies again."),
     "maintenance.write": Right(
         "Put the bridge in maintenance",
         "Plan a maintenance, change it or end it.",
@@ -43,28 +45,44 @@ WORDS: dict[str, Right] = {
     "journal.read": Right("Read the journal", "What happened and who did it, sign-ins and tokens included."),
     "statistics.read": Right("Read the statistics", "Totals of the consoles that share them, without any name."),
     "library.read": Right("Read the library", "The games, updates and add-ons, and what comes or goes."),
-    "library.write": Right("Change the library", "Say which game a file is, convert files, follow homebrew."),
+    "library.match": Right("Say which game a file is", "For a file the library leaves aside."),
+    "library.convert": Right("Convert game files", "Compress or decompress them, and stop a conversion."),
+    "library.pin": Right("Pin games", "A pinned game always stays on the bridge."),
+    "homebrew.write": Right("Follow homebrew", "Which repositories and homebrew are offered to the consoles."),
     "sheets.write": Right(
         "Change the sheets of games",
-        "Write their texts, put their images, choose their age rating.",
-        "It can change what everyone reads of a game, and lower its age rating.",
+        "Write their texts, put their images, raise their age rating.",
+        "It can change what everyone reads of a game.",
+    ),
+    "sheets.age": Right(
+        "Open games to younger people",
+        "Lower or remove an age rating, together with the right to change the sheets.",
+        "It can lift what keeps a game from a child.",
     ),
     "files.delete": Right(
         "Delete game files", "Files are erased from the disk.", "It can erase game files from the disk, for good."
     ),
     "people.read": Right("See the accounts and the consoles", "Their names and rights, the pairings, the invitations."),
-    "people.write": Right(
-        "Manage the accounts and the consoles",
-        "Create or freeze an account, change its rights, let a console in or remove it.",
-        "It can let consoles in, and shut people out.",
+    "accounts.write": Right(
+        "Manage the accounts",
+        "Create or freeze an account, change its rights and its age limit.",
+        "It can shut people out, and give them more.",
     ),
     "people.delete": Right(
         "Delete accounts",
         "An account goes with its saves, its messages and its consoles.",
         "It can delete accounts and all their saves, for good.",
     ),
+    "devices.write": Right(
+        "Manage the consoles",
+        "Rename or suspend a console, narrow its rights, change its age limit, sign it out.",
+        "It can shut consoles out, and change their age limit.",
+    ),
+    "pairings.approve": Right("Let consoles in", "Approve or refuse a console that waits.", "It can let consoles in."),
+    "invitations.write": Right("Invite consoles", "Make an invitation, or end one.", "It can let consoles in."),
+    "queue.write": Right("Arrange the waiting line", "Move a console, give it a fast pass, take its place away."),
     "requests.read": Right("See the game requests", "Which games are asked for, by whom, and your answers."),
-    "requests.write": Right("Answer the game requests", "Say that a game was added, or decline it."),
+    "requests.answer": Right("Answer the game requests", "Say that a game was added, or decline it."),
     "messages.read": Right(
         "Read the messages", "What people and you write to each other.", "It can read the private messages of everyone."
     ),
@@ -72,38 +90,62 @@ WORDS: dict[str, Right] = {
         "Send messages", "To one account or to all of them.", "It can write to everyone in your name."
     ),
     "settings.read": Right("Read the settings", "Without those of the access, and never a password."),
-    "settings.write": Right(
-        "Change the settings", "The same ones, and make a backup.", "It can change how the bridge works."
-    ),
+    "settings.write": Right("Change the settings", "The same ones.", "It can change how the bridge works."),
+    "backup.run": Right("Make a backup", "On the machine of the bridge. It cannot be downloaded."),
+    "webhooks.run": Right("Run the webhooks", "Test one, send a call again, pause or resume it."),
 }
 #: The rights in the order and the groups of the form.
 GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("Bridge", ("status.read", "status.run", "maintenance.write", "journal.read", "statistics.read")),
-    ("Library", ("library.read", "library.write", "sheets.write", "files.delete")),
+    (
+        "Bridge",
+        (
+            "status.read",
+            "sources.scan",
+            "sources.hash",
+            "mirrors.run",
+            "maintenance.write",
+            "journal.read",
+            "statistics.read",
+        ),
+    ),
+    (
+        "Library",
+        (
+            "library.read",
+            "library.match",
+            "library.convert",
+            "library.pin",
+            "homebrew.write",
+            "sheets.write",
+            "sheets.age",
+            "files.delete",
+        ),
+    ),
     (
         "People",
         (
             "people.read",
-            "people.write",
+            "accounts.write",
             "people.delete",
-            "requests.read",
-            "requests.write",
-            "messages.read",
-            "messages.send",
+            "devices.write",
+            "pairings.approve",
+            "invitations.write",
+            "queue.write",
         ),
     ),
-    ("Settings", ("settings.read", "settings.write")),
+    ("Requests and messages", ("requests.read", "requests.answer", "messages.read", "messages.send")),
+    ("Settings", ("settings.read", "settings.write", "backup.run", "webhooks.run")),
 )
 #: The same rights for a person, whose token stays within their own account.
 OWN: dict[str, Right] = {
     "library.read": Right("Read the library", "The games this account sees, and no other."),
     "requests.read": Right("See the game requests of this account", "Its own only, with the answers."),
-    "requests.write": Right("Ask for games", "In the name of this account."),
+    "requests.ask": Right("Ask for games", "In the name of this account."),
 }
 #: The ready-made choices, then the one by hand.
 KINDS: tuple[tuple[str, str, str], ...] = (
     ("read", "Read only", "How the bridge is, its library and the game requests. It changes nothing."),
-    ("automation", "Automation", "The same, and it may start tasks."),
+    ("automation", "Automation", "The same, and it may read the sources again."),
     ("custom", "Custom", "You tick each right yourself."),
 )
 ENDLESS = "It never ends: if it leaks, it works until you revoke it."

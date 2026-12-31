@@ -125,7 +125,7 @@ def _add_sources(routes: Routes, reader: Reader) -> None:
     trying: set[str] = set()
     lock = threading.Lock()
 
-    @routes.add("POST", "/sources/read", "status.run", Queued, status=202)
+    @routes.add("POST", "/sources/read", "sources.scan", Queued, status=202)
     def read_sources(request: Request) -> Queued:
         """Reads every source again now.
 
@@ -134,7 +134,7 @@ def _add_sources(routes: Routes, reader: Reader) -> None:
         actions.read_again(runtime, actor=actor_of(request))
         return Queued()
 
-    @routes.add("POST", "/sources/{source_id}/read", "status.run", Queued, status=202)
+    @routes.add("POST", "/sources/{source_id}/read", "sources.scan", Queued, status=202)
     def read_source(request: Request, source_id: str) -> Queued:
         """Reads a source again now.
 
@@ -144,7 +144,7 @@ def _add_sources(routes: Routes, reader: Reader) -> None:
         actions.read_again(runtime, source.id, actor=actor_of(request))
         return Queued(source=source.id)
 
-    @routes.add("POST", "/sources/{source_id}/test", "status.run", Trial, heavy=True)
+    @routes.add("POST", "/sources/{source_id}/test", "sources.scan", Trial, heavy=True)
     def test_source(source_id: str) -> Trial:
         """Tries whether a source can be read.
 
@@ -164,7 +164,7 @@ def _add_sources(routes: Routes, reader: Reader) -> None:
         lists = {"files": True, "empty": False}.get(found.code) if source.id in runtime.shops else None
         return Trial(source=source.id, ok=found.ok, problem=None if found.ok else found.code, lists=lists)
 
-    @routes.add("POST", "/sources/{source_id}/rehash", "status.run", Queued, heavy=True, status=202)
+    @routes.add("POST", "/sources/{source_id}/rehash", "sources.hash", Queued, heavy=True, status=202)
     def rehash_source(request: Request, source_id: str, asked: RehashSource) -> Queued:
         """Hashes every file of a source again.
 
@@ -182,7 +182,7 @@ def _add_sources(routes: Routes, reader: Reader) -> None:
 def _add_files(routes: Routes, reader: Reader) -> None:
     runtime = reader.runtime
 
-    @routes.add("POST", "/library/rehash", "status.run", Rehashed, heavy=True, status=202)
+    @routes.add("POST", "/library/rehash", "sources.hash", Rehashed, heavy=True, status=202)
     def rehash_files(request: Request, asked: Rehash) -> Rehashed:
         """Hashes files again, first in line.
 
@@ -229,7 +229,7 @@ def _add_files(routes: Routes, reader: Reader) -> None:
             actions.delete_file(runtime, title.title_id, file.source, file.path, actor=actor_of(request))
         return Deleted(id=file_id, title_id=title.title_id)
 
-    @routes.add("POST", "/library/files/{file_id}/convert", "library.write", Task, status=202)
+    @routes.add("POST", "/library/files/{file_id}/convert", "library.convert", Task, status=202)
     def convert_file(request: Request, response: Response, file_id: str, asked: Conversion) -> Task:
         """Compresses a file, or decompresses it.
 
@@ -258,7 +258,7 @@ def _add_files(routes: Routes, reader: Reader) -> None:
 def _add_tasks(routes: Routes, reader: Reader) -> None:
     runtime = reader.runtime
 
-    @routes.add("POST", "/tasks/{task_id}/cancel", "library.write", Task, status=202)
+    @routes.add("POST", "/tasks/{task_id}/cancel", "library.convert", Task, status=202)
     def cancel_task(request: Request, task_id: str) -> Task:
         """Stops a task.
 
@@ -286,7 +286,7 @@ def _add_games(routes: Routes, reader: Reader) -> None:
         ignored = ((source, key) for source, *_, key in runtime.left_out() if key)
         return next((x for some in (chosen, ignored) for x in some if file_id(*x) == ident), None)
 
-    @routes.add("PUT", "/library/files/{ident}/game", "library.write", Chosen)
+    @routes.add("PUT", "/library/files/{ident}/game", "library.match", Chosen)
     def choose_game(request: Request, ident: str, asked: Game) -> Chosen:
         """Says which game an ignored file is.
 
@@ -310,7 +310,7 @@ def _add_games(routes: Routes, reader: Reader) -> None:
         said = associations.Association(file.source, file.path, file.size, file.mtime_ns, app_id, version).identity
         return Chosen(id=ident, title_id=said.title_id, type=said.type, app_id=app_id, version=version)  # type: ignore[arg-type]
 
-    @routes.add("DELETE", "/library/files/{ident}/game", "library.write", Forgotten)
+    @routes.add("DELETE", "/library/files/{ident}/game", "library.match", Forgotten)
     def forget_game(request: Request, ident: str) -> Forgotten:
         """Forgets which game a file was said to be.
 
@@ -399,7 +399,7 @@ def _add_homebrew(routes: Routes, reader: Reader, admin: Admin) -> None:
 
     # These two change the settings, so they run in the server's own loop, as the pages do (`Admin.change`).
 
-    @routes.add("PUT", "/library/homebrew/repositories/{owner}/{name}", "library.write", Repository, heavy=True)
+    @routes.add("PUT", "/library/homebrew/repositories/{owner}/{name}", "homebrew.write", Repository, heavy=True)
     async def follow_repository(request: Request, owner: Owner, name: Name, asked: Follow) -> Repository:
         """Follows a repository of GitHub.
 
@@ -419,7 +419,7 @@ def _add_homebrew(routes: Routes, reader: Reader, admin: Admin) -> None:
             not_written(error)
         return Repository(**_repository(wanted, runtime))  # type: ignore[arg-type]
 
-    @routes.add("DELETE", "/library/homebrew/repositories/{owner}/{name}", "library.write", Unfollowed, heavy=True)
+    @routes.add("DELETE", "/library/homebrew/repositories/{owner}/{name}", "homebrew.write", Unfollowed, heavy=True)
     async def unfollow_repository(request: Request, owner: Owner, name: Name) -> Unfollowed:
         """Stops following a repository of GitHub.
 
@@ -434,7 +434,7 @@ def _add_homebrew(routes: Routes, reader: Reader, admin: Admin) -> None:
             not_written(error)
         return Unfollowed(repository=before.repo)
 
-    @routes.add("POST", "/library/homebrew/check", "status.run", Queued, status=202)
+    @routes.add("POST", "/library/homebrew/check", "sources.scan", Queued, status=202)
     def check_homebrew(request: Request) -> Queued:
         """Asks GitHub again for the last releases, and reads the homebrew sources again.
 
@@ -528,7 +528,7 @@ def _add_homebrew_sources(routes: Routes, reader: Reader) -> None:
         return SourceCatalog(items=[SourceHomebrew(**line(service, shelf, app)) for app in items], **said)  # type: ignore[arg-type]
 
     @routes.add(
-        "PUT", "/library/homebrew/sources/{source}/homebrew/{homebrew}", "library.write", OfferedHomebrew, heavy=True
+        "PUT", "/library/homebrew/sources/{source}/homebrew/{homebrew}", "homebrew.write", OfferedHomebrew, heavy=True
     )
     def offer_homebrew(request: Request, source: SourceId, homebrew: AppId, asked: Offer) -> OfferedHomebrew:
         """Offers a homebrew of a source to the consoles.
@@ -553,7 +553,7 @@ def _add_homebrew_sources(routes: Routes, reader: Reader) -> None:
     @routes.add(
         "DELETE",
         "/library/homebrew/sources/{source}/homebrew/{homebrew}",
-        "library.write",
+        "homebrew.write",
         OfferedHomebrew,
         heavy=True,
     )
