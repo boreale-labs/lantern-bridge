@@ -593,7 +593,12 @@ views = true       # false: nobody is asked whether they saw a message, and what
   - *Wishes and follows*: the wish lists, the upcoming games and what people follow leave the accounts, and their notices stop. Consoles stop syncing, which covers their wishes and the list of games they have installed.
   - *Homebrew*, *Homebrew lists*, *GitHub releases*: no list or repository is read. Your sources, choices and repositories are kept. With *Homebrew* off, its two parts are greyed and keep their own switch.
   - *Household*, *Families*: the family pages leave the accounts and nobody can be named a parent. Age limits and pauses already set stay, and only an operator can then lift a pause.
-  - In `config.toml`, these are in `[services]`, each `true` or `false`: `wishes`, `cheats`, `homebrew`, `homebrew-lists`, `github`, `household`, `family`. One that is not named is on, so an update turns nothing off.
+- **Turning downloads off.** *Downloads* and *Mirrors* have a switch too. *Downloads* off turns its parts off: no game is kept on this machine any more (those kept are deleted, the shops still have them), no console waits its turn, and none is sent to a mirror or given a new pass. *Mirrors* off: no console is sent to a [mirror](mirrors.md), and this bridge stops serving as one; the mirrors, and the copies held for another bridge, are kept. Passes already given hold until they end.
+- **Turning the parts between bridges off.** *Between bridges* turns off the three parts, each with its own switch. Nothing is erased, neither the links nor what was accepted.
+  - *Linked bridges*: the other bridges no longer get your games (to them, this one looks down), and theirs leave your library until it is on again.
+  - *Companion consoles*: nothing more is said to your other bridge, so **what you revoke on one is no longer revoked on the other**. Accounts copied here can be changed here again, until the next word once it is on. Consoles that already know the other bridge keep using it.
+  - *Standby*: no copy is left elsewhere or taken here (one already left can still be taken back), and the bridges that run here in the place of another stop.
+  - In `config.toml`, these switches are in `[services]`, each `true` or `false`: `wishes`, `cheats`, `homebrew`, `homebrew-lists`, `github`, `downloads`, `mirrors`, `household`, `family`, `between`, `bridges`, `companions`, `standby`. One that is not named is on, so an update turns nothing off.
 
 ## Game saves
 

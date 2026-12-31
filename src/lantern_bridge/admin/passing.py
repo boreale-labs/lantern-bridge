@@ -57,6 +57,7 @@ def routes(
         shop = runtime.shops.get(source)
         if (
             source not in runtime.friends
+            or not runtime.bridges_on
             or not isinstance(shop, LanternShop)
             or not shop.neighbour.asks
             or runtime.shares.of(found.user) is not None

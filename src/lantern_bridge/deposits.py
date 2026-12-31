@@ -164,6 +164,8 @@ class Deposits:
         self._document: dict[str, Any] = {}
         #: Why the file cannot be used (then nothing is taken), or None.
         self.locked: str | None = None
+        #: Set by the application while the standby is off: no copy is taken, those kept stay.
+        self.off = False
         #: A device as the accounts know it now, and whether its account is active; the application sets it.
         self.device: Callable[[str], Device | None] = lambda _id: None
         #: Bytes the disk must keep free; the application sets it from the settings.
@@ -249,13 +251,15 @@ class Deposits:
             return self._found.get(device_id)
 
     def waiting(self) -> list[Deposit]:
+        if self.off:
+            return []
         with self._lock:
             found = list(self._found.values())
         return [m for m in found if m.state == "waiting" and not m.quiet and self._let_in(m.device)]
 
     def silent(self) -> list[Deposit]:
         """Those that are not heard of, once this bridge has run long enough to know."""
-        if time.monotonic() - self._born <= SILENT:
+        if self.off or time.monotonic() - self._born <= SILENT:
             return []
         with self._lock:
             return [m for m in self._found.values() if m.state == "on" and m.quiet]

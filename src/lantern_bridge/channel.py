@@ -152,6 +152,8 @@ def mount(
     def mirrored(request: ServerRequest) -> ServerResponse:
         try:
             account, hidden = caller(request)
+            if mirrors.off:  # down, not refused: a mirror keeps what it holds
+                raise ProblemError(503, "unavailable", "No mirror is taken here now.")
             device = mirrors.device(account.device or "")
             if device is None or lantern.grant_public is None:
                 raise not_found("No mirror is taken here.")
@@ -175,6 +177,8 @@ def mount(
 
     def reported(request: ServerRequest) -> ServerResponse:
         try:
+            if deposits.off:
+                raise ProblemError(503, "unavailable", "No copy is taken here now.")
             device = deposits.device(caller(request)[0].device or "")
             if device is None:
                 raise not_found("No copy is taken here.")
@@ -192,6 +196,8 @@ def mount(
     def piece(request: ServerRequest) -> ServerResponse:
         """A piece of a copy that comes, or goes back."""
         try:
+            if deposits.off and request.method == "PUT":  # a copy already left can still be taken back
+                raise ProblemError(503, "unavailable", "No copy is taken here now.")
             device = deposits.device(caller(request)[0].device or "")
             one = deposits.get(device.id) if device is not None and not device.frozen else None
             sha256 = request.path.rpartition("/")[2]
@@ -242,6 +248,8 @@ def mount(
         """The main bridge says who its accounts are, or asks for an invitation."""
         what = "No account is copied here."
         try:
+            if copied.off:
+                raise ProblemError(503, "unavailable", "No account is copied here now.")
             device = mirrors.device(caller(request)[0].device or "")
             if device is None or device.frozen:
                 raise not_found(what)

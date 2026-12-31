@@ -338,6 +338,8 @@ class Mirrors:
         self._document: dict[str, Any] = {}
         #: Why the file cannot be used (then there is no mirror, and none can be accepted), or None.
         self.locked: str | None = None
+        #: Set by the application while the service is off: no console is sent to any, and none is heard.
+        self.off = False
         self._devices: dict[str, tuple[float, Device | None]] = {}
         #: A device as the accounts know it now, and whether its account is active; the application sets it.
         self.device: Callable[[str], Device | None] = lambda _id: None
@@ -450,12 +452,16 @@ class Mirrors:
 
     def any(self) -> bool:
         """Whether there is a mirror to send consoles to."""
+        if self.off:
+            return False
         with self._lock:
             on = [m.device for m in self._found.values() if m.state == "on"]
         return any(map(self._let_in, on))
 
     def waiting(self) -> list[Mirror]:
         """Those somebody has to look at: a new one, or one whose address changed."""
+        if self.off:
+            return []
         with self._lock:
             found = list(self._found.values())
         return [m for m in found if (m.state == "waiting" or m.moved) and not m.quiet and self._let_in(m.device)]
@@ -463,11 +469,15 @@ class Mirrors:
     def accepted(self) -> list[Mirror]:
         """Those somebody accepted, paused or not, in the order they were: what follows them asks often, and nothing of
         the disk is read for it."""
+        if self.off:
+            return []
         with self._lock:
             found = [m for m in self._found.values() if m.state in ("on", "paused")]
         return sorted((m for m in found if self._let_in(m.device)), key=lambda m: (m.added, m.name))
 
     def is_on(self, device_id: str | None) -> bool:
+        if self.off:
+            return False
         with self._lock:
             one = self._found.get(device_id or "")
         return one is not None and one.state in ("on", "paused") and self._let_in(one.device)
@@ -678,6 +688,8 @@ class Mirrors:
 
     def sources(self, query: SourceQuery) -> Sequence[GrantSource]:
         """The mirrors to name to who asks for a file, the best first."""
+        if self.off:
+            return []
         network = self.runtime.network if self.runtime is not None else None
         names = network.names if network is not None else Names()
         here = names.of(network_of(query.address))
@@ -718,6 +730,8 @@ class Mirrors:
     def takers(self, query: MirrorQuery) -> list[OfflineSource]:
         """The mirrors to name in a pass, the best first: where this console finds its games while this bridge does not
         answer. What each holds is not known by then, so each console has them in an order of its own."""
+        if self.off:
+            return []
         network = self.runtime.network if self.runtime is not None else None
         names = network.names if network is not None else Names()
         here, private = names.of(network_of(query.address)), is_private(query.address)
@@ -887,6 +901,8 @@ class Mirrors:
 
     def look(self) -> None:
         """Looks at the mirrors it is time to look at."""
+        if self.off:
+            return
         now = time.monotonic()
         with self._lock:
             due = [

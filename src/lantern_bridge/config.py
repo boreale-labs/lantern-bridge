@@ -1254,7 +1254,12 @@ def parse_feeds(raw: object) -> FeedsPlan:
 
 
 #: The services whose switch is kept in `[services]`.
-SWITCHED = ("wishes", "cheats", "homebrew", "homebrew-lists", "github", "household", "family")
+SWITCHED = (
+    *("wishes", "cheats", "homebrew", "homebrew-lists", "github"),
+    *("downloads", "mirrors"),
+    *("household", "family"),
+    *("between", "bridges", "companions", "standby"),
+)
 
 
 def parse_switches(raw: object) -> dict[str, Any]:
