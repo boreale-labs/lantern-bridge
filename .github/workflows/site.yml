@@ -34,6 +34,10 @@ jobs:
       # Their links, catalogs and Content-Security-Policy.
       check: python3 tools/check_site.py build
       browsers: '["chromium", "firefox", "webkit"]'
+      # Three engines take about seven minutes on a good runner and have
+      # passed ten on a slow one.
+      layout_timeout_minutes: 15
+      timeout_minutes: 30
       pages_artifact: ${{ github.event_name != 'pull_request' }}
 
   deploy:

@@ -703,6 +703,12 @@ and its first pairing. Then:
   days are those of Atlas (`platforms/switch/dates.json`), read once a day and
   compared on the bridge: nothing about a wish leaves it. With `atlas = false`,
   none of this shows.
+- **Games still to come.** *Upcoming*, beside *My wishes*, lists the games Atlas
+  announces, month by month, those with only a quarter or a year after them,
+  with their cover, their page in the eShop and a button that adds one to the
+  wishes. An account with an age limit sees only what that limit allows. A
+  Switch 2 Edition is not listed, as it cannot be wished for. Until Atlas
+  publishes its dates, the page says there is nothing to show yet.
 - **Following a game or a series.** *What I follow*, on `/account`, tells a
   person of the updates and DLC of a game, or of the new games of a series; a
   game of their wishes tells when it arrives. Each one chooses where on *My
