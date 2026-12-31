@@ -6,6 +6,7 @@
 {% block heading %}{{ child.name }}{% if child.state != "active" %} <span class="pill wait">{{ _("paused") if paused_child else _("frozen") }}</span>{% endif %}{% endblock %}
 {% block body %}
 <p class="lede">{% if paused_child %}{{ _("Paused by {name}: its consoles can do nothing here for now.", name=paused_child) }}{% elif child.state != "active" %}{{ _("The person who runs the server froze this account: only they can thaw it.") }}{% elif online %}{{ _("Online now: {names}", names=online | join(", ")) }}{% elif last %}{{ _("Last seen") }} {{ last.timestamp() | when }}{% else %}{{ _("not seen yet") }}{% endif %}{% if others %} · {{ _("also looked after by {names}", names=others | join(", ")) }}{% endif %}</p>
+<div class="sheets">
 {% if requests %}
 <section class="card" aria-labelledby="asks"><h2 id="asks">{{ _("Games to decide") }} <span class="count">{{ requests | length | number }}</span></h2>
   <ul class="pleas" role="list">
@@ -51,5 +52,6 @@
   {% if paused_child %}<button name="pause" value="off">{{ _("Lift the pause") }}</button>{% else %}<button name="pause" value="on" class="ghost" data-confirm="{{ _('Pause {name}? Its downloads stop at once.', name=child.name) }}">{{ _("Pause") }}</button>{% endif %}
 </form>
 {% endif %}
+</div>
 <p class="note plain kinnote">{{ icon("eye", 18) }}<span>{{ _("The pages of {name} say that you look after this account and what you can read: not its messages, its wishes, nor its backups.", name=child.name) }}</span></p>
 {% endblock %}

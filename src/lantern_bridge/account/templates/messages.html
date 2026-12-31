@@ -6,6 +6,8 @@
 {% if not open %}
 <p class="empty card">{% if account.state != "active" %}{{ _("Your account is frozen: your messages come back once it is thawed.") }}{% elif gives %}{{ _("Your account cannot read or write messages yet.") }} <a href="/admin/messages#rights">{{ _("Give the right") }}</a>{% else %}{{ _("Your account cannot read or write messages yet: ask the person who runs the server.") }}{% endif %}</p>
 {% else %}
+<div class="exchange">
+<div class="write">
 <form method="post" action="/account/messages" class="card">
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
   <input type="hidden" name="client_id" value="{{ client_id }}">
@@ -14,6 +16,8 @@
   <button>{{ _("Send") }}</button>
 </form>
 {% if page["items"] | selectattr("from", "equalto", "account") | list and silent("message") %}<p class="muted">{{ _("Do you want to be told when an answer comes?") }} <a href="/account/notifications">{{ _("Choose how") }}</a></p>{% endif %}
+</div>
+<div class="said-so">
 <h2 class="unseen">{{ _("Conversation") }}</h2>
 <ol class="talk"{% if shares %} data-views="{{ session.csrf }}"{% endif %}>{% for m in page["items"] %}
   <li{% if m.id in telling %} data-seen="{{ m.id }}"{% endif %} class="{{ 'mine' if m.from == 'account' else 'theirs' }}{% if m.level == 'important' %} important{% endif %}">
@@ -39,5 +43,7 @@
   {% else %}<p class="muted">{{ _("Off: they are told nothing. If you turn it on, they will know that this account saw a message, and the minute it did, from now on. It holds for this page and all your consoles; to stop erases what was said.") }}</p>
   <button class="ghost" name="share" value="1">{{ _("Turn on") }}</button>{% endif %}
 </form>{% endif %}
+</div>
+</div>
 {% endif %}
 {% endblock %}
