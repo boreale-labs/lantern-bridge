@@ -1,4 +1,7 @@
 {% extends "base.html" %}
+{% block look %} work folk wide deck{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/admin/static/watch.css"><link rel="stylesheet" href="/admin/static/people.css"><link rel="stylesheet" href="/admin/static/deck.css">{% endblock %}
+{% block scripts %}<script src="/admin/static/watch.js" defer></script>{% endblock %}
 {% import "_list.html" as lists with context %}
 {% block title %}{{ _("Kept games") }}{% endblock %}
 {% block body %}

@@ -88,8 +88,9 @@ member's token is limited to its account already.
   made later under the same name does not come in.
 
 Whatever speaks of the whole bridge at once is closed to a limited token (`403`):
-the status, the traffic, the events, the journal, the statistics, the waiting
-line, the settings, the backups, the webhooks, the mirrors and the maintenance.
+the status, the traffic, the events, the journal, the statistics, the arrival
+folder, the waiting line, the settings, the backups, the webhooks, the mirrors
+and the maintenance.
 The card of the token says which of its rights open nothing for that reason.
 An address added to the API is closed to limited tokens until it says that it
 keeps to them. `GET /token` gives `sources` and `accounts`.

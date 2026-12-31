@@ -21,6 +21,11 @@ read: when they change (the repository was created again under the same name, or
 served stays until a person accepts the change. The same holds for the Lantern id of the homebrew. A renamed
 repository of the same owner is followed where GitHub sends, and said. A file is compared with the size and the
 digest GitHub announces, and read again when it was replaced under the same tag and name.
+
+The version served before the current one is kept, only one, so that an operator can go back to it. Going back holds
+the repository there, and nothing new is taken until it is followed again: the two versions only change places, each
+time with a later build, so that the consoles see it. A version a grave risk took off the offer is never kept to be
+gone back to.
 """
 
 from __future__ import annotations
@@ -64,6 +69,8 @@ _ID = re.compile(r"^[a-z][a-z0-9_-]*(?:\.[a-z0-9][a-z0-9_-]*)+$")
 _HOSTS = ("github.com", "githubusercontent.com")
 _OWN_PROJECTS = "boreale-labs"  # the only owner whose lantern.json may take an id under dev.boreale.
 _FIELDS = ("name", "kind", "summary", "description", "author", "license", "tags", "genres", "language")
+#: What makes one version of a repository: what changes place when an operator goes back.
+_VERSION = ("tag", "asset", "size", "sha256", "file", "mark", "manifest_mark", "entry")
 
 
 #: Why an update is held until a person accepts it: the pages and FIXED say the same sentences.
@@ -239,6 +246,14 @@ class Watch:
     accepted_risks: list[str] = field(default_factory=list)  # the grave risks a person accepted here
     since: float = 0.0  # since when it cannot be read or served; 0: it can
     told: bool = False  # whether that was said
+    previous: dict[str, Any] = field(default_factory=dict)  # the other version kept (the `_VERSION` fields)
+    frozen: bool = False  # an operator went back: nothing new is taken, and `previous` is the newer version
+    pulled: bool = False  # a grave risk nobody accepted took the version served off the offer
+
+    @property
+    def blocked(self) -> bool:
+        """Whether nothing is offered: a risk holds it, or the version held onto was taken off by one."""
+        return bool(self.held) or (self.frozen and self.pulled)
 
     @property
     def risks(self) -> tuple[Risk, ...]:
@@ -264,7 +279,10 @@ class Watch:
             "size": self.size,
             "checked": self.checked,
             "error": self.error,
-            "served": self.entry is not None and not self.held,
+            "served": self.entry is not None and not self.blocked,
+            "previous": str(self.previous.get("tag", "")),
+            "previous_sha256": str(self.previous.get("sha256", "")),
+            "frozen": self.frozen,
             "risks": [{"kind": r.kind, "what": r.what, "protect": r.protect} for r in self.risks],
             "held": ",".join(self.held),
             "consoles": ((self.entry or {}).get("package") or {}).get("consoles") or [],
@@ -360,11 +378,11 @@ class Releases:
     def _serve(self, watch: Watch) -> None:
         """Gives the library what is kept of a repository (nothing when its file is gone)."""
         if watch.entry is None or not watch.file or not Path(watch.file).is_file():
-            watch.entry = None
+            watch.entry, watch.frozen = None, False  # nothing left to hold on to
             return
         try:
             entry = Homebrew.from_json(watch.entry)
-            if watch.held:
+            if watch.blocked:
                 self._withdraw(entry.id)
                 return
             entry = _warned(entry, watch.risks)
@@ -395,16 +413,33 @@ class Releases:
                 risks += [r for r in before.get("risks", []) if r not in risks]
                 accepted = sorted({*accepted, *before.get("accepted", [])})
             known[key] = {"risks": risks, "accepted": accepted}
-        if known == watch.known:
-            return False
         was = watch.held
         with self._lock:
+            changed = known != watch.known
             watch.known = known
+            if watch.held:
+                self._pull(watch)
+        if not changed:
+            return False
         if watch.held and watch.held != was:
             ident = str((watch.entry or {}).get("id") or homebrew_id(watch.repo))
             log.warning("homebrew %s is no longer offered: %s", ident, ", ".join(watch.held))
             self.event("homebrew_held", ident, ", ".join(watch.held))
         return True
+
+    def _pull(self, watch: Watch) -> None:
+        """A grave risk holds the repository: the version served is marked, and no older one is kept to be gone
+        back to. When an operator holds it on an older one, the newer one stays: following again brings it."""
+        watch.pulled = True
+        if watch.previous and not watch.frozen:
+            gone, watch.previous = str(watch.previous.get("file", "")), {}
+            self._forget(gone)
+
+    def _forget(self, *files: str) -> None:
+        """Removes the files no repository names any more."""
+        named = {one for w in self.watches.values() for one in (w.file, str(w.previous.get("file", "")))}
+        for one in set(files) - named - {""}:
+            Path(one).unlink(missing_ok=True)
 
     def weigh(self) -> None:
         """Brings what is served in line with what the sources now know."""
@@ -500,9 +535,12 @@ class Releases:
         self._recognise(repo.repo, watch, about)
         if self._weigh(watch):  # before anything is served, and even when the release did not move
             self._serve(watch)
+        if watch.frozen:
+            return  # an operator went back: its releases are read again when it is followed again
         url = f"{API}/repos/{repo.repo}/releases" + ("?per_page=10" if repo.prerelease else "/latest")
         reply = self._get(url, "" if force or watch.redo or watch.entry is None else watch.etag)
         if reply.status_code == 304:
+            watch.pulled = bool(watch.held)
             return
         if reply.status_code == 404:
             raise ReleaseError("No release was found: is the repository public, and does it have one?")
@@ -521,6 +559,7 @@ class Releases:
         same_release = watch.entry is not None and watch.tag == tag and watch.asset == asset["name"]
         if same_release and not force and not watch.redo and self._unchanged(watch, asset, listed):
             watch.etag, watch.mark, watch.manifest_mark = etag, mark_of(asset), mark_of(listed)
+            watch.pulled = bool(watch.held)
             return
         size = int(asset.get("size", 0))
         if not 0 < size <= MAX_ASSET:
@@ -530,11 +569,37 @@ class Releases:
         old_id = str((watch.entry or {}).get("id") or "")
         ident = self._identifier(repo.repo, watch, manifest.get("id"), old_id)
         entry, ref = self._entry(repo, body, asset, data, ident=ident, manifest=manifest, about=about)
-        if same_release and watch.entry is not None:  # the file was replaced: consoles must see a later build
+        if watch.entry is not None:  # consoles take a later build only, also after somebody went back
             served = int(watch.entry.get("build") or 0)
-            later = served if ref.sha256 == watch.sha256 else max(served + 1, stamp_of(asset.get("updated_at")))
-            entry = replace(entry, build=later)
-        cached = self._keep(data, ref.sha256)
+            if ref.sha256 == watch.sha256:
+                entry = replace(entry, build=served if same_release else max(served, entry.build))
+            else:
+                # a file replaced under the same name has the date of its release: its own date is the later one
+                stamp = stamp_of(asset.get("updated_at")) if same_release else entry.build
+                entry = replace(entry, build=max(served + 1, stamp))
+        with self._lock:
+            if self._frozen(watch):
+                return  # somebody went back while this was being read
+            self._take(watch, entry, ref, self._keep(data, ref.sha256), tag=tag, asset=asset, listed=listed)
+            watch.etag = etag
+
+    @staticmethod
+    def _frozen(watch: Watch) -> bool:  # asked again: a page may have changed it during the download
+        return watch.frozen
+
+    def _take(
+        self,
+        watch: Watch,
+        entry: Homebrew,
+        ref: FileRef,
+        cached: Path,
+        *,
+        tag: str,
+        asset: dict[str, Any],
+        listed: dict[str, Any] | None,
+    ) -> None:
+        """Serves a release just read, and keeps the version it takes the place of."""
+        old_id = str((watch.entry or {}).get("id") or "")
         library_ref = FileRef(str(cached), ref.size, ref.sha256)
         if watch.held:
             self._withdraw(entry.id)
@@ -548,15 +613,71 @@ class Releases:
         # the first release read of a repository is no news; a held one is said by what holds it
         if watch.entry is not None and ref.sha256 != watch.sha256 and not watch.held:
             self._came.append((entry.id, entry.version or tag))
-        old = watch.file
-        watch.etag, watch.tag, watch.asset = etag, tag, asset["name"]
+        old, before = watch.file, str(watch.previous.get("file", ""))
+        if old_id != entry.id:  # another id is another homebrew for the consoles: nothing to go back to
+            watch.previous = {}
+        elif ref.sha256 != watch.sha256:
+            keep = not (watch.pulled or watch.held)
+            watch.previous = {k: getattr(watch, k) for k in _VERSION} if keep else {}
+        watch.pulled = bool(watch.held)
+        watch.tag, watch.asset = tag, asset["name"]
         watch.mark, watch.manifest_mark = mark_of(asset), mark_of(listed)
         watch.size, watch.sha256, watch.file = ref.size, ref.sha256, str(cached)
         watch.redo, watch.allowed_id = False, ""
         # its chunk index is said again each time it is served, if it is still known
         watch.entry = replace(entry, package=replace(entry.package, chunks=None)).to_json()
-        if old and old != watch.file:
-            Path(old).unlink(missing_ok=True)
+        self._forget(old, before)
+
+    # -- going back ---------------------------------------------------------------------------------------
+
+    def go_back(self, repo: str, sha256: str) -> bool:
+        """Serves the version kept from before, as it was shown (its SHA-256), and holds the repository there:
+        False when that can no longer be done."""
+        with self._lock:
+            watch = self.watches.get(repo)
+            if watch is None or watch.frozen or watch.held or watch.entry is None:
+                return False
+            if not sha256 or watch.previous.get("sha256") != sha256:
+                return False
+            if not Path(str(watch.previous.get("file", ""))).is_file():
+                return False
+            self._swap(watch)
+            watch.frozen = True
+            self._save()
+        return True
+
+    def follow(self, repo: str) -> bool:
+        """Follows the releases of a repository again: the newer version is served at once, then read."""
+        with self._lock:
+            watch = self.watches.get(repo)
+            if watch is None or not watch.frozen:
+                return False
+            watch.frozen = False
+            if Path(str(watch.previous.get("file", ""))).is_file():
+                gone = watch.pulled
+                self._swap(watch)
+                watch.pulled = bool(watch.held)
+                if gone or watch.held:  # what a risk took off is not kept
+                    old, watch.previous = str(watch.previous.get("file", "")), {}
+                    self._forget(old)
+            else:
+                watch.redo = True
+            watch.etag, watch.next = "", 0.0
+            self._save()
+        self._wake.set()
+        return True
+
+    def _swap(self, watch: Watch) -> None:
+        """The version served and the one kept change places; the one now served gets a later build."""
+        current = {k: getattr(watch, k) for k in _VERSION}
+        build = int((watch.entry or {}).get("build") or 0) + 1
+        for key in _VERSION:
+            if key in watch.previous:
+                setattr(watch, key, watch.previous[key])
+        watch.entry = {**(watch.entry or {}), "build": build}
+        watch.previous = current
+        watch.error = ""
+        self._serve(watch)
 
     def _recognise(self, name: str, watch: Watch, about: dict[str, Any]) -> None:
         """Whether this is still the repository followed: held for a person when its numbers changed."""
@@ -701,6 +822,7 @@ class Releases:
                 return False
             if watch.held and pending == f"risk:{','.join(watch.held)}":
                 watch.accepted_risks = sorted({*watch.accepted_risks, *watch.held})
+                watch.pulled = False
                 self._serve(watch)
                 self._save()
                 return True

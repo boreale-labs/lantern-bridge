@@ -1,4 +1,7 @@
 {% extends "base.html" %}
+{% block look %} work folk wide deck{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/admin/static/watch.css"><link rel="stylesheet" href="/admin/static/people.css"><link rel="stylesheet" href="/admin/static/deck.css">{% endblock %}
+{% block scripts %}<script src="/admin/static/watch.js" defer></script>{% endblock %}
 {% block title %}{{ _("Mirrors") }}{% endblock %}
 {% block body %}
 <p class="lede">{{ _("Other machines that keep copies of what your consoles ask for the most, and give them in the place of this bridge. Each console takes from the nearest one that is not busy. This bridge goes on giving everything.") }}</p>
