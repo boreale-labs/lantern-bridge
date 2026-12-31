@@ -6,6 +6,8 @@ Only what was dropped there moves, and **nothing is ever deleted or written over
 
 * a file is left alone until it stayed unchanged for `wait` seconds, under a name that is not one of a copy under way;
   a package that does not hold all its header announces waits `INCOMPLETE_AFTER` before it is set aside;
+* the content is compared with what the package announces (`content.py`): a mismatch is not believed before the file
+  stayed unchanged for `DAMAGED_AFTER`;
 * what cannot be filed goes to ``_a-voir/`` of the arrival folder, with the reason in the journal. A person puts it
   back at the root of the arrival folder to have it looked at again;
 * every move is written in ``inbox.sqlite3`` (`schema` 1) **before** a file is touched, so that a stop in the middle
@@ -34,9 +36,10 @@ from pathlib import Path, PurePosixPath
 
 from lantern.server.file_index import IndexStore
 
-from lantern_bridge import nup, package_facts, split
+from lantern_bridge import content, nup, package_facts, split
 from lantern_bridge import package as pkg
 from lantern_bridge.config import Config, FolderSource, InboxPlan
+from lantern_bridge.game_cache import Pieces
 from lantern_bridge.identify import Identity, console_of
 from lantern_bridge.rows import identify_row
 
@@ -52,6 +55,9 @@ ASIDE = "_a-voir"
 WORK = ".lantern-work-inbox"
 #: A package that is still incomplete after this long without a change is set aside.
 INCOMPLETE_AFTER = 3600.0
+#: A content that does not match is damaged only if the file still did not change after this long: a copy that reserves
+#: the whole size first and then stalls looks the same.
+DAMAGED_AFTER = 900.0
 #: A move that failed is tried again after this long.
 RETRY = 3600.0
 #: The longest name of a game in a path, in bytes of UTF-8.
@@ -61,6 +67,7 @@ NAME_BYTES = 100
 REASONS = {
     "not_a_package": "Not a game package",
     "incomplete": "Incomplete or damaged",
+    "damaged": "Damaged or modified: the content is not what the package announces",
     "unknown": "Neither the file nor its name says which game it is",
     "duplicate": "The same file is already in the library",
     "same_version": "Another file of the same version is already in the library",
@@ -126,6 +133,22 @@ class Decision:
     #: The SHA-256 of each file of the unit.
     parts: tuple[str, ...] = ()
     targets: tuple[Path, ...] = ()
+    #: How far the content was looked at (`content.CHECKED` or `content.STRUCTURE`); empty when it was not read.
+    checked: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class _Reading:
+    """What one read of a unit gave, kept while the unit does not change."""
+
+    unit: Unit
+    age: float  # how long the unit had been unchanged when it was read
+    sha256: str
+    parts: tuple[str, ...]
+    pieces: bytes
+    checked: str
+    detail: str
+    compressed: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -142,6 +165,7 @@ class Filed:
     title_id: str
     name: str
     files: tuple[tuple[str, str], ...]  # (where it was, under the arrival folder; where it went)
+    checked: str = ""
 
 
 # -- the arrival folder -----------------------------------------------------------------------------------
@@ -253,6 +277,7 @@ class Journal:
     def __init__(self, path: Path, *, write: bool = True) -> None:
         self.path = path
         self.newer = False
+        self._checked = False
         self._lock = threading.RLock()
         self._db: sqlite3.Connection | None = None
         if not write and not path.exists():
@@ -278,6 +303,12 @@ class Journal:
                 f"PRAGMA user_version = {SCHEMA};"
                 "COMMIT;"
             )
+        #: `checked` came after the first journals: a column added keeps the `schema`.
+        self._checked = any(row[1] == "checked" for row in db.execute("PRAGMA table_info(moves)"))
+        if write and not self._checked:
+            with db:
+                db.execute("ALTER TABLE moves ADD COLUMN checked TEXT")
+            self._checked = True
         self._db = db
 
     @property
@@ -297,8 +328,8 @@ class Journal:
         identity = decision.identity
         with self._lock, self._db:
             ident = self._db.execute(
-                "INSERT INTO moves (at, kind, reason, detail, actor, state, title_id, app_id, version, name, sha256)"
-                " VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?)",
+                "INSERT INTO moves (at, kind, reason, detail, actor, state, title_id, app_id, version, name, sha256,"
+                " checked) VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?)",
                 (
                     time.time(),
                     "filed" if decision.action == "file" else "aside",
@@ -310,6 +341,7 @@ class Journal:
                     identity.version_code if identity else 0,
                     decision.name,
                     decision.sha256,
+                    decision.checked,
                 ),
             ).lastrowid
             self._db.executemany(
@@ -362,7 +394,10 @@ class Journal:
     def _line(self, row: tuple) -> Filed:  # type: ignore[type-arg]
         files = tuple((f[1], f[8] or f[3]) for f in self.files(row[0]))
         ident, at, kind, reason, detail, actor, state, title_id, name = row
-        return Filed(ident, at, kind, reason, detail, actor, state, title_id, name, files)
+        checked = ""
+        if self._checked:
+            checked = str(self._rows("SELECT checked FROM moves WHERE id = ?", (ident,))[0][0] or "")
+        return Filed(ident, at, kind, reason, detail, actor, state, title_id, name, files, checked)
 
     def get(self, ident: int) -> Filed | None:
         rows = self._rows(f"SELECT {_COLUMNS} FROM moves WHERE id = ?", (ident,))  # noqa: S608
@@ -385,6 +420,10 @@ class Journal:
             (title_id,),
         )
         return str(rows[0][0]) if rows else ""
+
+    def sha256(self, ident: int) -> str:
+        rows = self._rows("SELECT sha256 FROM moves WHERE id = ?", (ident,))
+        return str(rows[0][0] or "") if rows else ""
 
     def known(self) -> list[Known]:
         """The files filed and still there: the library may not have read them yet."""
@@ -430,15 +469,16 @@ def _locked(path: Path) -> Iterator[bool]:
         os.close(handle)  # the lock goes with it
 
 
-def _digest(path: Path, stop: Callable[[], bool], whole: hashlib._Hash | None = None) -> str:
+def _digest(path: Path, stop: Callable[[], bool], *also: Callable[[bytes], object]) -> str:
+    """The SHA-256 of a file; `also` are given its bytes on the way."""
     own = hashlib.sha256()
     with path.open("rb") as handle:
         while data := handle.read(_CHUNK):
             if stop():
                 raise _Stopped
             own.update(data)
-            if whole is not None:
-                whole.update(data)
+            for take in also:
+                take(data)
     return own.hexdigest()
 
 
@@ -521,12 +561,16 @@ class Inbox:
     tell: Callable[[str, str, str, str], None] = lambda *_: None
     #: A file of the library came or left.
     changed: Callable[[], None] = lambda: None
+    #: Given what was read of a file just filed, so that the library does not read it again: (first file, size of the
+    #: whole, date, SHA-256, digests of its pieces).
+    learn: Callable[[Path, int, int, str, bytes], None] | None = None
     clock: Callable[[], float] = time.monotonic
     journal: Journal | None = None
     #: Why nothing moves, said on the status; empty when all is well.
     problem: str = field(default="", init=False)
     _seen: dict[str, tuple[Unit, float]] = field(default_factory=dict, init=False, repr=False)
     _failed: dict[str, float] = field(default_factory=dict, init=False, repr=False)
+    _read_of: dict[str, _Reading] = field(default_factory=dict, init=False, repr=False)
 
     def check(self) -> str:
         """Why the two folders cannot be used; empty when they can."""
@@ -570,7 +614,7 @@ class Inbox:
         head = self.plan.path / unit.head
         if not _PACKAGE.search(unit.key):
             return Decision(unit, "aside", "not_a_package")
-        identity, packaged, why = self._read(unit, head)
+        identity, packaged, why, package = self._read(unit, head)
         if why:
             if age < max(INCOMPLETE_AFTER, self.plan.wait):
                 return Decision(unit, "wait", "incomplete", why)
@@ -579,39 +623,91 @@ class Inbox:
             return Decision(unit, "aside", "unknown")
         assert self.journal is not None  # noqa: S101
         name = self.name_of(identity.title_id) or self.journal.name_of(identity.title_id) or packaged or identity.name
-        whole = hashlib.sha256()
-        parts = []
-        for path, size, mtime_ns in unit.files:
-            parts.append(_digest(self.plan.path / path, self.stopped, whole))
-            info = (self.plan.path / path).stat()
-            if (info.st_size, info.st_mtime_ns) != (size, mtime_ns):
+        read = self._read_of.get(unit.key)
+        # a mismatch read early is read once more before it is believed: the file may have been written since, under
+        # the size and date it already had
+        if read is None or read.unit != unit or (read.checked == content.DAMAGED and read.age < DAMAGED_AFTER <= age):
+            read = self._whole(unit, age, package)
+            if read is None:
                 return Decision(unit, "wait", "copying")
-        found = Decision(unit, "file", identity=identity, name=name, sha256=whole.hexdigest(), parts=tuple(parts))
-        if clash := self._clash(unit, found.sha256, identity):
+            self._read_of[unit.key] = read
+        found = Decision(
+            unit, "file", identity=identity, name=name, sha256=read.sha256, parts=read.parts, checked=read.checked
+        )
+        clash = self._clash(unit, read.sha256, identity)
+        if clash and clash[0] == "duplicate":
+            return replace(found, action="aside", reason=clash[0], detail=clash[1])
+        if read.compressed and read.checked == content.STRUCTURE:
+            read = self._verify(read)
+            found = replace(found, checked=read.checked)
+        if read.checked == content.DAMAGED:
+            if age < max(DAMAGED_AFTER, self.plan.wait):
+                return Decision(unit, "wait", "damaged", read.detail)
+            return replace(found, action="aside", reason="damaged", detail=read.detail)
+        if clash:
             return replace(found, action="aside", reason=clash[0], detail=clash[1])
         targets = _targets(self.library, unit, self.plan.template, identity, name)
         if taken := next((t for t in targets if os.path.lexists(t)), None):
             return replace(found, action="aside", reason="name_taken", detail=str(taken))
         return replace(found, targets=targets)
 
-    def _read(self, unit: Unit, head: Path) -> tuple[Identity | None, str, str]:
-        """(identity, the name the package gives, why it is not whole)."""
+    def _whole(self, unit: Unit, age: float, package: pkg.Package | None) -> _Reading | None:
+        """Reads the unit once, for its SHA-256 and the check of its NCA; None when it changed meanwhile."""
+        whole, check = hashlib.sha256(), content.NcaCheck(package)
+        pieces = Pieces() if self.learn is not None else None
+        also = [whole.update, check.update, *([pieces.update] if pieces is not None else [])]
+        parts = []
+        for path, size, mtime_ns in unit.files:
+            parts.append(_digest(self.plan.path / path, self.stopped, *also))
+            info = (self.plan.path / path).stat()
+            if (info.st_size, info.st_mtime_ns) != (size, mtime_ns):
+                return None
+        checked, detail = check.verdict()
+        return _Reading(
+            unit,
+            age,
+            whole.hexdigest(),
+            tuple(parts),
+            pieces.digests() if pieces is not None else b"",
+            checked,
+            detail,
+            check.compressed,
+        )
+
+    def _verify(self, read: _Reading) -> _Reading:
+        """Asks ``nsz`` for the compressed contents, when it can: one file (not parts), named as what it is."""
+        unit, tool = read.unit, content.nsz_tool(self.state)
+        if tool is None or unit.cut or not unit.head.endswith((".nsz", ".xcz")):
+            return read
+        try:
+            checked, detail = content.verify_compressed(tool, self.state, self.plan.path / unit.head, self.stopped)
+        except content.Stopped:
+            raise _Stopped from None
+        info = (self.plan.path / unit.head).stat()
+        if (info.st_size, info.st_mtime_ns) != unit.files[0][1:]:
+            raise OSError(errno.EBUSY, "the file changed while it was verified")
+        read = replace(read, checked=checked, detail=detail, compressed=False)
+        self._read_of[unit.key] = read
+        return read
+
+    def _read(self, unit: Unit, head: Path) -> tuple[Identity | None, str, str, pkg.Package | None]:
+        """(identity, the name the package gives, why it is not whole, the package)."""
         try:
             if nup.is_nup(unit.key):
                 info = nup.read_nup(head)
                 found = nup.identity_of(info, PurePosixPath(unit.key).name)
-                return found, found.name, ""
+                return found, found.name, "", None
             if unit.cut and (split.classify(unit.head) is None or split.parts_of(self.plan.path, unit.head) is None):
-                return None, "", "a part is missing"
+                return None, "", "a part is missing", None
             package, facts = package_facts.read_source(pkg.open_path(head))
         except (pkg.PackageError, nup.NupError) as error:
-            return None, "", str(error)
+            return None, "", str(error), None
         if cut := next((p for p in package.problems if "cut short" in p), ""):
-            return None, "", cut
+            return None, "", cut, None
         identity = package_facts.reconcile(unit.head, facts)
         titles = facts.nacp.get("titles") or []
         packaged = next((t["name"] for t in titles if t.get("language") == "AmericanEnglish" and t.get("name")), "")
-        return identity, packaged or next((t["name"] for t in titles if t.get("name")), ""), ""
+        return identity, packaged or next((t["name"] for t in titles if t.get("name")), ""), "", package
 
     def _clash(self, unit: Unit, sha256: str, identity: Identity) -> tuple[str, str] | None:
         """Why the library has this file or this version already, and where."""
@@ -707,6 +803,7 @@ class Inbox:
                 log.exception("a file of the arrival folder cannot be handled")
                 self._failed[unit.key] = now
         self._seen = seen
+        self._read_of = {k: v for k, v in self._read_of.items() if k in seen}
         self._failed = {k: v for k, v in self._failed.items() if k in seen}
         return moved
 
@@ -726,7 +823,18 @@ class Inbox:
         if decision.action == "aside":
             decision = replace(decision, targets=self._aside([f[0] for f in decision.unit.files]))
         ident = self.journal.begin(decision, self.plan.path, "")
-        return 1 if self._carry(ident) else 0
+        if not self._carry(ident):
+            return 0
+        read = self._read_of.pop(decision.unit.key, None)
+        if read is not None and self.learn is not None and decision.action == "file":
+            self._tell_read(ident, read)
+        return 1
+
+    def _tell_read(self, ident: int, read: _Reading) -> None:
+        assert self.journal is not None and self.learn is not None  # noqa: S101, PT018
+        files = self.journal.files(ident)
+        placed = max(f[7] for f in files)
+        self.learn(Path(files[0][3]), read.unit.size, placed, self.journal.sha256(ident), read.pieces)
 
     def _carry(self, ident: int, *, recovering: bool = False) -> bool:
         """Makes (or finishes) the moves of a line of the journal; whether they are all made."""
