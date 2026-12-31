@@ -26,7 +26,7 @@ from lantern_bridge.api import tokens as kept
 from lantern_bridge.api.limits import TOKEN as RATE
 from lantern_bridge.api.limits import WRONG
 from lantern_bridge.api.paging import MOST, Pages
-from lantern_bridge.api.rights import MEMBER_RIGHTS, RIGHTS, TEMPLATES, for_member
+from lantern_bridge.api.rights import BRIDGE_RIGHTS, MEMBER_RIGHTS, RIGHTS, TEMPLATES, for_member
 from lantern_bridge.api.routes import _Route
 from lantern_bridge.api.tokens import MAX_MEMBER, TokenError, TokensOff, TokenStore
 from lantern_bridge.app import make_app
@@ -34,7 +34,7 @@ from lantern_bridge.config import ApiPlan, Config, ConfigError, FolderSource, lo
 from lantern_bridge.history import History
 
 STATUS, TOKEN = f"{BASE}/status", f"{BASE}/token"
-MEMBERS = ("library.read", "requests.read", "requests.write")
+MEMBERS = ("library.read", "requests.read", "requests.ask")
 
 
 @pytest.fixture(autouse=True)
@@ -183,7 +183,7 @@ def test_a_token_ends_when_it_expires(tmp_path: Path) -> None:
 
 def test_a_token_without_the_right_is_told_which_one(tmp_path: Path) -> None:
     client = _client(tmp_path)
-    headers = _made(client, *(r for r in RIGHTS if r != "status.read"))
+    headers = _made(client, *(r for r in BRIDGE_RIGHTS if r != "status.read"))
     answer = client.get(STATUS, headers=headers)
     assert _code(answer) == (403, "forbidden") and "status.read" in answer.json()["detail"]
     assert 'error="insufficient_scope", scope="status.read"' in answer.headers["www-authenticate"]
@@ -223,7 +223,7 @@ def test_a_member_has_no_token_unless_the_settings_say_so(tmp_path: Path) -> Non
 
 def test_a_members_token_never_goes_past_the_account_nor_the_settings(tmp_path: Path) -> None:
     client = _client(tmp_path, member_rights=("library.read", "requests.read"))
-    headers = _member(client, "library.read", "requests.read", "requests.write")
+    headers = _member(client, "library.read", "requests.read", "requests.ask")
     sheet = client.get(TOKEN, headers=headers).json()
     assert sheet["account"] == "lea" and sheet["rights"] == ["library.read", "requests.read"]
     accounts = client.app.state.accounts  # type: ignore[attr-defined]
@@ -320,7 +320,7 @@ def test_a_file_of_a_newer_version_opens_to_nobody_and_stays_as_it_is(tmp_path: 
     headers = _made(client)
     _store(client).close()
     with sqlite3.connect(tmp_path / kept.FILE) as db:
-        db.execute("PRAGMA user_version = 2")
+        db.execute("PRAGMA user_version = 3")
     before = (tmp_path / kept.FILE).read_bytes()
     newer = _client(tmp_path)
     assert _code(newer.get(STATUS, headers=headers)) == (503, "unavailable")
@@ -458,7 +458,7 @@ def test_every_route_asks_for_a_right_and_one_that_does_not_opens_to_nobody(tmp_
     def forgotten(request: Request) -> dict[str, str]:
         return {"secret": "seen"}
 
-    answer = client.get(f"{BASE}/forgotten", headers=_made(client, *RIGHTS))
+    answer = client.get(f"{BASE}/forgotten", headers=_made(client, *BRIDGE_RIGHTS))
     assert _code(answer) == (500, "internal_error") and "seen" not in answer.text
 
 

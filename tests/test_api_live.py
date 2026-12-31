@@ -194,7 +194,7 @@ def test_a_stream_may_ask_for_a_few_types_and_never_for_more_than_its_rights(bri
         assert [reader.next()["event"], reader.next()["event"]] == ["backup.failed", "library.added"]
     for types, status in (("account", 403), ("nothing", 400), (",", 400), (TEST, 400)):
         assert bridge.ask(secret, types=types).status_code == status
-    refused = bridge.ask(bridge.token("library.write", name="Mute"))
+    refused = bridge.ask(bridge.token("library.pin", name="Mute"))
     assert (refused.status_code, refused.json()["code"]) == (403, "forbidden")
 
 

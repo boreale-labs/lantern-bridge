@@ -13,7 +13,7 @@ import pytest
 
 from lantern_bridge import actions, backup
 from lantern_bridge.api import BASE
-from lantern_bridge.api.rights import MEMBER_RIGHTS, RIGHTS
+from lantern_bridge.api.rights import BRIDGE_RIGHTS, MEMBER_RIGHTS
 from lantern_bridge.api.settings import KEYS, Settings, SettingsChange
 from lantern_bridge.config import ApiPlan, BackupPlan, Config, MailPlan, Mqtt, TinfoilSource, load, save
 from test_account_pages import _bridge
@@ -24,7 +24,7 @@ READS = {"/settings": "settings.read", "/backup": "status.read", "/webhooks": "s
 #: Every address that acts here: the right it asks for, and a body it takes.
 WRITES: dict[tuple[str, str], tuple[str, dict[str, Any] | None]] = {
     ("PATCH", "/settings"): ("settings.write", {"messages": {"rich": False}}),
-    ("POST", "/backup"): ("settings.write", None),
+    ("POST", "/backup"): ("backup.run", None),
 }
 
 
@@ -70,7 +70,7 @@ def test_each_asks_for_its_right_and_is_closed_to_members(tmp_path: Path, call: 
         return client.request(method, BASE + path, headers=headers, json=body)
 
     assert ask({}).status_code == 401
-    refused = ask(_bearer(app, *(r for r in RIGHTS if r != right)))
+    refused = ask(_bearer(app, *(r for r in BRIDGE_RIGHTS if r != right)))
     assert refused.status_code == 403 and right in refused.json()["detail"]
     assert ask(_member(app)).status_code == 403
     assert app.state.admin_pages.config_path.read_bytes() == before and not (tmp_path / "state" / "backups").exists()
@@ -302,7 +302,7 @@ def test_a_backup_is_made_without_a_schedule_and_its_folder_is_not_told(tmp_path
         "complete": False,
         "kept": 0,
     }
-    answer = _client(app).post(f"{BASE}/backup", headers=_bearer(app, "settings.write"))
+    answer = _client(app).post(f"{BASE}/backup", headers=_bearer(app, "backup.run"))
     assert answer.status_code == 202 and answer.headers["Location"] == f"{BASE}/backup"
     said = _made(app)
     assert said["kept"] == 1 and said["last"] and "problem" not in said
@@ -310,7 +310,7 @@ def test_a_backup_is_made_without_a_schedule_and_its_folder_is_not_told(tmp_path
     [archive] = backup.archives(held.directory)
     assert "config.toml" in backup.verify(archive)
     assert [by for *_, by in _journal(app, "backup_done")] == [True]
-    waits = _client(app).post(f"{BASE}/backup", headers=_bearer(app, "settings.write"))
+    waits = _client(app).post(f"{BASE}/backup", headers=_bearer(app, "backup.run"))
     assert waits.status_code == 429 and 0 < int(waits.headers["Retry-After"]) <= actions.BACKUP_AGAIN
     assert len(backup.archives(held.directory)) == 1
 

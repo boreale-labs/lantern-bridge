@@ -30,8 +30,8 @@ the address of the caller, and that it came over HTTPS.
 On the pages: *Settings › API*, then *Create a token* (the owner). Give it a
 name, what it may do (*Read only*, *Automation*, or *Custom*, right by right,
 each with what it opens) and a lifetime. A right that can do harm (deleting
-files, managing the accounts, the messages, changing the settings) and a token
-without an end are asked twice. The token is then shown, that once: copy it
+files, managing the accounts, letting consoles in, the messages, changing the
+settings, opening games to younger people) and a token without an end are asked twice. The token is then shown, that once: copy it
 before you leave the page. The list says what each token opens, who made it,
 when and from where it was last used and when it ends; an administrator can
 revoke any of them, those of the accounts included. The home page tells the
@@ -56,21 +56,55 @@ To change a token before it ends, or once it was seen by somebody: make another
 with the same rights, give it to the script, then revoke the first. Both work
 in between. `GET /token` says when the one in use ends.
 
+A token has one right for each kind of action, and nothing is ticked until you
+tick it: give it what its script does, and no more.
+
 | Template | Rights |
 | --- | --- |
 | `read` | `status.read`, `library.read`, `requests.read` |
-| `automation` | the same, and `status.run` |
+| `automation` | the same, and `sources.scan` |
 
-The other rights are given one by one with `--right`: `journal.read`,
-`statistics.read`, `library.write`, `sheets.write`, `files.delete`, `people.read`,
-`people.write`, `people.delete`, `requests.write`, `messages.read`,
-`messages.send`, `settings.read`, `settings.write`, `maintenance.write`.
+| Right | Opens |
+| --- | --- |
+| `status.read` | how the bridge is, its tasks, backups and mirrors |
+| `sources.scan` | reading the sources again, trying one, looking for homebrew releases |
+| `sources.hash` | hashing files again |
+| `mirrors.run` | pausing a mirror, resuming it, having it copy again |
+| `maintenance.write` | planning, changing and ending a maintenance |
+| `journal.read`, `statistics.read` | the journal; the statistics |
+| `library.read` | the games and what comes or goes |
+| `library.match` | saying which game an ignored file is |
+| `library.convert` | converting files, and stopping a conversion |
+| `library.pin` | pinning a game |
+| `homebrew.write` | following repositories, offering homebrew |
+| `sheets.write` | writing the sheets of games |
+| `sheets.age` | with `sheets.write`, [opening a game to younger people](#change-the-sheets) |
+| `files.delete` | erasing game files |
+| `people.read` | the accounts, consoles, pairings and invitations |
+| `accounts.write` | creating and changing accounts |
+| `people.delete` | deleting accounts |
+| `devices.write` | changing consoles, signing them out |
+| `pairings.approve` | letting a console that waits in, or refusing it |
+| `invitations.write` | making and ending invitations |
+| `queue.write` | arranging the waiting line |
+| `requests.read`, `requests.answer` | the game requests; answering them |
+| `messages.read`, `messages.send` | the messages; writing |
+| `settings.read`, `settings.write` | the settings; changing them |
+| `backup.run` | making a backup |
+| `webhooks.run` | testing a webhook, sending a call again, pausing and resuming it |
+
+A member's token may also hold `requests.ask`, and no token of the bridge does.
+
+A bridge that had tokens before these rights takes them over when it starts:
+each keeps exactly what it could do, under the new names (`status.run` became
+`sources.scan`, `sources.hash` and `mirrors.run`, for example). `GET /token`
+says what one holds now.
 
 ## Tokens of members
 
 A member is the holder of an account. They have no token unless
 `member_rights` names what theirs may do: `library.read`, `requests.read`,
-`requests.write`, and nothing else is possible (*What the tokens of the
+`requests.ask`, and nothing else is possible (*What the tokens of the
 accounts may do*, in *Settings › API*). Each person then makes and revokes
 their own on the *Security* page of `/account`, ten in an hour at most;
 `lantern-bridge token create "My script" --account lea --right library.read`
@@ -215,24 +249,24 @@ hashed again in the pages or by a token shows at once.
 
 | Address | Right | What it does |
 | --- | --- | --- |
-| `POST /sources/read` | `status.run` | reads every source again now |
-| `POST /sources/{id}/read` | `status.run` | reads one again |
-| `POST /sources/{id}/test` | `status.run` | tries whether a source can be read, and says what is wrong in a word |
-| `POST /sources/{id}/rehash` | `status.run` | hashes every file of a source again; `confirm`: the id of the source |
-| `POST /library/rehash` | `status.run` | hashes files again, first in line: `titles`, `files`, 500 in all; `dry_run` |
-| `POST /library/files/{id}/convert` | `library.write` | compresses a file, or decompresses it: `level` (3 to 22), `mode` (`solid`, `block`), `delete_original` |
-| `POST /tasks/{id}/cancel` | `library.write` | stops a conversion |
+| `POST /sources/read` | `sources.scan` | reads every source again now |
+| `POST /sources/{id}/read` | `sources.scan` | reads one again |
+| `POST /sources/{id}/test` | `sources.scan` | tries whether a source can be read, and says what is wrong in a word |
+| `POST /sources/{id}/rehash` | `sources.hash` | hashes every file of a source again; `confirm`: the id of the source |
+| `POST /library/rehash` | `sources.hash` | hashes files again, first in line: `titles`, `files`, 500 in all; `dry_run` |
+| `POST /library/files/{id}/convert` | `library.convert` | compresses a file, or decompresses it: `level` (3 to 22), `mode` (`solid`, `block`), `delete_original` |
+| `POST /tasks/{id}/cancel` | `library.convert` | stops a conversion |
 | `DELETE /library/files/{id}` | `files.delete` | deletes a file from the disk, for good; `?confirm=`: its name |
-| `PUT /library/files/{id}/game` | `library.write` | says which game an ignored file is: `kind`, `game`, `version`, `dlc`, and the `size` it was listed with |
-| `DELETE /library/files/{id}/game` | `library.write` | forgets it |
-| `PUT /library/homebrew/repositories/{owner}/{name}` | `library.write` | follows a repository of GitHub: `asset`, `kind`, `prerelease` |
-| `DELETE /library/homebrew/repositories/{owner}/{name}` | `library.write` | stops following it |
-| `PUT /library/homebrew/sources/{source}/homebrew/{homebrew}` | `library.write` | offers a homebrew of a source to the consoles; `accept`: the grave risks somebody read, `brick` or `security`, else 409 |
-| `DELETE /library/homebrew/sources/{source}/homebrew/{homebrew}` | `library.write` | stops offering it |
-| `POST /library/homebrew/check` | `status.run` | asks GitHub again for the last releases, and reads the sources of homebrew again |
-| `PUT /cache/pins/{title_id}` | `library.write` | pins a game of a shop or of a slow folder: it always stays on the bridge |
-| `DELETE /cache/pins/{title_id}` | `library.write` | unpins it |
-| `POST /cache/read` | `status.run` | reads what is pinned or new and not here yet, without waiting for the night |
+| `PUT /library/files/{id}/game` | `library.match` | says which game an ignored file is: `kind`, `game`, `version`, `dlc`, and the `size` it was listed with |
+| `DELETE /library/files/{id}/game` | `library.match` | forgets it |
+| `PUT /library/homebrew/repositories/{owner}/{name}` | `homebrew.write` | follows a repository of GitHub: `asset`, `kind`, `prerelease` |
+| `DELETE /library/homebrew/repositories/{owner}/{name}` | `homebrew.write` | stops following it |
+| `PUT /library/homebrew/sources/{source}/homebrew/{homebrew}` | `homebrew.write` | offers a homebrew of a source to the consoles; `accept`: the grave risks somebody read, `brick` or `security`, else 409 |
+| `DELETE /library/homebrew/sources/{source}/homebrew/{homebrew}` | `homebrew.write` | stops offering it |
+| `POST /library/homebrew/check` | `sources.scan` | asks GitHub again for the last releases, and reads the sources of homebrew again |
+| `PUT /cache/pins/{title_id}` | `library.pin` | pins a game of a shop or of a slow folder: it always stays on the bridge |
+| `DELETE /cache/pins/{title_id}` | `library.pin` | unpins it |
+| `POST /cache/read` | `sources.scan` | reads what is pinned or new and not here yet, without waiting for the night |
 
 ```sh
 curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
@@ -247,7 +281,7 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/jso
   file, or the id of the source. Files to hash again leave the library until
   that is done, which takes hours for a big source.
 - **`delete_original` deletes a file**: it asks for `files.delete` as well as
-  `library.write`.
+  `library.convert`.
 - **Several files at once**: `/library/rehash` gives the result of each line,
   `queued` or `not_found`, and one that is not found stops none of the others.
   With `dry_run`, it says the same and does nothing.
@@ -268,6 +302,10 @@ No member's token opens any of these.
 ## Change the sheets
 
 What [the page](administration.md#changing-the-sheet-of-a-game) does. A token needs `sheets.write` to write; no member's token opens these.
+Writing or removing an age rating so that the game opens to younger people also
+needs `sheets.age` (`403` without it): a lower age, a rating removed, or a first
+rating under 18 for a game that had none, which a limit that hides unrated games
+kept out.
 
 | Address | Right | What it does |
 | --- | --- | --- |
@@ -336,9 +374,9 @@ No member's token changes it.
 
 | Address | Right | What it does |
 | --- | --- | --- |
-| `POST /mirrors/{id}/pause` | `status.run` | sends no more console there; it keeps its copies |
-| `POST /mirrors/{id}/resume` | `status.run` | sends consoles there again |
-| `POST /mirrors/{id}/copy-again` | `status.run` | has it erase its copies and take them again; also how one that is `wrong` is taken back |
+| `POST /mirrors/{id}/pause` | `mirrors.run` | sends no more console there; it keeps its copies |
+| `POST /mirrors/{id}/resume` | `mirrors.run` | sends consoles there again |
+| `POST /mirrors/{id}/copy-again` | `mirrors.run` | has it erase its copies and take them again; also how one that is `wrong` is taken back |
 
 A mirror is accepted, or refused, on its page only: whoever does it reads its address there. Before that, or when its address changed since, these answer 409, `not_accepted`.
 
@@ -346,20 +384,20 @@ A mirror is accepted, or refused, on its page only: whoever does it reads its ad
 
 | Address | Right | What it does |
 | --- | --- | --- |
-| `POST /accounts` | `people.write` | creates an account: `name`, then a `preset` (`full`, `child`, `guest`) or `scopes`; `rating_cap`, `state` |
-| `PATCH /accounts/{name}` | `people.write` | changes its `scopes`, its `rating_cap`, or its `state` (`active`, `frozen`) |
-| `POST /accounts/group` | `people.write` | `freeze`, `thaw` or `scopes` (`add`, `remove`) on 500 accounts; `dry_run` |
+| `POST /accounts` | `accounts.write` | creates an account: `name`, then a `preset` (`full`, `child`, `guest`) or `scopes`; `rating_cap`, `state` |
+| `PATCH /accounts/{name}` | `accounts.write` | changes its `scopes`, its `rating_cap`, or its `state` (`active`, `frozen`) |
+| `POST /accounts/group` | `accounts.write` | `freeze`, `thaw` or `scopes` (`add`, `remove`) on 500 accounts; `dry_run` |
 | `DELETE /accounts/{name}` | `people.delete` | deletes an account and everything kept of it, for good; `?confirm=`: its name |
-| `PATCH /devices/{id}` | `people.write` | changes the `name` of a console, its `scopes` (fewer only), its `rating_cap`, or its `state` (`active`, `suspended`) |
-| `POST /devices/group` | `people.write` | `suspend`, `resume`, `revoke` or `scopes` (`remove`) on 500 consoles; `dry_run` |
-| `DELETE /devices/{id}` | `people.write` | signs a console out |
-| `POST /pairings/{id}/approve` | `people.write` | lets a console in: `account`, and the `code` it shows; `scopes`, `rating_cap` |
-| `POST /pairings/{id}/refuse` | `people.write` | refuses it |
-| `POST /invitations` | `people.write` | an invitation for each of 200 accounts: `devices`, `days`, `note`; `dry_run` |
-| `DELETE /invitations/{id}` | `people.write` | ends an invitation |
-| `POST /requests` | `requests.write`, a member's | asks for a game: `title_id` |
-| `DELETE /requests/{id}` | `requests.write`, a member's | withdraws one of its account |
-| `POST /requests/answers` | `requests.write` | answers 1,000 requests: `done`, or `declined` with a `reason`; `dry_run` |
+| `PATCH /devices/{id}` | `devices.write` | changes the `name` of a console, its `scopes` (fewer only), its `rating_cap`, or its `state` (`active`, `suspended`) |
+| `POST /devices/group` | `devices.write` | `suspend`, `resume`, `revoke` or `scopes` (`remove`) on 500 consoles; `dry_run` |
+| `DELETE /devices/{id}` | `devices.write` | signs a console out |
+| `POST /pairings/{id}/approve` | `pairings.approve` | lets a console in: `account`, and the `code` it shows; `scopes`, `rating_cap` |
+| `POST /pairings/{id}/refuse` | `pairings.approve` | refuses it |
+| `POST /invitations` | `invitations.write` | an invitation for each of 200 accounts: `devices`, `days`, `note`; `dry_run` |
+| `DELETE /invitations/{id}` | `invitations.write` | ends an invitation |
+| `POST /requests` | `requests.ask`, a member's | asks for a game: `title_id` |
+| `DELETE /requests/{id}` | `requests.ask`, a member's | withdraws one of its account |
+| `POST /requests/answers` | `requests.answer` | answers 1,000 requests: `done`, or `declined` with a `reason`; `dry_run` |
 | `POST /messages` | `messages.send` | writes to an `account`, or to `everyone`: `client_id`, `body` |
 | `POST /conversations/{account}/settle` | `messages.send` | says that nothing is left to answer, `up_to` a message |
 
@@ -407,11 +445,11 @@ the consoles chosen by what they say of themselves.
 
 | Address | Right | What it does |
 | --- | --- | --- |
-| `POST /queue/places/{id}/pass` | `people.write` | gives a place a fast pass, this time; none is taken from those of its account |
-| `POST /queue/places/{id}/move` | `people.write` | puts it before all the others, or after them: `to`, `first` or `last` |
-| `DELETE /queue/places/{id}` | `people.write` | takes a place or a turn away; what is on its way is not cut, and a console that asks again waits after the others |
-| `PUT /queue/ranks/{kind}/{name}` | `people.write` | has an `account`, by its name, or a `console`, by its id, always go before the others or after them: `rank`, `fast` or `last` |
-| `DELETE /queue/ranks/{kind}/{name}` | `people.write` | has it wait like everybody again |
+| `POST /queue/places/{id}/pass` | `queue.write` | gives a place a fast pass, this time; none is taken from those of its account |
+| `POST /queue/places/{id}/move` | `queue.write` | puts it before all the others, or after them: `to`, `first` or `last` |
+| `DELETE /queue/places/{id}` | `queue.write` | takes a place or a turn away; what is on its way is not cut, and a console that asks again waits after the others |
+| `PUT /queue/ranks/{kind}/{name}` | `queue.write` | has an `account`, by its name, or a `console`, by its id, always go before the others or after them: `rank`, `fast` or `last` |
+| `DELETE /queue/ranks/{kind}/{name}` | `queue.write` | has it wait like everybody again |
 
 A place whose turn just came can neither be moved nor have a pass: `409`, `conflict`. Who goes first is no right of an account, so these also work for one that is `protected`. Each gesture that changed something leaves a line in the journal.
 
@@ -420,7 +458,7 @@ A place whose turn just came can neither be moved nor have a pass: `409`, `confl
 | Address | Right | What it does |
 | --- | --- | --- |
 | `PATCH /settings` | `settings.write` | changes the settings given, by topic: all of them or none; `confirm`, `dry_run` |
-| `POST /backup` | `settings.write` | makes a backup now, on the bridge's machine |
+| `POST /backup` | `backup.run` | makes a backup now, on the bridge's machine |
 
 ```sh
 curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
@@ -493,10 +531,10 @@ curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/js
 | `GET /webhooks` | `settings.read` | The [webhooks](webhooks.md) and how each one does: `state`, since when, why (`problem`, `code`), what it took and lost over seven days, and `trouble` when somebody is to look at it |
 | `GET /webhooks/{id}` | `settings.read` | One of them |
 | `GET /webhooks/{id}/deliveries` | `settings.read` | What was sent to it, the latest first, with the tries and the next one |
-| `POST /webhooks/{id}/test` | `settings.write` | Sends a test |
-| `POST /webhooks/{id}/deliveries/{n}/again` | `settings.write` | Makes one call again now |
-| `POST /webhooks/{id}/pause` | `settings.write` | Pauses it: what waits is given up |
-| `POST /webhooks/{id}/resume` | `settings.write` | Turns it on again. One the bridge had [turned off](webhooks.md#when-the-bridge-turns-one-off) is sent a test at once, and nothing old |
+| `POST /webhooks/{id}/test` | `webhooks.run` | Sends a test |
+| `POST /webhooks/{id}/deliveries/{n}/again` | `webhooks.run` | Makes one call again now |
+| `POST /webhooks/{id}/pause` | `webhooks.run` | Pauses it: what waits is given up |
+| `POST /webhooks/{id}/resume` | `webhooks.run` | Turns it on again. One the bridge had [turned off](webhooks.md#when-the-bridge-turns-one-off) is sent a test at once, and nothing old |
 
 No answer says where a webhook sends, not even its host, nor its secret, nor what a
 receiver answered beyond the code. Adding one, changing its address and allowing a

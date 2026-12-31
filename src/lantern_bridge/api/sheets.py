@@ -4,8 +4,8 @@
 to what the sources say.
 
 The rules are those of the page (``/admin/library/{id}/sheet``): every write goes through `Runtime.edit_sheet`, an
-image is judged by its bytes, and a rating lower than the sources' is said again before it is kept. None is open to a
-member's token.
+image is judged by its bytes, and a rating lower than the sources' is said again before it is kept. Opening a game to
+younger people also takes ``sheets.age``. None is open to a member's token.
 """
 
 from __future__ import annotations
@@ -16,12 +16,14 @@ from functools import partial
 from typing import Any, Literal
 
 from fastapi import Request
-from lantern._generated.models import Title
+from lantern import ratings as age_ratings
+from lantern._generated.models import Rating, RatingCap, Title
 from lantern.server.http import ProblemError, bad_request, not_found
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from lantern_bridge import sheet_edits, sheet_images
+from lantern_bridge.api.door import REALM
 from lantern_bridge.api.reading import Reader
 from lantern_bridge.api.routes import Asked, Document, Routes
 from lantern_bridge.api.writing import actor_of
@@ -29,6 +31,8 @@ from lantern_bridge.catalog import TitleInfo
 
 log = logging.getLogger("lantern_bridge.api")
 
+#: From this age a rating keeps a game from every limit a minor may have.
+ADULT = 18
 #: The fields that hold several words.
 _LISTS = ("genres", "tags", "languages")
 _IMAGE_REFUSALS = {
@@ -134,6 +138,26 @@ def _text(field: str, value: Any) -> str:
     return str(value)
 
 
+def _rating(written: str) -> Rating:
+    system, _, value = written.partition(":")
+    return Rating(system=system, rating=value)
+
+
+def _opens(now: list[Rating], then: list[Rating]) -> bool:
+    """Whether a game rated `then` in place of `now` opens to somebody younger: its age is lower, or gone, or it gets a
+    first one under 18 (a limit may hide the games with no rating). A limit reads the rating of its own system, else
+    the highest, so each is looked at."""
+    for system in {None, *(r.system for r in (*now, *then))}:
+        cap = RatingCap(system=system, rating="?") if system else RatingCap(age=0)
+        before, after = age_ratings.age_of(now, cap), age_ratings.age_of(then, cap)
+        if after is None:
+            if before:
+                return True
+        elif after < (ADULT if before is None else before):
+            return True
+    return False
+
+
 def _values(title: Title) -> dict[str, Any]:
     found: dict[str, Any] = {}
     for field in sheet_edits.FIELDS:
@@ -196,6 +220,20 @@ def add_routes(routes: Routes, reader: Reader) -> None:
             changed=changed,
         )
 
+    def may_open(request: Request, title: TitleInfo, said: Title, rating: str | None) -> None:
+        """403 without ``sheets.age`` when writing `rating` (None: none by hand) would open the game to somebody whom
+        an age limit keeps from it now."""
+        mine = runtime.sheet_edits.get(title.title_id).get("ratings")
+        now = [_rating(mine)] if isinstance(mine, str) else list(said.ratings or ())
+        then = [_rating(rating)] if rating is not None else list(said.ratings or ())
+        if "sheets.age" not in request.state.caller.rights and _opens(now, then):
+            raise ProblemError(
+                403,
+                "forbidden",
+                "This token lacks the right sheets.age: the game would open to younger people.",
+                headers={"WWW-Authenticate": f'{REALM}, error="insufficient_scope", scope="sheets.age"'},
+            )
+
     def write(
         request: Request,
         title_id: str,
@@ -231,7 +269,8 @@ def add_routes(routes: Routes, reader: Reader) -> None:
         """Writes texts and the age rating of a game.
 
         A field written goes before every source; one that is `null` or empty goes back to them. An age rating lower
-        than the sources' opens the game to more people: give it again in `confirm`, or the answer is 409.
+        than the sources' opens the game to more people: give it again in `confirm`, or the answer is 409. A change of
+        rating that opens the game to younger people also takes the right `sheets.age`, else the answer is 403.
         """
         title, said, _ = game(title_id)
         change: dict[str, sheet_edits.Value | None] = {}
@@ -241,6 +280,8 @@ def add_routes(routes: Routes, reader: Reader) -> None:
             except sheet_edits.EditError:
                 raise bad_request(f"{field} cannot be used.") from None
         rating = change.get("ratings")
+        if "ratings" in change:
+            may_open(request, title, said, rating if isinstance(rating, str) else None)
         if (
             isinstance(rating, str)
             and rating != runtime.sheet_edits.get(title.title_id).get("ratings")
@@ -257,8 +298,12 @@ def add_routes(routes: Routes, reader: Reader) -> None:
 
     @routes.add("DELETE", address, "sheets.write", Sheet)
     def revert_sheet(request: Request, title_id: str) -> Sheet:
-        """Leaves a whole sheet to the sources again, its images included."""
-        title = game(title_id)[0]
+        """Leaves a whole sheet to the sources again, its images included.
+
+        When that opens the game to younger people, it also takes the right `sheets.age`.
+        """
+        title, said, _ = game(title_id)
+        may_open(request, title, said, None)
         return write(request, title.title_id, change=dict.fromkeys(sheet_edits.FIELDS), drop=sheet_edits.IMAGE_FIELDS)
 
     async def upload(request: Request, title_id: str, field: str, replace: bool) -> Sheet:

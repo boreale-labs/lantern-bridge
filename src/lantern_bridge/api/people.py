@@ -218,7 +218,7 @@ def _add_accounts(routes: Routes, reader: Reader, admin: Admin, accounts: Bridge
         """An account."""
         return sheet(name)
 
-    @routes.add("POST", "/accounts", "people.write", AccountSheet, status=201)
+    @routes.add("POST", "/accounts", "accounts.write", AccountSheet, status=201)
     def create_account(request: Request, asked: NewAccount) -> AccountSheet:
         """Creates an account.
 
@@ -236,7 +236,7 @@ def _add_accounts(routes: Routes, reader: Reader, admin: Admin, accounts: Bridge
             )
         return sheet(asked.name)
 
-    @routes.add("PATCH", "/accounts/{name}", "people.write", AccountSheet)
+    @routes.add("PATCH", "/accounts/{name}", "accounts.write", AccountSheet)
     def change_account(request: Request, name: Named, asked: AccountChange) -> AccountSheet:
         """Changes the rights of an account, its age limit, or freezes it.
 
@@ -254,7 +254,7 @@ def _add_accounts(routes: Routes, reader: Reader, admin: Admin, accounts: Bridge
                 people.set_accounts_state(lantern, runtime, [name], asked.state, actor=actor_of(request))
         return sheet(name)
 
-    @routes.add("POST", "/accounts/group", "people.write", Grouped, heavy=True)
+    @routes.add("POST", "/accounts/group", "accounts.write", Grouped, heavy=True)
     def change_accounts(request: Request, asked: AccountGroup) -> Grouped:
         """Freezes, thaws or changes the rights of up to 500 accounts.
 
@@ -406,7 +406,7 @@ def _add_devices(routes: Routes, reader: Reader, admin: Admin, accounts: BridgeA
         """A console."""
         return DeviceSheet(**sheet(known(device_id)))
 
-    @routes.add("PATCH", "/devices/{device_id}", "people.write", DeviceSheet)
+    @routes.add("PATCH", "/devices/{device_id}", "devices.write", DeviceSheet)
     def change_device(request: Request, device_id: Named, asked: DeviceChange) -> DeviceSheet:
         """Renames a console, takes rights away from it, sets its age limit, or suspends it.
 
@@ -425,7 +425,7 @@ def _add_devices(routes: Routes, reader: Reader, admin: Admin, accounts: BridgeA
                 people.suspend_devices(lantern, runtime, [device_id], asked.state == "suspended", actor=by)
         return DeviceSheet(**sheet(known(device_id)))
 
-    @routes.add("DELETE", "/devices/{device_id}", "people.write", DeviceGone)
+    @routes.add("DELETE", "/devices/{device_id}", "devices.write", DeviceGone)
     def revoke_device(request: Request, device_id: Named) -> DeviceGone:
         """Signs a console out.
 
@@ -436,7 +436,7 @@ def _add_devices(routes: Routes, reader: Reader, admin: Admin, accounts: BridgeA
             raise not_found("No such console.")
         return DeviceGone(id=found.id)
 
-    @routes.add("POST", "/devices/group", "people.write", Grouped, heavy=True)
+    @routes.add("POST", "/devices/group", "devices.write", Grouped, heavy=True)
     def change_devices(request: Request, asked: DeviceGroup) -> Grouped:
         """Suspends, resumes, revokes or takes rights away from up to 500 consoles.
 
@@ -517,7 +517,7 @@ def _add_pairings(routes: Routes, reader: Reader, admin: Admin, accounts: Bridge
             **said,
         )
 
-    @routes.add("POST", "/pairings/{pairing_id}/approve", "people.write", Paired)
+    @routes.add("POST", "/pairings/{pairing_id}/approve", "pairings.approve", Paired)
     def approve_pairing(request: Request, pairing_id: Named, asked: Approval) -> Paired:
         """Lets a console in, for an account.
 
@@ -544,7 +544,7 @@ def _add_pairings(routes: Routes, reader: Reader, admin: Admin, accounts: Bridge
             )
         return Paired(id=entry.id, account=user.name, scopes=list(granted))
 
-    @routes.add("POST", "/pairings/{pairing_id}/refuse", "people.write", Refused)
+    @routes.add("POST", "/pairings/{pairing_id}/refuse", "pairings.approve", Refused)
     def refuse_pairing(request: Request, pairing_id: Named) -> Refused:
         """Refuses a console that waits."""
         entry = desk.by_id(pairing_id)
@@ -590,7 +590,7 @@ def _add_invitations(routes: Routes, reader: Reader, admin: Admin, accounts: Bri
             **said,
         )
 
-    @routes.add("POST", "/invitations", "people.write", Invited, heavy=True)
+    @routes.add("POST", "/invitations", "invitations.write", Invited, heavy=True)
     def invite(request: Request, response: Response, asked: NewInvitations) -> Invited:
         """Makes an invitation for each of up to 200 accounts.
 
@@ -629,7 +629,7 @@ def _add_invitations(routes: Routes, reader: Reader, admin: Admin, accounts: Bri
         response.headers["Cache-Control"] = "no-store"
         return Invited(items=lines, dry_run=asked.dry_run)
 
-    @routes.add("DELETE", "/invitations/{invitation_id}", "people.write", InvitationGone)
+    @routes.add("DELETE", "/invitations/{invitation_id}", "invitations.write", InvitationGone)
     def revoke_invitation(request: Request, invitation_id: Named) -> InvitationGone:
         """Ends an invitation. The consoles that came by it stay."""
         found = next((i for i in accounts.invitations() if i.id == invitation_id), None)
@@ -707,7 +707,7 @@ def _add_requests(routes: Routes, reader: Reader, admin: Admin) -> None:
         limit = reader.limit(member)
         return GameRequests(items=[GameRequest(**_request(runtime, r, member, limit)) for *_, r in items], **said)
 
-    @routes.add("POST", "/requests", "requests.write", GameRequestSheet, members=True, status=201)
+    @routes.add("POST", "/requests", "requests.ask", GameRequestSheet, members=True, status=201)
     def ask_for_game(request: Request, response: Response, asked: NewRequest) -> GameRequestSheet:
         """Asks for a game.
 
@@ -725,7 +725,7 @@ def _add_requests(routes: Routes, reader: Reader, admin: Admin) -> None:
         member = account_of(request)
         return GameRequestSheet(**_request(runtime, kept, member, reader.limit(member)))
 
-    @routes.add("DELETE", "/requests/{request_id}", "requests.write", RequestGone, members=True)
+    @routes.add("DELETE", "/requests/{request_id}", "requests.ask", RequestGone, members=True)
     def withdraw_request(request: Request, request_id: Named) -> RequestGone:
         """Withdraws a request.
 
@@ -734,7 +734,7 @@ def _add_requests(routes: Routes, reader: Reader, admin: Admin) -> None:
         lantern.h_request_delete(ServerRequest("DELETE", "/"), speaker(request), (request_id,))
         return RequestGone(id=request_id)
 
-    @routes.add("POST", "/requests/answers", "requests.write", Answered, heavy=True)
+    @routes.add("POST", "/requests/answers", "requests.answer", Answered, heavy=True)
     def answer_requests(request: Request, asked: Answers) -> Answered:
         """Answers up to 1,000 requests: the game was added, or no.
 

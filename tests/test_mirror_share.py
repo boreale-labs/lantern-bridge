@@ -34,7 +34,7 @@ from test_mirrors import Pair, pair
 __all__ = ["desk", "net", "pair"]
 MB = 1_000_000
 DATA = "a" * 64
-WRITES = {("POST", f"/mirrors/x/{deed}"): ("status.run", None) for deed in ("pause", "resume", "copy-again")}
+WRITES = {("POST", f"/mirrors/x/{deed}"): ("mirrors.run", None) for deed in ("pause", "resume", "copy-again")}
 
 
 class Park:
@@ -347,7 +347,7 @@ def test_the_api_says_how_they_do_and_never_where_they_are(tmp_path: Path) -> No
     mirrors._found["d_1"] = one
     one.held, one.reached, one.heard, one.at = frozenset({DATA}), True, time.monotonic(), time.time()
     one.address, one.capacity, one.rate = "203.0.113.9", 125 * MB, 5
-    web, see, run = _client(app), _bearer(app, "status.read"), _bearer(app, "status.run")
+    web, see, run = _client(app), _bearer(app, "status.read"), _bearer(app, "mirrors.run")
     base = f"{BASE}/mirrors"
     said = web.get(base, headers=see)
     assert said.status_code == 200 and "far.example" not in said.text and "203.0" not in said.text

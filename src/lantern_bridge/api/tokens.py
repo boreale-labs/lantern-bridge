@@ -26,12 +26,12 @@ from pathlib import Path
 
 from lantern.server.accounts import User
 
-from lantern_bridge.api.rights import RIGHTS, for_member, ordered
+from lantern_bridge.api.rights import MEMBERS_ONLY, RIGHTS, for_member, ordered, taken_over
 
 log = logging.getLogger("lantern_bridge.api")
 
 FILE = "api-tokens.sqlite3"
-SCHEMA = 1
+SCHEMA = 2  # 2: one right for each action (see `rights.taken_over`)
 PREFIX = "lbr_"
 #: Days a token may live; None: without an end, for a token of the bridge only.
 LIFETIMES = (30, 90, 365, None)
@@ -124,6 +124,11 @@ class TokenStore:
                 db.execute("CREATE TABLE secrets (name TEXT PRIMARY KEY, value BLOB NOT NULL)")
                 db.execute("INSERT INTO secrets VALUES ('cursor', ?)", (secrets.token_bytes(32),))
                 db.execute(f"PRAGMA user_version = {SCHEMA}")
+            elif version == 1:  # to remove after the first release
+                for ident, account, rights in db.execute("SELECT id, account, rights FROM tokens").fetchall():
+                    new = " ".join(taken_over(rights.split(), member=bool(account)))
+                    db.execute("UPDATE tokens SET rights = ? WHERE id = ?", (new, ident))
+                db.execute(f"PRAGMA user_version = {SCHEMA}")
             db.execute("COMMIT")
         except BaseException:
             db.close()
@@ -181,6 +186,8 @@ class TokenStore:
         `member_rights` are those the settings let members have."""
         name = name.strip()
         self.check(name, rights, days=days)
+        if owner is None and (theirs := sorted(set(rights) & MEMBERS_ONLY)):
+            raise TokenError("Only a member's token may have: {rights}.", "rights", rights=", ".join(theirs))
         if owner is not None:
             if owner.state != "active":
                 raise TokenError("This account is frozen.")

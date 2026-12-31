@@ -23,7 +23,7 @@ from lantern_bridge.__main__ import main
 from lantern_bridge.admin import presets
 from lantern_bridge.alerts import HOLD
 from lantern_bridge.api import BASE
-from lantern_bridge.api.rights import MEMBER_RIGHTS, RIGHTS, TEMPLATES
+from lantern_bridge.api.rights import BRIDGE_RIGHTS, MEMBER_RIGHTS, TEMPLATES
 from lantern_bridge.app import make_app
 from lantern_bridge.config import ApiPlan, load, save
 from lantern_bridge.history import Event, History
@@ -462,7 +462,7 @@ def test_the_api_asks_for_its_right_and_is_closed_to_members(tmp_path: Path, met
         return answer
 
     assert ask({}).status_code == 401
-    refused = ask(_bearer(app, *(r for r in RIGHTS if r != right)))
+    refused = ask(_bearer(app, *(r for r in BRIDGE_RIGHTS if r != right)))
     assert refused.status_code == 403 and right in refused.json()["detail"]
     assert ask(_member(app)).status_code == 403 and not app.state.maintenance.active
     assert ask(_bearer(app, right)).status_code == 200

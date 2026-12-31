@@ -29,11 +29,11 @@ QUEUE = "/api/lantern/v1/queue"
 READS = {"/queue": "status.read", "/queue/places": "people.read", "/queue/ranks": "people.read"}
 #: Every address that acts on the line: the right it asks for, and a body it takes.
 WRITES: dict[tuple[str, str], tuple[str, dict[str, Any] | None]] = {
-    ("POST", "/queue/places/d:none/pass"): ("people.write", None),
-    ("POST", "/queue/places/d:none/move"): ("people.write", {"to": "first"}),
-    ("DELETE", "/queue/places/d:none"): ("people.write", None),
-    ("PUT", "/queue/ranks/account/nobody"): ("people.write", {"rank": "fast"}),
-    ("DELETE", "/queue/ranks/account/nobody"): ("people.write", None),
+    ("POST", "/queue/places/d:none/pass"): ("queue.write", None),
+    ("POST", "/queue/places/d:none/move"): ("queue.write", {"to": "first"}),
+    ("DELETE", "/queue/places/d:none"): ("queue.write", None),
+    ("PUT", "/queue/ranks/account/nobody"): ("queue.write", {"rank": "fast"}),
+    ("DELETE", "/queue/ranks/account/nobody"): ("queue.write", None),
 }
 
 

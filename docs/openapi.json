@@ -1177,7 +1177,7 @@
     "/sources/read": {
       "post": {
         "summary": "Reads every source again now",
-        "description": "Asked for again within ten seconds, it is the same reading.\n\nRight: `status.run`.",
+        "description": "Asked for again within ten seconds, it is the same reading.\n\nRight: `sources.scan`.",
         "operationId": "read_sources",
         "responses": {
           "202": {
@@ -1204,7 +1204,7 @@
         "security": [
           {
             "token": [
-              "status.run"
+              "sources.scan"
             ]
           }
         ]
@@ -1213,7 +1213,7 @@
     "/sources/{source_id}/read": {
       "post": {
         "summary": "Reads a source again now",
-        "description": "Asked for again within ten seconds, it is the same reading.\n\nRight: `status.run`.",
+        "description": "Asked for again within ten seconds, it is the same reading.\n\nRight: `sources.scan`.",
         "operationId": "read_source",
         "parameters": [
           {
@@ -1251,7 +1251,7 @@
         "security": [
           {
             "token": [
-              "status.run"
+              "sources.scan"
             ]
           }
         ]
@@ -1260,7 +1260,7 @@
     "/sources/{source_id}/test": {
       "post": {
         "summary": "Tries whether a source can be read",
-        "description": "A folder is looked at; a shop is asked for its files, which may take a while. Nothing is changed. One trial of a source at a time.\n\nRight: `status.run`.\n\nAt most 10 of these a minute.",
+        "description": "A folder is looked at; a shop is asked for its files, which may take a while. Nothing is changed. One trial of a source at a time.\n\nRight: `sources.scan`.\n\nAt most 10 of these a minute.",
         "operationId": "test_source",
         "parameters": [
           {
@@ -1298,7 +1298,7 @@
         "security": [
           {
             "token": [
-              "status.run"
+              "sources.scan"
             ]
           }
         ]
@@ -1307,7 +1307,7 @@
     "/sources/{source_id}/rehash": {
       "post": {
         "summary": "Hashes every file of a source again",
-        "description": "They leave the library until it is done, which takes hours for a big one: `confirm` is the id of the source.\n\nRight: `status.run`.\n\nAt most 10 of these a minute.",
+        "description": "They leave the library until it is done, which takes hours for a big one: `confirm` is the id of the source.\n\nRight: `sources.hash`.\n\nAt most 10 of these a minute.",
         "operationId": "rehash_source",
         "parameters": [
           {
@@ -1355,7 +1355,7 @@
         "security": [
           {
             "token": [
-              "status.run"
+              "sources.hash"
             ]
           }
         ]
@@ -1364,7 +1364,7 @@
     "/library/rehash": {
       "post": {
         "summary": "Hashes files again, first in line",
-        "description": "Up to 500 titles and files at once. They leave the library until they are hashed. Each line has its result: one that is not found stops none of the others.\n\nRight: `status.run`.\n\nAt most 10 of these a minute.",
+        "description": "Up to 500 titles and files at once. They leave the library until they are hashed. Each line has its result: one that is not found stops none of the others.\n\nRight: `sources.hash`.\n\nAt most 10 of these a minute.",
         "operationId": "rehash_files",
         "requestBody": {
           "content": {
@@ -1401,7 +1401,7 @@
         "security": [
           {
             "token": [
-              "status.run"
+              "sources.hash"
             ]
           }
         ]
@@ -1469,7 +1469,7 @@
     "/library/files/{file_id}/convert": {
       "post": {
         "summary": "Compresses a file, or decompresses it",
-        "description": "NSP to NSZ and XCI to XCZ, or back, in a folder the settings open to changes. The answer is the task, and `Location` its address. Asked for again before it is done, it is the same task.\n\nRight: `library.write`.",
+        "description": "NSP to NSZ and XCI to XCZ, or back, in a folder the settings open to changes. The answer is the task, and `Location` its address. Asked for again before it is done, it is the same task.\n\nRight: `library.convert`.",
         "operationId": "convert_file",
         "parameters": [
           {
@@ -1517,7 +1517,7 @@
         "security": [
           {
             "token": [
-              "library.write"
+              "library.convert"
             ]
           }
         ]
@@ -1526,7 +1526,7 @@
     "/tasks/{task_id}/cancel": {
       "post": {
         "summary": "Stops a task",
-        "description": "The folder is left as it was. One that runs takes a moment to stop: read it again. Stopped already, nothing happens; finished, it is too late (409).\n\nRight: `library.write`.",
+        "description": "The folder is left as it was. One that runs takes a moment to stop: read it again. Stopped already, nothing happens; finished, it is too late (409).\n\nRight: `library.convert`.",
         "operationId": "cancel_task",
         "parameters": [
           {
@@ -1564,7 +1564,7 @@
         "security": [
           {
             "token": [
-              "library.write"
+              "library.convert"
             ]
           }
         ]
@@ -1573,7 +1573,7 @@
     "/library/files/{ident}/game": {
       "put": {
         "summary": "Says which game an ignored file is",
-        "description": "For a file the list of the ignored ones calls `assignable`, or one whose game was said before. It joins the library once it is hashed. What the file says itself wins: a game its header contradicts is refused (409).\n\nRight: `library.write`.",
+        "description": "For a file the list of the ignored ones calls `assignable`, or one whose game was said before. It joins the library once it is hashed. What the file says itself wins: a game its header contradicts is refused (409).\n\nRight: `library.match`.",
         "operationId": "choose_game",
         "parameters": [
           {
@@ -1621,14 +1621,14 @@
         "security": [
           {
             "token": [
-              "library.write"
+              "library.match"
             ]
           }
         ]
       },
       "delete": {
         "summary": "Forgets which game a file was said to be",
-        "description": "It goes back to the ignored files. Asked for again, there is nothing to forget (404).\n\nRight: `library.write`.",
+        "description": "It goes back to the ignored files. Asked for again, there is nothing to forget (404).\n\nRight: `library.match`.",
         "operationId": "forget_game",
         "parameters": [
           {
@@ -1666,7 +1666,7 @@
         "security": [
           {
             "token": [
-              "library.write"
+              "library.match"
             ]
           }
         ]
@@ -1750,7 +1750,7 @@
     "/library/homebrew/repositories/{owner}/{name}": {
       "put": {
         "summary": "Follows a repository of GitHub",
-        "description": "Its last release is served as homebrew once it is read. Followed already in the same way, nothing happens; in another way, stop following it first (409). It is a change of the settings: the streams of events start again.\n\nRight: `library.write`.\n\nAt most 10 of these a minute.",
+        "description": "Its last release is served as homebrew once it is read. Followed already in the same way, nothing happens; in another way, stop following it first (409). It is a change of the settings: the streams of events start again.\n\nRight: `homebrew.write`.\n\nAt most 10 of these a minute.",
         "operationId": "follow_repository",
         "parameters": [
           {
@@ -1809,14 +1809,14 @@
         "security": [
           {
             "token": [
-              "library.write"
+              "homebrew.write"
             ]
           }
         ]
       },
       "delete": {
         "summary": "Stops following a repository of GitHub",
-        "description": "Its homebrew leaves the library. Asked for again, it is not there (404).\n\nRight: `library.write`.\n\nAt most 10 of these a minute.",
+        "description": "Its homebrew leaves the library. Asked for again, it is not there (404).\n\nRight: `homebrew.write`.\n\nAt most 10 of these a minute.",
         "operationId": "unfollow_repository",
         "parameters": [
           {
@@ -1865,7 +1865,7 @@
         "security": [
           {
             "token": [
-              "library.write"
+              "homebrew.write"
             ]
           }
         ]
@@ -1874,7 +1874,7 @@
     "/library/homebrew/check": {
       "post": {
         "summary": "Asks GitHub again for the last releases, and reads the homebrew sources again",
-        "description": "Asked for again within ten seconds, it is the same check. Without a token of GitHub in the settings, GitHub answers 60 times an hour.\n\nRight: `status.run`.",
+        "description": "Asked for again within ten seconds, it is the same check. Without a token of GitHub in the settings, GitHub answers 60 times an hour.\n\nRight: `sources.scan`.",
         "operationId": "check_homebrew",
         "responses": {
           "202": {
@@ -1901,7 +1901,7 @@
         "security": [
           {
             "token": [
-              "status.run"
+              "sources.scan"
             ]
           }
         ]
@@ -2070,7 +2070,7 @@
     "/library/homebrew/sources/{source}/homebrew/{homebrew}": {
       "put": {
         "summary": "Offers a homebrew of a source to the consoles",
-        "description": "The server takes its file once from its author, checks it, and serves it from then on (`coming`, then `offered`). One that may damage a console or open it to others is offered only when `accept` names each of these risks (409, which says them).\n\nRight: `library.write`.\n\nAt most 10 of these a minute.",
+        "description": "The server takes its file once from its author, checks it, and serves it from then on (`coming`, then `offered`). One that may damage a console or open it to others is offered only when `accept` names each of these risks (409, which says them).\n\nRight: `homebrew.write`.\n\nAt most 10 of these a minute.",
         "operationId": "offer_homebrew",
         "parameters": [
           {
@@ -2130,14 +2130,14 @@
         "security": [
           {
             "token": [
-              "library.write"
+              "homebrew.write"
             ]
           }
         ]
       },
       "delete": {
         "summary": "Stops offering a homebrew of a source, now and when everything of the source is offered",
-        "description": "Right: `library.write`.\n\nAt most 10 of these a minute.",
+        "description": "Right: `homebrew.write`.\n\nAt most 10 of these a minute.",
         "operationId": "leave_homebrew_out",
         "parameters": [
           {
@@ -2187,7 +2187,7 @@
         "security": [
           {
             "token": [
-              "library.write"
+              "homebrew.write"
             ]
           }
         ]
@@ -2241,7 +2241,7 @@
       },
       "patch": {
         "summary": "Writes texts and the age rating of a game",
-        "description": "A field written goes before every source; one that is `null` or empty goes back to them. An age rating lower than the sources' opens the game to more people: give it again in `confirm`, or the answer is 409.\n\nRight: `sheets.write`.",
+        "description": "A field written goes before every source; one that is `null` or empty goes back to them. An age rating lower than the sources' opens the game to more people: give it again in `confirm`, or the answer is 409. A change of rating that opens the game to younger people also takes the right `sheets.age`, else the answer is 403.\n\nRight: `sheets.write`.",
         "operationId": "change_sheet",
         "parameters": [
           {
@@ -2296,7 +2296,7 @@
       },
       "delete": {
         "summary": "Leaves a whole sheet to the sources again, its images included",
-        "description": "Right: `sheets.write`.",
+        "description": "When that opens the game to younger people, it also takes the right `sheets.age`.\n\nRight: `sheets.write`.",
         "operationId": "revert_sheet",
         "parameters": [
           {
@@ -2724,7 +2724,7 @@
     "/cache/pins/{title_id}": {
       "put": {
         "summary": "Pins a game: it always stays here",
-        "description": "Its game, its newest update and its add-ons are read ahead, in the hours of the settings, and never make room for others. Only a game that a shop or a slow folder has can be pinned (404). Pinned again, nothing changes.\n\nRight: `library.write`.",
+        "description": "Its game, its newest update and its add-ons are read ahead, in the hours of the settings, and never make room for others. Only a game that a shop or a slow folder has can be pinned (404). Pinned again, nothing changes.\n\nRight: `library.pin`.",
         "operationId": "pin_title",
         "parameters": [
           {
@@ -2762,14 +2762,14 @@
         "security": [
           {
             "token": [
-              "library.write"
+              "library.pin"
             ]
           }
         ]
       },
       "delete": {
         "summary": "Unpins a game",
-        "description": "What is here of it stays while consoles ask for it. A game that is not pinned is left as it is.\n\nRight: `library.write`.",
+        "description": "What is here of it stays while consoles ask for it. A game that is not pinned is left as it is.\n\nRight: `library.pin`.",
         "operationId": "unpin_title",
         "parameters": [
           {
@@ -2807,7 +2807,7 @@
         "security": [
           {
             "token": [
-              "library.write"
+              "library.pin"
             ]
           }
         ]
@@ -2816,7 +2816,7 @@
     "/cache/read": {
       "post": {
         "summary": "Reads what is missing now",
-        "description": "The pinned games and the new updates that are not here yet, without waiting for the hours of the settings. Asked for again within ten seconds, it is the same reading.\n\nRight: `status.run`.",
+        "description": "The pinned games and the new updates that are not here yet, without waiting for the hours of the settings. Asked for again within ten seconds, it is the same reading.\n\nRight: `sources.scan`.",
         "operationId": "read_ahead",
         "responses": {
           "202": {
@@ -2843,7 +2843,7 @@
         "security": [
           {
             "token": [
-              "status.run"
+              "sources.scan"
             ]
           }
         ]
@@ -2958,7 +2958,7 @@
       },
       "post": {
         "summary": "Creates an account",
-        "description": "Then invite its consoles. A name that is taken answers 409.\n\nRight: `people.write`.",
+        "description": "Then invite its consoles. A name that is taken answers 409.\n\nRight: `accounts.write`.",
         "operationId": "create_account",
         "requestBody": {
           "required": true,
@@ -2995,7 +2995,7 @@
         "security": [
           {
             "token": [
-              "people.write"
+              "accounts.write"
             ]
           }
         ]
@@ -3050,7 +3050,7 @@
       },
       "patch": {
         "summary": "Changes the rights of an account, its age limit, or freezes it",
-        "description": "Its consoles lose the rights it loses, and it stays signed in to none while it is frozen. The same again changes nothing.\n\nRight: `people.write`.",
+        "description": "Its consoles lose the rights it loses, and it stays signed in to none while it is frozen. The same again changes nothing.\n\nRight: `accounts.write`.",
         "operationId": "change_account",
         "parameters": [
           {
@@ -3099,7 +3099,7 @@
         "security": [
           {
             "token": [
-              "people.write"
+              "accounts.write"
             ]
           }
         ]
@@ -3166,7 +3166,7 @@
     "/accounts/group": {
       "post": {
         "summary": "Freezes, thaws or changes the rights of up to 500 accounts",
-        "description": "Each line has its result: one that is not found stops none of the others.\n\nRight: `people.write`.\n\nAt most 10 of these a minute.",
+        "description": "Each line has its result: one that is not found stops none of the others.\n\nRight: `accounts.write`.\n\nAt most 10 of these a minute.",
         "operationId": "change_accounts",
         "requestBody": {
           "content": {
@@ -3203,7 +3203,7 @@
         "security": [
           {
             "token": [
-              "people.write"
+              "accounts.write"
             ]
           }
         ]
@@ -3401,7 +3401,7 @@
       },
       "patch": {
         "summary": "Renames a console, takes rights away from it, sets its age limit, or suspends it",
-        "description": "A suspended console stays paired and is answered nothing. The same again changes nothing.\n\nRight: `people.write`.",
+        "description": "A suspended console stays paired and is answered nothing. The same again changes nothing.\n\nRight: `devices.write`.",
         "operationId": "change_device",
         "parameters": [
           {
@@ -3450,14 +3450,14 @@
         "security": [
           {
             "token": [
-              "people.write"
+              "devices.write"
             ]
           }
         ]
       },
       "delete": {
         "summary": "Signs a console out",
-        "description": "Its saves stay with its account. To come back, it is paired again.\n\nRight: `people.write`.",
+        "description": "Its saves stay with its account. To come back, it is paired again.\n\nRight: `devices.write`.",
         "operationId": "revoke_device",
         "parameters": [
           {
@@ -3496,7 +3496,7 @@
         "security": [
           {
             "token": [
-              "people.write"
+              "devices.write"
             ]
           }
         ]
@@ -3505,7 +3505,7 @@
     "/devices/group": {
       "post": {
         "summary": "Suspends, resumes, revokes or takes rights away from up to 500 consoles",
-        "description": "Each line has its result: one that is not found stops none of the others.\n\nRight: `people.write`.\n\nAt most 10 of these a minute.",
+        "description": "Each line has its result: one that is not found stops none of the others.\n\nRight: `devices.write`.\n\nAt most 10 of these a minute.",
         "operationId": "change_devices",
         "requestBody": {
           "content": {
@@ -3542,7 +3542,7 @@
         "security": [
           {
             "token": [
-              "people.write"
+              "devices.write"
             ]
           }
         ]
@@ -3626,7 +3626,7 @@
     "/pairings/{pairing_id}/approve": {
       "post": {
         "summary": "Lets a console in, for an account",
-        "description": "`code` is what the console shows: it says that it is the one you mean.\n\nRight: `people.write`.",
+        "description": "`code` is what the console shows: it says that it is the one you mean.\n\nRight: `pairings.approve`.",
         "operationId": "approve_pairing",
         "parameters": [
           {
@@ -3675,7 +3675,7 @@
         "security": [
           {
             "token": [
-              "people.write"
+              "pairings.approve"
             ]
           }
         ]
@@ -3684,7 +3684,7 @@
     "/pairings/{pairing_id}/refuse": {
       "post": {
         "summary": "Refuses a console that waits",
-        "description": "Right: `people.write`.",
+        "description": "Right: `pairings.approve`.",
         "operationId": "refuse_pairing",
         "parameters": [
           {
@@ -3723,7 +3723,7 @@
         "security": [
           {
             "token": [
-              "people.write"
+              "pairings.approve"
             ]
           }
         ]
@@ -3822,7 +3822,7 @@
       },
       "post": {
         "summary": "Makes an invitation for each of up to 200 accounts",
-        "description": "A console that gives the code is let in at once, with the rights of the account: the code is given this once, and is a secret. Asked for again, it makes others.\n\nRight: `people.write`.\n\nAt most 10 of these a minute.",
+        "description": "A console that gives the code is let in at once, with the rights of the account: the code is given this once, and is a secret. Asked for again, it makes others.\n\nRight: `invitations.write`.\n\nAt most 10 of these a minute.",
         "operationId": "invite",
         "requestBody": {
           "required": true,
@@ -3859,7 +3859,7 @@
         "security": [
           {
             "token": [
-              "people.write"
+              "invitations.write"
             ]
           }
         ]
@@ -3868,7 +3868,7 @@
     "/invitations/{invitation_id}": {
       "delete": {
         "summary": "Ends an invitation. The consoles that came by it stay",
-        "description": "Right: `people.write`.",
+        "description": "Right: `invitations.write`.",
         "operationId": "revoke_invitation",
         "parameters": [
           {
@@ -3907,7 +3907,7 @@
         "security": [
           {
             "token": [
-              "people.write"
+              "invitations.write"
             ]
           }
         ]
@@ -4047,7 +4047,7 @@
       },
       "post": {
         "summary": "Asks for a game",
-        "description": "For a member's token alone, in the name of its account. The same game asked for again is the same request (200).\n\nRight: `requests.write`.\n\nOpen to members' tokens.",
+        "description": "For a member's token alone, in the name of its account. The same game asked for again is the same request (200).\n\nRight: `requests.ask`.\n\nOpen to members' tokens.",
         "operationId": "ask_for_game",
         "requestBody": {
           "required": true,
@@ -4084,7 +4084,7 @@
         "security": [
           {
             "token": [
-              "requests.write"
+              "requests.ask"
             ]
           }
         ]
@@ -4093,7 +4093,7 @@
     "/requests/{request_id}": {
       "delete": {
         "summary": "Withdraws a request",
-        "description": "For a member's token alone: one of its account.\n\nRight: `requests.write`.\n\nOpen to members' tokens.",
+        "description": "For a member's token alone: one of its account.\n\nRight: `requests.ask`.\n\nOpen to members' tokens.",
         "operationId": "withdraw_request",
         "parameters": [
           {
@@ -4132,7 +4132,7 @@
         "security": [
           {
             "token": [
-              "requests.write"
+              "requests.ask"
             ]
           }
         ]
@@ -4141,7 +4141,7 @@
     "/requests/answers": {
       "post": {
         "summary": "Answers up to 1,000 requests: the game was added, or no",
-        "description": "Who asked is told. An answer is final. A game that comes to the library answers its requests by itself.\n\nRight: `requests.write`.\n\nAt most 10 of these a minute.",
+        "description": "Who asked is told. An answer is final. A game that comes to the library answers its requests by itself.\n\nRight: `requests.answer`.\n\nAt most 10 of these a minute.",
         "operationId": "answer_requests",
         "requestBody": {
           "content": {
@@ -4178,7 +4178,7 @@
         "security": [
           {
             "token": [
-              "requests.write"
+              "requests.answer"
             ]
           }
         ]
@@ -4713,7 +4713,7 @@
       },
       "post": {
         "summary": "Makes a backup now",
-        "description": "In the folder of the scheduled ones, whether or not there is a schedule. It is read back before it is kept, then the oldest beyond `backup.keep` are deleted: one every ten minutes at most (429). `GET /backup` says when it is done. Asked for again while it is being made, it is the same one.\n\nRight: `settings.write`.",
+        "description": "In the folder of the scheduled ones, whether or not there is a schedule. It is read back before it is kept, then the oldest beyond `backup.keep` are deleted: one every ten minutes at most (429). `GET /backup` says when it is done. Asked for again while it is being made, it is the same one.\n\nRight: `backup.run`.",
         "operationId": "make_backup",
         "responses": {
           "202": {
@@ -4740,7 +4740,7 @@
         "security": [
           {
             "token": [
-              "settings.write"
+              "backup.run"
             ]
           }
         ]
@@ -4949,7 +4949,7 @@
     "/queue/places/{place}/pass": {
       "post": {
         "summary": "Gives a place a fast pass, for this time",
-        "description": "It goes before the others, within the part of the turns the settings leave to the passes. Given again, nothing happens. None is taken from those of its account.\n\nRight: `people.write`.",
+        "description": "It goes before the others, within the part of the turns the settings leave to the passes. Given again, nothing happens. None is taken from those of its account.\n\nRight: `queue.write`.",
         "operationId": "give_pass",
         "parameters": [
           {
@@ -4990,7 +4990,7 @@
         "security": [
           {
             "token": [
-              "people.write"
+              "queue.write"
             ]
           }
         ]
@@ -4999,7 +4999,7 @@
     "/queue/places/{place}/move": {
       "post": {
         "summary": "Puts a place before all the others, or after them",
-        "description": "Right: `people.write`.",
+        "description": "Right: `queue.write`.",
         "operationId": "move_place",
         "parameters": [
           {
@@ -5050,7 +5050,7 @@
         "security": [
           {
             "token": [
-              "people.write"
+              "queue.write"
             ]
           }
         ]
@@ -5059,7 +5059,7 @@
     "/queue/places/{place}": {
       "delete": {
         "summary": "Takes a place or a turn away",
-        "description": "A console that still wants its game asks again by itself, and has a new place after the others. What is on its way to it is not cut.\n\nRight: `people.write`.",
+        "description": "A console that still wants its game asks again by itself, and has a new place after the others. What is on its way to it is not cut.\n\nRight: `queue.write`.",
         "operationId": "remove_place",
         "parameters": [
           {
@@ -5100,7 +5100,7 @@
         "security": [
           {
             "token": [
-              "people.write"
+              "queue.write"
             ]
           }
         ]
@@ -5145,7 +5145,7 @@
     "/queue/ranks/{kind}/{name}": {
       "put": {
         "summary": "Has an account or a console always go before the others (`fast`), or after them (`last`)",
-        "description": "What is said of a console wins over what is said of its account. Another bridge always goes last.\n\nRight: `people.write`.",
+        "description": "What is said of a console wins over what is said of its account. Another bridge always goes last.\n\nRight: `queue.write`.",
         "operationId": "set_rank",
         "parameters": [
           {
@@ -5209,14 +5209,14 @@
         "security": [
           {
             "token": [
-              "people.write"
+              "queue.write"
             ]
           }
         ]
       },
       "delete": {
         "summary": "Has it wait like everybody again",
-        "description": "Right: `people.write`.",
+        "description": "Right: `queue.write`.",
         "operationId": "forget_rank",
         "parameters": [
           {
@@ -5270,7 +5270,7 @@
         "security": [
           {
             "token": [
-              "people.write"
+              "queue.write"
             ]
           }
         ]
@@ -5485,7 +5485,7 @@
     "/webhooks/{webhook}/test": {
       "post": {
         "summary": "Sends a trial",
-        "description": "An event of type `webhook.test`, before all that waits. `GET /webhooks/{webhook}/deliveries` says what became of it. One that is off is refused (409).\n\nRight: `settings.write`.",
+        "description": "An event of type `webhook.test`, before all that waits. `GET /webhooks/{webhook}/deliveries` says what became of it. One that is off is refused (409).\n\nRight: `webhooks.run`.",
         "operationId": "test_webhook",
         "parameters": [
           {
@@ -5523,7 +5523,7 @@
         "security": [
           {
             "token": [
-              "settings.write"
+              "webhooks.run"
             ]
           }
         ]
@@ -5532,7 +5532,7 @@
     "/webhooks/{webhook}/deliveries/{delivery}/again": {
       "post": {
         "summary": "Sends one call again now",
-        "description": "With the same `webhook-id`. One that is about to leave already, or a webhook that is off, is refused (409).\n\nRight: `settings.write`.",
+        "description": "With the same `webhook-id`. One that is about to leave already, or a webhook that is off, is refused (409).\n\nRight: `webhooks.run`.",
         "operationId": "send_again",
         "parameters": [
           {
@@ -5579,7 +5579,7 @@
         "security": [
           {
             "token": [
-              "settings.write"
+              "webhooks.run"
             ]
           }
         ]
@@ -5588,7 +5588,7 @@
     "/webhooks/{webhook}/pause": {
       "post": {
         "summary": "Pauses a webhook",
-        "description": "What waits to be sent is given up, and nothing is kept for later. One that is off already is left as it is.\n\nRight: `settings.write`.",
+        "description": "What waits to be sent is given up, and nothing is kept for later. One that is off already is left as it is.\n\nRight: `webhooks.run`.",
         "operationId": "pause_webhook",
         "parameters": [
           {
@@ -5626,7 +5626,7 @@
         "security": [
           {
             "token": [
-              "settings.write"
+              "webhooks.run"
             ]
           }
         ]
@@ -5635,7 +5635,7 @@
     "/webhooks/{webhook}/resume": {
       "post": {
         "summary": "Turns a webhook on again",
-        "description": "It hears of what happens from now on: nothing old is sent. One the bridge had turned off is sent a trial at once. One that is on already is left as it is.\n\nRight: `settings.write`.",
+        "description": "It hears of what happens from now on: nothing old is sent. One the bridge had turned off is sent a trial at once. One that is on already is left as it is.\n\nRight: `webhooks.run`.",
         "operationId": "resume_webhook",
         "parameters": [
           {
@@ -5673,7 +5673,7 @@
         "security": [
           {
             "token": [
-              "settings.write"
+              "webhooks.run"
             ]
           }
         ]
@@ -5765,7 +5765,7 @@
     "/mirrors/{mirror}/pause": {
       "post": {
         "summary": "Sends no more console to a mirror. It keeps its copies up to date",
-        "description": "The downloads it is giving go on. Already paused, nothing happens.\n\nRight: `status.run`.",
+        "description": "The downloads it is giving go on. Already paused, nothing happens.\n\nRight: `mirrors.run`.",
         "operationId": "pause_mirror",
         "parameters": [
           {
@@ -5803,7 +5803,7 @@
         "security": [
           {
             "token": [
-              "status.run"
+              "mirrors.run"
             ]
           }
         ]
@@ -5812,7 +5812,7 @@
     "/mirrors/{mirror}/resume": {
       "post": {
         "summary": "Sends consoles again to a mirror that was paused",
-        "description": "Never to one that nobody accepted, or whose address changed since: that is done on its page.\n\nRight: `status.run`.",
+        "description": "Never to one that nobody accepted, or whose address changed since: that is done on its page.\n\nRight: `mirrors.run`.",
         "operationId": "resume_mirror",
         "parameters": [
           {
@@ -5850,7 +5850,7 @@
         "security": [
           {
             "token": [
-              "status.run"
+              "mirrors.run"
             ]
           }
         ]
@@ -5859,7 +5859,7 @@
     "/mirrors/{mirror}/copy-again": {
       "post": {
         "summary": "Has a mirror erase its copies and take them again",
-        "description": "The bridge gives the games itself meanwhile. It is also how one that gave something wrong is taken back.\n\nRight: `status.run`.\n\nAt most 10 of these a minute.",
+        "description": "The bridge gives the games itself meanwhile. It is also how one that gave something wrong is taken back.\n\nRight: `mirrors.run`.\n\nAt most 10 of these a minute.",
         "operationId": "copy_mirror_again",
         "parameters": [
           {
@@ -5897,7 +5897,7 @@
         "security": [
           {
             "token": [
-              "status.run"
+              "mirrors.run"
             ]
           }
         ]

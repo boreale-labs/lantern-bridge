@@ -10,7 +10,7 @@ from typing import Any
 
 from lantern_bridge import sheet_images
 from lantern_bridge.api import BASE
-from lantern_bridge.api.rights import MEMBER_RIGHTS, RIGHTS
+from lantern_bridge.api.rights import BRIDGE_RIGHTS, MEMBER_RIGHTS
 from lantern_bridge.api.routes import MOST_BODY
 from test_account_pages import _operator
 from test_api_reading import MOSS, TIDE, _bearer, _client, _member, _shelf
@@ -30,7 +30,7 @@ OF_THE_SHEETS: dict[tuple[str, str], tuple[str, None]] = dict.fromkeys(_WRITES, 
 
 
 def _do(app: Any, method: str, path: str, *, status: int = 200, rights: tuple[str, ...] = (), **how: Any) -> Any:
-    rights = rights or ("library.read", "sheets.write")
+    rights = rights or ("library.read", "sheets.write", "sheets.age")
     answer = _client(app).request(method, BASE + path, headers=_bearer(app, *rights), **how)
     assert answer.status_code == status, answer.text
     return answer.json()
@@ -112,7 +112,7 @@ def test_images_are_put_judged_and_removed(tmp_path: Path) -> None:
 
 def test_only_the_right_of_the_sheets_writes_them_and_no_member(tmp_path: Path) -> None:
     app = _shelf(tmp_path)
-    every = tuple(r for r in RIGHTS if r != "sheets.write")
+    every = tuple(r for r in BRIDGE_RIGHTS if r != "sheets.write")
     for method, path in OF_THE_SHEETS:
         _do(app, method, path, rights=every, status=403)
     assert "sheets.write" not in MEMBER_RIGHTS

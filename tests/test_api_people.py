@@ -22,7 +22,7 @@ from lantern_bridge import people
 from lantern_bridge.admin import presets
 from lantern_bridge.api import BASE
 from lantern_bridge.api.people_answers import MOST_ANSWERED
-from lantern_bridge.api.rights import MEMBER_RIGHTS, RIGHTS
+from lantern_bridge.api.rights import BRIDGE_RIGHTS, MEMBER_RIGHTS
 from lantern_bridge.config import ApiPlan, GameRequestsPlan, Messages
 from lantern_bridge.notice_events import reader_of
 from lantern_bridge.notices import APP
@@ -53,18 +53,18 @@ READS = {
 }
 #: Every address that acts on people: the right it asks for, and a body it takes.
 WRITES: dict[tuple[str, str], tuple[str, dict[str, Any] | None]] = {
-    ("POST", "/accounts"): ("people.write", {"name": "mia", "preset": "guest"}),
-    ("PATCH", "/accounts/lea"): ("people.write", {"state": "frozen"}),
+    ("POST", "/accounts"): ("accounts.write", {"name": "mia", "preset": "guest"}),
+    ("PATCH", "/accounts/lea"): ("accounts.write", {"state": "frozen"}),
     ("DELETE", "/accounts/lea?confirm=lea"): ("people.delete", None),
-    ("POST", "/accounts/group"): ("people.write", {"do": "freeze", "accounts": ["lea"]}),
-    ("PATCH", "/devices/d_nobody"): ("people.write", {"state": "suspended"}),
-    ("DELETE", "/devices/d_nobody"): ("people.write", None),
-    ("POST", "/devices/group"): ("people.write", {"do": "revoke", "devices": ["d_nobody"]}),
-    ("POST", "/pairings/p_none/approve"): ("people.write", {"account": "lea", "code": "x"}),
-    ("POST", "/pairings/p_none/refuse"): ("people.write", None),
-    ("POST", "/invitations"): ("people.write", {"accounts": ["lea"]}),
-    ("DELETE", "/invitations/i_none"): ("people.write", None),
-    ("POST", "/requests/answers"): ("requests.write", {"requests": ["r1"], "answer": "done"}),
+    ("POST", "/accounts/group"): ("accounts.write", {"do": "freeze", "accounts": ["lea"]}),
+    ("PATCH", "/devices/d_nobody"): ("devices.write", {"state": "suspended"}),
+    ("DELETE", "/devices/d_nobody"): ("devices.write", None),
+    ("POST", "/devices/group"): ("devices.write", {"do": "revoke", "devices": ["d_nobody"]}),
+    ("POST", "/pairings/p_none/approve"): ("pairings.approve", {"account": "lea", "code": "x"}),
+    ("POST", "/pairings/p_none/refuse"): ("pairings.approve", None),
+    ("POST", "/invitations"): ("invitations.write", {"accounts": ["lea"]}),
+    ("DELETE", "/invitations/i_none"): ("invitations.write", None),
+    ("POST", "/requests/answers"): ("requests.answer", {"requests": ["r1"], "answer": "done"}),
     ("POST", "/messages"): ("messages.send", {"client_id": DRAWN, "account": "lea", "body": "Hello"}),
     ("POST", "/conversations/lea/settle"): ("messages.send", {"up_to": "m_none"}),
     ("PUT", "/maintenance"): ("maintenance.write", {"minutes": 5}),
@@ -72,8 +72,8 @@ WRITES: dict[tuple[str, str], tuple[str, dict[str, Any] | None]] = {
 }
 #: Those a member's token opens too, when its account may.
 FOR_MEMBERS: dict[tuple[str, str], tuple[str, dict[str, Any] | None]] = {
-    ("POST", "/requests"): ("requests.write", {"title_id": MOSS}),
-    ("DELETE", "/requests/r_none"): ("requests.write", None),
+    ("POST", "/requests"): ("requests.ask", {"title_id": MOSS}),
+    ("DELETE", "/requests/r_none"): ("requests.ask", None),
 }
 
 
@@ -138,7 +138,7 @@ def test_the_tables_have_every_address(tmp_path: Path) -> None:
 def test_each_list_asks_for_its_right(tmp_path: Path, path: str) -> None:
     app, right = _open(tmp_path), READS[path]
     assert _as(app, {}, "GET", path).status_code == 401
-    refused = _as(app, _bearer(app, *(r for r in RIGHTS if r != right)), "GET", path)
+    refused = _as(app, _bearer(app, *(r for r in BRIDGE_RIGHTS if r != right)), "GET", path)
     assert refused.status_code == 403 and right in refused.json()["detail"]
     assert _as(app, _bearer(app, right), "GET", path).status_code in (200, 404)
     assert _as(app, _member(app), "GET", path).status_code == (200 if path == "/requests" else 403)
@@ -149,7 +149,7 @@ def test_each_gesture_asks_for_its_right_and_is_closed_to_members(tmp_path: Path
     app, (method, path), (right, body) = _open(tmp_path), call, WRITES[call]
     lines = app.state.runtime.history.count_events()
     assert _as(app, {}, method, path, body).status_code == 401
-    refused = _as(app, _bearer(app, *(r for r in RIGHTS if r != right)), method, path, body)
+    refused = _as(app, _bearer(app, *(r for r in BRIDGE_RIGHTS if r != right)), method, path, body)
     assert refused.status_code == 403 and right in refused.json()["detail"]
     assert _as(app, _member(app), method, path, body).status_code == 403
     assert app.state.runtime.history.count_events() == lines
@@ -162,7 +162,7 @@ def test_no_answer_tells_how_a_person_signs_in_nor_a_code(tmp_path: Path) -> Non
     desk = app.state.admin_pages.lantern.desk
     entry = desk.start("Kitchen Switch", ("library",), None)
     made = _do(app, "POST", "/invitations", {"accounts": ["lea"]})["items"][0]
-    everything = _bearer(app, *RIGHTS)
+    everything = _bearer(app, *BRIDGE_RIGHTS)
     for path in READS:
         text = _as(app, everything, "GET", path).text
         for secret in (entry.code, entry.token, made["code"], WORD, "password", "passkey", "mail"):
@@ -362,7 +362,7 @@ def test_invitations_are_made_together_and_their_codes_said_once(
     body = {"accounts": ["lea", "zoe", "nobody"], "devices": 2, "note": "For  the holidays"}
     assert "code" not in _do(app, "POST", "/invitations", {**body, "dry_run": True})["items"][0]
     assert app.state.accounts.invitations() == []
-    answer = _as(app, _bearer(app, "people.write"), "POST", "/invitations", body)
+    answer = _as(app, _bearer(app, "invitations.write"), "POST", "/invitations", body)
     assert answer.headers["cache-control"] == "no-store"
     lea, zoe, nobody = answer.json()["items"]
     assert lea["code"] and lea["code"] != zoe["code"] and nobody == {"account": "nobody", "result": "not_found"}
