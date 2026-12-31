@@ -623,7 +623,7 @@ await test("a token is narrowed on its card, once confirmed", { width: 1200, hei
 await test("settings: a box finds a setting on any page, and leads to it", { width: 1280, height: 800 }, async (page) => {
   await page.goto(`${BASE}/config`);
   assert.equal(await page.locator(".subjects section").count(), 9, "nine subjects");
-  assert.equal(await page.locator(".subjects li").count(), 31, "a page a topic, but for the kept games: no source is far");
+  assert.equal(await page.locator(".subjects li").count(), 32, "a page a topic, but for the kept games: no source is far");
   await page.fill("#q", "webhook");
   await page.waitForFunction(() => document.querySelectorAll("#results .topics li").length === 2); // the page, and the secret of Resend's
   assert.ok(await page.locator("#results a[href*='/config/mail']").isVisible(), "a setting of another page is found by its name");
