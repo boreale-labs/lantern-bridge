@@ -5555,5 +5555,12 @@
  "The same, and it may read the sources again.": "같은 내용에 더해 소스를 다시 읽을 수 있습니다.",
  "Try a source, look for homebrew releases.": "소스 테스트, Homebrew 새 릴리스 확인.",
  "Which repositories and homebrew are offered to the consoles.": "콘솔에 제공할 저장소와 Homebrew.",
- "Write their texts, put their images, raise their age rating.": "텍스트를 쓰고 이미지를 넣고 연령 등급을 올립니다."
+ "Write their texts, put their images, raise their age rating.": "텍스트를 쓰고 이미지를 넣고 연령 등급을 올립니다.",
+ "A wished game is out": "위시리스트 게임 출시",
+ "A game you wished for is out.": "원하던 게임이 출시되었습니다.",
+ "{count} games you wished for are out.": "원하던 게임 {count}개가 출시되었습니다.",
+ "{game} on the eShop": "eShop의 {game}",
+ "eShop": "eShop",
+ "The service that carries the e-mails can read them.": "이메일을 전달하는 서비스는 내용을 읽을 수 있습니다.",
+ "Q{quarter} {year}": "{year}년 {quarter}분기"
 }

@@ -29,6 +29,22 @@ MONTH = timedelta(days=30)
 ALIKE = 8  # the games like this one a page shows
 
 
+def neighbours(titles: Iterable[TitleInfo], title: TitleInfo) -> tuple[TitleInfo | None, TitleInfo | None]:
+    """The games before and after this one by name: one pass, since a library may hold very many."""
+
+    def key(one: TitleInfo) -> tuple[str, str]:
+        return one.name.casefold(), one.title_id
+
+    mine, before, after = key(title), None, None
+    for one in titles:
+        here = key(one)
+        if here < mine and (before is None or here > key(before)):
+            before = one
+        elif here > mine and (after is None or here < key(after)):
+            after = one
+    return before, after
+
+
 def alike[T](similar: Iterable[str], shelf: Mapping[str, T], skip: Iterable[str]) -> list[T]:
     """The games most like this one among those of `shelf` (what the reader may see), without those of `skip`."""
     out = set(skip)

@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING
 
 from lantern.server.accounts import User
 
+from lantern_bridge import wish_releases
 from lantern_bridge.follows import named
 from lantern_bridge.mail import Mail
 from lantern_bridge.mail.store import ALERT, DAY, NOTICE, WEEK, Mailbox, Person, operator_person
@@ -44,7 +45,7 @@ if TYPE_CHECKING:
     from lantern_bridge.alerts import Alerts, Told
 
 #: What an account may have there; an operator, all that they may be told of.
-SUBJECTS = ("message", "request_answered", "child_asked", "sent_game", "followed", "games", "maintenance")
+SUBJECTS = ("message", "request_answered", "child_asked", "sent_game", "followed", "wish_out", "games", "maintenance")
 #: Games named under one sentence.
 NAMED = 12
 
@@ -64,11 +65,13 @@ class MailChannel:
         *,
         user: Callable[[Reader], User | None],
         game: Callable[[User, str], str | None],
+        wished: Callable[[User, str, str], str | None],
         counter: Callable[[str], Callable[..., str]],
     ) -> None:
         self.mail = mail
         self.user = user  # the account of a reader, if it is still that one
         self.game = game  # the name of a game this account may see
+        self.wished = wished  # and of a wished one, which the library may not have
         self.counter = counter  # the texts, in the language of the address (`i18n.counter`)
         self.alerts: Alerts | None = None  # what goes wrong, in words; the application gives it
 
@@ -107,6 +110,15 @@ class MailChannel:
                         continue  # by then it is no news
                     said = words(who, key, line.facts, count)
                     items.append((said.body, _under(line, box.lang)))
+                    page = said.page
+                continue
+            if key == "wish_out":
+                out = [row for line in mine for row in wish_releases.lines(line.facts)]
+                named_out = [(n, day, url) for i, day, url, name in out if (n := self.wished(user, i, name))]
+                if named_out:
+                    said = words(who, key, {"count": str(len(named_out))}, count)
+                    for name, day, url in named_out[:NAMED]:
+                        items.append((said.body, " · ".join(part for part in (name, day, url) if part)))
                     page = said.page
                 continue
             many = sum(x.count for x in mine)

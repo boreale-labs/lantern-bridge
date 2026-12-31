@@ -691,6 +691,18 @@ and its first pairing. Then:
 - **The wishes.** Each person has a list of games they want to remember, *My
   wishes* on `/account`. A console that syncs its wishes with this server
   shows the same list. You do not see it in the administration.
+- **When a wished game comes out.** *My wishes* shows the day each game comes
+  out, or the month, quarter or year announced, with a link to its page in the
+  eShop. Whoever chose *A wished game is out* in *My notifications* is told
+  once, on the day of the eShop of their language (Europe, America or Japan),
+  else the earliest known: on the page, on their devices, by e-mail or in the
+  summary. The first wish turns it on, on the page and on the devices. Only a
+  day is announced, a date that moves is not told again, and a game already out
+  when it was wished is never told. An e-mail names the game, so the service
+  that carries it reads that name; a device notification names nothing. The
+  days are those of Atlas (`platforms/switch/dates.json`), read once a day and
+  compared on the bridge: nothing about a wish leaves it. With `atlas = false`,
+  none of this shows.
 - **Following a game or a series.** *What I follow*, on `/account`, tells a
   person of the updates and DLC of a game, or of the new games of a series; a
   game of their wishes tells when it arrives. Each one chooses where on *My

@@ -19,7 +19,8 @@ that are the same game as another id, so a regional edition gets the sheet of th
 pages of a game: ``similar.json`` (the games most like it), ``popular.json`` (how well known it is and how
 that moves), ``also.json`` (the other stores it is sold on) and ``summaries.json`` (the first lines of its
 Wikipedia page, in English and French, CC BY-SA 4.0: shown with the page and the licence, never without); only
-what the pages show of them is kept in memory. Each is kept in its
+what the pages show of them is kept in memory, and ``dates.json`` says when the games out lately or
+still to come are out in each eShop (``wish_releases.py``). Each is kept in its
 own copy, fetched with the same care and optional: without one, nothing else changes.
 
 An administrator can ask for a reading at once (:meth:`Atlas.ask`): every file is then taken whole, whatever the
@@ -297,6 +298,12 @@ def parse_versions(document: object) -> dict[str, dict[str, Any]] | None:
     )
 
 
+def parse_dates(document: object) -> dict[str, dict[str, Any]] | None:
+    """``dates.json``: title id → ``{name, eshop, expected}``. A game of the Switch 2 with no title id yet is keyed by
+    its Wikidata item: it is left out, as nothing here can be wished under it."""
+    return _games_of(document, lambda raw: isinstance(raw, dict) and isinstance(raw.get("name"), str) and raw["name"])
+
+
 def parse_similar(document: object) -> dict[str, bytes] | None:
     """``similar.json``: title id → the games most like it, the closest first, nine bytes each: the id, then how
     much alike out of 100, 0 when not said (the file lists some 15 000 games: as text they would weigh several times
@@ -482,12 +489,14 @@ SIDES = {
     "popular": parse_popular,
     "also": parse_also,
     "summaries": parse_summaries,
+    "dates": parse_dates,
 }
 
 
-#: The files Atlas may not publish yet (``summaries.json`` comes with its build of 2027-01-04): while every
-#: address answers 404 and no copy is held, that is no failure. A copy held that cannot be read again is one.
-NOT_YET = frozenset({"summaries"})
+#: The files Atlas may not publish yet (``summaries.json`` and ``dates.json`` come with its build of 2027-01-04):
+#: while every address answers 404 and no copy is held, that is no failure. A copy held that cannot be read again is
+#: one.
+NOT_YET = frozenset({"summaries", "dates"})
 
 
 def _beside(url: str | None, kind: str) -> str | None:
@@ -654,6 +663,11 @@ class Atlas:
     def _facts(self, title_id: str) -> dict[str, Any]:
         found = self._side("versions", title_id)
         return found if isinstance(found, dict) else {}
+
+    def dates(self, title_id: str) -> dict[str, Any] | None:
+        """What ``dates.json`` says of a game."""
+        found: dict[str, Any] | None = self._side("dates", title_id)
+        return found
 
     def latest(self, title_id: str) -> Latest | None:
         """The newest version titledb knows of the game, when ``versions.json`` lists any."""

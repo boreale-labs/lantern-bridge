@@ -741,6 +741,7 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   *Mijn verlanglijst* op `/account`. Een console die haar verlanglijst met
   deze server synchroniseert, toont dezelfde lijst. In het beheer ziet u die
   niet.
+- **Wanneer een gewenst spel uitkomt.** *Mijn verlanglijst* toont de dag waarop elk spel uitkomt, of de aangekondigde maand, het kwartaal of jaar, met een link naar de pagina in de eShop. Wie *Een gewenst spel is uit* koos in *Mijn meldingen*, hoort het één keer, op de dag van de eShop van zijn taal (Europa, Amerika of Japan), anders de vroegst bekende: op de pagina, op de apparaten, per e-mail of in de samenvatting. De eerste wens zet het aan, op de pagina en op de apparaten. Alleen een dag wordt gemeld, een verschoven datum niet opnieuw, en een spel dat al uit was toen het werd gewenst nooit. Een e-mail noemt het spel, dus de dienst die hem vervoert leest die naam; een melding op een apparaat noemt niets. De dagen komen van Atlas (`platforms/switch/dates.json`), eenmaal per dag gelezen en op de brug vergeleken: niets over een wens verlaat haar. Met `atlas = false` verschijnt hier niets van.
 - **Een spel of een serie volgen.** *Wat ik volg*, op `/account`, meldt iemand
   de updates en DLC van een spel, of de nieuwe spellen van een serie; een spel
   van de verlanglijst meldt wanneer het binnenkomt. Ieder kiest waar bij *Mijn
