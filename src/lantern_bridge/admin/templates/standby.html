@@ -1,4 +1,7 @@
 {% extends "base.html" %}
+{% block look %} work folk wide deck{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/admin/static/watch.css"><link rel="stylesheet" href="/admin/static/people.css"><link rel="stylesheet" href="/admin/static/deck.css">{% endblock %}
+{% block scripts %}<script src="/admin/static/watch.js" defer></script>{% endblock %}
 {% block title %}{{ _("Standby") }}{% endblock %}
 {% block body %}
 <p class="lede">{{ _("Two bridges can stand in for each other. Each leaves a sealed copy of itself with the other; the day a machine breaks, the other starts its bridge again, with the same accounts and consoles. Nobody takes over by itself: you decide, with the recovery key.") }}</p>

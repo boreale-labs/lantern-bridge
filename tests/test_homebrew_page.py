@@ -133,3 +133,27 @@ def test_a_held_repository_is_shown_and_accepted_from_its_line(tmp_path: Path) -
     assert stale.status_code == 409 and "That changed" in stale.text
     reply = client.post("/admin/homebrew/accept", data={"csrf": csrf, "repo": "someone/tool", "pending": watch.pending})
     assert reply.status_code == 303 and runtime.releases.check(repo).error == ""
+
+
+def test_a_repository_goes_back_from_its_line_and_is_followed_again(tmp_path: Path) -> None:
+    from test_releases import Fake, _releases
+
+    client = _admin(_client(tmp_path, sources=True))
+    csrf = _csrf(client.get("/admin/homebrew").text)
+    _add(client, csrf, "someone/tool")
+    runtime = client.app.state.runtime  # type: ignore[attr-defined]
+    fake = Fake()
+    runtime.releases = _releases(tmp_path / "read", fake)
+    repo = HomebrewRepo("someone/tool")
+    runtime.releases.check(repo)
+    fake.tag, fake.etag, fake.assets = "v1.1.0", '"two"', {"tool.nro": b"NRO0 newer"}
+    sha256 = runtime.releases.check(repo).previous["sha256"]
+    page = client.get("/admin/homebrew").text
+    assert "Go back to v1.0.0" in page and "The version before is kept: v1.0.0." in page
+    done = client.post("/admin/homebrew/back", data={"csrf": csrf, "repo": repo.repo, "version": sha256})
+    assert done.headers["location"].endswith("?m=homebrew_back")
+    page = client.get("/admin/homebrew").text
+    assert "Held on v1.0.0" in page and "Follow new versions again" in page
+    done = client.post("/admin/homebrew/follow", data={"csrf": csrf, "repo": repo.repo})
+    assert done.headers["location"].endswith("?m=homebrew_follow")
+    assert runtime.releases.watches[repo.repo].tag == "v1.1.0"

@@ -1,4 +1,7 @@
 {% extends "base.html" %}
+{% block look %} work folk wide deck{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/admin/static/watch.css"><link rel="stylesheet" href="/admin/static/people.css"><link rel="stylesheet" href="/admin/static/deck.css">{% endblock %}
+{% block scripts %}<script src="/admin/static/watch.js" defer></script>{% endblock %}
 {% block title %}{{ _("Tasks") }}{% endblock %}
 {% block body %}
 <p class="lede">{{ _("Conversions of packages with the nsz tool, one at a time. A task that fails or is cancelled leaves the folder as it was.") }}</p>

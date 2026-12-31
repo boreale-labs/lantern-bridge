@@ -1,4 +1,7 @@
 {% extends "base.html" %}
+{% block look %} work folk wide deck{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/admin/static/watch.css"><link rel="stylesheet" href="/admin/static/people.css"><link rel="stylesheet" href="/admin/static/deck.css">{% endblock %}
+{% block scripts %}<script src="/admin/static/watch.js" defer></script>{% endblock %}
 {% import "_list.html" as lists with context %}
 {% set parent = ("/admin/bridges", _("Linked bridges")) %}
 {% macro csrf() %}<input type="hidden" name="csrf" value="{{ session.csrf }}">{% endmacro %}
@@ -29,6 +32,7 @@
 {% else %}<p class="muted">{{ _("Nothing: its games are not here.") }}</p><p><a class="button ghost full" href="/admin/bridges/new?to={{ share.account }}">{{ _("Receive in return") }}</a></p>{% endif %}
 </section>
 </div>
+<div class="sheets">
 {% if share and not one.devices %}
 <section class="card give" aria-labelledby="invite">
   <h2 id="invite">{{ _("Its invitation") }}</h2>
@@ -103,6 +107,7 @@
     {% if source.companion %}<button class="ghost" data-confirm="{{ _('Stop copying the accounts to {name}? Its people keep what they have there, and changes made here no longer follow.', name=one.name) }}">{{ _("Stop") }}</button>{% else %}<button>{{ _("Let the consoles go on there") }}</button>{% endif %}</form>
 </section>
 {% endif %}
+</div>
 <section class="between" aria-labelledby="between"><h2 id="between">{{ _("Between you two") }}</h2>
 <ul class="truths" role="list">
   {% if source and not source.companion %}<li>{{ icon("consoles", 22) }}<p><strong>{{ _("{name} sees one device, “{here}”", name=one.name, here=name) }}</strong><span>{{ _("The games asked for, when, and how much was sent. Neither the people here nor their consoles.") }}</span></p></li>{% endif %}
