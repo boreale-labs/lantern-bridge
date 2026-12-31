@@ -17,6 +17,9 @@ open it to others, it is held back until an administrator, who is told, puts it 
 What is on the disk, under `homebrew/sources/`: `state.json` (`schema` 1; what is served, where each source stands), a
 folder of copies for each source, `files/` and `pictures/`, named by hash. All of it is read again when it is gone. The
 choices are elsewhere, in `homebrew-choices.json`: they are the operator's, and are in the backups.
+
+**The version before is kept**, only one, so that an operator can go back to it; the homebrew is then held there until
+it is followed again. A version a grave risk took off the offer is never kept to be gone back to.
 """
 
 from __future__ import annotations
@@ -222,6 +225,32 @@ class Served:
     next: float = 0.0
     since: float = 0.0  # since when it cannot be fetched; 0: it can
     told: bool = False  # whether that was said
+    said: dict[str, Any] = field(default_factory=dict)  # of the version served: "version", "date", "firmware"
+    previous: dict[str, Any] = field(default_factory=dict)  # the other version kept: "said", "hashes", "packages"
+    frozen: bool = False  # an operator went back: nothing new is taken, and `previous` is the newer version
+    pulled: bool = False  # a grave risk nobody accepted took the version served off the offer
+
+    @property
+    def blocked(self) -> bool:
+        """Whether nothing is offered: a risk holds it, or the version held onto was taken off by one."""
+        return bool(self.held) or (self.frozen and self.pulled)
+
+
+def token(packages: Iterable[Mapping[str, Any]]) -> str:
+    """What names a version on a page: the files of its packages."""
+    return " ".join(sorted(str(p.get("file")) for p in packages))
+
+
+def _said(files: Iterable[open_source.File]) -> dict[str, Any]:
+    """What a sheet says of the version its files are, kept with them: the sheet moves on."""
+    found = list(files)
+    if not found:
+        return {}
+    return {
+        "version": found[0].version or "",
+        "date": found[0].date or "",
+        "firmware": max((f.firmware[0] for f in found if f.firmware[0]), key=_dotted, default=""),
+    }
 
 
 @dataclass(frozen=True, slots=True)
@@ -798,13 +827,22 @@ class HomebrewSources:
                 log.warning("homebrew %s is no longer offered: %s", one.ident, ", ".join(held))
                 self.event("homebrew_held", one.ident, ", ".join(held))
             one.held, one.error, one.path, one.rev = held, "", "", row.rev
+            one.pulled = True
+            if not one.frozen:  # no older version is left to be gone back to
+                one.previous = {}
             return
         one.held = []
         files = {f.console: f for f in sheet.files if f.console in shelf.consoles}
         hashes = {console: f.sha256 or "" for console, f in files.items()}
-        there = one.packages and all((self.folder / "files" / str(p.get("file"))).is_file() for p in one.packages)
+        there = one.packages and self._there(one.packages)
+        if one.frozen:
+            if there:
+                one.rev = row.rev
+                return
+            one.frozen, one.previous = False, {}  # nothing left to hold on to
         if there and hashes == one.hashes and not one.error:
-            one.rev = row.rev
+            one.rev, one.pulled = row.rev, False
+            one.said = _said(f for c, f in files.items() if c in {p["console"] for p in one.packages})
             return
         if not fetch:
             return
@@ -821,13 +859,24 @@ class HomebrewSources:
             one.error, one.path = "The bridge could not write it on its disk.", ""
             one.next = self.clock() + RETRY
         else:
-            if any(one.hashes[c] != hashes[c] for c in hashes.keys() & one.hashes.keys()):
-                self._came.append((one.ident, row.version))  # not the first file taken: another one than before
             published = max((_stamp(f.date) for f in files.values()), default=0)
-            one.build = max(published, one.build + 1)
-            one.hashes, one.packages, one.error, one.path, one.next = hashes, packages, "", "", 0.0
+            with self._lock:
+                if one.frozen:
+                    return  # somebody went back while the file was coming
+                if any(one.hashes[c] != hashes[c] for c in hashes.keys() & one.hashes.keys()):
+                    self._came.append((one.ident, row.version))  # not the first file taken: another one than before
+                if one.packages and token(packages) != token(one.packages):
+                    before = {"said": one.said, "hashes": one.hashes, "packages": one.packages}
+                    one.previous = {} if one.pulled else before
+                one.build = max(published, one.build + 1)
+                one.hashes, one.packages, one.error, one.path, one.next = hashes, packages, "", "", 0.0
+                one.said = _said(f for c, f in files.items() if c in {p["console"] for p in packages})
+                one.pulled = False
             log.info("homebrew %s: version %s is here", one.ident, row.version)
         one.rev = row.rev
+
+    def _there(self, packages: Iterable[Mapping[str, Any]]) -> bool:
+        return all((self.folder / "files" / str(p.get("file"))).is_file() for p in packages)
 
     def _packages(self, shelf: Shelf, ident: str, files: Mapping[str, open_source.File]) -> list[dict[str, Any]]:
         """The packages of the consoles that can have one: at least one of them, or `Unservable` says why not."""
@@ -881,7 +930,7 @@ class HomebrewSources:
             if not self._taken(shelf, ident):  # left out while its file was coming
                 self._drop(shelf, ident)
                 continue
-            if one.held or not one.packages:
+            if one.blocked or not one.packages:
                 if one.ident in there:
                     self.library.remove_homebrew(PLATFORM, one.ident)
                 continue
@@ -910,15 +959,17 @@ class HomebrewSources:
             path = self.folder / "files" / package.sha256
             files[package.file] = FileRef(str(path), package.size, package.sha256)
         used = [f for f in sheet.files if f.console in {p["console"] for p in one.packages}]
-        file = used[0]
-        firmware = max((f.firmware[0] for f in used if f.firmware[0]), key=_dotted, default=None)
+        said = one.said or _said(used)  # a state written before this was kept: the sheet is that of its version
+        if not said:
+            raise ValueError("its sheet lists no file for these consoles")
+        firmware = str(said.get("firmware") or "") or None
         needs = [
             {"id": found.ident, "min_build": 1}
             for link in sheet.links.get("needs", ())
             if link.id is not None
             and (found := self.served[shelf.key].get(link.id))
             and found.packages
-            and not found.held
+            and not found.blocked
         ]
         images = []
         for image in [sheet.icon, *(shot.file for shot in sheet.shots[:SHOTS])]:
@@ -942,7 +993,7 @@ class HomebrewSources:
             "kind": "sysmodule" if sysmodule else kind,
             "name": sheet.name,
             "author": sheet.owner,
-            "version": file.version,
+            "version": str(said.get("version", "")),
             "build": one.build,
             "license": sheet.license if sheet.license and re.fullmatch(r"[A-Za-z0-9.+ ()-]+", sheet.license) else None,
             "source": sheet.repository,
@@ -950,7 +1001,7 @@ class HomebrewSources:
             "summary": warning + sheet.summary,
             "description": describe(sheet, shelf),
             "tags": [sheet.category] if sheet.category else None,
-            "updated": f"{file.date}T00:00:00Z" if file.date else None,
+            "updated": f"{said['date']}T00:00:00Z" if said.get("date") else None,
             "icon": images[0],
             "screenshots": [image for image in images[1:] if image is not None],
             "package": made[0].to_json(),
@@ -971,7 +1022,12 @@ class HomebrewSources:
         """Removes the files nothing names any more; how many. One still being read by a console stays until the next
         time (Windows does not let go of it)."""
         with self._lock:
-            files = {str(p.get("file")) for apps in self.served.values() for one in apps.values() for p in one.packages}
+            files = {
+                str(p.get("file"))
+                for apps in self.served.values()
+                for one in apps.values()
+                for p in [*one.packages, *one.previous.get("packages", [])]
+            }
             pictures = {str(kept[0]) for shelf in self.shelves.values() for kept in shelf.pictures.values()}
         gone = 0
         for folder, named in ((self.folder / "files", files), (self.folder / "pictures", pictures)):
@@ -1087,6 +1143,10 @@ class HomebrewSources:
         sheet = self.sheet(shelf, ident)
         self.choices.set(shelf.config.url, ident, sheet.grave)
         if (one := self.served[key].get(ident)) is not None:
+            if one.frozen and one.held:  # the risk is accepted for the version held onto
+                one.pulled = False
+            elif one.frozen and one.pulled:  # what a risk took off does not come back this way
+                self.follow(key, ident)
             one.next = 0.0
         self.wake()
         return sheet
@@ -1099,6 +1159,56 @@ class HomebrewSources:
             self._drop(shelf, ident)
         self.wake()
 
+    # -- going back --
+
+    def go_back(self, key: str, ident: str, shown: str) -> bool:
+        """Serves the version kept from before, as the page showed it, and holds the homebrew there: False when that
+        can no longer be done. SourceError when its sheet cannot be read."""
+        shelf = self.shelf(key)
+        self.sheet(shelf, ident)  # what is served is written from it
+        with self._lock:
+            one = self.served[key].get(ident)
+            if one is None or one.frozen or one.held or not one.previous:
+                return False
+            packages = one.previous.get("packages", [])
+            if not packages or token(packages) != shown or not self._there(packages):
+                return False
+            self._swap(one)
+            one.frozen = True
+        self._publish(shelf, fetch=False)
+        self._save()
+        return True
+
+    def follow(self, key: str, ident: str) -> bool:
+        """Follows the versions of a homebrew again: the newer one is served at once."""
+        shelf = self.shelf(key)
+        with self._lock:
+            one = self.served[key].get(ident)
+            if one is None or not one.frozen:
+                return False
+            one.frozen = False
+            if one.previous and self._there(one.previous.get("packages", [])):
+                gone = one.pulled
+                self._swap(one)
+                one.pulled = bool(one.held)
+                if gone or one.held:  # what a risk took off is not kept
+                    one.previous = {}
+        self._publish(shelf, fetch=False)
+        self._save()
+        self.wake()
+        return True
+
+    @staticmethod
+    def _swap(one: Served) -> None:
+        """The version served and the one kept change places; the one now served gets a later build."""
+        current = {"said": one.said, "hashes": one.hashes, "packages": one.packages}
+        one.said = dict(one.previous.get("said", {}))
+        one.hashes = dict(one.previous.get("hashes", {}))
+        one.packages = list(one.previous.get("packages", []))
+        one.previous = current
+        one.build += 1
+        one.error, one.path, one.next = "", "", 0.0
+
     # -- what the pages and the API say --
 
     def app(self, shelf: Shelf, ident: str, summaries: Mapping[str, str] | None = None) -> App | None:
@@ -1109,7 +1219,7 @@ class HomebrewSources:
         taken = self._taken(shelf, ident)
         installs = any(each.installs for each in found.values())
         why = one.error if one is not None else ""
-        if one is not None and one.held:
+        if one is not None and one.blocked:
             state = HELD
         elif one is not None and one.packages:
             state = OFFERED
@@ -1164,7 +1274,7 @@ class HomebrewSources:
             for shelf in self.shelves.values()
             if shelf.config.enabled
             for ident, one in [*self.served[shelf.key].items()]
-            if one.held and (app := self.app(shelf, ident)) is not None
+            if one.blocked and (app := self.app(shelf, ident)) is not None
         ]
 
     def failing(self) -> list[tuple[Shelf, str]]:
@@ -1179,9 +1289,9 @@ class HomebrewSources:
         """How many homebrew of a source are in each state that says something."""
         found = [*self.served[key].values()]
         return {
-            OFFERED: sum(bool(one.packages) and not one.held for one in found),
-            HELD: sum(bool(one.held) for one in found),
-            FAILED: sum(bool(one.error) and not one.packages and not one.held for one in found),
+            OFFERED: sum(bool(one.packages) and not one.blocked for one in found),
+            HELD: sum(one.blocked for one in found),
+            FAILED: sum(bool(one.error) and not one.packages and not one.blocked for one in found),
         }
 
 
@@ -1201,7 +1311,7 @@ def _made[T](kind: type[T], row: object, **fixed: Any) -> T:
 def _alike(value: object, like: object) -> bool:
     if isinstance(like, float):
         return isinstance(value, int | float) and not isinstance(value, bool)
-    return isinstance(value, type(like)) and not isinstance(value, bool)
+    return isinstance(value, type(like)) and isinstance(value, bool) == isinstance(like, bool)
 
 
 def _rev(raw: bytes) -> str:

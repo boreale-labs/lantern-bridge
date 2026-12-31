@@ -5568,5 +5568,13 @@
  "{game} on the eShop": "eShop の {game}",
  "eShop": "eShop",
  "The service that carries the e-mails can read them.": "メールを運ぶサービスは内容を読めます。",
- "Q{quarter} {year}": "{year}年第{quarter}四半期"
+ "Q{quarter} {year}": "{year}年第{quarter}四半期",
+  "The version before is kept: {version}.": "前のバージョンは保存されています：{version}。",
+  "Go back to {version}": "{version} に戻す",
+  "Go back to {version}? The consoles are offered it as an update, and newer versions are not taken until you follow them again.": "{version} に戻しますか？本体には更新として届き、再び追従するまで新しいバージョンは取得されません。",
+  "Held on {version}: newer versions are not taken.": "{version} で固定中：新しいバージョンは取得されません。",
+  "Follow new versions again": "新しいバージョンに再び追従する",
+  "The version you went back to was withdrawn for a serious risk. Follow new versions again to offer the latest.": "戻したバージョンは重大なリスクのため取り下げられました。最新版を提供するには、新しいバージョンに再び追従してください。",
+  "The consoles are offered the version before.": "本体に前のバージョンを提供します。",
+  "New versions are followed again.": "新しいバージョンに再び追従します。"
 }

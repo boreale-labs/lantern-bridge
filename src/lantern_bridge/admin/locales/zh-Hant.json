@@ -5568,5 +5568,13 @@
  "{game} on the eShop": "eShop 上的 {game}",
  "eShop": "eShop",
  "The service that carries the e-mails can read them.": "傳送電子郵件的服務可以讀取其內容。",
- "Q{quarter} {year}": "{year}年第{quarter}季"
+ "Q{quarter} {year}": "{year}年第{quarter}季",
+  "The version before is kept: {version}.": "已保留上一個版本：{version}。",
+  "Go back to {version}": "退回到 {version}",
+  "Go back to {version}? The consoles are offered it as an update, and newer versions are not taken until you follow them again.": "要退回到 {version} 嗎？主機會將其視為更新，在您重新跟隨之前不會取得更新的版本。",
+  "Held on {version}: newer versions are not taken.": "固定在 {version}：不會取得更新的版本。",
+  "Follow new versions again": "重新跟隨新版本",
+  "The version you went back to was withdrawn for a serious risk. Follow new versions again to offer the latest.": "您退回到的版本因嚴重風險已被撤下。重新跟隨新版本即可提供最新版。",
+  "The consoles are offered the version before.": "已向主機提供上一個版本。",
+  "New versions are followed again.": "已重新跟隨新版本。"
 }

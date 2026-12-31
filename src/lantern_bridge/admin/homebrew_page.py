@@ -440,6 +440,7 @@ def mount(
             app=app,
             sheet=sheet,
             served=served,
+            previous=homebrew_sources.token(served.previous.get("packages", [])) if served is not None else "",
             problem=problem,
             said=lambda text: texts.get(text, text),
             needs=linked("needs"),
@@ -497,6 +498,35 @@ def mount(
                 break
             await asyncio.sleep(0.2)
         return redirect(back, request)
+
+    async def move(key: str, ident: str, request: Request, go: str) -> Response:
+        """Goes back to the version before, or follows the new ones again."""
+        session, fields, refused = await signed(request)
+        if session is None:
+            return refused
+        if (found := shelf_of(key)) is None:
+            return redirect("/homebrew", request)
+        service, shelf = found
+        try:
+            if go == "back":
+                done_ = await asyncio.to_thread(service.go_back, key, ident, fields.get("version", ""))
+            else:
+                done_ = await asyncio.to_thread(service.follow, key, ident)
+        except SourceError as error:
+            return await asyncio.to_thread(one_page, request, session, service, shelf, ident, error=why(request, error))
+        if not done_:
+            text = admin.tr(request)("That changed: read it again.")
+            return await asyncio.to_thread(one_page, request, session, service, shelf, ident, error=text)
+        admin.runtime.history.event("settings_saved", "homebrew", service.identity(shelf, ident), actor=session.name)
+        return redirect(f"/homebrew/source/{key}/{ident}?m=homebrew_{go}", request)
+
+    @router.post("/homebrew/source/{key}/{ident}/back")
+    async def go_back(key: str, ident: str, request: Request) -> Response:
+        return await move(key, ident, request, "back")
+
+    @router.post("/homebrew/source/{key}/{ident}/follow")
+    async def follow(key: str, ident: str, request: Request) -> Response:
+        return await move(key, ident, request, "follow")
 
     # -- the pictures: a page loads nothing from another host --
 

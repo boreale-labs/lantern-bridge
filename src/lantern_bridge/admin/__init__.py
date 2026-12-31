@@ -466,6 +466,8 @@ _DONE = {
     "homebrew_source_removed": "The source is removed.",
     "homebrew_source_checking": "Reading the source again.",
     "homebrew_left_out": "The consoles no longer see it.",
+    "homebrew_back": "The consoles are offered the version before.",
+    "homebrew_follow": "New versions are followed again.",
     "request_added": "Marked as added: whoever asked can see it.",
     "request_declined": "Declined: whoever asked can see your answer.",
     "request_gone": "This request was already answered or withdrawn.",
@@ -6004,6 +6006,27 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return homebrew_view(request, session, 409, error=admin.tr(request)("That changed: read it again."))
         admin.runtime.history.event("settings_saved", "homebrew", repo, actor=session.name)
         return redirect("/homebrew?m=homebrew_accepted", request)
+
+    async def homebrew_move(request: Request, go: str) -> Response:
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        repo, found = fields.get("repo", ""), admin.runtime.releases
+        done = found is not None and (
+            found.go_back(repo, fields.get("version", "")) if go == "back" else found.follow(repo)
+        )
+        if not done:
+            return homebrew_view(request, session, 409, error=admin.tr(request)("That changed: read it again."))
+        admin.runtime.history.event("settings_saved", "homebrew", repo, actor=session.name)
+        return redirect(f"/homebrew?m=homebrew_{go}", request)
+
+    @router.post("/homebrew/back")
+    async def homebrew_back(request: Request) -> Response:
+        return await homebrew_move(request, "back")
+
+    @router.post("/homebrew/follow")
+    async def homebrew_follow(request: Request) -> Response:
+        return await homebrew_move(request, "follow")
 
     @router.post("/homebrew/check")
     async def homebrew_check(request: Request) -> Response:

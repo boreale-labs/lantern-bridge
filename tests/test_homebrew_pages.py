@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from homebrew_host import HOUSE, PNG, SOURCE, Host
+from homebrew_host import HOUSE, PNG, SOURCE, Host, nro
 from lantern_bridge import health
 from lantern_bridge.api import BASE
 from lantern_bridge.api.rights import BRIDGE_RIGHTS
@@ -304,3 +304,26 @@ def test_the_api_offers_a_homebrew_and_names_the_risks_to_accept(api: Any) -> No
     assert not api.state.runtime.homebrew_sources.library.homebrew(())
     _ask(api, "PUT", f"{where}/nobody", {}, 404)
     _ask(api, "PUT", f"{where}/clock", {"accept": ["crash"]}, 400)
+
+
+def test_going_back_to_the_version_before_and_following_again(client: TestClient, host: Host) -> None:
+    _post(client, f"{SHELF}/lamp", offer="1")
+    _service(client).pass_()
+    host.app("lamp", nro("lamp again"), version="2.0", date="2026-12-20")
+    host.publish()
+    _service(client).recheck()
+    _service(client).pass_()
+    page = client.get(f"{SHELF}/lamp").text
+    assert "Go back to 1.0" in page
+    shown = re.search(r'name="version" value="([^"]+)"', page)
+    assert shown is not None
+    assert "That changed" in _post(client, f"{SHELF}/lamp/back", version="other").text
+    done = _post(client, f"{SHELF}/lamp/back", version=shown[1])
+    assert done.headers["location"].endswith("lamp?m=homebrew_back")
+    page = client.get(f"{SHELF}/lamp").text
+    assert "Held on 1.0" in page and "Follow new versions again" in page
+    assert [e.version for e in _service(client).library.homebrew(())] == ["1.0"]
+    assert _post(client, f"{SHELF}/lamp/follow").headers["location"].endswith("lamp?m=homebrew_follow")
+    assert [e.version for e in _service(client).library.homebrew(())] == ["2.0"]
+    assert _post(client, f"{HOME}/back", repo="nobody/nothing", version="x").status_code == 409
+    assert _post(client, f"{HOME}/follow", repo="nobody/nothing").status_code == 409

@@ -2607,5 +2607,13 @@
  "The bridge reads RomM as soon as a scan of RomM has ended.": "A ponte relê o RomM assim que uma varredura do RomM termina.",
  "RomM cannot send a token, so Home Assistant passes its call on. Put the token in secrets.yaml.": "O RomM não consegue enviar um token, então o Home Assistant repassa a chamada. Coloque o token em secrets.yaml.",
  "Paste the next part at the end of configuration.yaml, with an id of your own, and restart Home Assistant.": "Cole a próxima parte no fim de configuration.yaml, com um identificador seu, e reinicie o Home Assistant.",
- "In RomM, as an administrator, add a notification channel of the type Webhook, for the scans, with this address and the same id. Then run a scan.": "No RomM, como administrador, adicione um canal de notificação do tipo Webhook, para as varreduras, com este endereço e o mesmo identificador. Depois inicie uma varredura."
+ "In RomM, as an administrator, add a notification channel of the type Webhook, for the scans, with this address and the same id. Then run a scan.": "No RomM, como administrador, adicione um canal de notificação do tipo Webhook, para as varreduras, com este endereço e o mesmo identificador. Depois inicie uma varredura.",
+ "The version before is kept: {version}.": "A versão anterior é mantida: {version}.",
+ "Go back to {version}": "Voltar para {version}",
+ "Go back to {version}? The consoles are offered it as an update, and newer versions are not taken until you follow them again.": "Voltar para {version}? Os consoles a recebem como uma atualização, e as versões mais novas não são baixadas até você voltar a segui-las.",
+ "Held on {version}: newer versions are not taken.": "Fixado em {version}: versões mais novas não são baixadas.",
+ "Follow new versions again": "Voltar a seguir as versões novas",
+ "The version you went back to was withdrawn for a serious risk. Follow new versions again to offer the latest.": "A versão para a qual você voltou foi retirada por um risco grave. Volte a seguir as versões novas para oferecer a mais recente.",
+ "The consoles are offered the version before.": "A versão anterior é oferecida aos consoles.",
+ "New versions are followed again.": "As versões novas voltam a ser seguidas."
 }

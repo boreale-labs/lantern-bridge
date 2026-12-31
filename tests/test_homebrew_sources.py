@@ -19,7 +19,7 @@ from lantern.models import Homebrew
 from homebrew_host import HOUSE, PNG, SOURCE, Clock, Host, nro, only, packed, served
 from lantern_bridge.config import BIVOUAC, Config, ConfigError, HomebrewSource, parse_text
 from lantern_bridge.homebrew_packages import Unservable, pack
-from lantern_bridge.homebrew_sources import COMING, FAILED, FOLLOWED, HELD, NONE, OFFERED, Choices
+from lantern_bridge.homebrew_sources import COMING, FAILED, FOLLOWED, HELD, NONE, OFFERED, Choices, token
 from lantern_bridge.open_source import File as Released
 from lantern_bridge.open_source import Install, SourceError, folder_name
 
@@ -183,8 +183,88 @@ def test_a_new_version_replaces_the_old_one_whose_file_leaves(tmp_path: Path) ->
     service.pass_()
     new = _entries(library)["org.example.homebrew.paper-lamp"]
     assert new.version == "0.9" and new.build > old.build and _data(library, new) == nro("brighter")
-    files = [one.name for one in (tmp_path / "homebrew" / "sources" / "files").iterdir()]
-    assert files == [hashlib.sha256(nro("brighter")).hexdigest()]
+    files = {one.name for one in (tmp_path / "homebrew" / "sources" / "files").iterdir()}
+    assert files == {hashlib.sha256(one).hexdigest() for one in (nro("paper-lamp"), nro("brighter"))}
+    host.app("paper-lamp", nro("softer"), version="1.1", date="2026-12-20")
+    host.publish()
+    clock.now += 25 * 3600
+    service.pass_()
+    files = {one.name for one in (tmp_path / "homebrew" / "sources" / "files").iterdir()}
+    assert files == {hashlib.sha256(one).hexdigest() for one in (nro("brighter"), nro("softer"))}  # only one before
+
+
+# -- going back --
+
+PAPER = "org.example.homebrew.paper-lamp"
+
+
+def _two_versions(tmp_path: Path, **more: Any) -> tuple[Host, Clock, Any, Any]:
+    host, clock = _host("paper-lamp"), Clock()
+    service, library = served(tmp_path, host, clock=clock, **more)
+    service.pass_()
+    service.choose(KEY, "paper-lamp")
+    service.pass_()
+    _release(host, clock, service, "2.0", "brighter")
+    return host, clock, service, library
+
+
+def _release(host: Host, clock: Clock, service: Any, version: str, name: str, **fields: Any) -> None:
+    host.app("paper-lamp", nro(name), version=version, date="2026-12-20", **fields)
+    host.publish()
+    clock.now += 25 * 3600
+    service.pass_()
+
+
+def _kept(service: Any) -> str:
+    return token(service.served[KEY]["paper-lamp"].previous.get("packages", []))
+
+
+def test_going_back_serves_the_version_before_with_a_later_build_and_holds_it_there(tmp_path: Path) -> None:
+    host, clock, service, library = _two_versions(tmp_path)
+    newest = _entries(library)[PAPER]
+    assert not service.go_back(KEY, "paper-lamp", "sha256")  # not what was shown
+    assert service.go_back(KEY, "paper-lamp", _kept(service))
+    old = _entries(library)[PAPER]
+    assert old.version == "1.0" and old.build > newest.build and _data(library, old) == nro("paper-lamp")
+    assert not service.go_back(KEY, "paper-lamp", _kept(service))
+    _release(host, clock, service, "3.0", "softer")
+    assert _entries(library)[PAPER].version == "1.0"
+    service, library = served(tmp_path, host, clock=clock)  # a restart does not forget
+    assert _entries(library)[PAPER].build == old.build
+    assert service.follow(KEY, "paper-lamp") and not service.follow(KEY, "paper-lamp")
+    again = _entries(library)[PAPER]
+    assert again.version == "2.0" and again.build > old.build and _data(library, again) == nro("brighter")
+    clock.now += 25 * 3600
+    service.pass_()
+    latest = _entries(library)[PAPER]
+    assert latest.version == "3.0" and latest.build > again.build
+
+
+@pytest.mark.parametrize("risk_stays", [True, False])
+def test_a_version_a_grave_risk_took_off_is_never_gone_back_to(tmp_path: Path, risk_stays: bool) -> None:
+    host, clock = _host("paper-lamp"), Clock()
+    service, library = served(tmp_path, host, clock=clock)
+    service.pass_()
+    service.choose(KEY, "paper-lamp")
+    service.pass_()
+    _release(host, clock, service, "1.0", "paper-lamp", risks=[BRICK])
+    assert not _entries(library)
+    _release(host, clock, service, "2.0", "brighter", risks=[BRICK] if risk_stays else [])
+    if risk_stays:
+        service.choose(KEY, "paper-lamp")  # accepted: the new version is offered
+        service.pass_()
+    assert _entries(library)[PAPER].version == "2.0" and _kept(service) == ""
+
+
+def test_a_version_held_onto_that_a_risk_takes_off_does_not_come_back_by_itself(tmp_path: Path) -> None:
+    host, clock, service, library = _two_versions(tmp_path)
+    assert service.go_back(KEY, "paper-lamp", _kept(service))
+    _release(host, clock, service, "2.0", "brighter", risks=[BRICK])
+    assert not _entries(library) and _states(service)["paper-lamp"] == HELD
+    _release(host, clock, service, "2.0", "brighter", risks=[])
+    assert not _entries(library) and _states(service)["paper-lamp"] == HELD
+    service.choose(KEY, "paper-lamp")  # offered again: the latest, not the one taken off
+    assert _entries(library)[PAPER].version == "2.0" and _kept(service) == ""
 
 
 def test_another_file_than_the_one_described_is_never_served(tmp_path: Path) -> None:
