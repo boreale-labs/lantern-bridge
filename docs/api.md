@@ -194,6 +194,28 @@ curl -H "Authorization: Bearer $TOKEN" http://bridge.lan:8080/api/bridge/v1/stat
 | 500 | `not_done` | the disk or the settings refused the change |
 | 503 | `unavailable` | the bridge has too much to do (`Retry-After`); the file of the tokens or of the events cannot be read, or a newer bridge wrote it; or the settings were changed at that moment |
 
+## With Home Assistant, n8n and RomM
+
+*Settings › Connections › Recipes* gives what to paste, with the address of
+your bridge in it, to act from a program you already have. Each was tried with
+the real program: Home Assistant 2026.12.4, n8n 3.7.8 and RomM 5.5.2. Make one
+token for each, with these rights and no other:
+
+| Recipe | What it does | Rights of its token |
+| --- | --- | --- |
+| Home Assistant | reads the sources again, shows the games asked for and answers the oldest | `sources.scan`, `requests.read`, `requests.answer` |
+| n8n | a form that lists the games asked for and answers one | `requests.read`, `requests.answer` |
+| RomM | reads the RomM source as soon as a scan of RomM has ended | `sources.scan` |
+
+- **RomM sends no token.** Its webhook has no header of its own, and its Apprise
+  channel drops the ones written in an address. Its call therefore goes to Home
+  Assistant (or to a webhook of n8n), which holds the token and calls the bridge.
+  The id of that webhook is its only secret: take a long random one.
+- **A scan of RomM that nobody started** (scheduled, or its watcher) tells the
+  administrators only when it found something new or failed. A game removed is
+  seen at the bridge's own next reading.
+- **An answer to a request is final**, and who asked is told.
+
 ## How much it may be asked
 
 | Limit | For | `RateLimit` name |

@@ -9,13 +9,14 @@ a recipe: a token is made on its own page, and the text says where it goes.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlsplit
 
 from lantern_bridge.api import BASE
-from lantern_bridge.config import Config
+from lantern_bridge.config import Config, RommSource
 
 #: A dashboard of Grafana, served beside the style of the pages.
 DASHBOARD = "/admin/static/grafana-dashboard.json"
@@ -47,6 +48,7 @@ class Recipe:
     tried: str  # the version it was tried with
     needs: tuple[Need, ...] = ()
     more: tuple[str, str] | None = None  # English words, and where they lead
+    rights: tuple[str, ...] = ()  # the rights of its token, and no other; none: it takes no token
 
 
 _HOME_ASSISTANT = """\
@@ -133,6 +135,187 @@ _HOMEPAGE = """\
 """
 
 
+# The recipes that act through the API. `!secret` keeps the token out of the file that is copied around.
+_HOME_ASSISTANT_KEYFILE = """\
+lantern_bridge_token: "Bearer lbr_…"
+"""
+
+_HOME_ASSISTANT_API = """\
+rest_command:
+  lantern_read_sources:
+    url: "%(address)s%(api)s/sources/read"
+    method: post
+    headers:
+      authorization: !secret lantern_bridge_token
+  lantern_answer_request:
+    url: "%(address)s%(api)s/requests/answers"
+    method: post
+    headers:
+      authorization: !secret lantern_bridge_token
+    content_type: "application/json"
+    payload: '{"requests": [{{ request | tojson }}], "answer": {{ answer | tojson }}, "reason": {{ reason | tojson }}}'
+
+sensor lantern_bridge:
+  - platform: rest
+    name: "Lantern requests"
+    unique_id: "%(id)s_requests"
+    resource: "%(address)s%(api)s/requests?status=open"
+    headers:
+      authorization: !secret lantern_bridge_token
+    value_template: "{{ value_json.total }}"
+    json_attributes: ["items"]
+    scan_interval: 60
+
+template lantern_bridge:
+  - sensor:
+      - name: "Lantern oldest request"
+        unique_id: "%(id)s_oldest_request"
+        state: >-
+          {%% set r = (state_attr('sensor.lantern_requests', 'items') or [])[-1:] %%}
+          {{ (r[0].get('name') or r[0].title_id) ~ ' (' ~ r[0].account ~ ')' if r else 'none' }}
+        attributes:
+          request: "{{ (state_attr('sensor.lantern_requests', 'items') or [])[-1:] | map(attribute='id') | join }}"
+
+script lantern_bridge:
+  lantern_read_sources:
+    alias: "Lantern: read the sources again"
+    sequence:
+      - action: rest_command.lantern_read_sources
+  lantern_request_added:
+    alias: "Lantern: the oldest request is added"
+    sequence:
+      - condition: "{{ state_attr('sensor.lantern_oldest_request', 'request') != '' }}"
+      - action: rest_command.lantern_answer_request
+        data:
+          request: "{{ state_attr('sensor.lantern_oldest_request', 'request') }}"
+          answer: "done"
+          reason: ""
+      - action: homeassistant.update_entity
+        target:
+          entity_id: sensor.lantern_requests
+  lantern_request_declined:
+    alias: "Lantern: the oldest request is declined"
+    fields:
+      reason:
+        name: "Why"
+        selector:
+          text:
+    sequence:
+      - condition: "{{ state_attr('sensor.lantern_oldest_request', 'request') != '' }}"
+      - action: rest_command.lantern_answer_request
+        data:
+          request: "{{ state_attr('sensor.lantern_oldest_request', 'request') }}"
+          answer: "declined"
+          reason: "{{ reason | default('') }}"
+      - action: homeassistant.update_entity
+        target:
+          entity_id: sensor.lantern_requests
+"""
+
+_ROMM_KEYFILE = """\
+lantern_romm_token: "Bearer lbr_…"
+"""
+
+# RomM sends no header of its own with a webhook, so Home Assistant holds the token and passes the word on.
+_ROMM = """\
+rest_command:
+  lantern_read_after_romm:
+    url: "%(address)s%(api)s/sources/%(source)s/read"
+    method: post
+    headers:
+      authorization: !secret lantern_romm_token
+
+automation lantern_romm:
+  - alias: "Lantern: read RomM after its scan"
+    triggers:
+      - trigger: webhook
+        webhook_id: romm-REPLACE-WITH-A-LONG-RANDOM-ID
+        allowed_methods: [POST]
+        local_only: true
+    conditions: "{{ trigger.json.kind == 'scan_completed' }}"
+    actions:
+      - action: rest_command.lantern_read_after_romm
+"""
+
+_ROMM_HOOK = "http://homeassistant.local:8123/api/webhook/romm-REPLACE-WITH-A-LONG-RANDOM-ID"
+
+
+_ANY: dict[str, Any] = {
+    "conditions": {
+        "options": {"version": 2, "typeValidation": "loose"},
+        "combinator": "and",
+        "conditions": [
+            {"leftValue": "={{ $json.total }}", "rightValue": 0, "operator": {"type": "number", "operation": "gt"}}
+        ],
+    },
+    "options": {},
+}
+
+
+def _n8n(api: str) -> str:
+    """A workflow to paste on the canvas of n8n: a form that lists the requests that wait and answers one. n8n ends an
+    expression at the first two closing braces: none may touch inside one."""
+    wanted = (
+        "={{ JSON.stringify([{fieldLabel: 'Request', fieldType: 'dropdown', requiredField: true, fieldOptions:"
+        " {values: $json.items.map(r => ({option: (r.name ?? r.title_id) + ' · ' + r.account + ' · ' + r.id})) } },"
+        " {fieldLabel: 'Answer', fieldType: 'dropdown', requiredField: true, fieldOptions:"
+        " {values: [{option: 'Added'}, {option: 'Declined'}] } },"
+        " {fieldLabel: 'Why, if declined', fieldType: 'text'}]) }}"
+    )
+    body = (
+        "={{ JSON.stringify({requests: [$json.Request.split(' · ').pop()], answer: $json.Answer === 'Added'"
+        " ? 'done' : 'declined', reason: $json.Answer === 'Added' ? '' : ($json['Why, if declined'] ?? '')}) }}"
+    )
+    token = {"authentication": "genericCredentialType", "genericAuthType": "httpHeaderAuth"}
+    nodes = [
+        (
+            "Open the form",
+            "formTrigger",
+            2.2,
+            {"authentication": "basicAuth", "formTitle": "Answer a game request", "options": {}},
+        ),
+        ("Requests that wait", "httpRequest", 4.2, {"url": f"{api}/requests?status=open", **token, "options": {}}),
+        ("Any?", "if", 2.2, _ANY),
+        ("Choose", "form", 1, {"defineForm": "json", "jsonOutput": wanted, "options": {}}),
+        (
+            "Answer",
+            "httpRequest",
+            4.2,
+            {
+                "method": "POST",
+                "url": f"{api}/requests/answers",
+                **token,
+                "sendBody": True,
+                "specifyBody": "json",
+                "jsonBody": body,
+                "options": {},
+            },
+        ),
+        ("Done", "form", 1, {"operation": "completion", "completionTitle": "Answered", "options": {}}),
+        ("Nothing", "form", 1, {"operation": "completion", "completionTitle": "No game request waits", "options": {}}),
+    ]
+    start, ask, some, choose, answer, done, nothing = (name for name, *_ in nodes)
+    # What follows each node, output by output: `Any?` has a second one, for when nothing waits.
+    links = {start: [ask], ask: [some], some: [choose, nothing], choose: [answer], answer: [done]}
+    workflow = {
+        "nodes": [
+            {
+                "name": name,
+                "type": f"n8n-nodes-base.{kind}",
+                "typeVersion": version,
+                "position": [220 * min(place, 5), 200 * (place // 6)],
+                "parameters": parameters,
+            }
+            for place, (name, kind, version, parameters) in enumerate(nodes)
+        ],
+        "connections": {
+            before: {"main": [[{"node": name, "type": "main", "index": 0}] for name in after]}
+            for before, after in links.items()
+        },
+    }
+    return json.dumps(workflow, indent=2, ensure_ascii=False)
+
+
 def made(config: Config, address: str) -> list[Recipe]:
     """The recipes for this bridge, reached at `address` (`https://games.example.org`)."""
     parts = urlsplit(address)
@@ -143,11 +326,12 @@ def made(config: Config, address: str) -> list[Recipe]:
         "id": f"lantern_bridge_{config.uid[:8]}",
         "topic": f"{config.mqtt.prefix if config.mqtt is not None else 'lantern-bridge'}/{config.uid}",
         "api": BASE,
+        "source": next((one.id for one in config.sources if isinstance(one, RommSource)), "romm"),
     }
     mqtt = Need("The bridge publishes on your broker", "/admin/config/integrations#f-host", config.mqtt is not None)
     metrics = Need("Prometheus may read the bridge", "/admin/config/integrations#f-metrics", config.metrics)
     api = Need("The API is on", "/admin/config/api", config.api.enabled)
-    token = Need("A token that may read the state", "/admin/config/api/new", None)
+    token = Need("A token with the rights named here, and no other", "/admin/config/api/new", None)
     return [
         Recipe(
             "home-assistant",
@@ -186,6 +370,7 @@ def made(config: Config, address: str) -> list[Recipe]:
             (Paste("services.yaml", _HOMEPAGE % given),),
             "2.11.0",
             (api, token),
+            rights=("status.read",),
         ),
         Recipe(
             "homarr",
@@ -214,5 +399,60 @@ def made(config: Config, address: str) -> list[Recipe]:
                 Paste("Expected Value", "ok"),
             ),
             "2.5.13",
+        ),
+        Recipe(
+            "home-assistant-actions",
+            "Home Assistant",
+            "Read the sources again, see the games asked for and answer them, through the API, without a broker.",
+            (
+                "Put the token in the file secrets.yaml, after the word Bearer.",
+                "Paste the rest at the end of configuration.yaml, then restart Home Assistant.",
+                "If the file already has a part named rest_command:, add only the lines below it to that part.",
+                "Put the three scripts on a dashboard, beside the sensor of the oldest request. An answer is final.",
+            ),
+            (
+                Paste("secrets.yaml", _HOME_ASSISTANT_KEYFILE),
+                Paste("configuration.yaml", _HOME_ASSISTANT_API % given),
+            ),
+            "2026.12.4",
+            (api, token),
+            rights=("sources.scan", "requests.read", "requests.answer"),
+        ),
+        Recipe(
+            "n8n",
+            "n8n",
+            "A form that lists the games asked for, and answers one.",
+            (
+                "Copy this, and paste it on the canvas of a new workflow.",
+                "In the two HTTP Request nodes, make a Header Auth credential: the name Authorization, the value "
+                "Bearer then the token.",
+                "In the form node at the start, make a Basic Auth credential: the name and password the form asks for.",
+                "Publish the workflow, and open the production address of the form. An answer is final.",
+            ),
+            (Paste("Workflow", _n8n(f"{address}{BASE}")),),
+            "3.7.8",
+            (api, token),
+            rights=("requests.read", "requests.answer"),
+        ),
+        Recipe(
+            "romm",
+            "RomM",
+            "The bridge reads RomM as soon as a scan of RomM has ended.",
+            (
+                "RomM cannot send a token, so Home Assistant passes its call on. Put the token in secrets.yaml.",
+                "Paste the next part at the end of configuration.yaml, with an id of your own, and restart "
+                "Home Assistant.",
+                "If the file already has a part named rest_command:, add only the lines below it to that part.",
+                "In RomM, as an administrator, add a notification channel of the type Webhook, for the scans, with "
+                "this address and the same id. Then run a scan.",
+            ),
+            (
+                Paste("secrets.yaml", _ROMM_KEYFILE),
+                Paste("configuration.yaml", _ROMM % given),
+                Paste("Webhook URL", _ROMM_HOOK),
+            ),
+            "5.5.2",
+            (api, token),
+            rights=("sources.scan",),
         ),
     ]
