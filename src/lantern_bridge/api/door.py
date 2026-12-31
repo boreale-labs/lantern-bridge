@@ -3,7 +3,8 @@
 """Who gets in the API. Two steps, and no way around them:
 
 - ``Gate``, before anything is read: the address of the client, the name it calls the bridge by, and HTTPS;
-- ``Door``, on every route: the token, how often it calls, whose it is, and the right the route asks for.
+- ``Door``, on every route: the token, where it comes from when it is limited to some addresses, how often it calls,
+  whose it is, and the right the route asks for.
 
 A cookie opens nothing here, and no answer lets a page of another site read it (no CORS). A token is taken from the
 ``Authorization`` header only, never from an address, which ends up in logs.
@@ -24,6 +25,7 @@ from lantern.server.http import ProblemError
 from lantern.server.pairing import slow_down
 
 from lantern_bridge.admin import netguard
+from lantern_bridge.api import addresses
 from lantern_bridge.api.limits import Counted, Limits
 from lantern_bridge.api.rights import MEMBER_RIGHTS, RIGHTS, for_member
 from lantern_bridge.api.tokens import Token, TokensOff, TokenStore
@@ -85,6 +87,14 @@ class Gate:
         await self.app(scope, receive, dressed)
 
 
+class LacksRight(ProblemError):
+    """A good token that may not do this: the journal is told (`Door.tell`)."""
+
+    def __init__(self, detail: str, right: str, headers: dict[str, str] | None = None) -> None:
+        super().__init__(403, "forbidden", detail, headers=headers or {})
+        self.right = right
+
+
 @dataclass(frozen=True, slots=True)
 class Caller:
     """Who makes a request, once let in."""
@@ -95,6 +105,7 @@ class Caller:
     account: User | None
     rights: tuple[str, ...]
     counted: Counted = field(default_factory=lambda: Counted(()))
+    address: str = ""  # where it came from
 
     @property
     def actor(self) -> str:
@@ -116,11 +127,13 @@ class Door:
         *,
         limits: Limits | None = None,
         blocked: Callable[[], None] = lambda: None,
+        refused: Callable[[Token, str], None] = lambda _token, _why: None,
     ) -> None:
         """`limits`: what was counted until now, by the server before a change of the settings. `blocked`: called when
-        an address gave too many wrong tokens."""
+        an address gave too many wrong tokens; `refused`: once a day for a token and a kind of refusal, with what was
+        refused (``right library.read``, ``address 192.0.2.9``)."""
         self.tokens, self.accounts, self.member_rights, self.address = tokens, accounts, member_rights, address
-        self.limits, self.blocked = limits or Limits(), blocked
+        self.limits, self.blocked, self.refused = limits or Limits(), blocked, refused
 
     def needs(self, right: str | None, *, members: bool = False, heavy: bool = False) -> Callable[[Request], Caller]:
         """The check of a route: the right it asks for (None: any token that is good). `members`: whether a member's
@@ -136,10 +149,10 @@ class Door:
             if caller.account is not None and not members:
                 raise ProblemError(403, "forbidden", "A member's token does not open this.")
             if right is not None and right not in caller.rights:
-                raise ProblemError(
-                    403,
-                    "forbidden",
+                self.tell(caller.token, "right", right)
+                raise LacksRight(
                     f"This token lacks the right {right}.",
+                    right,
                     headers={"WWW-Authenticate": f'{REALM}, error="insufficient_scope", scope="{right}"'},
                 )
             return caller
@@ -166,20 +179,31 @@ class Door:
             if wait:
                 raise slow_down(wait, "Too many wrong tokens from this address.")
             raise _refused("No such token: it is wrong, or it was revoked.")
+        if not token.expired() and not addresses.allows(token.networks, address):
+            # counted for the address alone: whoever copied a token takes nothing from what its owner may ask
+            self.limits.turned_away(netguard.counted_by(address))
+            self.tell(token, "address", address)
+            raise ProblemError(403, "forbidden", "This token is not taken from this address.")
         counted = self.limits.count(token.id, token.account, netguard.counted_by(address), heavy=heavy)
         if token.expired():
             raise _refused("This token has expired.")
         caller = self._member(token) if token.member else Caller(token, None, token.rights)
         self.tokens.note(token, address)
-        return replace(caller, counted=counted)
+        return replace(caller, counted=counted, address=address)
+
+    def tell(self, token: Token, kind: str, what: str) -> None:
+        """A refusal of a token that is good, for the journal."""
+        if self.limits.first_refusal(token.id, kind):
+            self.refused(token, f"{kind} {what}")
 
     def again(self, caller: Caller) -> Caller | None:
         """What a caller let in a while ago may do now, for an answer that lasts; None when it would not get in."""
         try:
             token = self.tokens.get(caller.token.id)
-            if token is None or token.expired():
+            if token is None or token.expired() or not addresses.allows(token.networks, caller.address):
                 return None
-            return self._member(token) if token.member else Caller(token, None, token.rights)
+            now = self._member(token) if token.member else Caller(token, None, token.rights)
+            return replace(now, address=caller.address)
         except (TokensOff, sqlite3.Error, ProblemError):
             return None
 

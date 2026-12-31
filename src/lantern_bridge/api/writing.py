@@ -50,7 +50,7 @@ from lantern_bridge.api.answers import (
     Trial,
     Unfollowed,
 )
-from lantern_bridge.api.door import Caller
+from lantern_bridge.api.door import Caller, LacksRight
 from lantern_bridge.api.reading import Cursor, Reader, Size, task
 from lantern_bridge.api.routes import Routes, stamp
 from lantern_bridge.catalog import FileInfo, TitleInfo, file_id
@@ -238,7 +238,7 @@ def _add_files(routes: Routes, reader: Reader) -> None:
         """
         caller: Caller = request.state.caller
         if asked.delete_original and "files.delete" not in caller.rights:
-            raise ProblemError(403, "forbidden", "This token lacks the right files.delete.")
+            raise LacksRight("This token lacks the right files.delete.", "files.delete")
         title, file = _file(reader, file_id)
         with refusals():
             job = actions.convert_file(

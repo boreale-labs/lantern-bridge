@@ -34,7 +34,7 @@ from lantern.server.pairing import slow_down
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import Response
 
-from lantern_bridge.api.door import Caller, Door, problem
+from lantern_bridge.api.door import Caller, Door, LacksRight, problem
 from lantern_bridge.hook_events import FAMILIES, TYPES
 from lantern_bridge.hook_store import HookError, Kept
 
@@ -103,7 +103,7 @@ def chosen(asked: str | None, rights: Collection[str]) -> frozenset[str]:
     if not named:
         raise ProblemError(400, "bad_request", "types: name at least one event or family.")
     if lacking := sorted({RIGHTS[kind] for kind in named} - set(rights)):
-        raise ProblemError(403, "forbidden", f"This token lacks the right {', '.join(lacking)}.")
+        raise LacksRight(f"This token lacks the right {', '.join(lacking)}.", lacking[0])
     return frozenset(named)
 
 

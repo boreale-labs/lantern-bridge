@@ -15025,6 +15025,21 @@
             ],
             "title": "Expires",
             "description": "Absent: it has no end."
+          },
+          "networks": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Networks",
+            "description": "The addresses and networks it is taken from. Absent: any the API answers to."
           }
         },
         "type": "object",

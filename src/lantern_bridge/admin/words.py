@@ -396,6 +396,8 @@ EVENTS = {
     "role_removed": "Role removed",
     "token_created": "API token created",
     "token_revoked": "API token revoked",
+    "token_narrowed": "API token narrowed",
+    "token_refused": "API token refused",
     "feed_created": "RSS feed created",
     "feed_deleted": "RSS feed deleted",
     "password_changed": "Password changed",
@@ -517,6 +519,8 @@ FAMILIES = (
             "role_removed",
             "token_created",
             "token_revoked",
+            "token_narrowed",
+            "token_refused",
             "feed_created",
             "feed_deleted",
             "password_changed",
@@ -779,6 +783,10 @@ def happened(kind: str, detail: str, tr: Callable[..., str], tn: Callable[..., s
         return f"{name}{mark}{tr(_TURNS[where])}" if where in _TURNS else detail
     if kind in ("paired", "pairing_refused", "revoked", "queue_pass", "queue_removed", "message"):
         return detail  # the name of a device
+    if kind == "token_refused":  # `right library.read`, `address 192.0.2.9`
+        why, _, what = detail.partition(" ")
+        said = "without the right {name}" if why == "right" else "from the address {name}"
+        return tr(said, name=what)
     if kind in ("message_missed", "connection_down"):  # why, in a sentence that a page gives too
         return tr(detail)
     if (planned := _PLANNED.fullmatch(detail)) and (planned[1] is None or planned[1] in _SAID):

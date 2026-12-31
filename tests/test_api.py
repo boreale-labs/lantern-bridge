@@ -320,7 +320,7 @@ def test_a_file_of_a_newer_version_opens_to_nobody_and_stays_as_it_is(tmp_path: 
     headers = _made(client)
     _store(client).close()
     with sqlite3.connect(tmp_path / kept.FILE) as db:
-        db.execute("PRAGMA user_version = 3")
+        db.execute(f"PRAGMA user_version = {kept.SCHEMA + 1}")
     before = (tmp_path / kept.FILE).read_bytes()
     newer = _client(tmp_path)
     assert _code(newer.get(STATUS, headers=headers)) == (503, "unavailable")
@@ -363,7 +363,7 @@ def test_five_thousand_tokens_are_found_by_an_index_and_read_by_pages(tmp_path: 
     store = TokenStore(tmp_path / kept.FILE)
     with sqlite3.connect(tmp_path / kept.FILE) as db:
         db.executemany(
-            "INSERT INTO tokens VALUES (?, ?, ?, ?, '', 'library.read', 'x', 1, NULL, NULL, '')",
+            "INSERT INTO tokens VALUES (?, ?, ?, ?, '', 'library.read', 'x', 1, NULL, NULL, '', '')",
             [(f"t_{n:05}", f"h{n}", f"n{n % 5}", f"account-{n // 5:04}") for n in range(5000)],
         )
         plans = [
