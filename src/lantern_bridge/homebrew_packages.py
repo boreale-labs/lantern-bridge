@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 
 from lantern import limits
-from lantern.consoles import package_consoles
+from lantern.consoles import PROGRAM_HEAD, PROGRAMS, package_consoles, program_console
 from lantern.homebrew import manifest_sha256
 from lantern.models import ManifestEntry, Package
 from lantern.profiles import profile
@@ -70,6 +70,23 @@ class Packed:
 
     package: Package
     data: bytes
+
+
+def states_no_console(packed: Packed) -> bool:
+    """Whether no program of a package states its console. `package.consoles` is also absent when its programs
+    disagree, and the publisher's word must not stand in for that (L-8.2-14)."""
+    if packed.package.consoles:
+        return False
+    if packed.package.format != "zip":
+        return program_console(packed.data[:PROGRAM_HEAD]) is None
+    with zipfile.ZipFile(io.BytesIO(packed.data)) as archive:
+        for info in archive.infolist():
+            if info.is_dir() or not info.filename.lower().endswith(tuple("." + p for p in PROGRAMS)):
+                continue
+            with archive.open(info) as member:
+                if program_console(member.read(PROGRAM_HEAD)) is not None:
+                    return False
+    return True
 
 
 def refusal(file: File) -> str | None:
