@@ -1,4 +1,7 @@
 {% extends "base.html" %}
+{% block look %} work folk{% endblock %}
+{% block scripts %}<script src="/admin/static/watch.js" defer></script>{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/admin/static/watch.css"><link rel="stylesheet" href="/admin/static/people.css">{% endblock %}
 {% set parent = ("/admin/accounts/" ~ known.name, known.name) if known else ("/admin/accounts", _("Accounts")) %}
 {% block title %}{{ _("Add a console") if known else _("Invite someone") }}{% endblock %}
 {% block body %}

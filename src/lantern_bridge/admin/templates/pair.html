@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% block look %} work folk{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/admin/static/watch.css"><link rel="stylesheet" href="/admin/static/people.css">{% endblock %}
 {% block title %}{{ _("Pair a device") }}{% endblock %}
 {% block body %}
 {% if stage and not entry %}
@@ -14,4 +16,4 @@
 {% with action = "/admin/pair" %}{% include "_code_form.html" %}{% endwith %}
 {% endif %}
 {% endblock %}
-{% block scripts %}{% if stage %}<script src="/admin/static/pairing.js" defer></script>{% else %}<script src="/admin/static/code.js" defer></script>{% endif %}{% endblock %}
+{% block scripts %}<script src="/admin/static/watch.js" defer></script>{% if stage %}<script src="/admin/static/pairing.js" defer></script>{% else %}<script src="/admin/static/code.js" defer></script>{% endif %}{% endblock %}

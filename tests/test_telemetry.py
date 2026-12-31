@@ -438,7 +438,9 @@ def test_a_working_page_is_told_from_the_ones_with_a_look_of_their_own(tmp_path:
     _full(app)
     boss = _operator(app)
     (device,) = [d for d in app.state.accounts.devices() if d.device == "Switch"]
-    for path in ("devices", "accounts", "library", "config/general", "statistics", "messages"):
+    for path in ("library", "config/general", "statistics"):
         assert '<body class="app work" ' in boss.get(f"/admin/{path}").text, path
-    for path in ("", f"devices/{device.id}"):
-        assert '<body class="app" ' in boss.get(f"/admin/{path}").text, path
+    for path in ("devices", "accounts", "messages"):  # the lists of people and consoles, as wide as the window
+        assert '<body class="app work folk wide" ' in boss.get(f"/admin/{path}").text, path
+    assert '<body class="app" ' in boss.get("/admin/").text
+    assert '<body class="app folk" ' in boss.get(f"/admin/devices/{device.id}").text

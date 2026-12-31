@@ -37,6 +37,7 @@ from importlib import resources
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from urllib.parse import parse_qs, quote, urlencode, urlsplit
+from zlib import crc32
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
@@ -352,6 +353,7 @@ _STATIC = {
     "slide.js": "text/javascript",
     "title.css": "text/css",
     "title.js": "text/javascript",
+    "people.css": "text/css",
     "watch.css": "text/css",
     "watch.js": "text/javascript",
     "theme.js": "text/javascript",
@@ -749,6 +751,7 @@ class Admin:
         )
         words.install(self.env)
         self.env.globals["agreed_names"] = pairing_state.names
+        self.env.globals["tone_of"] = lambda name: crc32(name.encode()) % 12  # one of app.css's colours
         self.env.globals["still"] = {"top": opening.STILL, "looks": opening.looks()}
 
     # -- state ---------------------------------------------------------------

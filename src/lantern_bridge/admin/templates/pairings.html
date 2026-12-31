@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% block look %} work folk{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/admin/static/watch.css"><link rel="stylesheet" href="/admin/static/people.css">{% endblock %}
 {% block title %}{{ _("Pairings") }}{% endblock %}
 {% block body %}
 <div id="pairings" data-waiting="{{ waiting | length }}" hidden></div>
@@ -8,8 +10,8 @@
 {% for p in waiting %}
 {% include "_pairing.html" %}
 {% else %}
-<p class="card muted">{{ _("Nothing is waiting. Open Lantern on a device and pick this server to pair it.") }}</p>
+<div class="card quiet-wait"><span class="radar" aria-hidden="true">{{ icon("consoles", 28) }}</span><p class="muted">{{ _("Nothing is waiting. Open Lantern on a device and pick this server to pair it.") }}</p></div>
 {% endfor %}
 <p class="dim">{{ _("An account that does not exist yet is created with the rights chosen here; one that exists keeps its own.") }}</p>
 {% endblock %}
-{% block scripts %}<script src="/admin/static/pairing.js" defer></script>{% endblock %}
+{% block scripts %}<script src="/admin/static/watch.js" defer></script><script src="/admin/static/pairing.js" defer></script>{% endblock %}

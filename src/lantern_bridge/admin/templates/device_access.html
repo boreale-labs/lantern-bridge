@@ -1,8 +1,12 @@
 {% extends "base.html" %}
+{% block look %} work folk{% endblock %}
+{% block scripts %}<script src="/admin/static/watch.js" defer></script>{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/admin/static/watch.css"><link rel="stylesheet" href="/admin/static/people.css">{% endblock %}
 {% set parent = ("/admin/devices/" ~ device.id, device.device) %}
 {% block title %}{{ _("Access") }}{% endblock %}
 {% block body %}
 <p class="lede">{{ _("A console paired with this bridge. What it may do is what its account allows, less what you take away here.") }}</p>
+<div class="sheets">
 <form method="post" action="/admin/devices/{{ device.id }}/rename" class="card" data-dirty>
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
   <h2>{{ _("Name") }}</h2>
@@ -36,4 +40,5 @@
   <h2>{{ _("Revoke") }}</h2>
   <button class="danger" data-confirm="{{ _('Revoke this device? It has to pair again.') }}">{{ _("Revoke") }}</button>
 </form>
+</div>
 {% endblock %}
