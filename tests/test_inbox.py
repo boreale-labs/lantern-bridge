@@ -16,18 +16,24 @@ from pathlib import Path
 import pytest
 from lantern.uid import new_uid
 
-from lantern_bridge import inbox
+from lantern_bridge import compress, content, hashing, inbox
+from lantern_bridge import package as pkg
 from lantern_bridge.__main__ import main
 from lantern_bridge.config import Config, ConfigError, FolderSource, InboxPlan, load, parse_text, save
 from test_nup import make_nup
-from test_package import pfs0
+from test_package import cartridge, pfs0
 
 GAME, UPDATE, DLC = "0100ABCD00010000", "0100ABCD00010800", "0100ABCD00011001"
 
 
 def package(title: str = "Frost Garden", body: bytes = b"x" * 200) -> bytes:
     nacp = f"<Application><Title><Language>AmericanEnglish</Language><Name>{title}</Name></Title></Application>"
-    return pfs0([("a" * 32 + ".nca", body), ("b" * 32 + ".nacp.xml", nacp.encode())])
+    return pfs0([(nca(body), body), ("b" * 32 + ".nacp.xml", nacp.encode())])
+
+
+def nca(body: bytes) -> str:
+    """A NCA is named after its content."""
+    return hashlib.sha256(body).hexdigest()[:32] + ".nca"
 
 
 class Bench:
@@ -191,8 +197,8 @@ def test_an_update_and_a_dlc_join_their_game(tmp_path: Path) -> None:
     bench = Bench(tmp_path)
     bench.drop(f"a [{GAME}].nsp", package())
     assert bench.settle() == 1
-    bench.drop(f"patch [{UPDATE}][v65536].nsp", pfs0([("d" * 32 + ".nca", b"u")]))
-    bench.drop(f"extra [{DLC}][v0].nsp", pfs0([("e" * 32 + ".nca", b"d")]))
+    bench.drop(f"patch [{UPDATE}][v65536].nsp", pfs0([(nca(b"u"), b"u")]))
+    bench.drop(f"extra [{DLC}][v0].nsp", pfs0([(nca(b"d"), b"d")]))
     assert bench.settle() == 2
     assert sorted(p.name for p in (bench.games / "Frost Garden").iterdir()) == [
         f"Frost Garden [{GAME}][v0].nsp",
@@ -515,7 +521,7 @@ def test_the_command_says_what_it_would_do_and_undoes(tmp_path: Path, capsys: py
     assert main(["inbox", "undo", "99", *where]) == 1
 
 
-def test_the_bridge_files_an_arrival_and_lists_it(tmp_path: Path) -> None:
+def test_the_bridge_files_an_arrival_and_lists_it(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """The engine wired to the running bridge: the index says what is there, and the next pass lists the game."""
     from lantern.server import MemoryLibrary
 
@@ -543,6 +549,7 @@ def test_the_bridge_files_an_arrival_and_lists_it(tmp_path: Path) -> None:
         runtime.inbox.step()
         now[0] = 121
         assert runtime.inbox.step() == 1
+        monkeypatch.setattr(hashing, "read_all", lambda *_: pytest.fail("the filed file is read again"))
         runtime.cycle()
         rows = runtime.index.hashed("games")
         assert [r.sha256 for r in rows] == [hashlib.sha256(data).hexdigest()]
@@ -561,3 +568,142 @@ def test_a_cut_package_filed_a_moment_ago_is_known_as_a_whole(tmp_path: Path) ->
     bench.drop(f"b [{GAME}].nsp", data)  # the same, in one piece, before the library read the first
     assert bench.settle() == 1
     assert bench.lines()[0].reason == "duplicate"
+
+
+# -- the content --------------------------------------------------------------------------------------------
+
+
+def damaged(title: str = "Frost Garden") -> bytes:
+    """A package whose NCA is not what its name says."""
+    data = package(title)
+    at = data.index(b"x" * 200)
+    return data[:at] + b"y" + data[at + 1 :]
+
+
+def test_a_content_that_does_not_match_waits_then_is_set_aside(tmp_path: Path) -> None:
+    bench = Bench(tmp_path)
+    bad = damaged()
+    bench.drop(f"a [{GAME}].nsp", bad)
+    assert bench.settle() == 0
+    bench.now += 800
+    assert bench.engine.step() == 1
+    assert bench.held() == {f"arrival/_a-voir/a [{GAME}].nsp": bad}
+    assert (bench.lines()[0].reason, bench.lines()[0].checked) == ("damaged", content.DAMAGED)
+
+
+def test_a_mismatch_read_early_is_read_again_before_it_is_believed(tmp_path: Path) -> None:
+    bench = Bench(tmp_path)
+    file = bench.drop(f"a [{GAME}].nsp", damaged())
+    assert bench.settle() == 0
+    stamp = file.stat()
+    file.write_bytes(package())  # the copy ends, under the size and date the file already had
+    os.utime(file, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+    bench.now += 800
+    assert bench.engine.step() == 1
+    assert bench.held() == {FILED: package()}
+    assert bench.lines()[0].checked == content.CHECKED
+
+
+def test_a_damaged_file_of_a_version_the_library_has_is_said_damaged(tmp_path: Path) -> None:
+    bench = Bench(tmp_path)
+    good = tmp_path / "games" / "there.nsp"
+    good.write_bytes(package())
+    bench.library = [inbox.Known(good, len(package()), None, ((GAME, 0),))]
+    bench.drop(f"a [{GAME}].nsp", damaged())
+    bench.settle()
+    bench.now += 900
+    bench.engine.step()
+    assert bench.lines()[0].reason == "damaged"
+
+
+@pytest.mark.parametrize("size", [1, 7, 100, 4096])
+def test_ncas_are_hashed_whatever_the_size_of_the_reads(tmp_path: Path, size: int) -> None:
+    one, two = b"1" * 301, b"2" * 77
+    data = pfs0([(nca(one), one), ("note.txt", b"hello"), (nca(two), two)])
+    file = tmp_path / "a.nsp"
+    file.write_bytes(data)
+    found = pkg.inspect(pkg.open_path(file))
+    good, bad = content.NcaCheck(found), content.NcaCheck(found)
+    for at in range(0, len(data), size):
+        good.update(data[at : at + size])
+        bad.update(data[at : at + size].replace(b"2", b"3"))
+    assert good.verdict() == (content.CHECKED, "")
+    assert bad.verdict() == (content.DAMAGED, nca(two))
+
+
+def test_a_cartridge_is_checked_through_its_partitions(tmp_path: Path) -> None:
+    body = b"n" * 500
+    file = tmp_path / "a.xci"
+    file.write_bytes(cartridge([("secure", [(nca(body), body)])]))
+    check = content.NcaCheck(pkg.inspect(pkg.open_path(file)))
+    check.update(file.read_bytes())
+    assert check.verdict() == (content.CHECKED, "")
+
+
+def test_a_cut_package_is_checked_end_to_end(tmp_path: Path) -> None:
+    bench = Bench(tmp_path)
+    data = damaged()
+    bench.drop(f"a [{GAME}].nsp.00", data[:150])
+    bench.drop(f"a [{GAME}].nsp.01", data[150:])
+    bench.settle()
+    bench.now += 900
+    bench.engine.step()
+    assert bench.lines()[0].reason == "damaged"
+
+
+def compressed() -> bytes:
+    return pfs0([("c" * 32 + ".ncz", b"z" * 100), ("b" * 32 + ".cnmt.xml", b"<ContentMeta/>")])
+
+
+#: A stand-in for ``nsz --verify``: what it answers is read from the file named beside the keys.
+NSZ = """
+import json, sys
+from pathlib import Path
+keys = Path(sys.argv[sys.argv.index("--keys") + 1])
+answer = (keys / "answer").read_text()
+errors = [] if answer == "good" else [{"message": answer}]
+print(json.dumps({"type": "summary", "success": not errors, "errors": errors}))
+sys.exit(1 if errors else 0)
+"""
+
+
+@pytest.mark.parametrize(
+    ("answer", "keys", "checked", "reason"),
+    [
+        ("good", True, content.CHECKED, ""),
+        ("nsz.Decompressor.VerificationException: hash mismatch", True, content.DAMAGED, "damaged"),
+        ("a key is missing", True, content.STRUCTURE, ""),
+        ("good", False, content.STRUCTURE, ""),
+    ],
+)
+def test_a_compressed_package_is_verified_by_nsz_when_the_keys_are_there(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, answer: str, keys: bool, checked: str, reason: str
+) -> None:
+    tool = tmp_path / "nsz.py"
+    tool.write_text(NSZ)
+    monkeypatch.setattr(compress, "find_tool", lambda: str(tool))
+    bench = Bench(tmp_path)
+    (bench.state / "answer").write_text(answer)
+    if keys:
+        (bench.state / "prod.keys").write_text("made up")
+    bench.drop(f"a [{GAME}].nsz", compressed())
+    bench.settle()
+    bench.now += 900
+    bench.engine.step()
+    line = bench.lines()[0]
+    assert (line.checked, line.reason) == (checked, reason)
+
+
+def test_a_journal_made_before_the_check_gains_the_column(tmp_path: Path) -> None:
+    bench = Bench(tmp_path)
+    bench.drop(f"a [{GAME}].nsp", package())
+    bench.settle()
+    bench.engine.close()
+    with sqlite3.connect(bench.state / inbox.JOURNAL) as db:
+        db.execute("ALTER TABLE moves DROP COLUMN checked")
+    old = inbox.Journal(bench.state / inbox.JOURNAL, write=False)
+    assert old.lines()[0].checked == ""
+    old.close()
+    new = inbox.Journal(bench.state / inbox.JOURNAL)
+    assert new.lines()[0].checked == ""
+    new.close()

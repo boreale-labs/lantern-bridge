@@ -864,6 +864,9 @@ fuente, su primera lectura y su primera vinculación. Después:
   suya. Mientras un dispositivo se vincula, la página donde usted lo aprueba
   muestra lo que su usuario aceptó, en qué punto está la vinculación y el
   tiempo que le queda a su código.
+  Cada cosa puede también quedar *Rechazada*: la app no la pide, y el bridge
+  no guarda nada de ella, aunque una app la envíe. Rechazar borra lo que ya
+  se había recibido, por eso la página pide confirmación.
 - **Quién descarga qué.** *Estadísticas* se abre en *Descargas*: cuánto salió
   de este servidor, día a día; qué consolas descargaron más; a qué horas y qué
   días; hacia qué redes y desde qué fuentes; y lo que falta: los juegos que se

@@ -89,7 +89,9 @@ def offered(plan: TelemetryPlan, *, messages: bool, activity_days: int) -> tuple
         "downloads": activity_days > 0,
         "history": plan.history,
     }
-    return (*USES, *(use for use, on in more.items() if on))
+    uses = (*USES, *(use for use, on in more.items() if on))
+    uses = tuple(use for use in uses if use not in plan.refused)
+    return uses if set(uses) & set(TELEMETRY_MAIN_USES) else ()
 
 
 def asked(plan: TelemetryPlan, uses: Sequence[str]) -> tuple[tuple[str, ...], tuple[str, ...]]:
