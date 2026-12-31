@@ -897,6 +897,11 @@ class Admin:
     def aerofoil(self, config: Config) -> AerofoilSource | None:
         return next((s for s in config.sources if isinstance(s, AerofoilSource)), None)
 
+    def consoles_that_sent(self) -> int:
+        """How many consoles have something of their telemetry kept here."""
+        records = self.lantern.telemetry
+        return len({e.console for e in records.entries()}) if records is not None else 0
+
     def consoles(self) -> list[Device]:
         """The consoles of people: another bridge or a mirror is none."""
         accounts: Any = self.lantern.accounts
@@ -4596,6 +4601,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             extra = {
                 "ask_sections": sections,
                 "ask_uses": uses,
+                "refused_now": [r.choice for r in (*sections, *uses) if settings.said_now(file, r.choice) == "refused"],
+                "kept_consoles": admin.consoles_that_sent(),
                 "ask_gone": [telemetry.SECTION_NAMES.get(c) or telemetry.USE_NAMES[c] for c in settings.ask_gone(file)],
                 "asked_now": settings.asked(file),
                 "paired": len(accounts.devices()) if accounts is not None else 0,
@@ -5201,6 +5208,14 @@ def mount(app: FastAPI, admin: Admin) -> None:
         async def topic_post(request: Request) -> Response:
             def edit(config: Config, f: dict[str, str]) -> None:
                 was = config.admin_lan_only
+                if key == "asks" and "erase_refused" not in f:
+                    records = admin.lantern.telemetry
+                    if settings.newly_refused(config, f) and records is not None and records.entries():
+                        raise settings.Refused(
+                            "telemetry_erase",
+                            "Refusing erases what the consoles already sent of it: tick the box to confirm, or leave "
+                            "the line as it was.",
+                        )
                 settings.EDITS[key](config, f)
                 if key == "about":
                     logo(config, f)

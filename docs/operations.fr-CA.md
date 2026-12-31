@@ -891,6 +891,9 @@ source, sa première lecture et son premier jumelage. Ensuite :
   relève de votre responsabilité. Pendant qu'un appareil s'appaire, la page où
   vous l'approuvez montre ce que son utilisateur a accepté, où en est
   l'appairage et le temps qui reste à son code.
+  Chaque chose peut aussi être *Refusée* : l'application ne la demande pas,
+  et le bridge n'en garde rien, même quand une application l'envoie. Refuser
+  efface ce qui en a déjà été reçu : la page demande donc de confirmer.
 - **Qui télécharge quoi.** *Statistiques* s'ouvre sur *Téléchargements* :
   combien est parti de ce serveur, jour après jour ; quelles consoles ont le
   plus pris ; à quelles heures et quels jours ; vers quels réseaux et depuis
