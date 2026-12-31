@@ -400,6 +400,8 @@ class Runtime:
         self._chunk_thread: threading.Thread | None = None
         self.inbox = self._arrivals(config) if config.inbox is not None else None
         self._inbox_thread: threading.Thread | None = None
+        #: What the arrival folder read of the files it filed, by (source, path): (size, date, SHA-256, pieces).
+        self._arrival_reads: dict[tuple[str, str], tuple[int, int, str, bytes]] = {}
         self.keeper = keeping.Keeper(self, state_dir)  # which of them are read before anybody asks
         self.network: Network | None = None  # where the time of the downloads goes; likewise
         self.pacer: Pacer | None = None  # how fast each console may take its games; likewise
@@ -493,7 +495,31 @@ class Runtime:
             stopped=lambda: self._stop.is_set(),  # noqa: PLW0108 (the event is made after this)
             tell=lambda kind, title_id, detail, actor: self.history.event(kind, title_id, detail, actor=actor),
             changed=self._filed,
+            learn=self._learn_arrival,
         )
+
+    def _learn_arrival(self, file: Path, size: int, mtime_ns: int, sha256: str, pieces: bytes) -> None:
+        assert self.config.inbox is not None  # noqa: S101
+        source = self.config.inbox.to
+        if (root := self.roots.get(source)) is not None and file.is_relative_to(root):
+            self._arrival_reads[(source, file.relative_to(root).as_posix())] = (size, mtime_ns, sha256, pieces)
+
+    def _record_arrivals(self) -> int:
+        """Gives the index the hashes of the files just filed: they were read once, on their way in."""
+        done = 0
+        if not self._arrival_reads:
+            return done
+        for row in self.index.rows(self.config.inbox.to if self.config.inbox is not None else None):
+            found = self._arrival_reads.pop((row.source, row.path), None)
+            if found is None or row.sha256 is not None or (row.size, row.mtime_ns) != found[:2]:
+                continue
+            size, mtime_ns, sha256, pieces = found
+            if self.cache is not None:
+                self.cache.learn(sha256, size, pieces)  # before the hash: a file is never listed without them
+            if self.index.set_hash(row, sha256):
+                package_facts.facts_of(self.roots[row.source], row.path, size, mtime_ns, read_now=True)
+                done += 1
+        return done
 
     def _filed(self) -> None:
         """A file came into a folder or left it: the folders are read again now."""
@@ -1254,6 +1280,7 @@ class Runtime:
                 state.free = None
             self._note(source, result)
             self._check_folder(source, root)
+        arrived = self._record_arrivals()
         waiting = {(row.source, row.path): row for row in self.index.pending(batch)}
         began = time.monotonic()
 
@@ -1300,7 +1327,7 @@ class Runtime:
             self.cache.listed(self.projection.relayed() | copies, known | copies)
             self.keeper.plan()
         self.pulse.bump()
-        return done + taken
+        return done + arrived + taken
 
     def _start_dates(self) -> None:
         if not self._dating:

@@ -108,6 +108,7 @@ def run(args: argparse.Namespace) -> int:
 
 
 def _preview(engine: Any, *, as_json: bool) -> int:
+    from lantern_bridge.content import STRUCTURE
     from lantern_bridge.inbox import ASIDE, REASONS
 
     found = engine.preview()
@@ -118,6 +119,7 @@ def _preview(engine: Any, *, as_json: bool) -> int:
                 "action": d.action,
                 "reason": d.reason,
                 "to": [str(t) for t in d.targets],
+                "checked": d.checked,
             }
             for d in found
         ]
@@ -128,19 +130,20 @@ def _preview(engine: Any, *, as_json: bool) -> int:
     for decision in found:
         name = _shown(decision.unit.key)
         if decision.action == "file":
-            print(f"{name}\n  would go to {_shown(str(decision.targets[0]))}")
+            unread = " (structure only: content not verified)" if decision.checked == STRUCTURE else ""
+            print(f"{name}\n  would go to {_shown(str(decision.targets[0]))}{unread}")
         elif decision.action == "aside":
             more = f" ({_shown(decision.detail)})" if decision.detail else ""
             print(f"{name}\n  would be set aside in {ASIDE}: {REASONS[decision.reason]}{more}")
         else:
             more = f": {_shown(decision.detail)}" if decision.detail else ""
-            print(
-                f"{name}\n  would wait: {'still being copied' if decision.reason == 'copying' else 'not whole'}{more}"
-            )
+            why = {"copying": "still being copied", "damaged": "content does not match yet"}
+            print(f"{name}\n  would wait: {why.get(decision.reason, 'not whole')}{more}")
     return 0
 
 
 def _status(engine: Any, *, as_json: bool) -> int:
+    from lantern_bridge.content import STRUCTURE
     from lantern_bridge.inbox import ASIDE, JOURNAL, REASONS, Journal, units
 
     if why := engine.check():
@@ -166,6 +169,7 @@ def _status(engine: Any, *, as_json: bool) -> int:
                     "state": x.state,
                     "reason": x.reason,
                     "detail": x.detail,
+                    "checked": x.checked,
                     "files": [{"from": a, "to": b} for a, b in x.files],
                 }
                 for x in lines
@@ -179,6 +183,8 @@ def _status(engine: Any, *, as_json: bool) -> int:
         print(f"  {_shown(unit.key)}")
     for line in lines:
         what = "filed" if line.kind == "filed" else f"set aside in {ASIDE}: {REASONS.get(line.reason, line.reason)}"
+        if line.kind == "filed" and line.checked == STRUCTURE:
+            what = f"{what}, structure only"
         if line.state != "done":
             what = f"{what} ({line.state}{f': {line.detail}' if line.state == 'failed' else ''})"
         when = time.strftime("%Y-%m-%d %H:%M", time.localtime(line.at))
