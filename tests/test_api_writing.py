@@ -384,6 +384,8 @@ def test_a_repository_is_followed_then_no_longer(settled: Any) -> None:
             "kind": "tool",
             "prerelease": False,
             "served": False,
+            "archived": False,
+            "held": False,
         }
     assert load(file).homebrew == [HomebrewRepo("example/tool", "*.nro", "tool")]
     assert settled.state.runtime.config.homebrew == load(file).homebrew  # in effect at once

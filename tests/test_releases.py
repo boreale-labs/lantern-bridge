@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import zipfile
@@ -17,6 +18,8 @@ from lantern.server.library import MemoryLibrary
 
 from lantern_bridge.config import HomebrewRepo
 from lantern_bridge.releases import (
+    HELD_ID,
+    HELD_REPOSITORY,
     MAX_ASSET,
     ReleaseError,
     Releases,
@@ -25,6 +28,7 @@ from lantern_bridge.releases import (
     parse_repo,
     pick_asset,
 )
+from lantern_bridge.upstream import BridgeLibrary
 
 NRO = b"NRO0" + b"\x00" * 60 + b"homebrew bytes"
 
@@ -48,16 +52,26 @@ class Fake:
         self.calls: list[str] = []
         self.status = 200
         self.headers: dict[str, str] = {}
+        self.digests: dict[str, str] = {}  # what GitHub announces, when not the file's own
+        self.asset_id = 1
+        self.redirect = ""  # where the API sends for the repository, once renamed
         self.about: dict[str, Any] = {
+            "id": 100,
+            "full_name": "someone/tool",
+            "archived": False,
             "description": "A tool for the console",
             "license": {"spdx_id": "MIT"},
             "topics": ["switch", "tool"],
-            "owner": {"login": "someone"},
+            "owner": {"login": "someone", "id": 7},
         }
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         url, path = str(request.url), request.url.path
         self.calls.append(url)
+        if self.redirect and path.startswith("/repos/someone/tool"):
+            return httpx.Response(301, headers={"location": path.replace("/repos/someone/tool", self.redirect)})
+        if self.redirect and path.startswith(self.redirect):
+            path = path.replace(self.redirect, "/repos/someone/tool")
         if path.endswith("/releases/latest"):
             if self.status != 200:
                 return httpx.Response(self.status, headers=self.headers, json={"message": "no"})
@@ -74,7 +88,9 @@ class Fake:
                 "assets": [
                     {
                         "name": n,
+                        "id": self.asset_id,
                         "size": len(d),
+                        "digest": self.digests.get(n, f"sha256:{hashlib.sha256(d).hexdigest()}"),
                         "state": "uploaded",
                         "browser_download_url": f"https://github.com/someone/tool/releases/download/{self.tag}/{n}",
                     }
@@ -164,14 +180,15 @@ def test_the_console_a_program_states_is_given_and_one_it_does_not_is_not(tmp_pa
     assert next(iter(library.homebrew(()))).package.consoles is None and watch.row()["consoles"] == []
 
 
-def test_an_unchanged_release_costs_one_conditional_read_and_no_download(tmp_path: Path) -> None:
+def test_an_unchanged_release_costs_two_light_reads_and_no_download(tmp_path: Path) -> None:
     fake = Fake()
     releases = _releases(tmp_path, fake)
     repo = HomebrewRepo("someone/tool")
     releases.check(repo)
     before = len(fake.calls)
     releases.check(repo)
-    assert fake.calls[before:] == ["https://api.github.com/repos/someone/tool/releases/latest"]
+    api = "https://api.github.com/repos/someone/tool"
+    assert fake.calls[before:] == [api, f"{api}/releases/latest"]  # who it is, then what it released
 
 
 def test_a_new_release_replaces_the_old_one_and_its_file(tmp_path: Path) -> None:
@@ -294,3 +311,136 @@ def test_the_token_goes_to_the_api_and_only_there(tmp_path: Path) -> None:
     releases = Releases(tmp_path, MemoryLibrary(), [HomebrewRepo("someone/tool")], token="secret", client=client)
     releases.check(HomebrewRepo("someone/tool"))
     assert seen and all(auth == "Bearer secret" for url, auth in seen if urlsplit(url).hostname == "api.github.com")
+
+
+OTHER = NRO + b" other"
+
+
+def _followed(tmp_path: Path, fake: Fake, library: MemoryLibrary | None = None) -> tuple[Releases, HomebrewRepo]:
+    releases = _releases(tmp_path, fake, library=library)
+    repo = HomebrewRepo("someone/tool")
+    assert releases.check(repo).error == ""
+    return releases, repo
+
+
+def _ids(library: MemoryLibrary) -> list[str]:
+    return [h.id for h in library.homebrew(())]
+
+
+def test_a_renamed_repository_is_followed_where_github_sends_and_said(tmp_path: Path) -> None:
+    fake = Fake()
+    releases, repo = _followed(tmp_path, fake)
+    fake.redirect = "/repositories/100"
+    fake.about["full_name"] = "someone/better-tool"
+    fake.tag, fake.etag, fake.assets = "v2.0.0", '"two"', {"tool.nro": OTHER}
+    watch = releases.check(repo)
+    assert (watch.error, watch.tag, watch.moved) == ("", "v2.0.0", "someone/better-tool")
+    assert releases.renamed() == ["someone/better-tool"]
+
+
+@pytest.mark.parametrize("target", ["https://evil.example.org/repos/a/b", "http://api.github.com/repos/a/b"])
+def test_the_api_redirects_nowhere_else(tmp_path: Path, target: str) -> None:
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        return httpx.Response(301, headers={"location": target})
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    releases = Releases(tmp_path, MemoryLibrary(), [HomebrewRepo("someone/tool")], token="secret", client=client)
+    assert releases.check(HomebrewRepo("someone/tool")).error
+    assert seen == ["https://api.github.com/repos/someone/tool"]
+
+
+@pytest.mark.parametrize("changed", [{"id": 101}, {"owner": {"login": "other", "id": 8}}])
+def test_a_repository_created_again_or_given_away_waits_for_a_person(tmp_path: Path, changed: dict[str, Any]) -> None:
+    fake = Fake()
+    library = MemoryLibrary()
+    releases, repo = _followed(tmp_path, fake, library)
+    fake.about.update(changed)
+    fake.tag, fake.etag, fake.assets = "v2.0.0", '"two"', {"tool.nro": OTHER}
+    watch = releases.check(repo)
+    assert watch.error == HELD_REPOSITORY and watch.tag == "v1.0.0" and watch.pending
+    assert [h.version for h in library.homebrew(())] == ["1.0.0"]
+    restarted = _releases(tmp_path, fake, library=MemoryLibrary())  # a restart does not forget
+    assert restarted.check(repo).error == HELD_REPOSITORY
+    assert not releases.accept("someone/tool", "repository:1:1")  # not what was shown
+    assert releases.accept("someone/tool", watch.pending)
+    watch = releases.check(repo)
+    assert (watch.error, watch.tag, watch.pending) == ("", "v2.0.0", "")
+
+
+def test_an_archived_repository_is_said(tmp_path: Path) -> None:
+    fake = Fake()
+    fake.about["archived"] = True
+    releases, _ = _followed(tmp_path, fake)
+    assert releases.status()[0]["archived"] is True
+
+
+def test_a_file_replaced_under_the_same_tag_is_read_again_with_a_later_build(tmp_path: Path) -> None:
+    fake = Fake()
+    library = MemoryLibrary()
+    releases, repo = _followed(tmp_path, fake, library)
+    build = next(iter(library.homebrew(()))).build
+    fake.assets, fake.asset_id, fake.etag = {"tool.nro": OTHER}, 2, '"two"'
+    watch = releases.check(repo)
+    served = next(iter(library.homebrew(())))
+    assert watch.sha256 == hashlib.sha256(OTHER).hexdigest() and served.build and build and served.build > build
+    releases.recheck()
+    releases.check(repo, force=True)  # read again, the same file: the same build
+    assert next(iter(library.homebrew(()))).build == served.build
+
+
+def test_a_state_written_without_marks_is_judged_by_size_and_digest(tmp_path: Path) -> None:
+    fake = Fake()
+    releases, repo = _followed(tmp_path, fake)
+    watch = releases.watches["someone/tool"]
+    watch.mark, watch.repo_id, watch.owner_id, watch.etag = "", 0, 0, ""
+    downloads = len([c for c in fake.calls if "/download/" in c])
+    assert releases.check(repo).mark and watch.repo_id == 100
+    assert len([c for c in fake.calls if "/download/" in c]) == downloads
+
+
+@pytest.mark.parametrize("digest", ["sha256:" + "0" * 64, None])
+def test_a_file_that_is_not_what_github_announces_is_refused(tmp_path: Path, digest: str | None) -> None:
+    fake = Fake()
+    fake.digests = {"tool.nro": digest or ""}
+    releases = _releases(tmp_path, fake)
+    if digest is None:  # no digest (an old asset): the size still counts
+        assert releases.check(HomebrewRepo("someone/tool")).error == ""
+        with pytest.raises(ReleaseError, match="size or its checksum"):
+            releases._fetch(
+                {"size": 3, "browser_download_url": "https://github.com/a/b/releases/download/v/tool.nro"}, 999
+            )
+    else:
+        assert "size or its checksum" in releases.check(HomebrewRepo("someone/tool")).error
+
+
+@pytest.mark.parametrize(
+    "ident", ["com.github.another.tool", "dev.boreale.tool", "local.s1.tool", "org.example.taken", "org.source.app"]
+)
+def test_lantern_json_cannot_take_another_id(tmp_path: Path, ident: str) -> None:
+    fake = Fake()
+    library = MemoryLibrary()
+    other = Fake()
+    other.manifest = {"id": "org.example.taken"}
+    _followed(tmp_path / "other", other, library)
+    releases = _releases(tmp_path, fake, library=library)
+    releases.foreign = lambda i: i.startswith("org.source.")
+    fake.manifest = {"id": ident}
+    assert "not this project's" in releases.check(HomebrewRepo("someone/tool")).error
+    assert ident not in _ids(library) or ident == "org.example.taken"
+
+
+def test_another_id_from_one_release_to_the_next_waits_for_a_person(tmp_path: Path) -> None:
+    fake = Fake()
+    library = BridgeLibrary(base="/api/lantern")
+    releases, repo = _followed(tmp_path, fake, library)
+    first = _ids(library)
+    fake.tag, fake.etag, fake.manifest = "v2.0.0", '"two"', {"id": "org.example.renamed"}
+    watch = releases.check(repo)
+    assert watch.error == HELD_ID and _ids(library) == first
+    assert releases.accept("someone/tool", "id:org.example.renamed")
+    assert releases.check(repo).error == "" and _ids(library) == ["org.example.renamed"]
+    fake.tag, fake.etag, fake.manifest = "v3.0.0", '"three"', None  # a release without lantern.json keeps it
+    assert releases.check(repo).error == "" and _ids(library) == ["org.example.renamed"]

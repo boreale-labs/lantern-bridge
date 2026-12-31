@@ -110,3 +110,26 @@ def test_a_restart_serves_what_was_kept_without_reading_github(tmp_path: Path) -
         assert runtime.releases is not None and runtime.releases.status()[0]["served"] is True
     finally:
         runtime.stop()
+
+
+def test_a_held_repository_is_shown_and_accepted_from_its_line(tmp_path: Path) -> None:
+    from lantern_bridge.releases import HELD_REPOSITORY
+    from test_releases import Fake, _releases
+
+    client = _admin(_client(tmp_path, sources=True))
+    csrf = _csrf(client.get("/admin/homebrew").text)
+    _add(client, csrf, "someone/tool")
+    runtime = client.app.state.runtime  # type: ignore[attr-defined]
+    fake = Fake()
+    runtime.releases = _releases(tmp_path / "read", fake)
+    repo = HomebrewRepo("someone/tool")
+    runtime.releases.check(repo)
+    fake.about.update(id=101, archived=True, full_name="someone/new-tool")
+    watch = runtime.releases.check(repo)
+    page = client.get("/admin/homebrew").text
+    for shown in (HELD_REPOSITORY, "archived on GitHub", "GitHub now calls it someone/new-tool.", "/homebrew/accept"):
+        assert shown in page
+    stale = client.post("/admin/homebrew/accept", data={"csrf": csrf, "repo": "someone/tool", "pending": "id:a.b"})
+    assert stale.status_code == 409 and "That changed" in stale.text
+    reply = client.post("/admin/homebrew/accept", data={"csrf": csrf, "repo": "someone/tool", "pending": watch.pending})
+    assert reply.status_code == 303 and runtime.releases.check(repo).error == ""
