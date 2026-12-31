@@ -353,6 +353,8 @@ _STATIC = {
     "slide.js": "text/javascript",
     "title.css": "text/css",
     "title.js": "text/javascript",
+    "watch.css": "text/css",
+    "watch.js": "text/javascript",
     "theme.js": "text/javascript",
     "when.js": "text/javascript",
     "bridge.svg": "image/svg+xml",
@@ -3867,6 +3869,23 @@ def mount(app: FastAPI, admin: Admin) -> None:
             )
         return people.add_account(accounts, admin.runtime, name, presets.PRESETS[preset], cap, **how)
 
+    def suspension_notes(waiting: Iterable[Any]) -> dict[str, Any]:
+        """For the pages that approve a console: `stopped`, the waiting ones whose key is suspended, with the live
+        consoles and the holds to lift; `cautions`, the accounts with something suspended (spec § 5.11)."""
+        accounts = admin.lantern.accounts
+        if accounts is None:
+            return {"stopped": {}, "cautions": []}
+        holds, devices = people.holds_of(accounts), accounts.devices()
+        stopped = {}
+        for entry in waiting:
+            if entry.key is None:
+                continue
+            live = [d for d in devices if d.suspended and d.key == entry.key]
+            held = [h for h in holds if h.key == entry.key]
+            if live or held:
+                stopped[entry.id] = {"live": live, "held": held, "code": entry.code}
+        return {"stopped": stopped, "cautions": people.suspensions(accounts)}
+
     def pairings_page(
         request: Request, session: Session | None, status: int = 200, error: str | None = None
     ) -> Response:
@@ -3887,6 +3906,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             users=[u.name for u in accounts.users() if u.scopes] if accounts is not None else [],
             error=error,
             message=admin.tr(request)(_DONE[done]) if (done := request.query_params.get("m", "")) in _DONE else None,
+            **suspension_notes(waiting),
         )
 
     @router.get("/pairings")
@@ -3941,9 +3961,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             users=[u.name for u in accounts.users() if u.scopes] if accounts is not None else [],
             error=error,
             account_chosen=chosen if accounts is not None and accounts.user(chosen) is not None else "",
-            suspended=[d for d in admin.consoles() if d.suspended and d.key == entry.key]
-            if entry is not None and entry.key is not None and accounts is not None
-            else [],
+            **suspension_notes([entry] if entry is not None else []),
             **(admin.code_field(request) | ({"typed": ""} if wait else {})),
         )
         if wait:
@@ -3975,6 +3993,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return pairings_page(
                 request, session, 400, t("An account name is letters, digits, - _ and . (64 at most).")
             )
+        if suspension_notes([entry])["stopped"]:  # before an account is made for it
+            return pairings_page(request, session, 409, t(people.SUSPENDED_PAIRING))
         try:
             user = ensure_account(accounts, name, fields.get("preset", "full"), session)
             if user is None:
@@ -4338,7 +4358,22 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if state not in ("suspended", "active"):
             return Response("Choose suspended or active.", 400, headers=_HEADERS)
         people.suspend_devices(admin.lantern, admin.runtime, [device_id], state == "suspended", actor=session.name)
+        if code := pair_code(fields.get("pair")):  # lifted from the page that approves it: back to it
+            return redirect(f"/pair?code={quote(code, safe='')}", request)
         return redirect(f"/devices/{device_id}?m=device_changed", request)
+
+    @router.post("/holds/{hold_id}/release")
+    async def hold_release(hold_id: str, request: Request) -> Response:
+        """Lifts the suspension of a console that signed out."""
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        found = people.release_hold(admin.lantern, admin.runtime, hold_id, actor=session.name)
+        if code := pair_code(fields.get("pair")):
+            return redirect(f"/pair?code={quote(code, safe='')}", request)
+        if found is None:
+            return redirect("/accounts", request)
+        return redirect(f"/accounts/{quote(found.user, safe='')}?m=device_changed", request)
 
     @router.post("/devices/{device_id}/revoke")
     async def revoke(device_id: str, request: Request) -> Response:
@@ -5194,7 +5229,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             offered=admin.folders() if found.step == 1 else [],
             container=folders.in_container(),
             uid=os.getuid() if hasattr(os, "getuid") else None,
-            waiting=pairing_state.listed(desk) if found.step in (0, 4, 5) else [],
+            waiting=(waiting := pairing_state.listed(desk) if found.step in (0, 4, 5) else []),
+            **suspension_notes(waiting),
             users=[u.name for u in accounts.users() if u.scopes] if accounts is not None else [],
             address=address,
             secure=secure,
@@ -6432,6 +6468,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 "devices": devices,
                 "last_used": last_used,
                 "invitations": [i for i in accounts.invitations() if i.user == name],
+                "holds": [h for h in people.holds_of(accounts) if h.user == name],
                 "app_backups": kept_for(name),
                 "app_names": app_names(admin.runtime.projection.library),
                 "says": {e.device_id: s.page for s in told(name) for e in s.entries},
