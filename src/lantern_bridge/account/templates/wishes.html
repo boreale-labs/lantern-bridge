@@ -2,6 +2,7 @@
 {% block title %}{{ _("My wishes") }}{% endblock %}
 {% block body %}
 <p class="lede">{{ _("The games you want to remember. The Lantern app of a console shows the same list once you turn its sync on there.") }}</p>
+{% if coming %}<p><a class="button ghost small" href="/account/upcoming">{{ _("See the coming games") }}</a></p>{% endif %}
 {% if not on %}<p class="note" role="status">{{ _("This does not work for now.") }}</p>
 {% elif rows %}
 <div class="scroll"><table class="list wished">

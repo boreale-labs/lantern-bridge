@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{# The games still to come (upcoming.py): covers under their month, each with its day and one press to wish for it. #}
+{% block title %}{{ _("Upcoming") }}{% endblock %}
+{% block body %}
+<p class="lede">{{ _("The games announced for a coming day. Add one to your wishes to be told when it comes out.") }}</p>
+{% if account.rating_cap and account.rating_cap.age is not none %}<p class="lede">{{ _("The games here are those up to age {age}.", age=account.rating_cap.age) }} <a href="/account/me#age">{{ _("Who decides it?") }}</a></p>{% endif %}
+{% if any %}
+<form class="toolbar finder glassbar" method="get" action="/account/upcoming" role="search" data-autosubmit data-results="coming" data-lost="{{ _('The bridge does not answer: the list has not changed.') }}">
+  <label class="grow"><span class="unseen">{{ _("Search a game") }}</span> <span class="searchbox"><input type="search" name="q" id="q" value="{{ q }}" placeholder="{{ _('Search a game') }}" maxlength="100" autocomplete="off" enterkeyhint="search"><kbd class="key" aria-hidden="true">/</kbd></span></label>
+  {% if consoles | length > 1 %}<label><span class="unseen">{{ _("Console") }}</span> <select name="console"><option value="">{{ _("All consoles") }}</option>{% for c in consoles %}<option value="{{ c }}"{% if console == c %} selected{% endif %}>{{ "Switch 2" if c == "switch2" else "Switch 1" }}</option>{% endfor %}</select></label>{% endif %}
+  <button class="ghost" data-apply>{{ _("Search") }}</button>
+</form>
+<div id="coming">
+<p class="{{ 'dim count' if (q or console) and total else 'unseen' }}" role="status">{{ _n("{count} title", "{count} titles", total) }}</p>
+{% for month, games in months %}
+<section class="month" aria-labelledby="month-{{ month or 'later' }}">
+  <h2 id="month-{{ month or 'later' }}">{% if month %}{{ _("{month} {year}", month=_(month_names[month[5:7] | int - 1]), year=month[:4]) }}{% else %}{{ _("Later, no day yet") }}{% endif %}</h2>
+  <ul class="shelf wall coming{% if not message %} arrive{% endif %}">
+    {% for g in games %}<li id="game-{{ g.title_id }}" class="tone-{{ g.tone }}">
+      <a class="game" href="/account/game?platform=switch&amp;title_id={{ g.title_id }}">
+        <span class="cover" aria-hidden="true"><span>{{ g.initials }}</span><img src="/account/upcoming/{{ g.title_id }}/cover" alt="" loading="lazy">{% if g.days is not none and g.days <= soon %}<span class="soon">{% if g.days == 0 %}{{ _("Today") }}{% elif g.days == 1 %}{{ _("Tomorrow") }}{% else %}{{ _n("In {count} day", "In {count} days", g.days) }}{% endif %}</span>{% endif %}</span>
+        <span class="meta"><strong dir="auto">{{ g.name }}</strong>
+          <span class="small">{% if g.out.day %}{{ g.out.day | date }}{% elif g.out.precision == "quarter" %}{{ _("Q{quarter} {year}", quarter=g.out.quarter, year=g.out.year) }}{% elif g.out.precision == "month" %}{{ _("{month} {year}", month=_(month_names[g.out.month[5:7] | int - 1]), year=g.out.year) }}{% else %}{{ g.out.year }}{% endif %}{% if g.switch2 %} · Switch 2{% endif %}</span>
+          {% if g.title_id in have %}<span class="badge ok">{{ _("On this server") }}</span>{% endif %}</span>
+      </a>
+      <div class="deeds">
+        {% if may %}<form method="post" action="/account/upcoming/wish"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="id" value="{{ g.title_id }}"><input type="hidden" name="q" value="{{ q }}"><input type="hidden" name="console" value="{{ console }}"><input type="hidden" name="page" value="{{ number }}">
+          {% if g.title_id in wished %}<button class="small wished" name="wished" value="no" aria-label="{{ _('Remove {game} from my wishes', game=g.name) }}">{{ _("In my wishes") }}</button>{% else %}<button class="ghost small" name="wished" value="yes" aria-label="{{ _('Add {game} to my wishes', game=g.name) }}">{{ _("Add to my wishes") }}</button>{% endif %}</form>{% endif %}
+        {% if g.out.url %}<a class="eshop" href="{{ g.out.url }}" rel="noreferrer" aria-label="{{ _('{game} on the eShop', game=g.name) }}">{{ _("eShop") }}</a>{% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% else %}<p class="empty card">{{ _("No coming game matches.") }} <a class="button ghost small" href="/account/upcoming">{{ _("Clear the filters") }}</a></p>{% endfor %}
+{% if last > 1 %}<div class="listfoot end"><nav class="steps-nav" aria-label="{{ _('Pages') }}">{% if number > 1 %}<a class="button ghost small" rel="prev" href="/account{{ address(q, console, number - 1) }}">{{ _("Previous") }}</a>{% endif %}<span class="dim">{{ number }} / {{ last }}</span>{% if number < last %}<a class="button ghost small" rel="next" href="/account{{ address(q, console, number + 1) }}">{{ _("Next") }}</a>{% endif %}</nav></div>{% endif %}
+</div>
+{% else %}<div class="empty card"><p>{{ _("There is no coming game to show yet.") }}</p><p class="dim">{{ _("The dates come from Atlas, the bridge’s game data: this page fills by itself once they are there.") }}</p></div>{% endif %}
+{% endblock %}
