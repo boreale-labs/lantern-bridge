@@ -330,7 +330,7 @@ def test_the_settings_of_the_passes() -> None:
 
 def _named(tmp_path: Path, address: str, **mirrors: dict[str, Any]) -> list[str]:
     found = Mirrors(tmp_path)
-    found.device = lambda _id: SimpleNamespace(suspended=False)  # type: ignore[assignment,return-value]
+    found.device = lambda _id: SimpleNamespace(frozen=False)  # type: ignore[assignment,return-value]
     names = Names({"192.168.1.0/24": "Home", "10.1.0.0/16": "Club"})
     found.runtime = SimpleNamespace(network=SimpleNamespace(names=names))  # type: ignore[assignment]
     now = time.monotonic()

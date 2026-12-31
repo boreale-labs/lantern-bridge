@@ -971,7 +971,6 @@
  "Revoke the token {name}? What uses it stops at once.": "Het token {name} intrekken? Wat het gebruikt, stopt meteen.",
  "Password changed": "Wachtwoord gewijzigd",
  "Keyboard shortcuts": "Sneltoetsen",
- "A frozen account can do nothing for now: its devices stay paired and are answered as frozen until you thaw it.": "Een bevroren account kan voorlopig niets doen: de apparaten blijven gekoppeld en krijgen het antwoord ‘bevroren’ tot u het ontdooit.",
  "Account added": "Account toegevoegd",
  "Account added.": "Account toegevoegd.",
  "Account changed": "Account gewijzigd",
@@ -1001,7 +1000,6 @@
  "unrated hidden": "zonder classificatie verborgen",
  "A console paired with this bridge. What it may do is what its account allows, less what you take away here.": "Een console die aan deze bridge gekoppeld is. Wat ze mag, is wat haar account toestaat, min wat u hier wegneemt.",
  "A device name is 1 to 64 characters.": "De naam van een apparaat heeft 1 tot 64 tekens.",
- "A suspended console stays paired but can do nothing until you lift the suspension: it is answered as a frozen account. Revoking it, instead, makes it pair again.": "Een geschorste console blijft gekoppeld maar kan niets doen tot u de schorsing opheft: ze krijgt het antwoord van een bevroren account. Intrekken daarentegen dwingt haar opnieuw te koppelen.",
  "Device changed": "Apparaat gewijzigd",
  "Device changed.": "Apparaat gewijzigd.",
  "Keep at least one scope.": "Houd minstens één recht.",
@@ -5651,5 +5649,16 @@
   "September": "september",
   "October": "oktober",
   "November": "november",
-  "December": "december"
+  "December": "december",
+  "Reason, shown to them": "Reden, zichtbaar voor die persoon",
+  "It ends {when}.": "Het eindigt {when}.",
+  "The clocks go back that day and show this time twice: it ends the first time.": "Die dag gaat de klok terug en komt dit tijdstip twee keer voor: het eindigt de eerste keer.",
+  "End, if it ends by itself": "Einde, als het vanzelf stopt",
+  "Keep their messages open: they read and answer meanwhile": "Berichten open laten: intussen lezen en antwoorden",
+  "Until {when}.": "Tot {when}.",
+  "This reason is too long: a sentence or two is enough.": "Deze reden is te lang: een of twee zinnen volstaan.",
+  "This reason or this time cannot be kept.": "Deze reden of dit tijdstip kan niet worden bewaard.",
+  "This account is frozen: it can still read and answer its messages.": "Dit account is geblokkeerd: het kan zijn berichten nog lezen en beantwoorden.",
+  "A frozen account can do nothing for now, apart from the messages you leave open: its devices stay paired and are answered as frozen until you thaw it.": "Een geblokkeerd account kan voorlopig niets doen, behalve met de berichten die je open laat: de apparaten blijven gekoppeld en krijgen het antwoord van een geblokkeerd account tot je het deblokkeert.",
+  "A suspended console stays paired but can do nothing until you lift the suspension, apart from the messages you leave open: it is answered as a frozen account. Revoking it, instead, makes it pair again.": "Een geschorste console blijft gekoppeld maar kan niets doen tot je de schorsing opheft, behalve met de berichten die je open laat: ze krijgt het antwoord van een geblokkeerd account. Intrekken betekent daarentegen opnieuw koppelen."
 }

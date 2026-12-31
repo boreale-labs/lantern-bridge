@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block look %} work folk wide{% endblock %}
-{% block scripts %}<script src="/admin/static/watch.js" defer></script>{% endblock %}
+{% block scripts %}<script src="/admin/static/watch.js" defer></script><script src="/admin/static/when.js" defer></script><script src="/admin/static/suspension.js" defer></script>{% endblock %}
 {% block styles %}<link rel="stylesheet" href="/admin/static/watch.css"><link rel="stylesheet" href="/admin/static/people.css">{% endblock %}
 {% import "_account_head.html" as person with context %}
 {% set parent = ("/admin/accounts", _("Accounts")) %}
@@ -120,12 +120,15 @@
 {% include "_family.html" %}
 {% set ranks_at = "/admin/accounts/" ~ account.name %}{% set one_console = false %}{% include "_queue_rank.html" %}
 {% if not copied %}
-<form method="post" action="/admin/accounts/{{ account.name }}/state" class="card" id="state">
+<form method="post" action="/admin/accounts/{{ account.name }}/state" class="card" id="state" data-suspension>
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
   <h2>{{ _("Freeze") }}</h2>
-  <p class="muted">{{ _("A frozen account can do nothing for now: its devices stay paired and are answered as frozen until you thaw it.") }}</p>
+  <p class="muted">{{ _("A frozen account can do nothing for now, apart from the messages you leave open: its devices stay paired and are answered as frozen until you thaw it.") }}</p>
   {% if family.paused_by %}<p>{{ _("Paused by {name}, who looks after it and can lift the pause.", name=family.paused_by) }}</p>{% endif %}
-  {% if account.state == "frozen" %}<button name="state" value="active" class="ghost">{{ _("Thaw") }}</button>{% if family.paused_by %} <button name="state" value="frozen" class="ghost">{{ _("Freeze it myself: only an administrator thaws it then") }}</button>{% endif %}{% else %}<button name="state" value="frozen" class="ghost" data-confirm="{{ _('Freeze this account? Its devices can do nothing until you thaw it.') }}">{{ _("Freeze") }}</button>{% endif %}
+  {% include "_suspension_fields.html" %}
+  <div class="row">
+  {% if account.frozen %}<button name="state" value="frozen">{{ _("Freeze it myself: only an administrator thaws it then") if family.paused_by else _("Save") }}</button> <button name="state" value="active" class="ghost" formnovalidate>{{ _("Thaw") }}</button>{% else %}<button name="state" value="frozen" class="ghost" data-confirm="{{ _('Freeze this account? Its devices can do nothing until you thaw it.') }}">{{ _("Freeze") }}</button>{% endif %}
+  </div>
 </form>
 {% endif %}
 {% if editable and not copied %}

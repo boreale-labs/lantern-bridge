@@ -81,6 +81,14 @@ def _known(**fields: Any) -> dict[str, Any]:
     return {k: v for k, v in fields.items() if v is not None}
 
 
+def _suspension(found: User | Device) -> dict[str, Any] | None:
+    """Why it is suspended and until when; None when it is not, or nothing was said of it."""
+    kept = found.suspension if found.frozen else None
+    if kept is None:
+        return None
+    return _known(reason=kept.reason, language=kept.language, until=kept.until) | {"messages": kept.messages}
+
+
 @dataclass(frozen=True, slots=True)
 class Export:
     lantern: LanternApp
@@ -94,7 +102,8 @@ class Export:
     def _account(self, user: User) -> dict[str, Any]:
         return {
             "name": user.name,
-            "state": user.state,
+            "state": "frozen" if user.frozen else "active",
+            **_known(suspension=_suspension(user)),
             "created": user.created,
             "scopes": list(user.scopes),
             **_known(rating_cap=user.rating_cap.to_json() if user.rating_cap is not None else None),
@@ -137,7 +146,8 @@ class Export:
             "name": device.device,
             "created": device.created,
             "scopes": list(device.scopes),
-            "suspended": device.suspended,
+            "suspended": device.frozen,
+            **_known(suspension=_suspension(device)),
             "bound": device.bound,
             **_known(
                 last_used=device.last_used,

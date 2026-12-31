@@ -193,7 +193,7 @@ def mount(
         """A piece of a copy that comes, or goes back."""
         try:
             device = deposits.device(caller(request)[0].device or "")
-            one = deposits.get(device.id) if device is not None and not device.suspended else None
+            one = deposits.get(device.id) if device is not None and not device.frozen else None
             sha256 = request.path.rpartition("/")[2]
             if one is None or one.state != "on" or not is_hash(sha256):
                 raise not_found("No copy is taken here.")
@@ -243,7 +243,7 @@ def mount(
         what = "No account is copied here."
         try:
             device = mirrors.device(caller(request)[0].device or "")
-            if device is None or device.suspended:
+            if device is None or device.frozen:
                 raise not_found(what)
             try:
                 document = load_json(request.body, limit=MAX_PEOPLE, where="the accounts of a bridge")

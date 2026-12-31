@@ -171,7 +171,7 @@ def guests(runtime: Runtime, accounts: BridgeAccounts) -> Guests | None:
     if kept is None:
         return None
     main = kept.main
-    frozen = {user.name for user in accounts.users() if user.state != "active"} if main is not None else set[str]()
+    frozen = {user.name for user in accounts.users() if user.frozen} if main is not None else set[str]()
     return Guests(
         main,
         kept.silent,

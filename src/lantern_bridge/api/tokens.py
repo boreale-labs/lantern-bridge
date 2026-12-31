@@ -265,7 +265,7 @@ class TokenStore:
         if owner is None and (theirs := sorted(set(rights) & MEMBERS_ONLY)):
             raise TokenError("Only a member's token may have: {rights}.", "rights", rights=", ".join(theirs))
         if owner is not None:
-            if owner.state != "active":
+            if owner.frozen:
                 raise TokenError("This account is frozen.")
             if past := sorted(set(rights) - set(for_member(owner.scopes, member_rights))):
                 raise TokenError("This account's tokens may not have: {rights}.", "rights", rights=", ".join(past))

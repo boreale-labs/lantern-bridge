@@ -97,6 +97,7 @@ from lantern_bridge import (
     sheet_edits,
     sheet_images,
     speeds,
+    suspending,
     targeting,
     telemetry,
     tls,
@@ -235,6 +236,7 @@ from lantern_bridge.sendings import MOST, SPANS, Sending, mark_of
 from lantern_bridge.sources.certificates import Guard, Standing
 from lantern_bridge.sources.romm import Romm
 from lantern_bridge.sources.storage import AGREEMENTS, Storage
+from lantern_bridge.suspending import messages_open
 from lantern_bridge.traffic import Client, Crossing
 
 if TYPE_CHECKING:
@@ -515,6 +517,18 @@ _FAMILIES = {key: (label, frozenset(kinds)) for key, label, kinds in words.FAMIL
 
 #: Makes the pages that read every console (`apart`).
 _PAGES = ThreadPoolExecutor(1, thread_name_prefix="pages")
+
+
+def _suspension_form(found: User | Device, typed: Mapping[str, str] | None) -> dict[str, object]:
+    """What the fields of a suspension hold: what was typed when it was refused, else the suspension there is."""
+    if typed is None:
+        return suspending.as_form(suspending.shown(found))
+    return {
+        "reason": typed.get("reason", ""),
+        "at": typed.get("at", ""),
+        "when": typed.get("when", ""),
+        "messages": bool(typed.get("messages")),
+    }
 
 
 def _attachment(extension: str) -> dict[str, str]:
@@ -1571,7 +1585,7 @@ class Admin:
         its person hold a role, or when it is not active. What its roles give is read again at each request: one
         taken away is gone at the next."""
         granted = self.store.people.granted_with(user, found.extra)
-        if granted is None or user.state != "active":
+        if granted is None or user.frozen:
             return None
         return Session(
             user.name,
@@ -1987,7 +2001,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
     def no_role(request: Request, user: User, extra: tuple[str, ...] = ()) -> Response | None:
         """The page told to an account that proved who it is and holds no role, or is frozen: it opens nothing here.
         `extra`: the roles the groups of its person give."""
-        if admin.store.people.granted_with(user, extra) is not None and user.state == "active":
+        if admin.store.people.granted_with(user, extra) is not None and not user.frozen:
             return None
         log.warning("an account with no role tried the administration")
         return login_page(request, 403, admin.tr(request)(NO_ROLE), name=user.name)
@@ -2518,7 +2532,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         down = [s for s in mine if (seen := runtime.stats.sources.get(s)) is not None and seen.reachable is False]
         mood, cause = opening.mood(items, sources, down)
         crossings = traffic.crossings()
-        devices = [d for d in admin.consoles() if not d.suspended]
+        devices = [d for d in admin.consoles() if not d.frozen]
         names = {f"device:{d.id}": d.device for d in devices}
         going = [c for c in crossings if not c.done]
         loads = admin.loads(crossings, names, named=named)
@@ -3880,7 +3894,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         for entry in waiting:
             if entry.key is None:
                 continue
-            live = [d for d in devices if d.suspended and d.key == entry.key]
+            live = [d for d in devices if d.frozen and d.key == entry.key]
             held = [h for h in holds if h.key == entry.key]
             if live or held:
                 stopped[entry.id] = {"live": live, "held": held, "code": entry.code}
@@ -4087,7 +4101,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 ("used", t("Used this week"), console(lambda d: used_since(d, 7))),
                 ("quiet", t("Not used for 30 days"), console(unused)),
                 ("silent", t("Shares nothing"), console(lambda d: d.id not in sheets)),
-                ("suspended", t("Suspended"), lambda d: d.suspended),
+                ("suspended", t("Suspended"), lambda d: d.frozen),
                 *([("held", t("Held"), lambda d: d.id in kept)] if kept or asked.get("kind") == "held" else []),
                 ("machines", t("Bridges and mirrors"), lambda d: d.id in others),
             ],
@@ -4224,6 +4238,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         status: int = 200,
         error: str | None = None,
         values: dict[str, Any] | None = None,
+        typed: Mapping[str, str] | None = None,
     ) -> Response:
         """The page of a console, or the one its access is changed on (`device_access.html`)."""
         accounts = admin.lantern.accounts
@@ -4255,6 +4270,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             active="devices",
             device=found,
             account=owner,
+            suspension=_suspension_form(found, typed),
             held=any(d.id == found.id for d in admin.lantern.held_devices(found.user)),
             used=last_used(found),
             seen=admin.runtime.traffic.clients.get(f"device:{device_id}"),
@@ -4357,7 +4373,16 @@ def mount(app: FastAPI, admin: Admin) -> None:
         state = fields.get("state", "")
         if state not in ("suspended", "active"):
             return Response("Choose suspended or active.", 400, headers=_HEADERS)
-        people.suspend_devices(admin.lantern, admin.runtime, [device_id], state == "suspended", actor=session.name)
+        try:
+            said = suspending.from_form(fields, admin.lang(request)) if state == "suspended" else None
+        except actions.Refused as error:
+            problem = admin.tr(request)(error.text)
+            return device_view(
+                request, session, device_id, "device_access.html", status=400, error=problem, typed=fields
+            )
+        people.suspend_devices(
+            admin.lantern, admin.runtime, [device_id], state == "suspended", suspension=said, actor=session.name
+        )
         if code := pair_code(fields.get("pair")):  # lifted from the page that approves it: back to it
             return redirect(f"/pair?code={quote(code, safe='')}", request)
         return redirect(f"/devices/{device_id}?m=device_changed", request)
@@ -6340,7 +6365,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             rows.append(
                 {
                     "name": user.name,
-                    "state": user.state,
+                    "state": "frozen" if user.frozen else "active",
                     "bridge": admin.runtime.shares.of(user.name),
                     "scopes": list(user.scopes),
                     "preset": presets.preset_of(user.scopes),
@@ -6469,6 +6494,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         values: dict[str, Any] | None = None,
         link: tuple[str, str] | None = None,
         tab: str = "access",
+        typed: Mapping[str, str] | None = None,
     ) -> Response:
         """A person's page, by its tabs: their consoles, or their access, where every form of the account is (the
         conversation is the third, `conversation_page`)."""
@@ -6480,6 +6506,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         devices = accounts.devices(name)
         shown: dict[str, Any] = {
             "account": user,
+            "suspension": _suspension_form(user, typed),
             "tab": tab,
             "messages": admin.runtime.messages is not None,
             "held": account_values(user),
@@ -6621,9 +6648,15 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if state not in ("active", "frozen"):
             return Response("Choose active or frozen.", 400, headers=_HEADERS)
         try:
-            people.set_accounts_state(admin.lantern, admin.runtime, [account], state, actor=session.name)
+            said = suspending.from_form(fields, admin.lang(request)) if state == "frozen" else None
+            people.set_accounts_state(
+                admin.lantern, admin.runtime, [account], state, suspension=said, actor=session.name
+            )
         except actions.Refused as error:
-            return account_view(request, session, account, status=409, error=admin.tr(request)(error.text))
+            status = 400 if error.code == "suspension" else 409
+            return account_view(
+                request, session, account, status=status, error=admin.tr(request)(error.text), typed=fields
+            )
         return redirect(f"/accounts/{account}/access?m=account_changed", request)
 
     @router.post("/accounts/{account}/access")
@@ -6892,8 +6925,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             "logo": f"{admin.lantern.base}/v1/server/icon/{logo}" if logo else None,
             "bold": console.bold,
             "brief": console.BRIEF,
-            "barred": [u.name for u in people if "messages" not in u.scopes and u.state == "active"],
-            "frozen": [u.name for u in people if u.state != "active"],
+            "barred": [u.name for u in people if "messages" not in u.scopes and not u.frozen],
+            "frozen": [u.name for u in people if u.frozen and not messages_open(u)],
         }
 
     def too_quiet(fields: Mapping[str, str]) -> bool:
@@ -6917,7 +6950,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
 
     def trial_accounts() -> list[str]:
         """The accounts a message may be tried on: those that can read it."""
-        return [name for name, u in users().items() if "messages" in u.scopes and u.state == "active"]
+        return [name for name, u in users().items() if messages_open(u)]
 
     def trial_of(request: Request, session: Session) -> str:
         """The operator's own account, as far as it can be told: the one tried last here, or the one of their name."""

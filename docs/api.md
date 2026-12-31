@@ -460,10 +460,10 @@ A mirror is accepted, or refused, on its page only: whoever does it reads its ad
 | Address | Right | What it does |
 | --- | --- | --- |
 | `POST /accounts` | `accounts.write` | creates an account: `name`, then a `preset` (`full`, `child`, `guest`) or `scopes`; `rating_cap`, `state` |
-| `PATCH /accounts/{name}` | `accounts.write` | changes its `scopes`, its `rating_cap`, or its `state` (`active`, `frozen`) |
+| `PATCH /accounts/{name}` | `accounts.write` | changes its `scopes`, its `rating_cap`, or its `state` (`active`, `frozen`); with `frozen`, a `suspension` |
 | `POST /accounts/group` | `accounts.write` | `freeze`, `thaw` or `scopes` (`add`, `remove`) on 500 accounts; `dry_run` |
 | `DELETE /accounts/{name}` | `people.delete` | deletes an account and everything kept of it, for good; `?confirm=`: its name |
-| `PATCH /devices/{id}` | `devices.write` | changes the `name` of a console, its `scopes` (fewer only), its `rating_cap`, or its `state` (`active`, `suspended`) |
+| `PATCH /devices/{id}` | `devices.write` | changes the `name` of a console, its `scopes` (fewer only), its `rating_cap`, or its `state` (`active`, `suspended`); with `suspended`, a `suspension` |
 | `POST /devices/group` | `devices.write` | `suspend`, `resume`, `revoke` or `scopes` (`remove`) on 500 consoles; `dry_run` |
 | `DELETE /devices/{id}` | `devices.write` | signs a console out |
 | `POST /pairings/{id}/approve` | `pairings.approve` | lets a console in: `account`, and the `code` it shows; `scopes`, `rating_cap` |
@@ -475,6 +475,8 @@ A mirror is accepted, or refused, on its page only: whoever does it reads its ad
 | `POST /requests/answers` | `requests.answer` | answers 1,000 requests: `done`, or `declined` with a `reason`; `dry_run` |
 | `POST /messages` | `messages.send` | writes to an `account`, or to `everyone`: `client_id`, `body` |
 | `POST /conversations/{account}/settle` | `messages.send` | says that nothing is left to answer, `up_to` a message |
+
+A `suspension` is `{"reason", "language", "until", "messages"}`, all optional: the text the person suspended reads (512 bytes), its language, when it ends by itself (`2027-01-07T18:00:00Z`), and whether their messages stay open (they do unless `false`). It replaces what was said before. A sheet gives it back while it holds, and `state` is `active` again once `until` has passed. The group operations take none.
 
 ```sh
 curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \

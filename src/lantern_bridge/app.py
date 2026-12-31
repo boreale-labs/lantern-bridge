@@ -297,7 +297,7 @@ def _wire_mirrors(
     def device(ident: str) -> Device | None:
         found = accounts.device(ident) if ident else None
         user = accounts.user(found.user) if found is not None else None
-        return found if user is not None and user.state == "active" else None
+        return found if user is not None and not user.frozen else None
 
     runtime.mirrors, runtime.mirroring, lantern.mirrors = mirrors, mirroring, mirrors
     runtime.keeper.mirroring = mirroring

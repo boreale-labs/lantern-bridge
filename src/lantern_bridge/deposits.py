@@ -226,7 +226,7 @@ class Deposits:
 
     def _let_in(self, device_id: str) -> bool:
         found = self.device(device_id)
-        return found is not None and not found.suspended
+        return found is not None and not found.frozen
 
     def all(self) -> list[Deposit]:
         """The deposits, those that wait first. One whose device was taken away stays, with its copies: they may be all

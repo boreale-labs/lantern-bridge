@@ -423,7 +423,7 @@ class Mirrors:
             known = now, self.device(device_id)
             with self._lock:
                 self._devices[device_id] = known
-        return known[1] is not None and not known[1].suspended
+        return known[1] is not None and not known[1].frozen
 
     def all(self) -> list[Mirror]:
         """The mirrors, those that wait first; without the devices that were taken away, which leave the file too."""

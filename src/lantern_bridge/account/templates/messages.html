@@ -4,7 +4,7 @@
 {% import "shared/_message.html" as show with context %}
 <p class="lede">{{ _("Between you and the people who run this server. Nobody else reads them, but everybody who uses this account does.") }}</p>
 {% if not open %}
-<p class="empty card">{% if account.state != "active" %}{{ _("Your account is frozen: your messages come back once it is thawed.") }}{% elif gives %}{{ _("Your account cannot read or write messages yet.") }} <a href="/admin/messages#rights">{{ _("Give the right") }}</a>{% else %}{{ _("Your account cannot read or write messages yet: ask the person who runs the server.") }}{% endif %}</p>
+<p class="empty card">{% if account.frozen %}{{ _("Your account is frozen: your messages come back once it is thawed.") }}{% elif gives %}{{ _("Your account cannot read or write messages yet.") }} <a href="/admin/messages#rights">{{ _("Give the right") }}</a>{% else %}{{ _("Your account cannot read or write messages yet: ask the person who runs the server.") }}{% endif %}</p>
 {% else %}
 <form method="post" action="/account/messages" class="card">
   <input type="hidden" name="csrf" value="{{ session.csrf }}">

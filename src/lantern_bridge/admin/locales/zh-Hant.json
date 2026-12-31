@@ -971,7 +971,6 @@
  "Revoke the token {name}? What uses it stops at once.": "撤銷權杖 {name}？使用它的程式會立即停止運作。",
  "Password changed": "密碼已變更",
  "Keyboard shortcuts": "鍵盤快速鍵",
- "A frozen account can do nothing for now: its devices stay paired and are answered as frozen until you thaw it.": "被凍結的帳號暫時什麼都做不了：它的裝置仍保持配對，在解凍之前都會收到「已凍結」的回應。",
  "Account added": "已新增帳號",
  "Account added.": "已新增帳號。",
  "Account changed": "已變更帳號",
@@ -1001,7 +1000,6 @@
  "unrated hidden": "隱藏未分級內容",
  "A console paired with this bridge. What it may do is what its account allows, less what you take away here.": "與此橋接器配對的遊戲機。它能做的，是其帳號允許的，減去你在這裡拿走的。",
  "A device name is 1 to 64 characters.": "裝置名稱為 1 到 64 個字元。",
- "A suspended console stays paired but can do nothing until you lift the suspension: it is answered as a frozen account. Revoking it, instead, makes it pair again.": "被暫停的遊戲機仍保持配對，但在解除暫停之前什麼都做不了：它會收到與已凍結帳號相同的回應。若改為撤銷，它必須重新配對。",
  "Device changed": "裝置已變更",
  "Device changed.": "已變更裝置。",
  "Keep at least one scope.": "請至少保留一項權限範圍。",
@@ -5651,5 +5649,16 @@
   "September": "9月",
   "October": "10月",
   "November": "11月",
-  "December": "12月"
+  "December": "12月",
+  "Reason, shown to them": "原因（對方可見）",
+  "It ends {when}.": "{when}結束。",
+  "The clocks go back that day and show this time twice: it ends the first time.": "當天時鐘回撥，該時間會出現兩次：以第一次為準結束。",
+  "End, if it ends by itself": "結束時間（如會自動結束）",
+  "Keep their messages open: they read and answer meanwhile": "保持訊息開放：期間仍可閱讀和回覆",
+  "Until {when}.": "直到 {when}。",
+  "This reason is too long: a sentence or two is enough.": "原因過長：一兩句話即可。",
+  "This reason or this time cannot be kept.": "無法儲存該原因或時間。",
+  "This account is frozen: it can still read and answer its messages.": "此帳戶已凍結：仍可閱讀和回覆訊息。",
+  "A frozen account can do nothing for now, apart from the messages you leave open: its devices stay paired and are answered as frozen until you thaw it.": "凍結的帳戶暫時無法進行任何操作（你保持開放的訊息除外）：其裝置保持配對，並在解凍前按凍結帳戶回應。",
+  "A suspended console stays paired but can do nothing until you lift the suspension, apart from the messages you leave open: it is answered as a frozen account. Revoking it, instead, makes it pair again.": "暫停的主機保持配對，但在解除暫停前無法進行任何操作（你保持開放的訊息除外）：它會按凍結帳戶回應。若改為撤銷，則需要重新配對。"
 }
