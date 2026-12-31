@@ -5669,5 +5669,10 @@
   "A frozen account can do nothing for now, apart from the messages you leave open: its devices stay paired and are answered as frozen until you thaw it.": "冻结的账户暂时无法进行任何操作（你保持开放的消息除外）：其设备保持配对，并在解冻前按冻结账户应答。",
   "A suspended console stays paired but can do nothing until you lift the suspension, apart from the messages you leave open: it is answered as a frozen account. Revoking it, instead, makes it pair again.": "暂停的主机保持配对，但在解除暂停前无法进行任何操作（你保持开放的消息除外）：它会按冻结账户应答。若改为撤销，则需要重新配对。",
   "It ends: {when}.": "结束时间：{when}。",
-  "Your account is frozen: your devices stay paired and work again once it is thawed.": "你的账户已冻结：设备保持配对，解冻后即可恢复使用。"
+  "Your account is frozen: your devices stay paired and work again once it is thawed.": "你的账户已冻结：设备保持配对，解冻后即可恢复使用。",
+  "Home automation": "家庭自动化",
+  "Wishes": "愿望",
+  "Wished game out (of those who agree)": "愿望游戏发售（仅限同意者）",
+  "When a wished game comes out, tell the home automation of this server too": "愿望游戏发售时，同时通知本服务器的家庭自动化",
+  "The webhooks and the API of the administrator then receive your account name, the game, the day and its eShop page.": "管理员的 Webhook 和 API 将收到你的账户名、游戏、发售日期及其 eShop 页面。"
 }

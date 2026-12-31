@@ -5669,5 +5669,10 @@
   "A frozen account can do nothing for now, apart from the messages you leave open: its devices stay paired and are answered as frozen until you thaw it.": "동결된 계정은 열어 둔 메시지를 제외하고 당분간 아무것도 할 수 없습니다. 기기는 페어링된 상태로 유지되며 동결을 해제할 때까지 동결된 것으로 응답합니다.",
   "A suspended console stays paired but can do nothing until you lift the suspension, apart from the messages you leave open: it is answered as a frozen account. Revoking it, instead, makes it pair again.": "정지된 콘솔은 페어링된 상태로 남지만, 열어 둔 메시지를 제외하고 정지를 해제할 때까지 아무것도 할 수 없습니다. 동결된 계정으로 응답합니다. 반면 해지하면 다시 페어링해야 합니다.",
   "It ends: {when}.": "종료: {when}.",
-  "Your account is frozen: your devices stay paired and work again once it is thawed.": "계정이 동결되었습니다. 기기는 페어링된 상태로 유지되며 동결이 해제되면 다시 작동합니다."
+  "Your account is frozen: your devices stay paired and work again once it is thawed.": "계정이 동결되었습니다. 기기는 페어링된 상태로 유지되며 동결이 해제되면 다시 작동합니다.",
+  "Home automation": "홈 자동화",
+  "Wishes": "위시",
+  "Wished game out (of those who agree)": "위시 게임 출시(동의한 사람)",
+  "When a wished game comes out, tell the home automation of this server too": "위시 게임이 출시되면 이 서버의 홈 자동화에도 알리기",
+  "The webhooks and the API of the administrator then receive your account name, the game, the day and its eShop page.": "관리자의 웹훅과 API가 계정 이름, 게임, 출시일, eShop 페이지를 받게 됩니다."
 }

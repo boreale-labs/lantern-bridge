@@ -5786,5 +5786,10 @@
   "A frozen account can do nothing for now, apart from the messages you leave open: its devices stay paired and are answered as frozen until you thaw it.": "Замороженная учётная запись пока ничего не может, кроме сообщений, оставленных открытыми: её устройства остаются сопряжёнными и получают ответ как замороженные, пока вы её не разморозите.",
   "A suspended console stays paired but can do nothing until you lift the suspension, apart from the messages you leave open: it is answered as a frozen account. Revoking it, instead, makes it pair again.": "Приостановленная консоль остаётся сопряжённой, но ничего не может, пока вы не снимете приостановку, кроме сообщений, оставленных открытыми: она получает ответ как замороженная учётная запись. Если же отозвать её, придётся сопрягать заново.",
   "It ends: {when}.": "Окончание: {when}.",
-  "Your account is frozen: your devices stay paired and work again once it is thawed.": "Ваша учётная запись заморожена: устройства остаются сопряжёнными и снова заработают после разморозки."
+  "Your account is frozen: your devices stay paired and work again once it is thawed.": "Ваша учётная запись заморожена: устройства остаются сопряжёнными и снова заработают после разморозки.",
+  "Home automation": "Умный дом",
+  "Wishes": "Желаемые игры",
+  "Wished game out (of those who agree)": "Вышла желаемая игра (у тех, кто согласен)",
+  "When a wished game comes out, tell the home automation of this server too": "Когда выйдет желаемая игра, сообщать об этом и умному дому этого сервера",
+  "The webhooks and the API of the administrator then receive your account name, the game, the day and its eShop page.": "Тогда вебхуки и API администратора получают имя вашей учётной записи, игру, день и её страницу в eShop."
 }

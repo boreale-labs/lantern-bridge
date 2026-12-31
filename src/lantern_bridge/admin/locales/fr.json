@@ -5669,5 +5669,10 @@
   "A frozen account can do nothing for now, apart from the messages you leave open: its devices stay paired and are answered as frozen until you thaw it.": "Un compte gelé ne peut plus rien faire pour le moment, hormis les messages que vous laissez ouverts : ses appareils restent appairés et reçoivent la réponse d’un compte gelé jusqu’à ce que vous le dégeliez.",
   "A suspended console stays paired but can do nothing until you lift the suspension, apart from the messages you leave open: it is answered as a frozen account. Revoking it, instead, makes it pair again.": "Une console suspendue reste appairée mais ne peut plus rien faire jusqu’à ce que vous leviez la suspension, hormis les messages que vous laissez ouverts : elle reçoit la réponse d’un compte gelé. La révoquer, au contraire, l’oblige à s’appairer de nouveau.",
   "It ends: {when}.": "Fin : {when}.",
-  "Your account is frozen: your devices stay paired and work again once it is thawed.": "Votre compte est gelé : vos appareils restent appairés et marcheront de nouveau dès qu’il sera dégelé."
+  "Your account is frozen: your devices stay paired and work again once it is thawed.": "Votre compte est gelé : vos appareils restent appairés et marcheront de nouveau dès qu’il sera dégelé.",
+  "Home automation": "Domotique",
+  "Wishes": "Souhaits",
+  "Wished game out (of those who agree)": "Jeu souhaité sorti (de ceux qui l'acceptent)",
+  "When a wished game comes out, tell the home automation of this server too": "Quand un jeu souhaité sort, prévenir aussi la domotique de ce serveur",
+  "The webhooks and the API of the administrator then receive your account name, the game, the day and its eShop page.": "Les webhooks et l'API de l'administrateur reçoivent alors le nom de votre compte, le jeu, le jour et sa page sur l'eShop."
 }

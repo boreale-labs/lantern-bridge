@@ -2820,6 +2820,7 @@ def mount(app: FastAPI, space: Space) -> None:
             wished=lambda who, ident, name: admin.events.wished_name(who[1], ident, name),
             headers=_HEADERS,
             address=lambda who: space.mail.mailbox(who[1]) if space.mail is not None else None,
+            offers_home=lambda who: admin.events.offers_home(who),  # noqa: PLW0108 (a reload replaces the events)
         ),
     )
 

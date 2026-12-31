@@ -66,6 +66,7 @@ _FAMILY_RIGHTS = {
     "library": "library.read",
     "source": "status.read",
     "request": "requests.read",
+    "wish": "people.read",
     "pairing": "people.read",
     "device": "people.read",
     "account": "people.read",

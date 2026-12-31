@@ -5669,5 +5669,10 @@
   "A frozen account can do nothing for now, apart from the messages you leave open: its devices stay paired and are answered as frozen until you thaw it.": "Un account bloccato per ora non può fare nulla, a parte i messaggi che lasci aperti: i suoi dispositivi restano associati e ricevono la risposta di un account bloccato finché non lo sblocchi.",
   "A suspended console stays paired but can do nothing until you lift the suspension, apart from the messages you leave open: it is answered as a frozen account. Revoking it, instead, makes it pair again.": "Una console sospesa resta associata ma non può fare nulla finché non togli la sospensione, a parte i messaggi che lasci aperti: riceve la risposta di un account bloccato. Se invece la revochi, dovrà associarsi di nuovo.",
   "It ends: {when}.": "Fine: {when}.",
-  "Your account is frozen: your devices stay paired and work again once it is thawed.": "Il tuo account è bloccato: i tuoi dispositivi restano associati e torneranno a funzionare quando verrà sbloccato."
+  "Your account is frozen: your devices stay paired and work again once it is thawed.": "Il tuo account è bloccato: i tuoi dispositivi restano associati e torneranno a funzionare quando verrà sbloccato.",
+  "Home automation": "Domotica",
+  "Wishes": "Desideri",
+  "Wished game out (of those who agree)": "Gioco desiderato uscito (di chi acconsente)",
+  "When a wished game comes out, tell the home automation of this server too": "Quando esce un gioco desiderato, avvisa anche la domotica di questo server",
+  "The webhooks and the API of the administrator then receive your account name, the game, the day and its eShop page.": "I webhook e l'API dell'amministratore ricevono allora il nome del tuo account, il gioco, il giorno e la sua pagina sull'eShop."
 }
