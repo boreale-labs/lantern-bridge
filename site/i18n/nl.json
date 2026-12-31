@@ -71,6 +71,7 @@
   "faq_12_a": "Ja: S3 of compatibele opslag, een WebDAV-server zoals Nextcloud, of een SFTP-server, zonder iets te koppelen en zonder er ooit iets te schrijven. De bridge toont eerst hoeveel er te lezen is, want elk bestand wordt één keer helemaal gedownload en sommige opslagdiensten rekenen dat aan; hij begint pas als jij het zegt. Wat consoles ophalen blijft daarna op de bridge.",
   "faq_11_q": "Waarom is een download traag?",
   "faq_11_a": "De bridge vertelt het. De pagina Netwerk volgt elke download van de shop tot de console en noemt wat hem tegenhoudt: een trage shop, de schijf, de processor van de bridge, de verbinding of de wifi van de console. Consoles waarvan de gebruiker het goedvindt, zeggen ook wat ze aan hun kant vertraagt. Er worden alleen cijfers bewaard: nooit welke game, en geen volledig adres. Geef je netwerken een naam, en de pagina zegt op welke plek. Downloaden er meerdere consoles, dan delen ze de snelheid eerlijk, en je kunt een limiet instellen voor bepaalde uren, een plaats, een account of een console.",
+  "api_description": "Wat een script of ander programma op de bridge kan lezen en doen, met welk token en welk recht. De referentie is in het Engels.",
   "ops_description": "Hoe je de bridge in productie draait: een geharde installatie, back-ups en herstel, de index, bronnen die niet meer antwoorden, updates en toegang tot de pagina's.",
   "nav_does": "Wat hij doet",
   "nav_start": "Aan de slag",

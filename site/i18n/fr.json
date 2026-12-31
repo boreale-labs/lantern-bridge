@@ -71,6 +71,7 @@
   "faq_12_a": "Oui : un stockage S3 ou compatible, un serveur WebDAV comme Nextcloud ou un serveur SFTP, sans rien monter et sans jamais rien y écrire. Le bridge indique d'abord le volume à lire, car chaque fichier est téléchargé une fois en entier et certains stockages le facturent ; il ne commence que si vous le demandez. Ce que les consoles prennent est ensuite gardé sur le bridge.",
   "faq_11_q": "Pourquoi un téléchargement est-il lent ?",
   "faq_11_a": "Le pont vous le dit. La page Réseau suit chaque téléchargement de la boutique à la console et nomme ce qui le retient : une boutique lente, le disque, le processeur du pont, votre connexion ou le Wi-Fi de la console. Les consoles dont la personne l'accepte disent aussi ce qui les ralentit de leur côté. Elle ne garde que des chiffres : jamais quel jeu, ni une adresse entière. Donnez un nom à vos réseaux, et elle dit dans quel lieu. Quand plusieurs consoles téléchargent, elles se partagent le débit équitablement, et vous pouvez fixer une limite à certaines heures, pour un lieu, un compte ou une console.",
+  "api_description": "Ce qu'un script ou un autre programme peut lire et faire sur le pont, avec quel jeton et quel droit. La référence est en anglais.",
   "ops_description": "Comment faire tourner le pont en production : installation durcie, sauvegarde et restauration, index, sources qui ne répondent plus, mises à jour et accès aux pages.",
   "nav_does": "Ce qu'il fait",
   "nav_start": "Mise en route",

@@ -2587,5 +2587,18 @@
  "Run the webhooks": "Gerenciar os webhooks",
  "Say which game a file is": "Dizer que jogo é um arquivo",
  "Which repositories and homebrew are offered to the consoles.": "Que repositórios e homebrew são oferecidos aos consoles.",
- "Write their texts, put their images, raise their age rating.": "Escrever os textos, colocar as imagens, subir a classificação indicativa."
+ "Write their texts, put their images, raise their age rating.": "Escrever os textos, colocar as imagens, subir a classificação indicativa.",
+ "A token with the rights named here, and no other": "Um token com os direitos citados aqui, e nenhum outro",
+ "The rights of its token, and no other:": "Os direitos do token, e nenhum outro:",
+ "Read the sources again, see the games asked for and answer them, through the API, without a broker.": "Reler as fontes, ver os jogos pedidos e responder, pela API, sem broker.",
+ "Put the token in the file secrets.yaml, after the word Bearer.": "Coloque o token no arquivo secrets.yaml, depois da palavra Bearer.",
+ "Paste the rest at the end of configuration.yaml, then restart Home Assistant.": "Cole o restante no fim de configuration.yaml e reinicie o Home Assistant.",
+ "If the file already has a part named rest_command:, add only the lines below it to that part.": "Se o arquivo já tiver uma parte chamada rest_command:, acrescente a ela somente as linhas seguintes.",
+ "Put the three scripts on a dashboard, beside the sensor of the oldest request. An answer is final.": "Coloque os três scripts em um painel, ao lado do sensor do pedido mais antigo. Uma resposta é definitiva.",
+ "A form that lists the games asked for, and answers one.": "Um formulário que lista os jogos pedidos e responde a um deles.",
+ "In the form node at the start, make a Basic Auth credential: the name and password the form asks for.": "No nó de formulário inicial, crie uma credencial Basic Auth: o nome e a senha que o formulário pede.",
+ "The bridge reads RomM as soon as a scan of RomM has ended.": "A ponte relê o RomM assim que uma varredura do RomM termina.",
+ "RomM cannot send a token, so Home Assistant passes its call on. Put the token in secrets.yaml.": "O RomM não consegue enviar um token, então o Home Assistant repassa a chamada. Coloque o token em secrets.yaml.",
+ "Paste the next part at the end of configuration.yaml, with an id of your own, and restart Home Assistant.": "Cole a próxima parte no fim de configuration.yaml, com um identificador seu, e reinicie o Home Assistant.",
+ "In RomM, as an administrator, add a notification channel of the type Webhook, for the scans, with this address and the same id. Then run a scan.": "No RomM, como administrador, adicione um canal de notificação do tipo Webhook, para as varreduras, com este endereço e o mesmo identificador. Depois inicie uma varredura."
 }

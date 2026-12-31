@@ -19,6 +19,7 @@ from fastapi.testclient import TestClient
 from lantern_bridge import health, service_status
 from lantern_bridge.admin import connections_page, recipes, signin, words
 from lantern_bridge.admin.i18n import FR, translator
+from lantern_bridge.api.rights import BRIDGE_RIGHTS
 from lantern_bridge.app import make_app
 from lantern_bridge.config import Config, load, parse_text
 from lantern_bridge.connections import DOWN, METRICS, MQTT, NAMES, NTFY, SIGNIN, UP, Connections
@@ -226,7 +227,7 @@ def test_the_recipes_hold_the_address_and_no_secret(bridge: Bridge) -> None:
     here = {"host": "192.0.2.7:8080"}
     page = bridge.client.get(f"{PAGE}/recipes", headers=here).text
     assert "http://192.0.2.7:8080/healthz" in page and recipes.STAND_IN not in page
-    assert "very-secret-topic" not in page and page.count('<details name="recipe"') == 5
+    assert "very-secret-topic" not in page and page.count('<details name="recipe"') == 8
     alone = bridge.client.get(f"{PAGE}/recipes", headers={"host": "localhost:8080"}).text
     assert recipes.STAND_IN in alone and "only works on this very machine" in alone
     for one in recipes.made(bridge.runtime.config, "https://games.example.org"):
@@ -242,6 +243,29 @@ def test_a_recipe_says_what_it_needs(bridge: Bridge) -> None:
     assert met["home-assistant"] == [False] and met["grafana"] == [True] and met["homepage"][-1] is None
     prometheus = recipes.made(bridge.runtime.config, "https://games.example.org")[1].pastes[0].text
     assert "scheme: https" in prometheus and '"games.example.org:443"' in prometheus
+
+
+def test_a_recipe_that_acts_names_the_rights_of_its_token(bridge: Bridge) -> None:
+    made = {one.key: one for one in recipes.made(bridge.runtime.config, "https://games.example.org")}
+    assert made["home-assistant-actions"].rights == ("sources.scan", "requests.read", "requests.answer")
+    assert made["n8n"].rights == ("requests.read", "requests.answer")
+    assert made["romm"].rights == ("sources.scan",)
+    for one in made.values():
+        assert set(one.rights) <= set(BRIDGE_RIGHTS), one.key
+    page = bridge.client.get(f"{PAGE}/recipes").text
+    assert '<code translate="no">requests.answer</code>' in page
+
+
+def test_the_workflow_of_n8n_is_one_n8n_reads(bridge: Bridge) -> None:
+    made = {one.key: one for one in recipes.made(bridge.runtime.config, "https://games.example.org")}
+    workflow = json.loads(made["n8n"].pastes[0].text)
+    names = {node["name"] for node in workflow["nodes"]}
+    links = [link["node"] for out in workflow["connections"].values() for branch in out["main"] for link in branch]
+    assert set(workflow["connections"]) | set(links) == names
+    for node in workflow["nodes"]:
+        for value in node["parameters"].values():
+            if isinstance(value, str) and value.startswith("={{"):
+                assert "}}" not in value[3:-2], node["name"]  # n8n would end the expression there
 
 
 def test_the_dashboard_reads_what_the_bridge_measures(bridge: Bridge) -> None:
