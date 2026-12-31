@@ -33,6 +33,7 @@ def shown(runtime: Runtime, every: Sequence[User], user: User, asked: str) -> di
     care = family.care(user)
     parents = [name for name, _ in care.parents] if care is not None else []
     out: dict[str, Any] = {
+        "hidden": not runtime.family_on,
         "parents": sorted(parents, key=finding.plain),
         "children": [name for name, _ in family.children(user)],
         "paused_by": family.paused_by(user),

@@ -196,7 +196,7 @@ def answer(space: Space, parent: User, child: User, fields: dict[str, str]) -> s
 def readers(space: Space, user: User) -> dict[str, Any]:
     """What the page of who can read what speaks of: only what this server does for this account."""
     runtime, store = space.runtime, space.accounts.app_backups
-    care = runtime.family.care(user)
+    care = runtime.family.care(user) if runtime.family_on else None
     return {
         "parents": [name for name, _ in care.parents] if care is not None else [],
         "activity": runtime.diary.on,
@@ -220,8 +220,13 @@ def mount(
     authed: Callable[[Request], Awaitable[tuple[Signed | None, dict[str, str], Response | None]]],
     redirect: Callable[[str], Response],
 ) -> None:
+    def offered() -> None:
+        if not space.runtime.family_on:
+            raise HTTPException(404)
+
     def theirs(who: Signed, name: str) -> User:
         """The child of this name; nothing tells an account that is not theirs from one that does not exist."""
+        offered()
         child = child_of(space, who[1], name)
         if child is None:
             raise HTTPException(404)
@@ -237,6 +242,7 @@ def mount(
         who, _, refused = await authed(request)
         if who is None:
             return refused or redirect("/login")
+        offered()
         rows = await asyncio.to_thread(lambda: [line(space, one) for one in children(space, who[1])])
         return space.page(request, "family.html", who, active="family", rows=rows)
 

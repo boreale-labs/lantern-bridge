@@ -39,6 +39,7 @@ from lantern.server.accounts import Device, User, key_suspended, typed_code, utc
 from lantern.server.http import ProblemError, ServerRequest
 from lantern.server.library import Account
 from lantern.server.pairing import Limiter, Pending
+from lantern.server.sqlite_sync import SqliteSync
 from lantern.server.title_requests import StoredRequest
 
 from lantern_bridge import composer, console_history, kept_lists, links, notice_pages, tls, wish_list, wish_releases
@@ -433,7 +434,7 @@ class Space:
             silent=lambda key: who is not None and notice_pages.silent(self.notices, reader_of(who[1]), key),
             places=mine,
             app_backups=self.keeps(who[1]) if who else False,
-            cared=self.runtime.family.care(who[1]) if who else None,
+            cared=self.runtime.family.care(who[1]) if who and self.runtime.family_on else None,
             paused_by=self.runtime.family.paused_by(who[1]) if who else "",
             message=t(_DONE[request.query_params["m"]]) if request.query_params.get("m") in _DONE else None,
             _=t,
@@ -494,7 +495,7 @@ class Space:
                 ("game-saves", self.saves_games(user)),
                 ("app-backups", self.keeps(user)),
                 ("telemetry", self.shares(user)),
-                ("family", not user.frozen and bool(self.runtime.family.children(user))),
+                ("family", self.runtime.family_on and not user.frozen and bool(self.runtime.family.children(user))),
                 ("feeds", bool(feeds.available(self, user) or self.feeds(user))),
                 ("status", self.config.status_page != "admins"),
             )
@@ -537,9 +538,14 @@ class Space:
         store = self.runtime.asks
         return store is not None and ("requests" in user.scopes or bool(store.requests(user.name)))
 
+    @property
+    def sync(self) -> SqliteSync | None:
+        """The wishes and the installed games, while the service is on. What is kept stays when it is off."""
+        return self.accounts.sync if self.runtime.wishes_on else None
+
     def wants(self, user: User) -> bool:
         """Whether the pages speak of the games wished for: this account may keep some, or did."""
-        store = self.accounts.sync
+        store = self.sync
         return store is not None and ("sync.write" in user.scopes or bool(wish_list.wishes(store, user.name)))
 
     def coming(self, user: User, lang: str) -> list[upcoming.Coming]:
@@ -551,11 +557,12 @@ class Space:
         return upcoming.coming(atlas.announced(), lang, datetime.now(UTC).date(), limit.hides)
 
     def may_follow(self, user: User) -> bool:
-        return self.notices.usable and not user.frozen and "library" in user.scopes
+        return self.runtime.wishes_on and self.notices.usable and not user.frozen and "library" in user.scopes
 
     def watches(self, user: User) -> bool:
         """Whether the pages speak of what a person follows: this account may follow something, or does."""
-        return self.may_follow(user) or bool(self.notices.store.follows(reader_of(user)))
+        had = self.runtime.wishes_on and bool(self.notices.store.follows(reader_of(user)))
+        return self.may_follow(user) or had
 
     def followed(self, user: User) -> set[tuple[str, str]]:
         return {(f.what, f.id) for f in self.notices.store.follows(reader_of(user))}
@@ -596,7 +603,7 @@ class Space:
         downloaded = [x.title_id for x in self.activity(user) if x.kind == "download" and x.title_id is not None]
         followed = [f.id for f in self.notices.store.follows(reader_of(user)) if f.what == GAME]
         played, installed = self.plays(user)
-        wished, store = set(), self.accounts.sync
+        wished, store = set(), self.sync
         if store is not None:
             wished = {w.title_id for w in wish_list.wishes(store, user.name) if w.platform == "switch"}
             installed |= facts_of.installed(store.read(user.name, "installed", None)[2])
@@ -713,7 +720,7 @@ class Space:
         """What the account may do about a game the server lacks."""
         may = not user.frozen and platform == "switch"
         return {
-            "wish": may and self.accounts.sync is not None and "sync.write" in user.scopes,
+            "wish": may and self.sync is not None and "sync.write" in user.scopes,
             "ask": may and self.runtime.asks is not None and "requests" in user.scopes,
             "follow": may and self.may_follow(user),
         }
@@ -724,7 +731,7 @@ class Space:
         """What the page of a game shows for the ids a web site gave: those of the library, else one game to wish for
         or ask for, the same whether the library lacks it or hides it. `search`: the game somebody looks for a console
         to send to, and the name they wrote."""
-        account, store = user.name, self.accounts.sync
+        account, store = user.name, self.sync
         wished = {w.title_id for w in wish_list.wishes(store, account) if w.platform == platform} if store else set()
         asked = {r.title_id for r in self.asked(account) if r.platform == platform and r.status == OPEN}
         can = self.can(user, platform)
@@ -775,7 +782,7 @@ class Space:
     def about(self, user: User, found: Sequence[TitleInfo]) -> dict[str, dict[str, Any]]:
         """What the page of a game says beside its sheet, for these games of the library: what there is of each, where
         it stands on the person's consoles, and the others of its series."""
-        runtime, store, line = self.runtime, self.accounts.sync, self.runtime.line
+        runtime, store, line = self.runtime, self.sync, self.runtime.line
         atlas, records = runtime.projection.atlas, self.lantern.telemetry
         apps, sheets, devices = runtime.projection.library.apps(), self.sheets(user), self.accounts.devices(user.name)
         installed = store.read(user.name, "installed", None)[2] if store is not None else []
@@ -1570,7 +1577,7 @@ def mount(app: FastAPI, space: Space) -> None:
         )
 
         def look() -> dict[str, Any]:
-            on, shelf, store = space.on(user), space.shelves.of(user), accounts.sync
+            on, shelf, store = space.on(user), space.shelves.of(user), space.sync
             page = int(number) if number.isascii() and number.isdigit() and len(number) < 6 else 1
             found = space.shelves.browse(user, asked, on, page)
             wishes = wish_list.wishes(store, user.name) if store is not None else []
@@ -2250,7 +2257,7 @@ def mount(app: FastAPI, space: Space) -> None:
         who, _, refused = await authed(request)
         if who is None:
             return refused or redirect("/login")
-        user, store = who[1], space.accounts.sync
+        user, store = who[1], space.sync
         mine = wish_list.wishes(store, user.name) if store is not None else []
         typed = request.query_params.get("p", "1")
         last = max(1, (len(mine) + _PAGE - 1) // _PAGE)
@@ -2291,7 +2298,7 @@ def mount(app: FastAPI, space: Space) -> None:
         if isinstance(said, Response):
             return said
         who, fields, _ = said
-        store, key = space.accounts.sync, fields.get("key", "")
+        store, key = space.sync, fields.get("key", "")
         if store is not None and any(w.key == key for w in wish_list.wishes(store, who[1].name)):
             caller = Account(scopes=frozenset(who[1].scopes), name=who[1].name)
             wish_list.change(space.lantern, caller, key, None, wished=False)
@@ -2314,7 +2321,7 @@ def mount(app: FastAPI, space: Space) -> None:
         who, _, refused = await authed(request)
         if who is None:
             return refused or redirect("/login")
-        user, store = who[1], space.accounts.sync
+        user, store = who[1], space.sync
         if not space.wants(user) or space.runtime.atlas is None:
             raise HTTPException(404)
         q, console, number = asked_of(request.query_params)

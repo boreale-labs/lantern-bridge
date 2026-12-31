@@ -5905,5 +5905,11 @@
   "Wishes and follows": "Desejos e seguimentos",
   "Your consoles go on with another bridge of yours": "As suas consolas continuam com outro dos seus bridges",
   "on the console": "na consola",
-  "{on} of {total}": "{on} de {total}"
+  "{on} of {total}": "{on} de {total}",
+  "Wish lists, upcoming games and follows leave the pages, and their notices stop. Consoles stop syncing wishes and the list of installed games. Nothing is erased.": "Os desejos, os jogos por sair e o que se segue saem das páginas, e as respetivas notificações param. As consolas deixam de sincronizar os desejos e a lista de jogos instalados. Nada é apagado.",
+  "Consoles are no longer given cheat codes, and none is read from AeroFoil any more. Nothing is erased.": "As consolas deixam de receber batotas, e nenhuma é lida do AeroFoil. Nada é apagado.",
+  "Consoles are no longer offered any homebrew, and no list or repository is read. Your choices are kept.": "Deixa de ser oferecido homebrew às consolas, e não é lida nenhuma lista nem repositório. As suas escolhas são mantidas.",
+  "The homebrew of the lists leaves the consoles, and no list is read. Your choices are kept.": "O homebrew das listas sai das consolas, e não é lida nenhuma lista. As suas escolhas são mantidas.",
+  "The apps taken from GitHub leave the consoles, and no repository is read. Your settings are kept.": "As aplicações obtidas do GitHub saem das consolas, e não é lido nenhum repositório. As suas definições são mantidas.",
+  "Family pages leave the accounts. Age limits and pauses already set stay: only you can lift a pause then.": "As páginas de família saem das contas. Os limites de idade e as pausas já definidos mantêm-se: só o utilizador pode então levantar uma pausa."
 }

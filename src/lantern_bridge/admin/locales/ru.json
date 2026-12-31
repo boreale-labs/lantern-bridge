@@ -6027,5 +6027,11 @@
   "Wishes and follows": "Желания и подписки",
   "Your consoles go on with another bridge of yours": "Ваши консоли продолжают работу с другим вашим мостом",
   "on the console": "на консоли",
-  "{on} of {total}": "{on} из {total}"
+  "{on} of {total}": "{on} из {total}",
+  "Wish lists, upcoming games and follows leave the pages, and their notices stop. Consoles stop syncing wishes and the list of installed games. Nothing is erased.": "Желаемое, будущие игры и подписки исчезают со страниц, а уведомления о них прекращаются. Консоли перестают синхронизировать желаемое и список установленных игр. Ничего не стирается.",
+  "Consoles are no longer given cheat codes, and none is read from AeroFoil any more. Nothing is erased.": "Консоли больше не получают читы, и из AeroFoil они не читаются. Ничего не стирается.",
+  "Consoles are no longer offered any homebrew, and no list or repository is read. Your choices are kept.": "Консолям больше не предлагается homebrew, и ни один список или репозиторий не читается. Ваш выбор сохраняется.",
+  "The homebrew of the lists leaves the consoles, and no list is read. Your choices are kept.": "Homebrew из списков исчезает с консолей, и списки не читаются. Ваш выбор сохраняется.",
+  "The apps taken from GitHub leave the consoles, and no repository is read. Your settings are kept.": "Приложения из GitHub исчезают с консолей, и репозитории не читаются. Ваши настройки сохраняются.",
+  "Family pages leave the accounts. Age limits and pauses already set stay: only you can lift a pause then.": "Семейные страницы исчезают из учётных записей. Заданные возрастные ограничения и паузы остаются: снять паузу тогда можете только вы."
 }
