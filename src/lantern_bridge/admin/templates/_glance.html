@@ -1,0 +1,24 @@
+{# The title under the pointer, beside the shelf on a wide screen (library.js): what its card has no room for. Only this
+   piece is fetched; its words are those of the title's page (title.html). #}
+<div class="seen tone-{{ title.tone }}">
+  <span class="cover" aria-hidden="true"><span>{{ title.initials }}</span>{% if has_image %}<img class="back" src="/admin/library/{{ title.title_id }}/image/icon" alt=""><img src="/admin/library/{{ title.title_id }}/image/icon" alt="">{% endif %}</span>
+  <h2 dir="auto">{{ title.name }}</h2>
+  {% if sheet and (sheet.developer or sheet.publisher or sheet.release) %}<p class="muted">{{ [sheet.developer, sheet.publisher if sheet.publisher != sheet.developer else none, sheet.release[:4] if sheet.release else none] | select | join(" · ") }}</p>{% endif %}
+  <p class="badges">{% for c in title.consoles if c %}<span class="badge">{{ "Switch 2" if c == "switch2" else "Switch 1" }}</span>{% endfor %}{% if sheet %}{% for r in sheet.ratings or [] %}<span class="badge">{{ r.system }} {{ r.rating }}</span>{% endfor %}{% for g in (sheet.genres or []) + (sheet.tags or []) %}<span class="badge">{{ g | genre }}</span>{% endfor %}{% endif %}{% if title.update_exists %}<span class="badge wait">{{ _("update out") }}</span>{% endif %}</p>
+  <p class="open"><a class="button" href="/admin/library/{{ title.title_id }}">{{ _("Open") }}</a></p>
+  {% if demand and (demand.sharing or demand.listing) %}<ul class="nums">
+    {% if demand.sharing %}<li><b>{{ demand.taken | number }}</b><span>{{ _n("console took it in 30 days", "consoles took it in 30 days", demand.taken) }}</span></li>{% endif %}
+    {% if demand.listing %}<li><b>{{ demand.have | number }}</b><span>{{ _n("console has it", "consoles have it", demand.have) }}</span></li>
+    <li{% if demand.late %} class="late"{% endif %}><b>{{ demand.late | number }}</b><span>{{ _n("has an older version than here", "have an older version than here", demand.late) }}</span></li>{% endif %}
+  </ul>{% endif %}
+  <dl class="facts-list">
+    <dt>{{ _("Version") }}</dt><dd>{{ version_of(title.latest, title.latest_name) or _("first version") }}</dd>
+    <dt>{{ _("Size") }}</dt><dd>{{ title.size | size }}</dd>
+    <dt>{{ _n("Source", "Sources", title.sources | length) }}</dt><dd>{{ title.sources | join(", ") }}</dd>
+    {% if sheet and sheet.players %}<dt>{{ _("Players") }}</dt><dd>{% set most = sheet.players.max %}{% if most == 1 %}1{% elif most %}{{ sheet.players.min }}–{{ most }}{% else %}{{ sheet.players.min }}+{% endif %}</dd>{% endif %}
+    {% if atlas and atlas.themes %}<dt>{{ _("Themes") }}</dt><dd>{{ atlas.themes | map("theme") | join(", ") }}</dd>{% endif %}
+    {% if atlas and atlas.critics is not none %}<dt>{{ _("Critics") }}</dt><dd>{{ atlas.critics }} / 100</dd>{% endif %}
+    {% if popular %}<dt>{{ _("How well known") }}</dt><dd>{{ popular[0] }} / 100</dd>{% endif %}
+    <dt>ID</dt><dd><code>{{ title.title_id }}</code></dd>
+  </dl>
+</div>
