@@ -1053,12 +1053,18 @@ class Admin:
 
     def menu(self, role: str | None, tr: Callable[..., str], active: str = "") -> nav.Menu:
         """What a role opens of the administration, for its menu."""
+        off = set(registry.hidden_pages(self.config))
+        # What people already saved here stays within reach, and the page being shown keeps its tab
+        store = self.space.accounts.app_backups if self.space is not None else None
+        if store is not None and any(True for _ in store.held()):
+            off.discard("app-backups")
         return nav.build(
             role,
             self.config.developer,
             tr,
             far=bool(self.runtime.far),
             line=active == "queue" or (self.runtime.line is not None and self.runtime.line.matters),
+            off=off - {active},
         )
 
     def personal(self, request: Request) -> bool:
@@ -4788,9 +4794,13 @@ def mount(app: FastAPI, admin: Admin) -> None:
         said = {
             name: (typed or {}).get(f"service_{name}", chosen) for name, chosen in settings.services_said(file).items()
         }
+        kept_histories = admin.kept_histories()
+        asked = admin.runtime.asks
         return {
             "said": said,
-            "on": {name: registry.on(file, name) for name in ("telemetry", "messages")},
+            "cards": settings.service_cards(file, far=bool(admin.runtime.far), histories=len(kept_histories)),
+            "open_requests": sum(r.status == "open" for r in asked.requests()) if asked is not None else 0,
+            "erases": settings,
             "counts": {
                 "app_backups": len(backed),
                 "saves": len(saved),
@@ -5495,7 +5505,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 settings.EDITS[key](config, f)
                 if key == "about":
                     logo(config, f)
-                if key == "cache" and config.cache.enabled and (chosen := config.cache.directory) is not None:
+                turned_on = config.cache.enabled and (key == "cache" or (key == "services" and "on_cache" in f))
+                if turned_on and (chosen := config.cache.directory) is not None:
                     usable("cache_directory", lambda: Path(chosen))
                 if key == "mail":
                     mail_secret(config, f)

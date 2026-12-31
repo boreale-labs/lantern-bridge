@@ -821,7 +821,7 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
 
 ### Serviços
 
-*Definições › Serviços* diz o que as aplicações podem usar além dos jogos: as cópias de apps e os jogos guardados, cada um *Desativado*, *Facultativo* (predefinição), *Proposto* ou *Exigido*. Uma consola que pede um serviço exigido e cujo utilizador o recusa não emparelha; as já emparelhadas nunca são bloqueadas, e a uma aplicação demasiado antiga para o pedir é dito que se atualize. Desativado, não se recebe nada de novo e o que está guardado continua a poder ser recuperado e apagado. A telemetria e as mensagens têm as suas próprias páginas.
+*Definições › Serviços* mostra tudo o que o bridge faz: um cartão por serviço com as suas partes. Os pedidos de jogos, os jogos enviados a uma consola, os jogos guardados em cache, as mensagens, os feeds RSS, a telemetria, o histórico, as classificações e as métricas ligam-se e desligam-se ali; as cópias de apps e os jogos guardados definem-se como *Desativado*, *Facultativo* (predefinição), *Proposto* ou *Exigido*; o resto diz se está ativo e leva à sua própria página. O que está desativado sai dos menus. O que as pessoas guardaram fica e continua a poder ser recuperado e apagado. Uma consola que pede um serviço exigido e cujo utilizador o recusa não emparelha; as já emparelhadas nunca são bloqueadas, e a uma aplicação demasiado antiga para o pedir é dito que se atualize.
 
 ### Cópias de apps
 

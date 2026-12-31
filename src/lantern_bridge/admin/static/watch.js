@@ -43,3 +43,6 @@
     requestAnimationFrame(step);
   }
 })();
+
+// The page Services: what it opens by itself where the window has room for it (a phone shows the titles first)
+if (window.matchMedia("(min-width: 60rem)").matches) for (const card of document.querySelectorAll("details[data-wide-open]")) card.open = true;

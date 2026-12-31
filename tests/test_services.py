@@ -111,3 +111,27 @@ def test_game_saves_turned_off_take_no_new_one_and_give_back_those_kept(tmp_path
     page = browser.get("/admin/config/services").text
     assert 'name="service_saves" value="off" checked' in page
     assert "1 console has sent a save here." in page
+
+
+def test_a_plain_switch_is_turned_here_and_its_pages_leave_the_menu(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    browser = _operator(app)
+    before = browser.get("/admin/config/services").text
+    assert 'name="has_requests" value="1"' in before and 'href="/admin/requests"' in before
+    _post(browser, "/admin/config/services", "/admin/config", has_requests="1")  # sent without `on_requests`: off
+    assert 'href="/admin/requests"' not in browser.get("/admin/config/services").text
+    assert app.state.runtime.asks is None
+    _post(browser, "/admin/config/services", "/admin/config", has_requests="1", on_requests="on")
+    assert 'href="/admin/requests"' in browser.get("/admin/config/services").text
+
+
+def test_a_switch_that_was_not_drawn_keeps_what_it_holds(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    browser = _operator(app)
+    _post(browser, "/admin/config/services", "/admin/config", has_telemetry="1")
+    page = browser.get("/admin/config/services").text
+    # greyed while what they need is off, with no marker: saving the page again leaves them as they were
+    assert 'name="has_history"' not in page and 'name="has_rankings"' not in page
+    _post(browser, "/admin/config/services", "/admin/config", has_telemetry="1", on_telemetry="on")
+    page = browser.get("/admin/config/services").text
+    assert 'name="on_history" checked' in page and 'name="on_rankings" checked' in page

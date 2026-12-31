@@ -835,7 +835,7 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
 
 ### Servizi
 
-*Impostazioni › Servizi* dice che cosa possono usare le app oltre ai giochi: i backup delle app e i salvataggi di gioco, ciascuno *Disattivato*, *Facoltativo* (predefinito), *Proposto* o *Richiesto*. Una console che chiede un servizio richiesto e il cui utente lo rifiuta non si abbina; quelle già abbinate non vengono mai bloccate, e a un'app troppo vecchia per chiederlo viene detto di aggiornarsi. Disattivato, non si riceve niente di nuovo e ciò che è conservato si può ancora riprendere e cancellare. La telemetria e i messaggi hanno le proprie pagine.
+*Impostazioni › Servizi* mostra tutto ciò che fa il bridge: una scheda per servizio con le sue parti. Le richieste di giochi, i giochi inviati a una console, i giochi tenuti, i messaggi, i feed RSS, la telemetria, la cronologia, le classifiche e le metriche si attivano e disattivano lì; i backup delle app e i salvataggi di gioco si impostano su *Disattivato*, *Facoltativo* (predefinito), *Proposto* o *Richiesto*; il resto dice se è attivo e porta alla sua pagina. Ciò che è disattivato esce dai menu. Ciò che le persone hanno salvato resta e si può ancora riprendere e cancellare. Una console che chiede un servizio richiesto e il cui utente lo rifiuta non si abbina; quelle già abbinate non vengono mai bloccate, e a un'app troppo vecchia per chiederlo viene detto di aggiornarsi.
 
 ### Backup delle app
 

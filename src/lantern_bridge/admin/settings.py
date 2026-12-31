@@ -1230,7 +1230,77 @@ def services_said(config: Config) -> dict[str, str]:
     return {name: service_said(registry.on(config, name), level) for name, level in registry.levels(config).items()}
 
 
+#: The plain switches the page Services changes itself, by the key of their service: how to write one.
+_SWITCHES: dict[str, Callable[[Config, bool], None]] = {
+    "requests": lambda c, on: setattr(c, "requests", replace(c.requests, enabled=on)),
+    "pickups": lambda c, on: setattr(c, "pickups", replace(c.pickups, enabled=on)),
+    "cache": lambda c, on: setattr(c, "cache", replace(c.cache, enabled=on)),
+    "messages": lambda c, on: setattr(c, "messages", replace(c.messages, enabled=on)),
+    "feeds": lambda c, on: setattr(c, "feeds", replace(c.feeds, enabled=on)),
+    "telemetry": lambda c, on: setattr(c, "telemetry", replace(c.telemetry, enabled=on)),
+    "history": lambda c, on: setattr(c, "telemetry", replace(c.telemetry, history=on)),
+    "rankings": lambda c, on: setattr(c, "telemetry", replace(c.telemetry, rankings=on)),
+    "metrics": lambda c, on: setattr(c, "metrics", on),
+}
+
+#: Turning rankings off from the page Services: they are counted, so nothing a person gave is lost.
+RANKINGS_GO = "The rankings go at once. They are counted again once turned back on."
+
+
+@dataclass(frozen=True, slots=True)
+class ServiceRow:
+    """A line of the page Services."""
+
+    service: registry.Service
+    kind: str  # `level`, `switch`, or `state`: only said here, and set elsewhere when it has a page
+    on: bool  # as it works now, its parent and what it needs counted
+    own: bool  # its own switch
+    loses: str = ""  # what turning it off erases at once
+    needs: str = ""  # the label of what it waits for, while that is off
+
+
+@dataclass(frozen=True, slots=True)
+class ServiceCard:
+    service: registry.Service
+    rows: tuple[ServiceRow, ...]
+
+    @property
+    def on(self) -> int:
+        return sum(row.on for row in self.rows)
+
+
+def service_cards(config: Config, *, far: bool, histories: int) -> list[ServiceCard]:
+    """The services with their parts, as the page Services draws them. `far`: a source is a shop or a slow folder;
+    `histories`: how many histories of consoles are kept."""
+
+    def row(one: registry.Service) -> ServiceRow:
+        own = one.switched is None or one.switched(config)
+        waits = next((key for key in one.needs if not registry.on(config, key)), "")
+        kind = "level" if one.level is not None else "switch" if one.plain else "state"
+        if one.key == "cache" and not far:
+            kind = "state"
+        loses = {
+            "cache": CACHE_GOES,
+            "messages": VIEWS if config.messages.views else "",
+            "telemetry": HISTORIES if histories and config.telemetry.history else "",
+            "history": HISTORIES if histories else "",
+            "rankings": RANKINGS_GO,
+        }.get(one.key, "")
+        needs = registry.BY_KEY[waits].label if waits else ""
+        return ServiceRow(one, kind, registry.on(config, one.key), own, loses, needs)
+
+    return [
+        ServiceCard(top, tuple(row(one) for one in registry.SERVICES if one.parent == top.key))
+        for top in registry.SERVICES
+        if not top.parent
+    ]
+
+
 def _services(config: Config, f: Mapping[str, str]) -> None:
+    # A switch that was not drawn, or was greyed out, keeps what it holds: `has_<key>` says it was there
+    for key, write in _SWITCHES.items():
+        if f"has_{key}" in f:
+            write(config, f"on_{key}" in f)
     said = {name: f.get(f"service_{name}", now) for name, now in services_said(config).items()}
     for name, choice in said.items():
         if choice not in SERVICE_CHOICES:

@@ -835,7 +835,7 @@ son premier appairage. Ensuite :
 
 ### Services
 
-*Réglages › Services* dit ce que les applications peuvent utiliser en plus des jeux : les sauvegardes d'apps et les sauvegardes de jeu, chacune *Désactivé*, *Facultatif* (par défaut), *Proposé* ou *Exigé*. Une console qui demande un service exigé et dont l'utilisateur le refuse ne s'appaire pas ; celles déjà appairées ne sont jamais bloquées, et une application trop ancienne pour le demander est invitée à se mettre à jour. Désactivé, rien de nouveau n'est reçu et ce qui est gardé peut toujours être repris et effacé. La télémétrie et les messages ont leurs propres pages.
+*Réglages › Services* montre tout ce que fait le bridge, une carte par service avec ses sous-services. Les demandes de jeux, les jeux envoyés à une console, les jeux gardés, les messages, les flux RSS, la télémétrie, l'historique, les classements et les métriques s'y allument et s'y coupent ; les sauvegardes d'apps et de jeu s'y règlent sur *Désactivé*, *Facultatif* (par défaut), *Proposé* ou *Exigé* ; le reste dit s'il est actif et mène à sa propre page. Ce qui est coupé quitte les menus. Ce que les personnes ont enregistré reste, et peut toujours être repris et effacé. Une console qui demande un service exigé et dont l'utilisateur le refuse ne s'appaire pas ; celles déjà appairées ne sont jamais bloquées, et une application trop ancienne pour le demander est invitée à se mettre à jour.
 
 ### Sauvegardes d'apps
 

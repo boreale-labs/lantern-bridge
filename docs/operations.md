@@ -805,7 +805,7 @@ and its first pairing. Then:
 
 ### Services
 
-*Settings › Services* says what the apps may use beyond the games: app backups and game saves, each *Off*, *Optional* (the default), *Proposed* or *Required*. A console that asks for a required service and whose person refuses it does not pair; those already paired are never blocked, and an app too old to ask is told to update. Off, nothing new is taken and what is kept can still be taken back and erased. Telemetry and messages have their own pages.
+*Settings › Services* shows everything the bridge does, one card a service with its parts. Game requests, games sent to a console, kept games, messages, RSS feeds, telemetry, history, rankings and metrics are turned on and off there; app backups and game saves are set there to *Off*, *Optional* (the default), *Proposed* or *Required*; the rest says whether it is on and links to its own page. What is off leaves the menus. What people saved stays, and can still be taken back and erased. A console that asks for a required service and whose person refuses it does not pair; those already paired are never blocked, and an app too old to ask is told to update.
 
 ### App backups
 

@@ -843,7 +843,7 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
 
 ### Diensten
 
-*Instellingen › Diensten* bepaalt wat de apps naast de games mogen gebruiken: app-back-ups en savegames, elk *Uit*, *Optioneel* (standaard), *Voorgesteld* of *Vereist*. Een console die om een vereiste dienst vraagt en waarvan de gebruiker die weigert, koppelt niet; al gekoppelde consoles worden nooit geblokkeerd, en een app die te oud is om erom te vragen krijgt te horen dat hij moet worden bijgewerkt. Uit: er wordt niets nieuws aangenomen en wat bewaard is, kan nog worden teruggehaald en gewist. Telemetrie en berichten hebben hun eigen pagina's.
+*Instellingen › Diensten* toont alles wat de bridge doet: een kaart per dienst met zijn onderdelen. Gameverzoeken, games die naar een console gaan, bewaarde games, berichten, RSS-feeds, telemetrie, geschiedenis, ranglijsten en meetwaarden zet je daar aan en uit; app-back-ups en savegames zet je daar op *Uit*, *Optioneel* (standaard), *Voorgesteld* of *Vereist*; de rest zegt of het aan staat en verwijst naar de eigen pagina. Wat uit staat verdwijnt uit de menu's. Wat mensen hebben opgeslagen blijft en kan nog worden teruggehaald en gewist. Een console die om een vereiste dienst vraagt en waarvan de gebruiker die weigert, koppelt niet; al gekoppelde consoles worden nooit geblokkeerd, en een app die te oud is om erom te vragen krijgt te horen dat hij moet worden bijgewerkt.
 
 ### App-back-ups
 

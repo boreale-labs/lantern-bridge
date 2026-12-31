@@ -837,7 +837,7 @@ su primera fuente, su primera lectura y su primera vinculación. Después:
 
 ### Servicios
 
-*Ajustes › Servicios* indica qué pueden usar las aplicaciones además de los juegos: las copias de apps y las partidas guardadas, cada una *Desactivado*, *Opcional* (por defecto), *Propuesto* o *Exigido*. Una consola que pide un servicio exigido y cuyo usuario lo rechaza no se vincula; las ya vinculadas nunca se bloquean, y a una aplicación demasiado antigua para pedirlo se le indica que se actualice. Desactivado, no se recibe nada nuevo y lo guardado puede seguir recuperándose y borrándose. La telemetría y los mensajes tienen sus propias páginas.
+*Ajustes › Servicios* muestra todo lo que hace el bridge: una tarjeta por servicio con sus partes. Las peticiones de juegos, los juegos enviados a una consola, los juegos guardados en caché, los mensajes, los feeds RSS, la telemetría, el historial, las clasificaciones y las métricas se activan y desactivan allí; las copias de apps y las partidas guardadas se ponen en *Desactivado*, *Opcional* (por defecto), *Propuesto* o *Exigido*; el resto dice si está activo y enlaza con su propia página. Lo desactivado sale de los menús. Lo que las personas guardaron se queda y puede seguir recuperándose y borrándose. Una consola que pide un servicio exigido y cuyo usuario lo rechaza no se vincula; las ya vinculadas nunca se bloquean, y a una aplicación demasiado antigua para pedirlo se le indica que se actualice.
 
 ### Copias de apps
 
