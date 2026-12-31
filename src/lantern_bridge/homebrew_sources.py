@@ -216,6 +216,9 @@ class Served:
     build: int = 0
     hashes: dict[str, str] = field(default_factory=dict)  # console -> the SHA-256 of the author's file
     packages: list[dict[str, Any]] = field(default_factory=list)  # {"console", "file", "package"}
+    #: console -> SHA-256 of every file the sheet listed when the packages were made, whatever the settings serve:
+    #: their `consoles` come from it. Absent (a state written before it): they are made again.
+    listed: dict[str, str] = field(default_factory=dict)
     held: list[str] = field(default_factory=list)  # the grave risks that take it off the offer
     error: str = ""
     path: str = ""  # the file in the way, when it is one
@@ -802,14 +805,15 @@ class HomebrewSources:
         one.held = []
         files = {f.console: f for f in sheet.files if f.console in shelf.consoles}
         hashes = {console: f.sha256 or "" for console, f in files.items()}
+        listed = {f.console: f.sha256 or "" for f in sheet.files if f.console in CONSOLES}
         there = one.packages and all((self.folder / "files" / str(p.get("file"))).is_file() for p in one.packages)
-        if there and hashes == one.hashes and not one.error:
+        if there and hashes == one.hashes and listed == one.listed and not one.error:
             one.rev = row.rev
             return
         if not fetch:
             return
         try:
-            packages = self._packages(shelf, one.ident, files)
+            packages = self._packages(shelf, one.ident, sheet, files)
         except Unservable as error:
             one.error, one.path, one.next = str(error), error.path, self.clock() + UNTIL_IT_MOVES
         except SourceError as error:
@@ -823,13 +827,18 @@ class HomebrewSources:
         else:
             if any(one.hashes[c] != hashes[c] for c in hashes.keys() & one.hashes.keys()):
                 self._came.append((one.ident, row.version))  # not the first file taken: another one than before
-            published = max((_stamp(f.date) for f in files.values()), default=0)
-            one.build = max(published, one.build + 1)
-            one.hashes, one.packages, one.error, one.path, one.next = hashes, packages, "", "", 0.0
-            log.info("homebrew %s: version %s is here", one.ident, row.version)
+            # The same content with other `consoles` is not a new version: its build stays.
+            if not (hashes == one.hashes and _content(packages) == _content(one.packages)):
+                published = max((_stamp(f.date) for f in files.values()), default=0)
+                one.build = max(published, one.build + 1)
+                log.info("homebrew %s: version %s is here", one.ident, row.version)
+            one.hashes, one.listed, one.packages = hashes, listed, packages
+            one.error, one.path, one.next = "", "", 0.0
         one.rev = row.rev
 
-    def _packages(self, shelf: Shelf, ident: str, files: Mapping[str, open_source.File]) -> list[dict[str, Any]]:
+    def _packages(
+        self, shelf: Shelf, ident: str, sheet: Sheet, files: Mapping[str, open_source.File]
+    ) -> list[dict[str, Any]]:
         """The packages of the consoles that can have one: at least one of them, or `Unservable` says why not."""
         out: list[dict[str, Any]] = []
         refused: Unservable | None = None
@@ -844,8 +853,14 @@ class HomebrewSources:
                 refused = refused or error
                 continue
             package = made.package
-            if any(one["package"]["manifest_sha256"] == package.manifest_sha256 for one in out):
-                continue  # the same thing for both consoles
+            if homebrew_packages.states_no_console(made) and (published := _listed_for(sheet, file)):
+                package = replace(package, consoles=published)
+            twin = next((o for o in out if o["package"]["manifest_sha256"] == package.manifest_sha256), None)
+            if twin is not None:  # the same thing for both consoles
+                said = twin["package"].get("consoles")
+                if said and package.consoles:
+                    twin["package"]["consoles"] = sorted({*said, *package.consoles})
+                continue
             said = {c for one in out for c in one["package"].get("consoles") or ()}
             if out and (not package.consoles or said & set(package.consoles)):
                 continue  # two packages must say which console each is for
@@ -1206,6 +1221,20 @@ def _alike(value: object, like: object) -> bool:
 
 def _rev(raw: bytes) -> str:
     return hashlib.sha256(raw).hexdigest()[:16]
+
+
+def _listed_for(sheet: Sheet, file: open_source.File) -> list[str] | None:
+    """The consoles the publisher lists this same file for (L-8.2-14), by Lantern's names. None when it lists it to be
+    installed in another way for one of them: each way is a package of its own, and neither could name them all."""
+    same = [one for one in sheet.files if one.console in CONSOLES and one.sha256 == file.sha256]
+    if any(one.install is not None and one.install != file.install for one in same):
+        return None
+    return sorted(CONSOLES[one.console] for one in same) or None
+
+
+def _content(packages: list[dict[str, Any]]) -> list[tuple[str, str]]:
+    """What the packages hold, whatever they say of it."""
+    return sorted((str(p.get("file")), str(p.get("package", {}).get("manifest_sha256"))) for p in packages)
 
 
 def _stamp(day: str | None) -> int:

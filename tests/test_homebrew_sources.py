@@ -243,8 +243,85 @@ def test_a_build_for_each_console_makes_one_homebrew(tmp_path: Path) -> None:
     service.choose(KEY, "paper-lamp")
     service.pass_()
     [entry] = _entries(library).values()
-    assert entry.package.consoles is None and [one.consoles for one in entry.console_packages or []] == [["switch2"]]
+    assert entry.package.consoles == ["switch1"]
+    assert [one.consoles for one in entry.console_packages or []] == [["switch2"]]
     assert service.apps(only(service))[0].consoles == ("switch1", "switch2")
+
+
+def _both(host: Host, ident: str, data: bytes, **fields: Any) -> None:
+    """Lists one and the same file for the two consoles."""
+    first = host.app(ident, data)
+    host.app(ident, data, console="switch2", files=first["files"], **fields)
+
+
+def _offered(tmp_path: Path, host: Host, *configs: HomebrewSource) -> Homebrew:
+    host.publish()
+    service, library = served(tmp_path, host, *configs)
+    service.pass_()
+    service.choose(KEY, "paper-lamp")
+    service.pass_()
+    [entry] = _entries(library).values()
+    return entry
+
+
+def test_a_silent_program_is_for_the_console_its_source_lists_it_for(tmp_path: Path) -> None:
+    entry = _offered(tmp_path, _host("paper-lamp"))
+    assert entry.package.consoles == ["switch1"] and not entry.console_packages
+
+
+@pytest.mark.parametrize("read", [(), ("switch",), ("switch2",)])
+def test_one_file_listed_for_both_says_both_whatever_the_settings_read(tmp_path: Path, read: tuple[str, ...]) -> None:
+    host = Host()
+    _both(host, "paper-lamp", nro("lamp"))
+    entry = _offered(tmp_path, host, HomebrewSource(SOURCE, consoles=read))
+    assert entry.package.consoles == ["switch1", "switch2"] and not entry.console_packages
+
+
+def test_what_a_program_states_holds_over_what_its_source_lists(tmp_path: Path) -> None:
+    host = Host()
+    host.app("paper-lamp", nro("lamp", "switch2"))
+    assert _offered(tmp_path, host).package.consoles == ["switch2"]
+
+
+@pytest.mark.parametrize(("second", "expected"), [("", ["switch1"]), ("switch2", None)])
+def test_an_archive_whose_programs_disagree_says_no_console(
+    tmp_path: Path, second: str, expected: list[str] | None
+) -> None:
+    folder = "switch/org.example.homebrew.paper-lamp/"
+    files = {folder + "lamp.nro": nro("lamp"), folder + "tool.nro": nro("tool", second)}
+    host = Host()
+    host.app("paper-lamp", packed(files), install={"how": "archive"}, file_name="lamp.zip")
+    assert _offered(tmp_path, host).package.consoles == expected
+
+
+def test_one_file_installed_in_two_ways_says_no_console(tmp_path: Path) -> None:
+    host = Host()
+    _both(host, "paper-lamp", nro("lamp"), install={"how": "file", "to": "switch/two/paper-lamp.nro"})
+    assert _offered(tmp_path, host).package.consoles is None
+
+
+def test_packages_made_before_the_consoles_were_said_are_made_again(tmp_path: Path) -> None:
+    host, clock = _host("paper-lamp"), Clock()
+    service, library = served(tmp_path, host, clock=clock)
+    service.pass_()
+    service.choose(KEY, "paper-lamp")
+    service.pass_()
+    build = _entries(library)["org.example.homebrew.paper-lamp"].build
+    path = tmp_path / "homebrew" / "sources" / "state.json"
+    state = json.loads(path.read_text(encoding="utf-8"))
+    for app in state["sources"][KEY]["apps"].values():
+        del app["listed"]
+        for one in app["packages"]:
+            del one["package"]["consoles"]
+    path.write_text(json.dumps(state), encoding="utf-8")
+    host.asked.clear()
+
+    again, other = served(tmp_path, host, clock=clock)
+    assert _entries(other)["org.example.homebrew.paper-lamp"].package.consoles is None
+    again.pass_()
+    entry = _entries(other)["org.example.homebrew.paper-lamp"]
+    assert entry.package.consoles == ["switch1"] and entry.build == build
+    assert not host.asked  # from the copies here
 
 
 def test_only_the_consoles_of_the_settings_are_read(tmp_path: Path) -> None:
