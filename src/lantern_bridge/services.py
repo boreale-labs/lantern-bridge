@@ -5,8 +5,9 @@
 Nine services, each with its parts; two levels at most. What cannot be turned off without taking the rest with it
 (accounts and consoles, the pages, health, backups of the bridge, the network) is not a service and is not here.
 
-A switch is read from the settings that already hold it: the registry adds no key to `config.toml`. A service with no
-switch (`switched` is None) is always on. To add one: an entry here, in its place in the tree.
+A switch is read from the settings that already hold it; a service that has none of its own is kept in the table
+`[services]` of `config.toml` (`Config.offers`). A service with no switch (`switched` is None) is always on. To add one:
+an entry here, in its place in the tree.
 """
 
 from __future__ import annotations
@@ -87,6 +88,8 @@ SERVICES: tuple[Service, ...] = (
         console="switch",
         pages=("wishes", "upcoming", "follows"),
         about="Wish lists, upcoming games and what people follow",
+        switched=lambda c: c.offers("wishes"),
+        plain=True,
     ),
     Service(
         "site-lists",
@@ -105,7 +108,15 @@ SERVICES: tuple[Service, ...] = (
         about="Files what is dropped in a folder",
         set_at="config/inbox",
     ),
-    Service("cheats", "Cheats", "games", console="switch", about="Cheat codes read from AeroFoil"),
+    Service(
+        "cheats",
+        "Cheats",
+        "games",
+        console="switch",
+        about="Cheat codes read from AeroFoil",
+        switched=lambda c: c.offers("cheats"),
+        plain=True,
+    ),
     Service(
         "homebrew",
         "Homebrew",
@@ -113,6 +124,8 @@ SERVICES: tuple[Service, ...] = (
         pages=("homebrew",),
         about="Homebrew apps, from the lists you choose",
         set_at="homebrew",
+        switched=lambda c: c.offers("homebrew"),
+        plain=True,
     ),
     Service(
         "homebrew-lists",
@@ -121,6 +134,8 @@ SERVICES: tuple[Service, ...] = (
         console="switch",
         about="Bivouac and other lists",
         set_at="homebrew",
+        switched=lambda c: c.offers("homebrew-lists"),
+        plain=True,
     ),
     Service(
         "github",
@@ -129,6 +144,8 @@ SERVICES: tuple[Service, ...] = (
         console="switch",
         about="Apps taken from their GitHub releases",
         set_at="homebrew",
+        switched=lambda c: c.offers("github"),
+        plain=True,
     ),
     Service("downloads", "Downloads", needs=("games", "homebrew"), about="How the games reach the consoles"),
     Service(
@@ -192,7 +209,13 @@ SERVICES: tuple[Service, ...] = (
         about="Backups of the saves of the games",
         set_at="config/saves",
     ),
-    Service("household", "Household", about="The people who live together"),
+    Service(
+        "household",
+        "Household",
+        about="The people who live together",
+        switched=lambda c: c.offers("household"),
+        plain=True,
+    ),
     Service(
         "family",
         "Families",
@@ -200,6 +223,8 @@ SERVICES: tuple[Service, ...] = (
         pages=("family",),
         about="Parents set the age limit, pauses and requests",
         set_at="accounts",
+        switched=lambda c: c.offers("family"),
+        plain=True,
     ),
     Service("talk", "Messages and alerts", about="What the bridge tells people, and you"),
     Service(

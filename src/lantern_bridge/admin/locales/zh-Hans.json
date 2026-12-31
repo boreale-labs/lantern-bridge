@@ -5905,5 +5905,11 @@
   "Wishes and follows": "愿望与关注",
   "Your consoles go on with another bridge of yours": "您的主机改用您的另一个网桥继续使用",
   "on the console": "在主机上",
-  "{on} of {total}": "{total} 项中的 {on} 项"
+  "{on} of {total}": "{total} 项中的 {on} 项",
+  "Wish lists, upcoming games and follows leave the pages, and their notices stop. Consoles stop syncing wishes and the list of installed games. Nothing is erased.": "心愿、即将发售和关注内容将从页面移除，相关通知停止。主机不再同步心愿和已安装游戏列表。不会删除任何内容。",
+  "Consoles are no longer given cheat codes, and none is read from AeroFoil any more. Nothing is erased.": "主机不再获得金手指，也不再从 AeroFoil 读取。不会删除任何内容。",
+  "Consoles are no longer offered any homebrew, and no list or repository is read. Your choices are kept.": "不再向主机提供任何自制软件，也不读取任何列表或仓库。你的选择会保留。",
+  "The homebrew of the lists leaves the consoles, and no list is read. Your choices are kept.": "列表中的自制软件将从主机移除，且不读取任何列表。你的选择会保留。",
+  "The apps taken from GitHub leave the consoles, and no repository is read. Your settings are kept.": "从 GitHub 获取的应用将从主机移除，且不读取任何仓库。你的设置会保留。",
+  "Family pages leave the accounts. Age limits and pauses already set stay: only you can lift a pause then.": "家庭页面将从账户中移除。已设置的年龄限制和暂停仍然有效：届时只有你能解除暂停。"
 }

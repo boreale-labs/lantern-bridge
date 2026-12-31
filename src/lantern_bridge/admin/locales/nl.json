@@ -5905,5 +5905,11 @@
   "Wishes and follows": "Wensen en volgen",
   "Your consoles go on with another bridge of yours": "Je consoles gaan verder met een andere bridge van jou",
   "on the console": "op de console",
-  "{on} of {total}": "{on} van {total}"
+  "{on} of {total}": "{on} van {total}",
+  "Wish lists, upcoming games and follows leave the pages, and their notices stop. Consoles stop syncing wishes and the list of installed games. Nothing is erased.": "Verlanglijsten, verwachte spellen en gevolgde titels verdwijnen van de pagina’s, en hun meldingen stoppen. Consoles synchroniseren geen wensen en geen lijst met geïnstalleerde spellen meer. Er wordt niets gewist.",
+  "Consoles are no longer given cheat codes, and none is read from AeroFoil any more. Nothing is erased.": "Consoles krijgen geen cheats meer, en er wordt er geen meer uit AeroFoil gelezen. Er wordt niets gewist.",
+  "Consoles are no longer offered any homebrew, and no list or repository is read. Your choices are kept.": "Consoles krijgen geen homebrew meer aangeboden, en er wordt geen lijst of repository gelezen. Je keuzes blijven bewaard.",
+  "The homebrew of the lists leaves the consoles, and no list is read. Your choices are kept.": "De homebrew van de lijsten verdwijnt van de consoles, en er wordt geen lijst gelezen. Je keuzes blijven bewaard.",
+  "The apps taken from GitHub leave the consoles, and no repository is read. Your settings are kept.": "De apps van GitHub verdwijnen van de consoles, en er wordt geen repository gelezen. Je instellingen blijven bewaard.",
+  "Family pages leave the accounts. Age limits and pauses already set stay: only you can lift a pause then.": "De gezinspagina’s verdwijnen uit de accounts. Ingestelde leeftijdsgrenzen en pauzes blijven: alleen jij kunt een pauze dan opheffen."
 }

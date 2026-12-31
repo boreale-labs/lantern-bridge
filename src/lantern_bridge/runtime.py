@@ -40,6 +40,7 @@ from lantern_bridge import (
     shop_headers,
 )
 from lantern_bridge import nlib as nlib_store
+from lantern_bridge import services as registry
 from lantern_bridge.account.diary import Diary
 from lantern_bridge.ages import Ages
 from lantern_bridge.announce import Announcer
@@ -368,7 +369,8 @@ class Runtime:
             self.history.listeners.append(self.notifier.on_event)
             self.notifier.noted = partial(self.connections.note, NTFY)
         self.releases: Releases | None = None
-        if config.homebrew:
+        github = registry.on(config, "github")
+        if config.homebrew and github:
             token = os.environ.get(config.github_token_env or "") if config.github_token_env else None
             self.releases = Releases(
                 state_dir,
@@ -382,12 +384,14 @@ class Runtime:
         self._releases_thread: threading.Thread | None = None
         self.homebrew_sources: HomebrewSources | None = None  # Bivouac, and those the administrators added
         if isinstance(library, BridgeLibrary):
+            # Turned off with the service, each source is as one turned off: nothing offered or read, choices kept
+            listed = registry.on(config, "homebrew-lists")
             self.homebrew_sources = HomebrewSources(
                 state_dir,
                 library,
-                config.homebrew_sources,
+                config.homebrew_sources if listed else [replace(s, enabled=False) for s in config.homebrew_sources],
                 followed=lambda: (
-                    [one.repo for one in config.homebrew] + (self.releases.renamed() if self.releases else [])
+                    [one.repo for one in config.homebrew if github] + (self.releases.renamed() if self.releases else [])
                 ),
                 event=self.history.event,
                 settled=lambda: self.releases.wake() if self.releases is not None else None,
@@ -436,6 +440,10 @@ class Runtime:
         self.unread = False  # served before its library is filled: its lists would be empty, and are to be asked again
         self.plain = plain_http.Watch()  # who came in plain HTTP, and who was refused
         self.stats = Stats(sources={source.id: SourceState() for source in config.sources})
+        #: Whether the families are a service of this server; off, `family` still says what was set.
+        self.family_on = registry.on(config, "family")
+        #: Whether wishes and follows are one.
+        self.wishes_on = registry.on(config, "wishes")
         #: Set by the application: a service that is on and whose file cannot be used -> that file.
         self.unusable: dict[str, str] = {}
         self.services = Board(self)  # what the status page says
@@ -459,8 +467,9 @@ class Runtime:
             if own is not None:
                 self.saves = AeroSaves(own, logins, self.ledger)
             if isinstance(library, BridgeLibrary):
-                self.cheats = Cheats(library, self.aero.id)
                 library.shop = shop if self.aero.user is not None else None
+                if registry.on(config, "cheats"):
+                    self.cheats = Cheats(library, self.aero.id)
         #: There even when requests are off: a deleted account's go all the same (`asks`: None when they are).
         self.requests = open_requests(state_dir, self.game_name, logins, self.ledger)
         self._stop = threading.Event()
@@ -1608,7 +1617,11 @@ class Runtime:
                 target=self.releases.run, args=(self._stop,), name="lantern-bridge-homebrew", daemon=True
             )
             self._releases_thread.start()
-        if self.homebrew_sources is not None and any(one.enabled for one in self.config.homebrew_sources):
+        if (
+            self.homebrew_sources is not None
+            and registry.on(self.config, "homebrew-lists")
+            and any(one.enabled for one in self.config.homebrew_sources)
+        ):
             self._sources_thread = threading.Thread(
                 target=self.homebrew_sources.run,
                 args=(self._stop,),

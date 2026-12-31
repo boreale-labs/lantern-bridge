@@ -589,6 +589,11 @@ views = true       # false: nobody is asked whether they saw a message, and what
 - **An older app**, which cannot say that its person agreed, no longer pairs with a server that requires a service it asks the right of: it is told to update.
 - **Telemetry and messages** have no level: the first says what it asks on *What this server asks for*, and each console turns messages off on its side. The page shows them with their settings.
 - In `config.toml`: `saves.enabled`, `saves.level` and `app_backups.level` (`optional`, `proposed` or `required`); `app_backups.enabled` turns app backups off. Absent, every service is on and optional.
+- **Turning content off.** *Wishes and follows*, *Cheats*, *Homebrew* (with its *lists* and *GitHub releases*) and *Household* (with *Families*) have a switch of their own. A switch off removes the pages from the menus, a console is no longer offered that part (its routes answer 404), and what reads it in the background stops. Nothing is erased, and it all comes back when the switch does. The page says what stops before it saves.
+  - *Wishes and follows*: the wish lists, the upcoming games and what people follow leave the accounts, and their notices stop. Consoles stop syncing, which covers their wishes and the list of games they have installed.
+  - *Homebrew*, *Homebrew lists*, *GitHub releases*: no list or repository is read. Your sources, choices and repositories are kept. With *Homebrew* off, its two parts are greyed and keep their own switch.
+  - *Household*, *Families*: the family pages leave the accounts and nobody can be named a parent. Age limits and pauses already set stay, and only an operator can then lift a pause.
+  - In `config.toml`, these are in `[services]`, each `true` or `false`: `wishes`, `cheats`, `homebrew`, `homebrew-lists`, `github`, `household`, `family`. One that is not named is on, so an update turns nothing off.
 
 ## Game saves
 

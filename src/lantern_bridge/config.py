@@ -1253,6 +1253,21 @@ def parse_feeds(raw: object) -> FeedsPlan:
     return FeedsPlan(enabled, {k: v for k, v in raw.items() if k != "enabled"})
 
 
+#: The services whose switch is kept in `[services]`.
+SWITCHED = ("wishes", "cheats", "homebrew", "homebrew-lists", "github", "household", "family")
+
+
+def parse_switches(raw: object) -> dict[str, Any]:
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        raise ConfigError("`services` must be a table")
+    for key in SWITCHED:
+        if not isinstance(raw.get(key, True), bool):
+            raise ConfigError(f"`services.{key}` must be true or false")
+    return dict(raw)
+
+
 BACKUP_EVERY = ("daily", "weekly")
 
 
@@ -1513,6 +1528,9 @@ class Config:
     # The API for scripts and other tools: off by default.
     api: ApiPlan = field(default_factory=ApiPlan)
     feeds: FeedsPlan = field(default_factory=FeedsPlan)
+    # `[services]`: the services turned off that have no settings of their own, by their key (see services.py).
+    # One that is not named is on. What this version does not know is kept to be written back.
+    switches: dict[str, Any] = field(default_factory=dict)
     messages: Messages = field(default_factory=Messages)
     saves: GameSaves = field(default_factory=GameSaves)
     app_backups: AppBackups = field(default_factory=AppBackups)
@@ -1581,6 +1599,13 @@ class Config:
         """That key leaves the file the next time it is written."""
         self._extra.pop(key, None)
 
+    def offers(self, key: str) -> bool:
+        """Whether the switch of `[services]` leaves a service on."""
+        return self.switches.get(key, True) is not False
+
+    def switch(self, key: str, on: bool) -> None:
+        self.switches = {k: v for k, v in self.switches.items() if k != key} | ({} if on else {key: False})
+
     def to_toml(self) -> str:
         data = deepcopy(self._extra)
         data["schema"] = SCHEMA
@@ -1636,6 +1661,8 @@ class Config:
             data["api"] = self.api.table()
         if self.feeds != FeedsPlan():
             data["feeds"] = self.feeds.table()
+        if self.switches:
+            data["services"] = dict(self.switches)
         data["messages"] = self.messages.table()
         if self.saves != GameSaves():
             data["saves"] = self.saves.table()
@@ -2093,6 +2120,7 @@ def _parse(data: dict[str, Any]) -> Config:
         "status_page",
         "api",
         "feeds",
+        "services",
         "messages",
         "saves",
         "app_backups",
@@ -2190,6 +2218,7 @@ def _parse(data: dict[str, Any]) -> Config:
         raise ConfigError('`status_page` must be "everyone", "accounts" or "admins"')
     api = parse_api(data.get("api"))
     feeds = parse_feeds(data.get("feeds"))
+    switches = parse_switches(data.get("services"))
     messages = parse_messages(data.get("messages"))
     saves = parse_saves(data.get("saves"))
     app_backups = parse_app_backups(data.get("app_backups"))
@@ -2358,6 +2387,7 @@ def _parse(data: dict[str, Any]) -> Config:
         status_page=status_page,
         api=api,
         feeds=feeds,
+        switches=switches,
         messages=messages,
         saves=saves,
         app_backups=app_backups,

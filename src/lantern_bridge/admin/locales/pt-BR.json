@@ -2697,5 +2697,11 @@
   "Game saves taken": "Jogos salvos recebidos",
   "This server takes no new save. Those kept here can still be taken back and erased.": "Este servidor não aceita mais novos jogos salvos. Os que estão aqui ainda podem ser recuperados e apagados.",
   "Its user agreed to use what this server requires:": "O seu usuário aceitou usar o que este servidor exige:",
-  "You agreed on the device to use what this server requires:": "Você aceitou no dispositivo usar o que este servidor exige:"
+  "You agreed on the device to use what this server requires:": "Você aceitou no dispositivo usar o que este servidor exige:",
+  "Wish lists, upcoming games and follows leave the pages, and their notices stop. Consoles stop syncing wishes and the list of installed games. Nothing is erased.": "Os desejos, os próximos jogos e o que se acompanha saem das páginas, e os avisos deles param. Os consoles param de sincronizar os desejos e a lista de jogos instalados. Nada é apagado.",
+  "Consoles are no longer given cheat codes, and none is read from AeroFoil any more. Nothing is erased.": "Os consoles deixam de receber trapaças, e nenhuma é mais lida do AeroFoil. Nada é apagado.",
+  "Consoles are no longer offered any homebrew, and no list or repository is read. Your choices are kept.": "Nenhum homebrew é mais oferecido aos consoles, e nenhuma lista ou repositório é lido. Suas escolhas são mantidas.",
+  "The homebrew of the lists leaves the consoles, and no list is read. Your choices are kept.": "O homebrew das listas sai dos consoles, e nenhuma lista é lida. Suas escolhas são mantidas.",
+  "The apps taken from GitHub leave the consoles, and no repository is read. Your settings are kept.": "Os apps obtidos do GitHub saem dos consoles, e nenhum repositório é lido. Suas configurações são mantidas.",
+  "Family pages leave the accounts. Age limits and pauses already set stay: only you can lift a pause then.": "As páginas de família saem das contas. Os limites de idade e as pausas já definidos continuam: então só você pode retirar uma pausa."
 }

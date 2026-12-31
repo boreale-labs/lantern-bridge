@@ -5905,5 +5905,11 @@
   "Wishes and follows": "위시와 팔로우",
   "Your consoles go on with another bridge of yours": "콘솔이 내 다른 브리지로 계속 이용합니다",
   "on the console": "콘솔에서",
-  "{on} of {total}": "{total}개 중 {on}개"
+  "{on} of {total}": "{total}개 중 {on}개",
+  "Wish lists, upcoming games and follows leave the pages, and their notices stop. Consoles stop syncing wishes and the list of installed games. Nothing is erased.": "위시리스트, 출시 예정 게임, 팔로우가 페이지에서 사라지고 관련 알림이 멈춥니다. 콘솔은 위시리스트와 설치된 게임 목록을 더 이상 동기화하지 않습니다. 아무것도 지워지지 않습니다.",
+  "Consoles are no longer given cheat codes, and none is read from AeroFoil any more. Nothing is erased.": "콘솔에 치트를 더 이상 제공하지 않으며 AeroFoil에서 읽지도 않습니다. 아무것도 지워지지 않습니다.",
+  "Consoles are no longer offered any homebrew, and no list or repository is read. Your choices are kept.": "콘솔에 홈브루를 더 이상 제공하지 않으며 어떤 목록이나 저장소도 읽지 않습니다. 선택한 내용은 유지됩니다.",
+  "The homebrew of the lists leaves the consoles, and no list is read. Your choices are kept.": "목록의 홈브루가 콘솔에서 사라지고 목록을 읽지 않습니다. 선택한 내용은 유지됩니다.",
+  "The apps taken from GitHub leave the consoles, and no repository is read. Your settings are kept.": "GitHub에서 가져온 앱이 콘솔에서 사라지고 저장소를 읽지 않습니다. 설정은 유지됩니다.",
+  "Family pages leave the accounts. Age limits and pauses already set stay: only you can lift a pause then.": "가족 페이지가 계정에서 사라집니다. 이미 설정한 연령 제한과 일시 중지는 유지되며, 일시 중지는 관리자만 해제할 수 있습니다."
 }

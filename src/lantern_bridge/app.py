@@ -33,7 +33,7 @@ from lantern.server.accounts import AccountError, Device, utc
 from lantern.server.events import LibraryChange, NewEvent, Recorded
 from lantern.server.fastapi import include
 from lantern.server.http import ProblemError, json_response, not_found, platform_of
-from lantern.server.library import Account, Library
+from lantern.server.library import LIBRARY_FAMILIES, Account, Library
 from lantern.server.message_parts import MessageParts
 from lantern.server.messages import MessageLimits
 from lantern.server.pairing import PairingDesk, Pending
@@ -715,7 +715,9 @@ def _build(
         addresses,
         marks,
     ) = shared
-    library = BridgeLibrary(base="/api/lantern", cache=cache, addresses=addresses)
+    # A service that is off takes its family with it: none of it is offered, and its routes answer 404
+    families = [f for f in LIBRARY_FAMILIES if f not in ("cheats", "homebrew") or registry.on(config, f)]
+    library = BridgeLibrary(base="/api/lantern", cache=cache, addresses=addresses, families=families)
     runtime = Runtime(
         config,
         state_dir,
@@ -766,7 +768,7 @@ def _build(
         for key, on, store, file in (
             ("messages", kept.enabled, accounts.messages, MESSAGES_FILE),
             ("requests", config.requests.enabled, runtime.requests, REQUESTS_FILE),
-            ("wishes", True, accounts.sync, SYNC_FILE),
+            ("wishes", registry.on(config, "wishes"), accounts.sync, SYNC_FILE),
             ("pickups", config.pickups.enabled, accounts.pickups, PICKUPS_FILE),
             ("site-lists", config.shares_lists, accounts.lists, LISTS_FILE),
             ("offline", config.offline.days > 0 and seed is not None, accounts.offline, passes.FILE),
@@ -819,7 +821,7 @@ def _build(
         },
         requests=runtime.asks,
         messages=messages,
-        sync=accounts.sync,
+        sync=accounts.sync if registry.on(config, "wishes") else None,
         pickups=accounts.pickups,
         pickup_limits=PICKUP_LIMITS,
         message_limits=MessageLimits(per_minute=kept.per_minute, per_day=kept.per_day, kept=kept.kept, days=kept.days),

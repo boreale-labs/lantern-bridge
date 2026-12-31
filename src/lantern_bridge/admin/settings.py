@@ -47,6 +47,7 @@ from lantern_bridge.config import (
     SERVICE_LEVELS,
     SITES_MOST,
     STATUS_READERS,
+    SWITCHED,
     TELEMETRY_CHOICES,
     TELEMETRY_MAIN_USES,
     TELEMETRY_REFUSABLE,
@@ -1230,6 +1231,15 @@ def services_said(config: Config) -> dict[str, str]:
     return {name: service_said(registry.on(config, name), level) for name, level in registry.levels(config).items()}
 
 
+def _kept(key: str) -> Callable[[Config, bool], None]:
+    """How to write a switch of `[services]`."""
+
+    def write(config: Config, on: bool) -> None:
+        config.switch(key, on)
+
+    return write
+
+
 #: The plain switches the page Services changes itself, by the key of their service: how to write one.
 _SWITCHES: dict[str, Callable[[Config, bool], None]] = {
     "requests": lambda c, on: setattr(c, "requests", replace(c.requests, enabled=on)),
@@ -1241,6 +1251,27 @@ _SWITCHES: dict[str, Callable[[Config, bool], None]] = {
     "history": lambda c, on: setattr(c, "telemetry", replace(c.telemetry, history=on)),
     "rankings": lambda c, on: setattr(c, "telemetry", replace(c.telemetry, rankings=on)),
     "metrics": lambda c, on: setattr(c, "metrics", on),
+    **{key: _kept(key) for key in SWITCHED},
+}
+
+#: What turning off each of these stops, said before it is saved. None of them erases anything.
+STOPS = {
+    "wishes": (
+        "Wish lists, upcoming games and follows leave the pages, and their notices stop. Consoles stop syncing "
+        "wishes and the list of installed games. Nothing is erased."
+    ),
+    "cheats": "Consoles are no longer given cheat codes, and none is read from AeroFoil any more. Nothing is erased.",
+    "homebrew": (
+        "Consoles are no longer offered any homebrew, and no list or repository is read. Your choices are kept."
+    ),
+    "homebrew-lists": "The homebrew of the lists leaves the consoles, and no list is read. Your choices are kept.",
+    "github": "The apps taken from GitHub leave the consoles, and no repository is read. Your settings are kept.",
+    "household": (
+        "Family pages leave the accounts. Age limits and pauses already set stay: only you can lift a pause then."
+    ),
+    "family": (
+        "Family pages leave the accounts. Age limits and pauses already set stay: only you can lift a pause then."
+    ),
 }
 
 #: Turning rankings off from the page Services: they are counted, so nothing a person gave is lost.
@@ -1263,6 +1294,7 @@ class ServiceRow:
 class ServiceCard:
     service: registry.Service
     rows: tuple[ServiceRow, ...]
+    head: ServiceRow | None = None  # its own switch, for a service that has one
 
     @property
     def on(self) -> int:
@@ -1276,6 +1308,8 @@ def service_cards(config: Config, *, far: bool, histories: int) -> list[ServiceC
     def row(one: registry.Service) -> ServiceRow:
         own = one.switched is None or one.switched(config)
         waits = next((key for key in one.needs if not registry.on(config, key)), "")
+        if one.parent and registry.BY_KEY[one.parent].switched and not registry.on(config, one.parent):
+            waits = one.parent
         kind = "level" if one.level is not None else "switch" if one.plain else "state"
         if one.key == "cache" and not far:
             kind = "state"
@@ -1285,12 +1319,17 @@ def service_cards(config: Config, *, far: bool, histories: int) -> list[ServiceC
             "telemetry": HISTORIES if histories and config.telemetry.history else "",
             "history": HISTORIES if histories else "",
             "rankings": RANKINGS_GO,
+            **STOPS,
         }.get(one.key, "")
         needs = registry.BY_KEY[waits].label if waits else ""
         return ServiceRow(one, kind, registry.on(config, one.key), own, loses, needs)
 
     return [
-        ServiceCard(top, tuple(row(one) for one in registry.SERVICES if one.parent == top.key))
+        ServiceCard(
+            top,
+            tuple(row(one) for one in registry.SERVICES if one.parent == top.key),
+            row(top) if top.plain else None,
+        )
         for top in registry.SERVICES
         if not top.parent
     ]

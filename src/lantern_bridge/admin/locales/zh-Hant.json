@@ -5905,5 +5905,11 @@
   "Wishes and follows": "願望與追蹤",
   "Your consoles go on with another bridge of yours": "您的主機改用您的另一個橋接器繼續使用",
   "on the console": "在主機上",
-  "{on} of {total}": "{total} 項中的 {on} 項"
+  "{on} of {total}": "{total} 項中的 {on} 項",
+  "Wish lists, upcoming games and follows leave the pages, and their notices stop. Consoles stop syncing wishes and the list of installed games. Nothing is erased.": "願望、即將發售和追蹤內容將從頁面移除，相關通知停止。主機不再同步願望和已安裝遊戲清單。不會刪除任何內容。",
+  "Consoles are no longer given cheat codes, and none is read from AeroFoil any more. Nothing is erased.": "主機不再取得金手指，也不再從 AeroFoil 讀取。不會刪除任何內容。",
+  "Consoles are no longer offered any homebrew, and no list or repository is read. Your choices are kept.": "不再向主機提供任何自製軟體，也不讀取任何清單或儲存庫。你的選擇會保留。",
+  "The homebrew of the lists leaves the consoles, and no list is read. Your choices are kept.": "清單中的自製軟體將從主機移除，且不讀取任何清單。你的選擇會保留。",
+  "The apps taken from GitHub leave the consoles, and no repository is read. Your settings are kept.": "從 GitHub 取得的應用程式將從主機移除，且不讀取任何儲存庫。你的設定會保留。",
+  "Family pages leave the accounts. Age limits and pauses already set stay: only you can lift a pause then.": "家庭頁面將從帳號中移除。已設定的年齡限制和暫停仍然有效：屆時只有你能解除暫停。"
 }

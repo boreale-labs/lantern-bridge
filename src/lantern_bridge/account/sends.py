@@ -166,7 +166,7 @@ class Sends:
 
     def _holding(self, user: User, platform: str, title_id: str) -> set[str]:
         """The consoles that said they have this game: what each one syncs of what is installed there."""
-        store, found = self.accounts.sync, set()
+        store, found = self.accounts.sync if self.runtime.wishes_on else None, set()
         for item in store.read(user.name, "installed", None)[2] if store is not None else ():
             value = item.value
             apps = value.get("apps") if isinstance(value, dict) and value.get("platform") == platform else None

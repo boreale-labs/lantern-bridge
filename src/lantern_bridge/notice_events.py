@@ -176,12 +176,15 @@ class Events:
         if key == "request_answered":
             return self.runtime.asks is not None and "requests" in user.scopes
         if key == "child_asked":
-            return self.runtime.asks is not None and bool(self.runtime.family.children(user))
+            asks = self.runtime.asks is not None and self.runtime.family_on
+            return asks and bool(self.runtime.family.children(user))
         if key == "sent_game":
             return self.lantern.pickups_on and self.accounts.pickups is not None and "pickups" in user.scopes
         if key == "wish_out":
-            there = self.accounts.sync is not None and self.runtime.atlas is not None
+            there = self.runtime.wishes_on and self.accounts.sync is not None and self.runtime.atlas is not None
             return there and "sync.write" in user.scopes
+        if key == "followed" and not self.runtime.wishes_on:
+            return False
         return key not in ("games", "followed") or "library" in user.scopes
 
     def sees(self, who: Reader, problem: Problem) -> bool:
@@ -311,7 +314,7 @@ class Events:
 
     def _tell_family(self, child: User, requests: Sequence[StoredRequest]) -> None:
         """The game a child just asked for, to those who look after its account."""
-        care = self.runtime.family.care(child)
+        care = self.runtime.family.care(child) if self.runtime.family_on else None
         waiting = sorted((r for r in requests if r.status == OPEN), key=lambda r: r.created)
         if care is None or not waiting:
             return
@@ -405,6 +408,8 @@ class Events:
     def _tell_came(self, parts: Mapping[str, Collection[str]], key: str) -> None:
         store = self.notices.store
         everything, waiting = (set(store.readers(ACCOUNT, s)) if parts else set() for s in ("games", "followed"))
+        if not self.runtime.wishes_on:  # what is followed stays kept, and tells nothing
+            waiting = set()
         followed = store.followers() if waiting else {}
         fresh = [title for title, mine in parts.items() if BASE in mine]
         same = {title: self.shelf.same(title) for title in parts}
@@ -456,7 +461,7 @@ class Events:
         """The wished games that came out, told once to each account. A game that is out when it is first seen wished
         is never told of, so that the first look sends nothing about the past."""
         sync, atlas = self.accounts.sync, self.runtime.atlas
-        if not self.notices.usable or sync is None or atlas is None:
+        if not self.notices.usable or not self.runtime.wishes_on or sync is None or atlas is None:
             return
         try:
             for user in self.accounts.users():

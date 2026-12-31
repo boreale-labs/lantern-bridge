@@ -5905,5 +5905,11 @@
   "Wishes and follows": "ほしい物とフォロー",
   "Your consoles go on with another bridge of yours": "本体はあなたの別のブリッジで使い続けます",
   "on the console": "本体側",
-  "{on} of {total}": "{total} 件中 {on} 件"
+  "{on} of {total}": "{total} 件中 {on} 件",
+  "Wish lists, upcoming games and follows leave the pages, and their notices stop. Consoles stop syncing wishes and the list of installed games. Nothing is erased.": "ほしい物、発売予定、フォローがページから消え、その通知も止まります。本体はほしい物とインストール済みゲームの一覧を同期しなくなります。何も消去されません。",
+  "Consoles are no longer given cheat codes, and none is read from AeroFoil any more. Nothing is erased.": "本体にチートは提供されなくなり、AeroFoil からも読み込みません。何も消去されません。",
+  "Consoles are no longer offered any homebrew, and no list or repository is read. Your choices are kept.": "本体に Homebrew は提供されなくなり、リストもリポジトリも読み込みません。選んだ内容は保持されます。",
+  "The homebrew of the lists leaves the consoles, and no list is read. Your choices are kept.": "リストの Homebrew は本体から消え、リストは読み込まれません。選んだ内容は保持されます。",
+  "The apps taken from GitHub leave the consoles, and no repository is read. Your settings are kept.": "GitHub から取得したアプリは本体から消え、リポジトリは読み込まれません。設定は保持されます。",
+  "Family pages leave the accounts. Age limits and pauses already set stay: only you can lift a pause then.": "家族のページがアカウントから消えます。設定済みの年齢制限と一時停止は残り、一時停止を解除できるのはあなただけになります。"
 }

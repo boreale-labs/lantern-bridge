@@ -22,7 +22,8 @@
   </section>
   <div class="svcgrid">
   {% for card in cards %}{% set top = card.service %}
-    <details class="card svc{{ '' if card.on else ' off' }}" id="service-{{ top.key }}"{% if top.key == "backups" or wrong %} open{% elif top.key in ("games", "household") %} data-wide-open{% endif %}>
+    {% set head = card.head %}<div class="svcbox{{ ' headed' if head }}">
+    <details class="card svc{{ '' if card.on and (not head or head.on) else ' off' }}" id="service-{{ top.key }}"{% if top.key == "backups" or wrong %} open{% elif top.key in ("games", "household") %} data-wide-open{% endif %}>
       <summary><span class="head"><h2>{{ _(top.label) }}</h2><small>{{ _(top.about) }}</small></span><span class="pill count{{ ' ok' if card.on }}">{{ _("{on} of {total}", on=card.on, total=card.rows | length) }}</span></summary>
       {% for row in card.rows %}{% set key = row.service.key %}
         {% if row.kind == "level" %}{{ level(row, _n("{count} console has a backup here.", "{count} consoles have a backup here.", counts.app_backups) if key == "app_backups" else _n("{count} console has sent a save here.", "{count} consoles have sent a save here.", counts.saves)) }}
@@ -39,6 +40,11 @@
         {% endif %}
       {% endfor %}
     </details>
+    {% if head %}{% set key = top.key %}<div class="svchead">
+      <input type="checkbox" role="switch" id="f-on_{{ key }}" name="on_{{ key }}" aria-label="{{ _(top.label) }}"{% if ((("on_" ~ key) in typed) if typed is not none else head.own) %} checked{% endif %}{% if locked %} disabled{% endif %}{% if head.loses %} data-loses="{{ _(head.loses) }}"{% endif %}>
+      {% if not locked %}<input type="hidden" name="has_{{ key }}" value="1">{% endif %}
+    </div>{% endif %}
+    </div>
   {% endfor %}
   </div>
   <p class="dim small">{{ _("Requiring a service keeps out an app too old to ask for it: it is told to update.") }}</p>

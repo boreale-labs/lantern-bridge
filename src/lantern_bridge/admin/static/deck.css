@@ -63,7 +63,10 @@ body.deck.wide main>.lede{max-width:46rem}
 .svcgrid{columns:23rem 2;column-gap:1rem;max-width:78rem}
 .svcs{max-width:78rem}
 .deck .settings .pane:has(>.svcs){max-width:80rem}.deck .settings .pane>.svcs{max-width:78rem}
-.svcgrid>.card{break-inside:avoid;margin:0 0 1rem;padding:0 1.35rem}
+.svcgrid>.svcbox{position:relative;break-inside:avoid;margin:0 0 1rem}
+.svcbox>.card{margin:0;padding:0 1.35rem}
+.svcbox.headed>.svc>summary{padding-right:4rem}
+.svchead{position:absolute;top:1.05rem;right:1.35rem;display:flex;align-items:center;min-height:44px}
 .svc>summary{display:flex;align-items:center;gap:1rem;padding:1.05rem 0;cursor:pointer;list-style:none;min-height:44px}
 .svc>summary::-webkit-details-marker{display:none}
 .svc>summary .head{flex:1 1 auto;min-width:0;display:grid;gap:.15rem}.svc>summary h2{margin:0;font-size:1.15rem}.svc>summary small{color:var(--mist);font-size:.88rem}
