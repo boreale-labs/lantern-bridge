@@ -24,7 +24,8 @@ from starlette.concurrency import run_in_threadpool
 
 from lantern_bridge import sheet_edits, sheet_images
 from lantern_bridge.api.door import REALM, LacksRight
-from lantern_bridge.api.reading import Reader
+from lantern_bridge.api.reading import Reader, within
+from lantern_bridge.api.rights import BOTH
 from lantern_bridge.api.routes import Asked, Document, Routes
 from lantern_bridge.api.writing import actor_of
 from lantern_bridge.catalog import TitleInfo
@@ -189,16 +190,18 @@ def add_routes(routes: Routes, reader: Reader) -> None:
     runtime = reader.runtime
     address = "/library/titles/{title_id}/sheet"
 
-    def game(title_id: str) -> tuple[TitleInfo, Title, dict[str, str]]:
+    def game(request: Request, title_id: str) -> tuple[TitleInfo, Title, dict[str, str]]:
         """A game that has a sheet, and what that sheet says with nothing written by hand."""
         title = runtime.browser.catalog().titles.get(title_id.upper())
+        if title is not None and not any(within(request, f.source) for f in title.files):
+            title = None
         sources = runtime.projection.unedited(title.title_id) if title is not None else None
         if title is None or sources is None:
             raise not_found("No such title, or none of its files is offered yet.")
         return title, *sources
 
-    def sheet(title_id: str, changed: list[str] | None = None) -> Sheet:
-        title, said, _ = game(title_id)
+    def sheet(request: Request, title_id: str, changed: list[str] | None = None) -> Sheet:
+        title, said, _ = game(request, title_id)
         served = runtime.projection.title(title.title_id)
         put = runtime.sheet_edits.images(title.title_id)
 
@@ -214,7 +217,11 @@ def add_routes(routes: Routes, reader: Reader) -> None:
             name=served.name if served is not None else title.name,
             mine=_mine(runtime.sheet_edits.get(title.title_id)),
             sources=Said(**_values(said)),
-            origin=dict(runtime.projection.provenance.get(title.title_id, {})),
+            origin={
+                field: origin
+                for field, origin in runtime.projection.provenance.get(title.title_id, {}).items()
+                if not origin.startswith("source:") or within(request, origin.removeprefix("source:"))
+            },
             images=Images(icon=slot("icon"), banner=slot("banner"), screenshots=slot("screenshots")),
             missing=sheet_edits.gaps(served) if served is not None else [],
             changed=changed,
@@ -252,18 +259,18 @@ def add_routes(routes: Routes, reader: Reader) -> None:
         except OSError as error:
             log.warning("a changed sheet cannot be written: %s", error.strerror or error)
             raise ProblemError(500, "not_done", "The sheet cannot be written.") from None
-        return sheet(title_id, changed)
+        return sheet(request, title_id, changed)
 
-    @routes.add("GET", address, "library.read", Sheet)
-    def get_sheet(title_id: str) -> Sheet:
+    @routes.add("GET", address, "library.read", Sheet, keeps=BOTH)
+    def get_sheet(request: Request, title_id: str) -> Sheet:
         """The sheet of a game, field by field.
 
         What was written by hand, what the sources say without it, where each field shown comes from, and what the
         sheet lacks.
         """
-        return sheet(title_id)
+        return sheet(request, title_id)
 
-    @routes.add("PATCH", address, "sheets.write", Sheet)
+    @routes.add("PATCH", address, "sheets.write", Sheet, keeps=BOTH)
     def change_sheet(request: Request, title_id: str, asked: Change) -> Sheet:
         """Writes texts and the age rating of a game.
 
@@ -271,7 +278,7 @@ def add_routes(routes: Routes, reader: Reader) -> None:
         than the sources' opens the game to more people: give it again in `confirm`, or the answer is 409. A change of
         rating that opens the game to younger people also takes the right `sheets.age`, else the answer is 403.
         """
-        title, said, _ = game(title_id)
+        title, said, _ = game(request, title_id)
         change: dict[str, sheet_edits.Value | None] = {}
         for field in (f for f in sheet_edits.FIELDS if f in asked.model_fields_set):
             try:
@@ -295,18 +302,18 @@ def add_routes(routes: Routes, reader: Reader) -> None:
             )
         return write(request, title.title_id, change=change)
 
-    @routes.add("DELETE", address, "sheets.write", Sheet)
+    @routes.add("DELETE", address, "sheets.write", Sheet, keeps=BOTH)
     def revert_sheet(request: Request, title_id: str) -> Sheet:
         """Leaves a whole sheet to the sources again, its images included.
 
         When that opens the game to younger people, it also takes the right `sheets.age`.
         """
-        title, said, _ = game(title_id)
+        title, said, _ = game(request, title_id)
         may_open(request, title, said, None)
         return write(request, title.title_id, change=dict.fromkeys(sheet_edits.FIELDS), drop=sheet_edits.IMAGE_FIELDS)
 
     async def upload(request: Request, title_id: str, field: str, replace: bool) -> Sheet:
-        title = (await run_in_threadpool(game, title_id))[0]
+        title = (await run_in_threadpool(game, request, title_id))[0]
         data = await request.body()
         try:
             image = await run_in_threadpool(sheet_images.clean, data)
@@ -315,7 +322,7 @@ def add_routes(routes: Routes, reader: Reader) -> None:
         drop = (field,) if replace else ()
         return await run_in_threadpool(partial(write, request, title.title_id, uploads={field: [image]}, drop=drop))
 
-    @routes.add("PUT", address + "/images/{kind}", "sheets.write", Sheet, upload=True)
+    @routes.add("PUT", address + "/images/{kind}", "sheets.write", Sheet, upload=True, keeps=BOTH)
     async def put_image(request: Request, title_id: str, kind: Literal["icon", "banner"]) -> Sheet:
         """Puts the icon or the banner of a game.
 
@@ -324,7 +331,7 @@ def add_routes(routes: Routes, reader: Reader) -> None:
         """
         return await upload(request, title_id, kind, True)
 
-    @routes.add("POST", address + "/images/screenshots", "sheets.write", Sheet, upload=True)
+    @routes.add("POST", address + "/images/screenshots", "sheets.write", Sheet, upload=True, keeps=BOTH)
     async def add_screenshot(request: Request, title_id: str) -> Sheet:
         """Adds a screenshot to a game.
 
@@ -333,15 +340,15 @@ def add_routes(routes: Routes, reader: Reader) -> None:
         """
         return await upload(request, title_id, "screenshots", False)
 
-    @routes.add("DELETE", address + "/images/{kind}", "sheets.write", Sheet)
+    @routes.add("DELETE", address + "/images/{kind}", "sheets.write", Sheet, keeps=BOTH)
     def revert_images(request: Request, title_id: str, kind: Literal["icon", "banner", "screenshots"]) -> Sheet:
         """Removes the images of one kind put by hand: those of the sources come back."""
-        return write(request, game(title_id)[0].title_id, drop=(kind,))
+        return write(request, game(request, title_id)[0].title_id, drop=(kind,))
 
-    @routes.add("DELETE", address + "/images/screenshots/{file}", "sheets.write", Sheet)
+    @routes.add("DELETE", address + "/images/screenshots/{file}", "sheets.write", Sheet, keeps=BOTH)
     def remove_screenshot(request: Request, title_id: str, file: str) -> Sheet:
         """Removes one screenshot put by hand."""
-        ident = game(title_id)[0].title_id
+        ident = game(request, title_id)[0].title_id
         if file not in {k.file for k in runtime.sheet_edits.images(ident).get("screenshots", ())}:
             raise not_found("No such screenshot.")
         return write(request, ident, drop=(file,))

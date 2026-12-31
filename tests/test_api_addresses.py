@@ -111,7 +111,8 @@ def test_a_file_of_the_schema_before_gets_the_column_and_keeps_its_tokens(tmp_pa
     secret = store.create("Script", ["status.read"], made_by="boss")[0]
     store.close()
     with sqlite3.connect(path) as db:
-        db.execute("ALTER TABLE tokens DROP COLUMN networks")
+        for column in ("networks", "sources", "accounts"):
+            db.execute(f"ALTER TABLE tokens DROP COLUMN {column}")
         db.execute("PRAGMA user_version = 2")
     store = TokenStore(path)
     found = store.find(secret)

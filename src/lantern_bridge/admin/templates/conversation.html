@@ -1,12 +1,13 @@
 {% extends "base.html" %}
+{% block look %} work folk{% endblock %}
 {% import "_account_head.html" as person with context %}
 {% set parent = ("/admin/messages", _("Messages")) %}
 {% block tab %}{{ _("Messages") }} · {% endblock %}
 {% block title %}{{ account.name }}{% endblock %}
 {% block heading %}{{ account.name }}{% if waiting %} <span class="pill wait">{{ _("to answer") }}</span>{% endif %}{% endblock %}
 {% block tabs %}{{ person.strip() }}{% endblock %}
-{% block styles %}<link rel="stylesheet" href="/admin/static/editor.css">{% endblock %}
-{% block scripts %}<script src="/admin/static/editor.js" defer></script>{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/admin/static/watch.css"><link rel="stylesheet" href="/admin/static/people.css"><link rel="stylesheet" href="/admin/static/editor.css">{% endblock %}
+{% block scripts %}<script src="/admin/static/watch.js" defer></script><script src="/admin/static/editor.js" defer></script>{% endblock %}
 {% block body %}
 {% import "_message.html" as show with context %}
 {{ person.summary() }}

@@ -789,7 +789,9 @@ def happened(kind: str, detail: str, tr: Callable[..., str], tn: Callable[..., s
         return detail  # the name of a device
     if kind == "token_refused":  # `right library.read`, `address 192.0.2.9`
         why, _, what = detail.partition(" ")
-        said = "without the right {name}" if why == "right" else "from the address {name}"
+        said = {"right": "without the right {name}", "limit": "outside its limits: {name}"}.get(
+            why, "from the address {name}"
+        )
         return tr(said, name=what)
     if kind in ("message_missed", "connection_down"):  # why, in a sentence that a page gives too
         return tr(detail)

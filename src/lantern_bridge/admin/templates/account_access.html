@@ -1,4 +1,7 @@
 {% extends "base.html" %}
+{% block look %} work folk wide{% endblock %}
+{% block scripts %}<script src="/admin/static/watch.js" defer></script>{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/admin/static/watch.css"><link rel="stylesheet" href="/admin/static/people.css">{% endblock %}
 {% import "_account_head.html" as person with context %}
 {% set parent = ("/admin/accounts", _("Accounts")) %}
 {% block tab %}{{ _("Access") }} · {% endblock %}
@@ -8,6 +11,7 @@
 {% block body %}
 {{ person.summary() }}
 <p class="dim small">{{ _("An account holds the rights of the devices paired with it: none of them goes beyond it. Changing the rights, the age limit or freezing the account acts on those devices at once.") }}</p>
+<div class="sheets">
 {% if copied %}
 <section class="card" id="copied"><h2>{{ _("From {name}", name=copied) }}</h2>
   <p>{{ _("This account is the one of the main bridge: it is changed there, and follows here.") }}</p>
@@ -132,4 +136,5 @@
   <button class="danger" data-confirm="{{ _('Delete {name} and everything kept for this account? It cannot be undone.', name=account.name) }}">{{ _("Delete this account") }}</button>
 </form>
 {% endif %}
+</div>
 {% endblock %}
