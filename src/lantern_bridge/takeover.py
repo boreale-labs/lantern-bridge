@@ -148,7 +148,7 @@ def _tied(entry: dict[str, Any], accounts: Accounts, family: Family, used: set[t
     user = accounts.user(str(tie.get("name", "")))
     if user is None or user.created != tie.get("created") or (user.name, user.created) in used:
         return None
-    if not tie.get("made") and (user.state != "active" or user.rating_cap is not None or family.care(user) is not None):
+    if not tie.get("made") and (user.frozen or user.rating_cap is not None or family.care(user) is not None):
         return None  # a role there would be lost at once, or held by who looks after the account
     return user
 

@@ -36,6 +36,7 @@ from lantern_bridge.fleet import FIELDS, PAGE, Unit, View, choose, read_view, un
 from lantern_bridge.outbox import IDENT
 from lantern_bridge.reminders import ALL_FIELDS, Echo
 from lantern_bridge.sendings import Sending, Sendings, mark_of
+from lantern_bridge.suspending import messages_open
 from lantern_bridge.telemetry import Shelf
 
 USE = "messages"
@@ -116,7 +117,7 @@ class Pick:
 def readers(accounts: Accounts | None) -> set[str]:
     """The accounts that can read a message."""
     users = accounts.users() if accounts is not None else []
-    return {u.name for u in users if "messages" in u.scopes and u.state == "active"}
+    return {u.name for u in users if messages_open(u)}
 
 
 def may_go_on(rule: Rule | None) -> bool:

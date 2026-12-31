@@ -1,0 +1,10 @@
+{# Why an account or a console is suspended, until when, and whether its messages stay open (spec § 5.11). `suspension`:
+   what the fields hold (`_suspension_form`). The script of `when.js` writes the person's own zone in `at`. #}
+<div class="setting wide"><label for="reason">{{ _("Reason, shown to them") }}</label>
+  <textarea id="reason" name="reason" rows="2" maxlength="512" dir="auto" placeholder="{{ _('Optional') }}">{{ suspension.reason }}</textarea></div>
+<div class="later part" data-when data-at="{{ suspension.at }}" data-says="{{ _('It ends {when}.') }}" data-twice="{{ _('The clocks go back that day and show this time twice: it ends the first time.') }}">
+  <div class="chips quick" data-quick hidden role="group" aria-label="{{ _('Suggested times') }}"></div>
+  <div class="setting wide"><label for="until">{{ _("End, if it ends by itself") }}</label><input id="until" type="datetime-local" name="when" value="{{ suspension.when }}"></div>
+  <p class="under" data-said></p>
+</div>
+<p><label class="check"><input type="checkbox" name="messages" value="1"{% if suspension.messages %} checked{% endif %}> <span>{{ _("Keep their messages open: they read and answer meanwhile") }}</span></label></p>

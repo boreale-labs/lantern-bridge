@@ -11,7 +11,7 @@
 {% block body %}
 {% import "_message.html" as show with context %}
 {{ person.summary() }}
-{% if account.state != "active" %}<p class="note" role="status">{{ _("This account is frozen: it reads your message once you thaw it.") }}</p>
+{% if account.frozen %}<p class="note" role="status">{% if account.suspension and not account.suspension.messages %}{{ _("This account is frozen: it reads your message once you thaw it.") }}{% else %}{{ _("This account is frozen: it can still read and answer its messages.") }}{% endif %}</p>
 {% elif "messages" not in account.scopes %}<p class="note" role="status">{{ _("This account cannot read or write messages yet.") }} <a href="/admin/messages#rights">{{ _("Give the right") }}</a></p>{% endif %}
 {% if views and not shares %}<p class="dim small">{{ _("{name} does not share which messages they saw.", name=account.name) }}</p>{% endif %}
 {% if others %}<div class="card going-on"><p>{{ _("Your other drafts for {name}", name=account.name) }}</p><ul>{% for id, words, changed in others %}<li><a href="/admin/messages/new?draft={{ id }}" dir="auto">{{ words }}</a> <span class="dim small">{{ changed | when }}</span></li>{% endfor %}</ul></div>{% endif %}

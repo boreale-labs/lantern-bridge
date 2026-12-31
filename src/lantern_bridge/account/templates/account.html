@@ -11,11 +11,11 @@
 {% if devices %}<h2>{{ _("My devices") }}</h2>{% endif %}
 {% for row in devices %}{% set d = row.device %}
 <article class="card own-device" id="device-{{ d.id }}">
-  <h3>{{ d.device }} <span class="lit{% if not row.online or d.suspended %} no{% endif %}" aria-hidden="true"></span>{% if d.suspended %} <span class="pill wait">{{ _("suspended") }}</span>{% endif %}</h3>
-  <p class="muted small">{{ _("Paired") }} {{ d.created | stamp }} · {% if row.online and not d.suspended %}{{ _("online") }}{% elif d.last_used %}{{ _("Last used") }} {{ d.last_used | stamp }}{% else %}{{ _("not used yet") }}{% endif %}{% if row.seen %} · {{ _("Sent") }} {{ row.seen.sent | size }}{% endif %}{% if d.app %} · {{ d.app.name }}{% if d.app.version %} {{ d.app.version }}{% endif %}{% endif %}</p>
+  <h3>{{ d.device }} <span class="lit{% if not row.online or d.frozen %} no{% endif %}" aria-hidden="true"></span>{% if d.frozen %} <span class="pill wait">{{ _("suspended") }}</span>{% endif %}</h3>
+  <p class="muted small">{{ _("Paired") }} {{ d.created | stamp }} · {% if row.online and not d.frozen %}{{ _("online") }}{% elif d.last_used %}{{ _("Last used") }} {{ d.last_used | stamp }}{% else %}{{ _("not used yet") }}{% endif %}{% if row.seen %} · {{ _("Sent") }} {{ row.seen.sent | size }}{% endif %}{% if d.app %} · {{ d.app.name }}{% if d.app.version %} {{ d.app.version }}{% endif %}{% endif %}</p>
   {% if unread is not none and "messages" in account.scopes and "messages" not in d.scopes %}<p class="dim small">{{ _("This device does not show your messages: sign it out, then pair it again, to add them.") }}</p>{% endif %}
   {% if app_backups and "app_backups" in account.scopes and "app_backups" not in d.scopes %}<p class="dim small">{{ _("The apps of this device cannot keep backups here yet: sign it out, then pair it again, to let them.") }}</p>{% endif %}
-  {% if d.suspended %}<p class="dim small">{{ _("This device was suspended by the person who runs the server: only they can remove it.") }}</p>{% endif %}
+  {% if d.frozen %}<p class="dim small">{{ _("This device was suspended by the person who runs the server: only they can remove it.") }}</p>{% if d.suspension and d.suspension.reason %}<p class="small" dir="auto">{{ d.suspension.reason }}</p>{% endif %}{% if d.suspension and d.suspension.until %}<p class="dim small">{{ _h("It ends: {when}.", when=d.suspension.until | stamp) }}</p>{% endif %}{% endif %}
   <details class="more"><summary>{{ _("Manage") }}</summary>
     <form method="post" action="/account/devices/{{ d.id }}/rename" class="row">
       <input type="hidden" name="csrf" value="{{ session.csrf }}">
@@ -24,7 +24,7 @@
     </form>
     <p class="muted small">{{ _("Rights") }}</p>
     <ul>{% for s in d.scopes %}<li>{{ _(words[s]) if s in words else s }}</li>{% endfor %}</ul>
-    {% if not d.suspended %}<form method="post" action="/account/devices/{{ d.id }}/signout">
+    {% if not d.frozen %}<form method="post" action="/account/devices/{{ d.id }}/signout">
       <input type="hidden" name="csrf" value="{{ session.csrf }}">
       <button class="danger small" data-confirm="{{ _('Sign this device out? It has to pair again to use the server.') }}">{{ _("Sign this device out") }}</button>
     </form>{% endif %}

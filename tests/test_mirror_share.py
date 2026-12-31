@@ -42,7 +42,7 @@ class Park:
 
     def __init__(self, folder: Path, **networks: str) -> None:
         self.mirrors = Mirrors(folder)
-        self.mirrors.device = lambda _ident: SimpleNamespace(suspended=False)  # type: ignore[assignment,return-value]
+        self.mirrors.device = lambda _ident: SimpleNamespace(frozen=False)  # type: ignore[assignment,return-value]
         self.usual: dict[str, float] = {}
         network = SimpleNamespace(names=Names({wide: name for name, wide in networks.items()}), usual=self._usual)
         self.mirrors.runtime = SimpleNamespace(network=network, history=None)  # type: ignore[assignment]
@@ -342,7 +342,7 @@ def test_its_line_and_its_networks_are_said_on_the_page(ready: Pair, desk: Desk)
 def test_the_api_says_how_they_do_and_never_where_they_are(tmp_path: Path) -> None:
     app = _shelf(tmp_path)
     mirrors: Mirrors = app.state.mirrors
-    mirrors.device = lambda _ident: SimpleNamespace(suspended=False)  # type: ignore[assignment,return-value]
+    mirrors.device = lambda _ident: SimpleNamespace(frozen=False)  # type: ignore[assignment,return-value]
     one: Any = Mirror("d_1", "Depot", "zoe", "on", "https://far.example.org/api/mirror")
     mirrors._found["d_1"] = one
     one.held, one.reached, one.heard, one.at = frozenset({DATA}), True, time.monotonic(), time.time()

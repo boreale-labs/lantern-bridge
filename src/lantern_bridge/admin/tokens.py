@@ -262,7 +262,7 @@ def standing(token: Token, user: User | None, member_rights: Collection[str]) ->
         return "", token.rights
     if user is None or user.created != token.account_created:
         return "account deleted", token.rights
-    if user.state != "active":
+    if user.frozen:
         return "account frozen", token.rights
     most = for_member(user.scopes, member_rights)
     left = tuple(right for right in token.rights if right in most)

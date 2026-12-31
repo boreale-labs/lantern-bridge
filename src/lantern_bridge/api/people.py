@@ -37,7 +37,8 @@ from lantern.http import Headers
 from lantern.models import RatingCap
 from lantern.server import ServerRequest
 from lantern.server import accounts as sdk
-from lantern.server.accounts import UNSET, parse_time, same_code, utc
+from lantern.server.accounts import UNSET, Suspension, parse_time, same_code, utc
+from lantern.server.app_common import suspension_given
 from lantern.server.http import ProblemError, bad_request, not_found
 from lantern.server.library import Account as Speaker
 from lantern.server.title_requests import StoredRequest
@@ -60,6 +61,7 @@ from lantern_bridge.api.people_answers import (
     App,
     Approval,
     AskedLimit,
+    AskedSuspension,
     Conversation,
     Conversations,
     Device,
@@ -101,6 +103,7 @@ from lantern_bridge.api.rights import BOTH, SOURCES
 from lantern_bridge.api.routes import Routes, stamp
 from lantern_bridge.api.writing import Who, actor_of, refusals
 from lantern_bridge.game_requests import OPEN, REASON_BYTES
+from lantern_bridge.suspending import shown
 
 if TYPE_CHECKING:
     from lantern.server.messages import StoredMessage
@@ -163,13 +166,33 @@ def _off(what: str) -> ProblemError:
     return ProblemError(409, "turned_off", f"The settings turn the {what} off.")
 
 
+# -- a suspension ----------------------------------------------------------------------------------------
+
+
+def _suspension(found: sdk.User | sdk.Device) -> dict[str, Any] | None:
+    kept = shown(found)
+    if kept is None or found.suspension is None:
+        return None
+    return {"reason": kept.reason, "language": kept.language, "until": kept.until, "messages": kept.messages}
+
+
+def _asked_suspension(asked: AskedSuspension | None, goes: bool, state: str) -> Suspension | None:
+    """The suspension a change asks for; 400 when it cannot be kept, or comes without the state it goes with."""
+    if asked is None:
+        return None
+    if not goes:
+        raise bad_request(f"suspension comes with state: {state} (SPEC.md § 5.11).")
+    return suspension_given(asked.model_dump(exclude_none=True))
+
+
 # -- the accounts ----------------------------------------------------------------------------------------
 
 
 def _account(runtime: Runtime, user: sdk.User, devices: Sequence[sdk.Device]) -> dict[str, Any]:
     return {
         "name": user.name,
-        "state": "frozen" if user.state == "frozen" else "active",
+        "state": "frozen" if user.frozen else "active",
+        "suspension": _suspension(user),
         "scopes": list(user.scopes),
         "rating_cap": _limit(user.rating_cap),
         "devices": len(devices),
@@ -220,7 +243,9 @@ def _add_accounts(routes: Routes, reader: Reader, admin: Admin, accounts: Bridge
         found = [
             u
             for u in accounts.users()
-            if request.state.caller.sees(u.name) and q.lower() in u.name.lower() and (state is None or u.state == state)
+            if request.state.caller.sees(u.name)
+            and q.lower() in u.name.lower()
+            and (state is None or u.frozen == (state == "frozen"))
         ]
         items, said = reader.cut(request, found, lambda u: (u.name,), cursor, page_size, q, state)
         held: dict[str, list[sdk.Device]] = {u.name: [] for u in items}
@@ -263,12 +288,15 @@ def _add_accounts(routes: Routes, reader: Reader, admin: Admin, accounts: Bridge
         user = mine(request, name)
         scopes = _scopes(asked.scopes) if asked.scopes is not None else None
         cap = _cap(asked.rating_cap) if "rating_cap" in asked.model_fields_set else UNSET
+        said = _asked_suspension(asked.suspension, asked.state == "frozen", "frozen")
         with refusals():
             people.change_account(
                 accounts, runtime, user, scopes=scopes, rating_cap=cap, role=ROLE, actor=actor_of(request)
             )
             if asked.state is not None:
-                people.set_accounts_state(lantern, runtime, [name], asked.state, actor=actor_of(request))
+                people.set_accounts_state(
+                    lantern, runtime, [name], asked.state, suspension=said, actor=actor_of(request)
+                )
         return sheet(request, name)
 
     @routes.add("POST", "/accounts/group", "accounts.write", Grouped, heavy=True, keeps=BOTH)
@@ -291,7 +319,7 @@ def _add_accounts(routes: Routes, reader: Reader, admin: Admin, accounts: Bridge
                 lines[name] = "not_found"
                 continue
             wanted[name] = sdk.ordered_scopes({*user.scopes, *add} - {*remove})
-            same = user.state == state if state is not None else wanted[name] == user.scopes
+            same = user.frozen == (state == "frozen") if state is not None else wanted[name] == user.scopes
             lines[name] = (
                 "protected"
                 if not people.may_change(runtime, user, ROLE) or people.copied(runtime, name)
@@ -350,7 +378,8 @@ def _device(runtime: Runtime, found: sdk.Device, held: Collection[str] = ()) -> 
         "id": found.id,
         "name": found.device,
         "account": found.user,
-        "state": "suspended" if found.suspended else "active",
+        "state": "suspended" if found.frozen else "active",
+        "suspension": _suspension(found),
         "scopes": list(found.scopes),
         "rating_cap": _limit(found.rating_cap),
         "app": _app(found.app),
@@ -413,7 +442,7 @@ def _add_devices(routes: Routes, reader: Reader, admin: Admin, accounts: BridgeA
             for d in accounts.devices(account)
             if request.state.caller.sees(d.user)
             and (asked in d.device.lower() or asked in d.user.lower())
-            and (state is None or d.suspended == (state == "suspended"))
+            and (state is None or d.frozen == (state == "suspended"))
             and idle(d)
         ]
         items, said = reader.cut(request, found, _by_owner, cursor, page_size, q, account, state, idle_since)
@@ -436,12 +465,15 @@ def _add_devices(routes: Routes, reader: Reader, admin: Admin, accounts: BridgeA
         if scopes is not None and (more := [s for s in scopes if s not in found.scopes]):
             raise ProblemError(409, "conflict", f"This console lacks {more[0]}: a right comes back by a new pairing.")
         cap = _cap(asked.rating_cap) if "rating_cap" in asked.model_fields_set else UNSET
+        said = _asked_suspension(asked.suspension, asked.state == "suspended", "suspended")
         with refusals():
             if asked.name is not None:
                 found = people.rename_device(accounts, runtime, found, asked.name, actor=by)
             people.limit_device(accounts, runtime, found, scopes=scopes, rating_cap=cap, actor=by)
             if asked.state is not None:
-                people.suspend_devices(lantern, runtime, [device_id], asked.state == "suspended", actor=by)
+                people.suspend_devices(
+                    lantern, runtime, [device_id], asked.state == "suspended", suspension=said, actor=by
+                )
         return DeviceSheet(**sheet(known(request, device_id)))
 
     @routes.add("DELETE", "/devices/{device_id}", "devices.write", DeviceGone, keeps=BOTH)
@@ -473,8 +505,8 @@ def _add_devices(routes: Routes, reader: Reader, admin: Admin, accounts: BridgeA
                 continue
             left = [s for s in found.scopes if s not in remove]
             same = {
-                "suspend": found.suspended,
-                "resume": not found.suspended,
+                "suspend": found.frozen,
+                "resume": not found.frozen,
                 "revoke": False,
                 "scopes": len(left) == len(found.scopes),
             }[asked.do]

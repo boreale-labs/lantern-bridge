@@ -149,7 +149,7 @@ class Sends:
     def on(self, user: User) -> bool:
         """Whether the pages speak of it to this account: the server lets people send, and this one may."""
         there = self.lantern.pickups_on and self.accounts.pickups is not None
-        return there and user.state == "active" and {"library", SCOPE} <= set(user.scopes)
+        return there and not user.frozen and {"library", SCOPE} <= set(user.scopes)
 
     # -- where a game may go ------------------------------------------------------------------------------------------
 
@@ -188,7 +188,7 @@ class Sends:
             if console is None:
                 silent += 1
                 continue
-            if device.suspended:
+            if device.frozen:
                 state = "suspended"
             elif hidden(ratings.stricter(user.rating_cap, device.rating_cap)):
                 state = "age"
@@ -200,7 +200,7 @@ class Sends:
                 state = "here"
             else:
                 state = "full" if many[device.id] >= LIMITS.per_console else "free"
-            online = not device.suspended and self.runtime.traffic.online(device.id)
+            online = not device.frozen and self.runtime.traffic.online(device.id)
             found.append(Place(device.id, device.device, state, console.accept, online, device.last_used))
         found.sort(key=lambda p: (caseless(p.name), p.id))
         found.sort(key=lambda p: (p.free, p.online, p.last or ""), reverse=True)
@@ -260,7 +260,7 @@ class Sends:
             if game is None:
                 known = name(user, p.title_id) if p.platform == "switch" else None
                 game = games[once[:2]] = Sent(p.platform, p.title_id, known or p.name or p.title_id)
-            online = not device.suspended and self.runtime.traffic.online(device.id)
+            online = not device.frozen and self.runtime.traffic.online(device.id)
             game.rows.append(Row(p, device.device, online))
         for game in games.values():
             game.rows.sort(key=lambda r: caseless(r.console))
@@ -287,7 +287,7 @@ class Sends:
         old = next((p for p in kept if p.id == pickup_id and not p.open), None)
         if old is None:
             return None
-        if any(d.id == old.console and d.suspended for d in self.accounts.devices(user.name)):
+        if any(d.id == old.console and d.frozen for d in self.accounts.devices(user.name)):
             return "console"
         left = self.lantern.leave_pickups(user.name, old.platform, [old.title_id], [old.console])
         if not left.items:
