@@ -5911,5 +5911,11 @@
   "Consoles are no longer offered any homebrew, and no list or repository is read. Your choices are kept.": "不再向主機提供任何自製軟體，也不讀取任何清單或儲存庫。你的選擇會保留。",
   "The homebrew of the lists leaves the consoles, and no list is read. Your choices are kept.": "清單中的自製軟體將從主機移除，且不讀取任何清單。你的選擇會保留。",
   "The apps taken from GitHub leave the consoles, and no repository is read. Your settings are kept.": "從 GitHub 取得的應用程式將從主機移除，且不讀取任何儲存庫。你的設定會保留。",
-  "Family pages leave the accounts. Age limits and pauses already set stay: only you can lift a pause then.": "家庭頁面將從帳號中移除。已設定的年齡限制和暫停仍然有效：屆時只有你能解除暫停。"
+  "Family pages leave the accounts. Age limits and pauses already set stay: only you can lift a pause then.": "家庭頁面將從帳號中移除。已設定的年齡限制和暫停仍然有效：屆時只有你能解除暫停。",
+  "Games are no longer kept here (those kept are deleted, the shops still have them), no console waits its turn, no console is sent to a mirror or given a new pass, and this bridge stops serving as a mirror. Passes already given hold until they end. Your choices are kept.": "遊戲不再保存在這裡（已保存的會被刪除，商店裡仍然有），主機不再排隊等候，不會再被引導到鏡像或取得新的通行證，本橋接器也不再充當鏡像。已發出的通行證在到期前仍然有效。你的選擇會保留。",
+  "No console is sent to a mirror any more, and this bridge stops serving as one. Your mirrors and the copies held are kept, and passes already given hold until they end.": "不再有主機被引導到鏡像，本橋接器也不再充當鏡像。你的鏡像和保存的複本會保留，已發出的通行證在到期前仍然有效。",
+  "Linked bridges, companion consoles and standby stop: no games go or come, what is revoked here is no longer revoked on your other bridge, and no copy is left or taken. Nothing is erased.": "已連線的橋接器、夥伴主機和備援全部停止：遊戲不再送出或傳入，在這裡撤銷的內容不會再在你的另一台橋接器上撤銷，也不再存放或接收複本。不會刪除任何內容。",
+  "The other bridges no longer get your games, and theirs leave your library. The links and your choices are kept.": "其他橋接器不再取得你的遊戲，它們的遊戲也會從你的遊戲庫中移除。連線和你的選擇會保留。",
+  "Your other bridge is no longer told of your accounts: what you revoke here is no longer revoked there, and the other way round. Consoles that already know it keep using it. Nothing is erased.": "你的另一台橋接器不再得知你的帳號：在這裡撤銷的內容在那邊不再撤銷，反之亦然。已經知道它的主機會繼續使用它。不會刪除任何內容。",
+  "No copy is left elsewhere or taken here any more, and the bridges that run here in the place of another stop. The copies already kept stay.": "不再把複本存放到別處，也不再在這裡接收複本，在這裡代替其他橋接器執行的橋接器會停止。已保存的複本會保留。"
 }

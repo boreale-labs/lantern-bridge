@@ -413,6 +413,9 @@ class _Server(LanternApp):
 
     def account_of(self, token: str) -> Account | None:
         account = super().account_of(token)
+        if account is not None and not self.runtime.bridges_on and self.runtime.shares.of(account.name) is not None:
+            # as if down, not as if cut off: the other bridge keeps its link and what it has of it
+            raise ProblemError(503, "unavailable", "This bridge does not share its games now.")
         if account is not None and account.device is not None:
             self.runtime.projection.history.saw(account.device, account.rating_cap)
         return account
@@ -763,6 +766,14 @@ def _build(
             )
     kept = config.messages
     messages = accounts.messages if kept.enabled else None
+    # A service that is off: what is shared between the settings reloads is told of it before it is configured
+    mirrors.off = not registry.on(config, "mirrors")
+    mirroring.off = mirrors.off
+    companions.off = copied.off = not registry.on(config, "companions")
+    deposits.off = standins.off = not registry.on(config, "standby")
+    offline = config.offline
+    if not registry.on(config, "offline"):
+        offline = dataclasses.replace(offline, days=0, peers=False)
     runtime.unusable = {
         key: file
         for key, on, store, file in (
@@ -771,7 +782,7 @@ def _build(
             ("wishes", registry.on(config, "wishes"), accounts.sync, SYNC_FILE),
             ("pickups", config.pickups.enabled, accounts.pickups, PICKUPS_FILE),
             ("site-lists", config.shares_lists, accounts.lists, LISTS_FILE),
-            ("offline", config.offline.days > 0 and seed is not None, accounts.offline, passes.FILE),
+            ("offline", offline.days > 0 and seed is not None, accounts.offline, passes.FILE),
             ("app-backups", config.app_backups.enabled, backups, BACKUPS_FOLDER),
             ("saves", True, runtime.saves, SAVES_FOLDER),
         )
@@ -844,13 +855,13 @@ def _build(
         about=server_about(config.about, config_path),
         pair_page=_no_page,  # the bridge's own, below: it signs the operator in and approves
         pace=pacer.told,
-        queue=line if config.queue.mode != "off" else None,
+        queue=line if registry.on(config, "queue") else None,
         maintenance=keeper.door,
         secret=marks,
         grant_seed=seed,
         sources=mirrors.sources if seed is not None else None,
         offline=accounts.offline,
-        offline_settings=passes.settings_of(config.offline),
+        offline_settings=passes.settings_of(offline),
         offline_mirrors=mirrors.takers,
         offline_away=lambda: () if runtime.listed else None,  # a source that does not answer keeps its games
         companions=companions,
@@ -1082,11 +1093,11 @@ def _build(
     if pages.oidc is not None:
         runtime.tidy.append(pages.oidc.watch)
     cache.pace = int(config.remote_rate * (1 << 20))
-    cache.configure(config.cache)
+    cache.configure(dataclasses.replace(config.cache, enabled=registry.on(config, "cache")))
     network.line, network.names = config.line_mbps * 125_000, Names(config.networks)
     pacer.configure(config.limits)
     line.frozen, line.came = lambda: keeper.active, lantern.turn_came
-    line.configure(config.queue)
+    line.configure(config.queue if registry.on(config, "queue") else dataclasses.replace(config.queue, mode="off"))
     runtime.tidy.append(shares.note_volumes)
     runtime.tidy.append(accounts.note_bridges)
     lookout.config = config

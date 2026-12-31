@@ -1272,6 +1272,31 @@ STOPS = {
     "family": (
         "Family pages leave the accounts. Age limits and pauses already set stay: only you can lift a pause then."
     ),
+    "downloads": (
+        "Games are no longer kept here (those kept are deleted, the shops still have them), no console waits its turn, "
+        "no console is sent to a mirror or given a new pass, and this bridge stops serving as a mirror. Passes already "
+        "given hold until they end. Your choices are kept."
+    ),
+    "mirrors": (
+        "No console is sent to a mirror any more, and this bridge stops serving as one. Your mirrors and the copies "
+        "held are kept, and passes already given hold until they end."
+    ),
+    "between": (
+        "Linked bridges, companion consoles and standby stop: no games go or come, what is revoked here is no longer "
+        "revoked on your other bridge, and no copy is left or taken. Nothing is erased."
+    ),
+    "bridges": (
+        "The other bridges no longer get your games, and theirs leave your library. The links and your choices are "
+        "kept."
+    ),
+    "companions": (
+        "Your other bridge is no longer told of your accounts: what you revoke here is no longer revoked there, and "
+        "the other way round. Consoles that already know it keep using it. Nothing is erased."
+    ),
+    "standby": (
+        "No copy is left elsewhere or taken here any more, and the bridges that run here in the place of another stop. "
+        "The copies already kept stay."
+    ),
 }
 
 #: Turning rankings off from the page Services: they are counted, so nothing a person gave is lost.

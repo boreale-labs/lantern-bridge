@@ -43,7 +43,9 @@ def test_every_page_of_the_menus_is_one_services_or_the_cores() -> None:
     shown = {tab.key for entry in admin.entries for tab in entry.tabs if not tab.key.startswith("config")}
     shown |= {tab.key for place in own.all for tab in place.tabs} | {tab.key for tab in own.mine}
     owned = [page for service in registry.SERVICES for page in service.pages]
-    assert len(owned) == len(set(owned)) and not set(owned) & CORE
+    assert not set(owned) & CORE
+    # a page belongs to one service; the bridges' one is also where the companion consoles are set
+    assert [page for page in set(owned) if owned.count(page) > 1] == ["bridges"]
     assert shown - CORE == set(owned)
 
 
