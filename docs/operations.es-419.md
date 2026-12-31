@@ -739,6 +739,7 @@ fuente, su primera lectura y su primera vinculación. Después:
   recordar, *Mis deseados* en `/account`. Una consola que sincroniza sus
   deseados con este servidor muestra la misma lista. Usted no la ve en la
   administración.
+- **Cuando sale un juego deseado.** *Mis deseados* muestra el día de salida de cada juego, o el mes, trimestre o año anunciado, con un enlace a su página en la eShop. Quien eligió *Ha salido un juego deseado* en *Mis notificaciones* recibe el aviso una vez, el día de la eShop de su idioma (Europa, América o Japón) o, si no, el más temprano conocido: en la página, en sus dispositivos, por correo o en el resumen. El primer deseo lo activa, en la página y en los dispositivos. Solo se anuncia un día concreto, una fecha que se mueve no se repite, y un juego que ya había salido al desearlo no se anuncia. Un correo nombra el juego, así que el servicio que lo transporta lee ese nombre; una notificación en un dispositivo no nombra nada. Las fechas son las de Atlas (`platforms/switch/dates.json`), leídas una vez al día y comparadas en el puente: nada de un deseo sale de él. Con `atlas = false`, nada de esto aparece.
 - **Seguir un juego o una serie.** *Lo que sigo*, en `/account`, avisa a una
   persona de las actualizaciones y los DLC de un juego, o de los juegos nuevos
   de una serie; un juego de sus deseados avisa cuando llega. Cada persona elige

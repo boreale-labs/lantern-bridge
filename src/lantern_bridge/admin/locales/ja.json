@@ -5540,5 +5540,12 @@
  "The same, and it may read the sources again.": "同じ内容に加えて、ソースを再読み込みできます。",
  "Try a source, look for homebrew releases.": "ソースのテスト、Homebrew の新しいリリースの確認。",
  "Which repositories and homebrew are offered to the consoles.": "コンソールに提供するリポジトリと Homebrew。",
- "Write their texts, put their images, raise their age rating.": "テキストの入力、画像の設定、対象年齢の引き上げを行います。"
+ "Write their texts, put their images, raise their age rating.": "テキストの入力、画像の設定、対象年齢の引き上げを行います。",
+ "A wished game is out": "ほしいゲームが発売されました",
+ "A game you wished for is out.": "ほしいゲームが発売されました。",
+ "{count} games you wished for are out.": "ほしいゲームが{count}本発売されました。",
+ "{game} on the eShop": "eShop の {game}",
+ "eShop": "eShop",
+ "The service that carries the e-mails can read them.": "メールを運ぶサービスは内容を読めます。",
+ "Q{quarter} {year}": "{year}年第{quarter}四半期"
 }

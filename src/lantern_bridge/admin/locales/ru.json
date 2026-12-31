@@ -5656,5 +5656,12 @@
  "The same, and it may read the sources again.": "То же самое, и он может перечитывать источники.",
  "Try a source, look for homebrew releases.": "Проверить источник, искать новые версии homebrew.",
  "Which repositories and homebrew are offered to the consoles.": "Какие репозитории и homebrew предлагаются консолям.",
- "Write their texts, put their images, raise their age rating.": "Писать их тексты, добавлять их изображения, повышать возрастной рейтинг."
+ "Write their texts, put their images, raise their age rating.": "Писать их тексты, добавлять их изображения, повышать возрастной рейтинг.",
+ "A wished game is out": "Вышла желаемая игра",
+ "A game you wished for is out.": "Вышла игра, которую вы хотели.",
+ "{count} games you wished for are out.": "Вышло желаемых игр: {count}.",
+ "{game} on the eShop": "{game} в eShop",
+ "eShop": "eShop",
+ "The service that carries the e-mails can read them.": "Служба, доставляющая письма, может их читать.",
+ "Q{quarter} {year}": "{quarter}-й квартал {year}"
 }
