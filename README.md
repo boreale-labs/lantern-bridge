@@ -52,7 +52,7 @@ The files of a source are not modified, unless a folder is opened to changes (`w
 
 ## Features
 
-- **Arrival folder**: drop the copies of your own games in one folder; the bridge waits for the copy to end, names and files them in your library, and [sets aside what it cannot](docs/sources.md#the-arrival-folder). Nothing is deleted or written over, and a filing can be undone. Settings file and command line only for now.
+- **Arrival folder**: drop the copies of your own games in one folder; the bridge waits for the copy to end, names and files them in your library, and [sets aside what it cannot](docs/sources.md#the-arrival-folder). Nothing is deleted or written over, and a filing can be undone. No screen yet: settings file, command line and API, with notifications and webhooks.
 - **Cleaning up**: [what your folders could do without](docs/administration.md#cleaning-up-the-folders) (old updates, duplicates, games nobody downloaded lately) and the room it would free, as a list to copy or export; nothing is deleted.
 - **Game sheets** you can [correct or complete](docs/administration.md#changing-the-sheet-of-a-game): what you write, the age rating you choose, and the covers and screenshots you send, go before every source, and one gesture brings the source's value back.
 - **Accounts and devices**: pairing by code, QR code or invitation; rights and an age limit per account; [the parents of a child](docs/administration.md#families), who set its age limit, pause it and answer what it asks for, from their own pages; each token bound to the device's key.

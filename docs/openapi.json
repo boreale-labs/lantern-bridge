@@ -2849,6 +2849,128 @@
         ]
       }
     },
+    "/library/inbox": {
+      "get": {
+        "summary": "The arrival folder: what waits, what was filed and what was set aside",
+        "description": "The last 1000 moves at most.\n\nRight: `inbox.read`.",
+        "operationId": "list_arrivals_folder",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The `next` of the page before. It lasts an hour.",
+              "title": "Cursor"
+            },
+            "description": "The `next` of the page before. It lasts an hour."
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How many lines a page holds: 100, and 500 at most.",
+              "title": "Page Size"
+            },
+            "description": "How many lines a page holds: 100, and 500 at most."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Arrivals"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "inbox.read"
+            ]
+          }
+        ]
+      }
+    },
+    "/library/inbox/{number}/undo": {
+      "post": {
+        "summary": "Takes a filing back",
+        "description": "The files leave the library for the folder of what is set aside. Refused (409) when that cannot be done safely: another tool moved the file, it changed since, or files are being moved. A request this game closed, and what was told of it, stay as they are.\n\nRight: `inbox.undo`.\n\nAt most 10 of these a minute.",
+        "operationId": "undo_arrival",
+        "parameters": [
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Undone"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "inbox.undo"
+            ]
+          }
+        ]
+      }
+    },
     "/accounts": {
       "get": {
         "summary": "The accounts, by name",
@@ -6684,6 +6806,159 @@
           "items"
         ],
         "title": "ArrivalList"
+      },
+      "ArrivalMove": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number",
+            "description": "What `POST /library/inbox/{number}/undo` takes."
+          },
+          "at": {
+            "type": "string",
+            "title": "At"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "filed",
+              "aside"
+            ],
+            "title": "Kind"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "done",
+              "undoing",
+              "undone",
+              "failed"
+            ],
+            "title": "State"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why",
+            "description": "Why it was set aside: `not_a_package`, `incomplete`, `damaged`, `unknown`, `duplicate`, `same_version` or `name_taken`; `undone` for a filing taken back. More may come."
+          },
+          "checked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked",
+            "description": "How far the content was looked at: `content` or `structure`."
+          },
+          "title_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Id",
+            "description": "The game, when it is known."
+          },
+          "files": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Files",
+            "description": "The names of the files."
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "at",
+          "kind",
+          "state",
+          "files"
+        ],
+        "title": "ArrivalMove"
+      },
+      "Arrivals": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "How many there are on all the pages."
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next",
+            "description": "Give it back as `cursor` for the next page; absent on the last one."
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "Why nothing moves; absent when all is well."
+          },
+          "waiting": {
+            "type": "integer",
+            "title": "Waiting",
+            "description": "Files, or packages in parts, that are in it and not filed yet."
+          },
+          "waiting_files": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Waiting Files",
+            "description": "Their names, 100 at most."
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ArrivalMove"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "waiting",
+          "waiting_files",
+          "items"
+        ],
+        "title": "Arrivals",
+        "description": "The arrival folder, and what was done with what came in it, the last first."
       },
       "AskedLimit": {
         "properties": {
@@ -15154,6 +15429,25 @@
         ],
         "title": "Trial",
         "description": "What came of trying a source."
+      },
+      "Undone": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "move": {
+            "$ref": "#/components/schemas/ArrivalMove"
+          }
+        },
+        "type": "object",
+        "required": [
+          "move"
+        ],
+        "title": "Undone",
+        "description": "A filing taken back: its files are now with what is set aside."
       },
       "Unfollowed": {
         "properties": {

@@ -66,6 +66,7 @@ FAMILY_NAMES: Mapping[str, str] = {
     "maintenance": "Maintenance",
     "task": "Conversions",
     "backup": "Backups",
+    "inbox": "Arrivals",
     "bridge": "Bridge",
 }
 #: The events, in the words of the journal wherever it has them.
@@ -96,6 +97,9 @@ EVENT_NAMES: Mapping[str, str] = {
     "maintenance.cancelled": "Maintenance called off",
     "task.finished": "File converted",
     "task.failed": "Conversion failed",
+    "inbox.filed": "Arrival filed",
+    "inbox.set_aside": "Arrival set aside",
+    "inbox.undone": "Filing undone",
     "backup.done": "Backup made",
     "backup.failed": "Backup failed",
     "bridge.started": "Bridge started",

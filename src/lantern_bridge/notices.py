@@ -320,6 +320,23 @@ SUBJECTS: tuple[Subject, ...] = (
         "/admin/tasks",
     ),
     Subject(
+        "inbox_filed",
+        OPERATOR,
+        "Arrivals that are filed",
+        "A file was filed in the library.",
+        "{count} files were filed in the library.",
+        "/admin/library",
+    ),
+    Subject(
+        "inbox_aside",
+        OPERATOR,
+        "Arrivals that are set aside",
+        "A file of the arrival folder was set aside.",
+        "{count} files of the arrival folder were set aside.",
+        "/admin/library/cleanup",
+        first=True,
+    ),
+    Subject(
         "update",
         OPERATOR,
         "A newer version of the bridge",

@@ -92,6 +92,7 @@ def test_every_route_that_reaches_many_or_starts_long_work_is_heavy(tmp_path: Pa
         "POST /accounts/group",
         "POST /devices/group",
         "POST /invitations",
+        "POST /library/inbox/{number}/undo",
         "POST /library/rehash",
         "POST /mirrors/{mirror}/copy-again",
         "POST /requests/answers",

@@ -26,6 +26,7 @@ from lantern.server.pairing import Limiter
 from lantern_bridge.admin.i18n import counter
 from lantern_bridge.alerts import Alerts
 from lantern_bridge.follows import named
+from lantern_bridge.inbox import REASONS
 from lantern_bridge.mail.store import Mailbox
 from lantern_bridge.notices import (
     APP,
@@ -146,6 +147,7 @@ def add(router: APIRouter, side: Side) -> None:
         said = words(person.who, line.subject, {**line.facts, "count": str(line.count)}, counter(side.lang(request)))
         names = named(line.facts, lambda i: side.game(person.signed, i), side.tr(request))
         names += [n for n in line.facts.get("name", "").split("\n") if n]
+        why = [side.tr(request)(REASONS[code]) for code in line.facts.get("why", "").split("\n") if code in REASONS]
         wrong = side.alerts.said(person.who, line.facts, side.tr(request)) if side.alerts is not None else []
         return {
             "said": said,
@@ -154,7 +156,7 @@ def add(router: APIRouter, side: Side) -> None:
             "more": max(line.count, len(names)) > min(len(names), _NAMED) if names else False,
             "from": iso(float(line.facts["start"])) if said.span else None,
             "to": iso(float(line.facts["end"])) if said.span and line.facts.get("end") else None,
-            "note": told_text(line.facts, side.lang(request)),
+            "note": " · ".join(why) if why else told_text(line.facts, side.lang(request)),
             "agent": line.facts.get("agent"),
             "at": iso(line.at),
             "seen": line.seen,

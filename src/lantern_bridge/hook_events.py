@@ -47,6 +47,7 @@ FAMILIES: Mapping[str, tuple[str, ...]] = {
     ),
     "task": ("task.finished", "task.failed"),
     "backup": ("backup.done", "backup.failed"),
+    "inbox": ("inbox.filed", "inbox.set_aside", "inbox.undone"),
     "bridge": (
         "bridge.started",
         "bridge.update_available",
@@ -86,6 +87,9 @@ _LINES: Mapping[str, tuple[str, Callable[[Line], Item]]] = {
         "message.answered",
         lambda line: {"account": line.subject, "to": "announcement" if line.detail else "message"},
     ),
+    "inbox_filed": ("inbox.filed", lambda line: {"title_id": line.subject or None}),
+    "inbox_aside": ("inbox.set_aside", lambda line: {"title_id": line.subject or None, "why": line.detail}),
+    "inbox_undone": ("inbox.undone", lambda line: {"title_id": line.subject or None}),
     "backup_done": ("backup.done", lambda _line: {}),
     "backup_failed": ("backup.failed", lambda _line: {}),
     "update": ("bridge.update_available", lambda line: {"version": line.detail}),

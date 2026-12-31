@@ -2587,5 +2587,18 @@
  "Run the webhooks": "Gerenciar os webhooks",
  "Say which game a file is": "Dizer que jogo é um arquivo",
  "Which repositories and homebrew are offered to the consoles.": "Que repositórios e homebrew são oferecidos aos consoles.",
- "Write their texts, put their images, raise their age rating.": "Escrever os textos, colocar as imagens, subir a classificação indicativa."
+ "Write their texts, put their images, raise their age rating.": "Escrever os textos, colocar as imagens, subir a classificação indicativa.",
+ "Arrivals that are filed": "Arquivos recebidos organizados",
+ "A file was filed in the library.": "Um arquivo foi organizado na biblioteca.",
+ "{count} files were filed in the library.": "{count} arquivos foram organizados na biblioteca.",
+ "Arrivals that are set aside": "Arquivos recebidos separados",
+ "A file of the arrival folder was set aside.": "Um arquivo da pasta de chegada foi separado.",
+ "{count} files of the arrival folder were set aside.": "{count} arquivos da pasta de chegada foram separados.",
+ "What waits in it, what was filed or set aside and why, with the names of the files.": "O que está esperando, o que foi organizado ou separado e por quê, com os nomes dos arquivos.",
+ "Undo a filing": "Desfazer uma organização",
+ "Take a filed file out of the library again, into the folder of what is set aside.": "Tirar da biblioteca um arquivo organizado, para a pasta dos separados.",
+ "Neither the file nor its name says which game it is": "Nem o arquivo nem o nome dele dizem de qual jogo se trata",
+ "The same file is already in the library": "O mesmo arquivo já está na biblioteca",
+ "Another file of the same version is already in the library": "Já há na biblioteca outro arquivo da mesma versão",
+ "A file of that name is already there": "Já existe um arquivo com esse nome"
 }
