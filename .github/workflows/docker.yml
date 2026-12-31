@@ -42,11 +42,14 @@ jobs:
           docker run --detach --name bridge --publish 8080:8080 \
             --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
             --health-interval=2s --health-start-period=0s lantern-bridge:ci
+          # Asked from inside: from another machine, plain HTTP is answered only when the owner says so
+          probe() { docker exec bridge wget -q -O - http://127.0.0.1:8080/.well-known/lantern; }
           for _ in $(seq 1 30); do
-            if curl --fail --silent --show-error http://127.0.0.1:8080/.well-known/lantern; then break; fi
+            if probe; then break; fi
             sleep 1
           done
-          curl --fail --silent http://127.0.0.1:8080/.well-known/lantern | grep -q '"uid"'
+          probe | grep -q '"uid"'
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8080/.well-known/lantern)" = 403
           test "$(docker exec bridge id -u)" != 0
           # A number, not a name: a platform that checks runAsNonRoot can read it
           test "$(docker image inspect --format '{{.Config.User}}' lantern-bridge:ci)" = 10001:10001
