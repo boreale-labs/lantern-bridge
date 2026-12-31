@@ -40,7 +40,7 @@ from lantern.server.library import Account
 from lantern.server.pairing import Limiter, Pending
 from lantern.server.title_requests import StoredRequest
 
-from lantern_bridge import composer, console_history, kept_lists, links, notice_pages, tls, wish_list
+from lantern_bridge import composer, console_history, kept_lists, links, notice_pages, tls, wish_list, wish_releases
 from lantern_bridge.account import export, family_pages, own_network, picks, places, sends
 from lantern_bridge.account import find as finding
 from lantern_bridge.account import game as facts_of
@@ -2184,7 +2184,11 @@ def mount(app: FastAPI, space: Space) -> None:
             if known is None and not (switch and space.hides(user, w.title_id)):  # not even the one it was kept under
                 known = w.name
             link = links.title_query(w.platform, [w.title_id]) if links.valid(w.platform, w.title_id) else None
-            rows.append({"wish": w, "name": known or w.title_id, "here": title is not None, "link": link})
+            out = None
+            atlas = space.runtime.atlas
+            if atlas is not None and (switch or w.platform == "switch-2") and not space.hides(user, w.title_id):
+                out = wish_releases.release(atlas.dates(w.title_id), admin.lang(request))
+            rows.append({"wish": w, "name": known or w.title_id, "here": title is not None, "link": link, "out": out})
         on = store is not None
         browses = space.browses(who[1])
         return space.page(
@@ -2193,6 +2197,7 @@ def mount(app: FastAPI, space: Space) -> None:
             who,
             active="wishes",
             rows=rows,
+            dated=any(r["out"] is not None for r in rows),
             on=on,
             number=number,
             last=last,
@@ -2695,6 +2700,7 @@ def mount(app: FastAPI, space: Space) -> None:
             tr=admin.tr,
             secure=admin.secure,
             game=lambda who, ident: admin.events.game(who[1], ident),
+            wished=lambda who, ident, name: admin.events.wished_name(who[1], ident, name),
             headers=_HEADERS,
             address=lambda who: space.mail.mailbox(who[1]) if space.mail is not None else None,
         ),

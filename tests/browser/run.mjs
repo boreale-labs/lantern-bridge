@@ -937,6 +937,22 @@ await test("the command box finds titles by name, and the live blocks look old w
   await page.waitForSelector("body:not([data-down])", { timeout: 8000 });
 });
 
+await test("the library: the page of a game walks the shelf one came from, by its links and by the arrows", { width: 1200, height: 800 }, async (page) => {
+  // no slide here: a key pressed while the cover is still sliding makes Chromium report the dropped transition
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(`${BASE}/library?sort=name&dir=desc`);
+  const games = await page.locator("#results a.game").evaluateAll((all) => all.map((a) => a.getAttribute("href")));
+  await page.locator("#results a.game").first().click();
+  await page.waitForURL(`**${games[0]}`);
+  assert.equal(await page.locator("[data-steps] [rel=prev]").isVisible(), false);
+  assert.equal(await page.locator("[data-steps] [rel=next]").getAttribute("href"), games[1]);
+  assert.equal(await page.locator("[data-back]").getAttribute("href"), "/admin/library?sort=name&dir=desc");
+  await page.keyboard.press("ArrowRight");
+  await page.waitForURL(`**${games[1]}`);
+  await page.keyboard.press("ArrowLeft");
+  await page.waitForURL(`**${games[0]}`);
+});
+
 await test("the library: on a wide screen, the title under the pointer is told beside the shelf", { width: 2200, height: 1200 }, async (page) => {
   await page.goto(`${BASE}/library`);
   await page.locator(".glance h2").waitFor(); // the first of the shelf, without a gesture

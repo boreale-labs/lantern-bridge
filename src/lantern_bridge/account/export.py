@@ -31,7 +31,7 @@ from lantern.server.accounts import Device, User, utc
 from lantern.server.app import LanternApp
 from lantern.server.files import FileRef
 
-from lantern_bridge import console_history, wish_list
+from lantern_bridge import console_history, wish_list, wish_releases
 from lantern_bridge.account.store import PeopleStore
 from lantern_bridge.accounts import BridgeAccounts
 from lantern_bridge.api.tokens import TokensOff
@@ -359,6 +359,9 @@ class Export:
         """What a notice was about, without the titles the age limit hides now."""
         games = [i for i in facts.get("games", "").split("\n") if i and not self.hides(user, i)]
         names = [n for n in facts.get("name", "").split("\n") if n]
+        out = [(i, name) for i, _, _, name in wish_releases.lines(facts) if not self.hides(user, i)]
+        games += [i for i, _ in out]
+        names += [name for _, name in out]
         return _known(title_ids=games or None, names=names or None, browser=facts.get("agent"), **_times(facts))
 
     # -- the archive -------------------------------------------------------------------
