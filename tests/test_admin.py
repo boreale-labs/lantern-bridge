@@ -289,3 +289,19 @@ def test_the_title_beside_the_shelf_is_a_piece_of_its_page(tmp_path: Path) -> No
     assert piece.status_code == 200 and "Frost Garden" in piece.text and "<html" not in piece.text
     assert 'href="/admin/library/0100ABCD00010000"' in piece.text
     assert client.get("/admin/library/0100FFFF00000000/glance").status_code == 404
+
+
+def test_the_page_of_a_game_walks_the_library_by_name(tmp_path: Path) -> None:
+    client = _client(tmp_path, sources=True)
+    ids = ["0100ABCD00010000", "0100ABCD00020000", "0100ABCD00030000"]
+    for name, ident in zip(["amber", "Birch", "cedar"], ids, strict=True):
+        (tmp_path / "games" / f"{name} [{ident}][v0].nsp").write_bytes(name.encode() * 512)
+    _admin(client)
+    client.app.state.runtime.cycle(batch=10)  # type: ignore[attr-defined]
+    middle = client.get(f"/admin/library/{ids[1]}").text
+    assert f'rel="prev" href="/admin/library/{ids[0]}"' in middle
+    assert f'rel="next" href="/admin/library/{ids[2]}"' in middle
+    assert 'rel="prev" hidden' in client.get(f"/admin/library/{ids[0]}").text
+    assert 'rel="next" hidden' in client.get(f"/admin/library/{ids[2]}").text
+    for name in ("covers.js", "slide.js", "title.js", "title.css"):
+        assert client.get(f"/admin/static/{name}").status_code == 200
