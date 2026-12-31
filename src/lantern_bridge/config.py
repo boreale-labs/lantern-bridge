@@ -1329,6 +1329,8 @@ class InboxPlan:
     #: Seconds a file stays unchanged before it is taken for copied.
     wait: int = 120
     template: str = INBOX_TEMPLATE
+    #: `auto` files what is ready; `ask` shows what would be done and waits for a click.
+    mode: str = "auto"
     #: The keys of the table this version does not know, kept to be written back.
     extra: dict[str, Any] = field(default_factory=dict)
 
@@ -1338,6 +1340,8 @@ class InboxPlan:
             table["wait"] = self.wait
         if self.template != INBOX_TEMPLATE:
             table["template"] = self.template
+        if self.mode != "auto":
+            table["mode"] = self.mode
         return table
 
 
@@ -1381,8 +1385,12 @@ def parse_inbox(raw: object, sources: list[Source]) -> InboxPlan | None:
             raise ConfigError(f"`inbox.path` and the folder of source {source.id!r} must not contain one another")
     if isinstance(wait, bool) or not isinstance(wait, int) or not 30 <= wait <= 3600:
         raise ConfigError("`inbox.wait` must be a number of seconds from 30 to 3600")
-    extra = {k: v for k, v in raw.items() if k not in ("path", "to", "wait", "template")}
-    return InboxPlan(Path(path), target.id, wait, _inbox_template(raw.get("template", INBOX_TEMPLATE)), extra)
+    mode = raw.get("mode", "auto")
+    if mode not in ("auto", "ask"):
+        raise ConfigError("`inbox.mode` must be `auto` or `ask`")
+    extra = {k: v for k, v in raw.items() if k not in ("path", "to", "wait", "template", "mode")}
+    template = _inbox_template(raw.get("template", INBOX_TEMPLATE))
+    return InboxPlan(Path(path), target.id, wait, template, mode, extra)
 
 
 @dataclass(slots=True)

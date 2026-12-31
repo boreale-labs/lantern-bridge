@@ -26,7 +26,7 @@ MOST_MOVES = 1000
 #: The names of the files that wait, at most: `waiting` counts them all.
 MOST_WAITING = 100
 
-State = Literal["pending", "done", "undoing", "undone", "failed"]
+State = Literal["pending", "done", "undoing", "undone", "returning", "returned", "failed"]
 
 
 class ArrivalMove(BaseModel):

@@ -104,6 +104,8 @@ def run(runtime: Runtime, now: float | None = None) -> list[Check]:
             wrong = kept.trouble if kept.trouble in WRONG else ""
             why = {"newer": "a newer bridge wrote its state", "unwritable": "it cannot be written"}.get(wrong, "")
             checks.append(Check("cache", WARN if wrong else OK, why, wrong))
+    if runtime.inbox is not None and runtime.inbox.problem:
+        checks.append(Check("inbox", WARN, runtime.inbox.problem))
     schedule, sender = runtime.backups, runtime.archiver.sender
     backed = _backup_check(schedule, now) if schedule is not None else None
     if sender is not None and sender.error and (backed is None or backed.status == OK):

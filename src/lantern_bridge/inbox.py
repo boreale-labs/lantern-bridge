@@ -14,6 +14,9 @@ Only what was dropped there moves, and **nothing is ever deleted or written over
   is finished at the next start (`Inbox.recover`). A newer `schema` is never written over: nothing moves then;
 * across two volumes, the file is copied into a hidden work folder of the destination, read back and compared, renamed
   into place, and only then is the original removed;
+* in `ask` mode nothing moves before somebody says so (`Inbox.approve`);
+* what was set aside can be looked at again (`Inbox.retry`), with what a person decided of it: file it although its
+  content does not match, under another name, or as a game they picked. The decision holds for that file only;
 * a filed move can be taken back (`Inbox.undo`): the file goes to ``_a-voir/``, only if it is still where it was put,
   unchanged.
 """
@@ -40,7 +43,7 @@ from lantern_bridge import content, nup, package_facts, split
 from lantern_bridge import package as pkg
 from lantern_bridge.config import Config, FolderSource, InboxPlan
 from lantern_bridge.game_cache import Pieces
-from lantern_bridge.identify import Identity, console_of
+from lantern_bridge.identify import Identity, build, console_of
 from lantern_bridge.rows import identify_row
 
 log = logging.getLogger("lantern_bridge.inbox")
@@ -81,6 +84,8 @@ _SYSTEM = frozenset({"thumbs.db", "desktop.ini"})
 _FORBIDDEN = re.compile(r'[<>:"/\\|?*\x00-\x1f\x7f\[\]]+')
 _RESERVED = re.compile(r"^(con|prn|aux|nul|com\d|lpt\d)(\.|$)", re.IGNORECASE)
 _CHUNK = 1 << 20
+#: The reasons a person may override, with what overriding them does: file the file anyway, or under another name.
+OVERRIDABLE = frozenset({"damaged", "same_version", "name_taken"})
 
 
 class InboxError(Exception):
@@ -152,6 +157,19 @@ class _Reading:
 
 
 @dataclass(frozen=True, slots=True)
+class Override:
+    """What a person decided of a file put back to be looked at again."""
+
+    size: int
+    mtime_ns: int
+    allow: frozenset[str] = frozenset()
+    #: The game picked for a file that says none.
+    app_id: str = ""
+    version: int = 0
+    name: str = ""
+
+
+@dataclass(frozen=True, slots=True)
 class Filed:
     """A line of the journal."""
 
@@ -161,7 +179,7 @@ class Filed:
     reason: str
     detail: str
     actor: str
-    state: str  # pending, done, undoing, undone or failed
+    state: str  # pending, done, undoing, undone, returning, returned or failed
     title_id: str
     name: str
     files: tuple[tuple[str, str], ...]  # (where it was, under the arrival folder; where it went)
@@ -220,6 +238,28 @@ def units(root: Path) -> list[Unit]:
     ]
 
 
+def unit_key(path: str) -> str:
+    """The key of the unit a file belongs to: its own, or that of the package it is a part of."""
+    if (part := split.classify(path)) is not None:
+        return part[0]
+    return nup.whole_of(path)
+
+
+def signature(unit: Unit) -> str:
+    """What says a unit is the one that was looked at."""
+    return f"{unit.size}-{max(f[2] for f in unit.files)}"
+
+
+def set_aside(line: Filed) -> bool:
+    """Whether the files of this move are in the folder of what is set aside, for all the journal knows."""
+    return (line.kind == "aside" and line.state == "done") or (line.kind == "filed" and line.state == "undone")
+
+
+def held(lines: Iterable[Filed]) -> list[Filed]:
+    """The moves whose files still wait for somebody in the folder of what is set aside."""
+    return [line for line in lines if set_aside(line) and os.path.lexists(line.files[0][1])]
+
+
 # -- names -----------------------------------------------------------------------------------------------
 
 
@@ -246,9 +286,15 @@ def render(template: str, identity: Identity, name: str) -> PurePosixPath:
     return PurePosixPath(re.sub(r"\{(\w+)\}", lambda m: values[m[1]], template))
 
 
-def _targets(root: Path, unit: Unit, template: str, identity: Identity, name: str) -> tuple[Path, ...]:
-    """Where each file of the unit goes. A NUP keeps its name; the parts of a cut package keep their numbers."""
+def _targets(
+    root: Path, unit: Unit, template: str, identity: Identity, name: str, *, number: int = 1
+) -> tuple[Path, ...]:
+    """Where each file of the unit goes. A NUP keeps its name; the parts of a cut package keep their numbers. With a
+    `number` above 1 the file is told apart from the one that has its name: ``Name (2) [id][v0].nsp``."""
     wanted = render(template, identity, name)
+    if number > 1:
+        head, mark, tail = wanted.name.partition(" [")
+        wanted = wanted.with_name(f"{head} ({number}){mark}{tail}")
     if identity.format == "nup":
         folder = root.joinpath(*wanted.parent.parts)
         return tuple(folder / PurePosixPath(path).name for path, _, _ in unit.files)
@@ -278,6 +324,7 @@ class Journal:
         self.path = path
         self.newer = False
         self._checked = False
+        self._overrides = False
         self._lock = threading.RLock()
         self._db: sqlite3.Connection | None = None
         if not write and not path.exists():
@@ -303,6 +350,15 @@ class Journal:
                 f"PRAGMA user_version = {SCHEMA};"
                 "COMMIT;"
             )
+        if write:
+            with db:  # a table added keeps the `schema`
+                db.execute(
+                    "CREATE TABLE IF NOT EXISTS overrides (relative TEXT PRIMARY KEY, size INTEGER,"
+                    " mtime_ns INTEGER, allow TEXT, app_id TEXT, version INTEGER, name TEXT)"
+                )
+        self._overrides = bool(
+            db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'overrides'").fetchone()
+        )
         #: `checked` came after the first journals: a column added keeps the `schema`.
         self._checked = any(row[1] == "checked" for row in db.execute("PRAGMA table_info(moves)"))
         if write and not self._checked:
@@ -373,6 +429,53 @@ class Journal:
                     "UPDATE files SET placed_mtime_ns = ? WHERE move = ? AND seq = ?", (mtime_ns, ident, seq)
                 )
 
+    def override(self, relative: str) -> Override | None:
+        if not self._overrides:
+            return None
+        rows = self._rows(
+            "SELECT size, mtime_ns, allow, app_id, version, name FROM overrides WHERE relative = ?", (relative,)
+        )
+        if not rows:
+            return None
+        size, mtime_ns, allow, app_id, version, name = rows[0]
+        return Override(size, mtime_ns, frozenset(filter(None, allow.split(","))), app_id, version, name)
+
+    def set_override(self, relative: str, override: Override | None) -> None:
+        if self._db is None or not self._overrides:
+            return
+        with self._lock, self._db:
+            if override is None:
+                self._db.execute("DELETE FROM overrides WHERE relative = ?", (relative,))
+                return
+            self._db.execute(
+                "INSERT OR REPLACE INTO overrides VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (
+                    relative,
+                    override.size,
+                    override.mtime_ns,
+                    ",".join(sorted(override.allow)),
+                    override.app_id,
+                    override.version,
+                    override.name,
+                ),
+            )
+
+    def returning(self, ident: int, current: list[str], mtimes: list[int], targets: list[Path], actor: str) -> None:
+        """A move back to the arrival folder, from where the files are now."""
+        if self._db is None:
+            raise InboxError("the journal cannot be written")
+        with self._lock, self._db:
+            self._db.execute("UPDATE moves SET state = 'returning', actor = ? WHERE id = ?", (actor, ident))
+            self._db.executemany(
+                "UPDATE files SET destination = ?, placed_mtime_ns = ?, undone_to = ? WHERE move = ? AND seq = ?",
+                [(current[seq], mtimes[seq], str(target), ident, seq) for seq, target in enumerate(targets)],
+            )
+
+    def not_returned(self, ident: int) -> None:
+        if self._db is not None:
+            with self._lock, self._db:
+                self._db.execute("UPDATE files SET undone_to = destination WHERE move = ?", (ident,))
+
     def undoing(self, ident: int, targets: list[Path], actor: str) -> None:
         if self._db is None:
             raise InboxError("the journal cannot be written")
@@ -409,7 +512,8 @@ class Journal:
         return [self._line(row) for row in rows]
 
     def unfinished(self) -> list[Filed]:
-        rows = self._rows(f"SELECT {_COLUMNS} FROM moves WHERE state IN ('pending', 'undoing') ORDER BY id")  # noqa: S608
+        states = "'pending', 'undoing', 'returning'"
+        rows = self._rows(f"SELECT {_COLUMNS} FROM moves WHERE state IN ({states}) ORDER BY id")  # noqa: S608
         return [self._line(row) for row in rows]
 
     def name_of(self, title_id: str) -> str:
@@ -568,6 +672,9 @@ class Inbox:
     journal: Journal | None = None
     #: Why nothing moves, said on the status; empty when all is well.
     problem: str = field(default="", init=False)
+    #: What the last pass made of each unit that is in the arrival folder, by its key.
+    looked: dict[str, Decision] = field(default_factory=dict, init=False)
+    _approved: dict[str, Unit] = field(default_factory=dict, init=False, repr=False)
     _seen: dict[str, tuple[Unit, float]] = field(default_factory=dict, init=False, repr=False)
     _failed: dict[str, float] = field(default_factory=dict, init=False, repr=False)
     _read_of: dict[str, _Reading] = field(default_factory=dict, init=False, repr=False)
@@ -607,8 +714,19 @@ class Inbox:
 
     # -- looking
 
+    def override_of(self, unit: Unit) -> Override | None:
+        """What a person decided of this unit, if it is still the file they decided of."""
+        found = self.journal.override(unit.key) if self.journal is not None else None
+        if found is None or (found.size, found.mtime_ns) != (unit.size, max(f[2] for f in unit.files)):
+            return None
+        return found
+
     def judge(self, unit: Unit, age: float) -> Decision:
         """What is to be done with a unit that stayed unchanged for `age` seconds."""
+        override = self.override_of(unit)
+        allow: frozenset[str] = frozenset()
+        if override is not None:  # looked at before: it is not being copied
+            allow, age = override.allow, max(age, INCOMPLETE_AFTER, self.plan.wait)
         if age < self.plan.wait:
             return Decision(unit, "wait", "copying")
         head = self.plan.path / unit.head
@@ -619,6 +737,9 @@ class Inbox:
             if age < max(INCOMPLETE_AFTER, self.plan.wait):
                 return Decision(unit, "wait", "incomplete", why)
             return Decision(unit, "aside", "incomplete", why)
+        if identity is None and override is not None and override.app_id:
+            suffix = PurePosixPath(unit.key).suffix[1:].lower()
+            identity = replace(build(override.app_id, override.version, override.name, suffix), confidence="hand")
         if identity is None:
             return Decision(unit, "aside", "unknown")
         assert self.journal is not None  # noqa: S101
@@ -640,14 +761,21 @@ class Inbox:
         if read.compressed and read.checked == content.STRUCTURE:
             read = self._verify(read)
             found = replace(found, checked=read.checked)
-        if read.checked == content.DAMAGED:
+        if read.checked == content.DAMAGED and "damaged" not in allow:
             if age < max(DAMAGED_AFTER, self.plan.wait):
                 return Decision(unit, "wait", "damaged", read.detail)
             return replace(found, action="aside", reason="damaged", detail=read.detail)
-        if clash:
+        if clash and "same_version" not in allow:
             return replace(found, action="aside", reason=clash[0], detail=clash[1])
         targets = _targets(self.library, unit, self.plan.template, identity, name)
-        if taken := next((t for t in targets if os.path.lexists(t)), None):
+        number = 1
+        while taken := next((t for t in targets if os.path.lexists(t)), None):
+            if number < 100 and allow & {"same_version", "name_taken"}:
+                number += 1
+                other = _targets(self.library, unit, self.plan.template, identity, name, number=number)
+                if other != targets:
+                    targets = other
+                    continue
             return replace(found, action="aside", reason="name_taken", detail=str(taken))
         return replace(found, targets=targets)
 
@@ -779,6 +907,7 @@ class Inbox:
         busy = {relative for line in self.journal.unfinished() for relative, _ in line.files}
         now, moved = self.clock(), 0
         seen: dict[str, tuple[Unit, float]] = {}
+        looked: dict[str, Decision] = {}
         for unit in units(self.plan.path):
             before = self._seen.get(unit.key)
             since = before[1] if before is not None and before[0] == unit else now
@@ -788,12 +917,13 @@ class Inbox:
             if self.paused() or self.stopped():
                 break
             failed = self._failed.get(unit.key)
-            if failed is not None and since < failed and now - failed < RETRY:
+            if failed is not None and since < failed and now - failed < RETRY and self._approved.get(unit.key) != unit:
                 continue
             try:
-                decision = self.judge(unit, now - since)
-                if decision.action != "wait":
+                decision = looked[unit.key] = self.judge(unit, now - since)
+                if decision.action != "wait" and self._may_move(unit):
                     moved += self._move(decision)
+                    del looked[unit.key]
             except OSError as error:
                 log.warning("a file of the arrival folder cannot be read or moved: %s", error.strerror or error)
                 self._failed[unit.key] = now
@@ -803,9 +933,24 @@ class Inbox:
                 log.exception("a file of the arrival folder cannot be handled")
                 self._failed[unit.key] = now
         self._seen = seen
+        self.looked = looked
+        self._approved = {k: v for k, v in self._approved.items() if k in looked}
         self._read_of = {k: v for k, v in self._read_of.items() if k in seen}
         self._failed = {k: v for k, v in self._failed.items() if k in seen}
         return moved
+
+    def _may_move(self, unit: Unit) -> bool:
+        return self.plan.mode != "ask" or self._approved.get(unit.key) == unit or self.override_of(unit) is not None
+
+    def approve(self, key: str, seen: str) -> None:
+        """Lets the next pass move a unit that waits for a click. `seen` is `signature` of what the person saw."""
+        unit = next((u for u in units(self.plan.path) if u.key == key), None)
+        if unit is None or signature(unit) != seen:
+            raise InboxError("the file changed since: look at it again")
+        self._approved[key] = unit
+
+    def approved(self, unit: Unit) -> bool:
+        return self._approved.get(unit.key) == unit
 
     def _aside(self, relative: list[str]) -> tuple[Path, ...]:
         """Free places in ``_a-voir`` for these files, under their own names."""
@@ -825,6 +970,9 @@ class Inbox:
         ident = self.journal.begin(decision, self.plan.path, "")
         if not self._carry(ident):
             return 0
+        self._approved.pop(decision.unit.key, None)
+        if decision.action == "file":
+            self.journal.set_override(decision.unit.key, None)
         read = self._read_of.pop(decision.unit.key, None)
         if read is not None and self.learn is not None and decision.action == "file":
             self._tell_read(ident, read)
@@ -841,7 +989,8 @@ class Inbox:
         assert self.journal is not None  # noqa: S101
         line = self.journal.get(ident)
         assert line is not None  # noqa: S101
-        undo = line.state == "undoing"
+        returning = line.state == "returning"
+        undo = returning or line.state == "undoing"
         root = self.plan.path if undo or line.kind == "aside" else self.library
         for seq, _, origin, destination, size, mtime_ns, sha256, placed, undone_to in self.journal.files(ident):
             source, target, seen = Path(origin), Path(destination), mtime_ns
@@ -858,15 +1007,20 @@ class Inbox:
                 return False
             except OSError as error:
                 if seq == 0:  # nothing moved: it is looked at (or asked) again later
+                    before = "undone" if returning and line.kind == "filed" else "done"
+                    if returning:
+                        self.journal.not_returned(ident)
                     self.journal.state(
-                        ident, "done" if undo else "failed", None if undo else str(error.strerror or error)
+                        ident, before if undo else "failed", None if undo else str(error.strerror or error)
                     )
                 raise
             if not undo:
                 self.journal.placed(ident, seq, target.stat().st_mtime_ns)
         with contextlib.suppress(OSError):
             (root / WORK).rmdir()  # ours, and empty
-        self.journal.state(ident, "undone" if undo else "done")
+        self.journal.state(ident, "returned" if returning else "undone" if undo else "done")
+        if returning:
+            return True  # the next pass says what became of it
         kind = "inbox_undone" if undo else "inbox_filed" if line.kind == "filed" else "inbox_aside"
         self.tell(kind, line.title_id, line.reason, line.actor)
         if line.kind == "filed":
@@ -958,6 +1112,56 @@ class Inbox:
             if done.state != "undone":
                 raise InboxError(done.detail)
             return done
+
+    def retry(self, ident: int, actor: str = "", *, game: tuple[str, int, str] | None = None) -> None:
+        """Puts what was set aside (or a filing taken back) at the root of the arrival folder again, to be filed. The
+        reason it was set aside for is overridden when that can be (`OVERRIDABLE`); `game` is (application id,
+        version, name) for a file that says none."""
+        if self.paused():
+            raise InboxError("the bridge is in maintenance: nothing moves")
+        with _locked(self.state / LOCK) as free:
+            if not free:
+                raise InboxError("files are being moved right now: try again in a moment")
+            if not self._ready():
+                raise InboxError(self.problem)
+            assert self.journal is not None  # noqa: S101
+            line = self.journal.get(ident)
+            if line is None or not set_aside(line):
+                raise InboxError("there is nothing set aside under that number")
+            files = self.journal.files(ident)
+            current, mtimes = [], []
+            for _, _, _, destination, size, mtime_ns, _, placed, undone_to in files:
+                path = Path(undone_to if line.state == "undone" else destination)
+                if path.is_symlink() or not path.is_file():
+                    raise InboxError("the file is not there any more")
+                info = path.stat()
+                if (info.st_size, info.st_mtime_ns) != (size, placed or mtime_ns):
+                    raise InboxError("the file changed since it was set aside")
+                current.append(str(path))
+                mtimes.append(info.st_mtime_ns)
+            targets = [self.plan.path.joinpath(*f[1].split("/")) for f in files]
+            if any(os.path.lexists(t) for t in targets):
+                raise InboxError("a file of that name is already in the arrival folder")
+            relative = [f[1] for f in files]
+            key = unit_key(relative[0])
+            size, newest = sum(f[4] for f in files), max(mtimes)
+            before = self.journal.override(key)
+            if before is not None and (before.size, before.mtime_ns) != (size, newest):
+                before = None
+            allow = before.allow if before else frozenset()
+            if line.kind == "aside" and line.reason in OVERRIDABLE:
+                allow |= {line.reason}
+            app_id, version, name = game or ((before.app_id, before.version, before.name) if before else ("", 0, ""))
+            self.journal.set_override(key, Override(size, newest, allow, app_id, version, name))
+            self.journal.returning(ident, current, mtimes, targets, actor)
+            try:
+                self._carry(ident)
+            except OSError as error:
+                raise InboxError(f"the file cannot be moved: {error.strerror or error}") from error
+            done = self.journal.get(ident)
+            assert done is not None  # noqa: S101
+            if done.state != "returned":
+                raise InboxError(done.detail)
 
     def close(self) -> None:
         if self.journal is not None:

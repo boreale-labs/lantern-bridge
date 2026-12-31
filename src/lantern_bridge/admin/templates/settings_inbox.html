@@ -1,0 +1,23 @@
+{% extends "settings_base.html" %}
+{% import "_settings.html" as ui with context %}
+{% block scripts %}{{ super() }}<script src="/admin/static/inbox.js" defer></script>{% endblock %}
+{% block pane %}
+{% set plan = file.inbox %}
+{% if not folders %}<div class="card"><p>{{ _("No folder of the library is open to changes. Allow changes on a folder in the sources first.") }}</p>{% if can("/admin/sources") %}<p><a class="button ghost" href="/admin/sources">{{ _("Sources") }}</a></p>{% endif %}</div>{% endif %}
+{{ ui.open() }}
+  {{ ui.toggle("inbox", plan is not none) }}
+  <div class="depends">
+    {{ ui.text("inbox_path", plan.path if plan else "", placeholder="/data/arrivals") }}
+    {% set options = [] %}{% for one in folders %}{% set _x = options.append((one.id, one.id ~ " · " ~ one.path)) %}{% endfor %}
+    {{ ui.choice("inbox_to", plan.to if plan else (folders[0].id if folders else ''), options) }}
+    {{ ui.choice("inbox_mode", plan.mode if plan else "auto", [("auto", _("File it at once")), ("ask", _("Show what would be done, and wait for my click"))]) }}
+    {{ ui.number("inbox_wait", plan.wait if plan else 120) }}
+    {{ ui.text("inbox_template", naming) }}
+    <div class="namings" role="group" aria-label="{{ _('How files are named') }}">
+      {% for label, value in namings %}<button type="button" class="ghost small" data-naming="{{ value }}" aria-pressed="{{ 'true' if value == naming else 'false' }}">{{ _(label) }}</button>{% endfor %}
+    </div>
+    <p class="hint">{{ _("For example:") }} <code class="naming-example" aria-live="polite">{{ example }}</code></p>
+    <p class="hint"><code>{name}</code> <code>{title_id}</code> <code>{app_id}</code> <code>{version}</code> <code>{type}</code> <code>{console}</code> <code>{ext}</code></p>
+  </div>
+{{ ui.close() }}
+{% endblock %}

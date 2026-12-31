@@ -28,6 +28,7 @@ AREAS: tuple[tuple[str, tuple[Permission, ...]], ...] = (
             Permission("dashboard.view", _n("See Home and the activity")),
             Permission("library.view", _n("See the library")),
             Permission("library.manage", _n("Manage the library")),
+            Permission("inbox.manage", _n("Manage the arrival folder")),
             Permission("sheets.edit", _n("Change the sheets of games")),
             Permission("homebrew.manage", _n("Manage the homebrew")),
             Permission("sources.manage", _n("Manage the sources")),

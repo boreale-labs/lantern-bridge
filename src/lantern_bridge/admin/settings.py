@@ -15,6 +15,7 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from pathlib import Path
+from typing import Any
 
 from lantern.links import server_address, site_origin_ok
 
@@ -27,6 +28,7 @@ from lantern_bridge.config import (
     CACHE_GIB,
     CHOSEN_A_DAY,
     HISTORY_DAYS,
+    INBOX_TEMPLATE,
     LIMIT_HOURS,
     LIMITS,
     LINE_MBPS,
@@ -51,6 +53,7 @@ from lantern_bridge.config import (
     CachePlan,
     Config,
     ConfigError,
+    FolderSource,
     LimitsPlan,
     QueuePlan,
     network_range,
@@ -61,6 +64,7 @@ from lantern_bridge.config import (
     parse_app_backups,
     parse_backup,
     parse_feeds,
+    parse_inbox,
     parse_mail,
     parse_messages,
     parse_motd,
@@ -491,6 +495,44 @@ _ALL: tuple[Topic, ...] = (
                 23,
             ),
             Field("cache_ahead_to", "Until (hour)", "cache.ahead_to", "", 0, 23),
+        ),
+    ),
+    Topic(
+        "inbox",
+        "Arrival folder",
+        "library",
+        "What you drop there is checked, named and filed in your library",
+        (
+            Field(
+                "inbox",
+                "Watch an arrival folder",
+                "inbox.path",
+                "For copies of your own cartridges and games. Nothing is ever deleted or written over: what cannot "
+                "be filed is set aside, with the reason.",
+            ),
+            Field(
+                "inbox_path",
+                "The arrival folder",
+                "inbox.path",
+                "The whole path of a folder of this machine. Nothing else should watch it.",
+            ),
+            Field(
+                "inbox_to",
+                "File in",
+                "inbox.to",
+                "A folder of the library that is open to changes. On the same disk as the arrival folder, a file "
+                "moves at once.",
+            ),
+            Field("inbox_mode", "What to do when a file is ready", "inbox.mode"),
+            Field(
+                "inbox_wait",
+                "Seconds without a change before a file is taken for copied",
+                "inbox.wait",
+                "",
+                30,
+                3600,
+            ),
+            Field("inbox_template", "How files are named", "inbox.template", "", 0, 400),
         ),
     ),
     Topic(
@@ -1053,7 +1095,7 @@ def _subject(label: str, icon: str, *keys: str) -> Subject:
 
 SUBJECTS: tuple[Subject, ...] = (
     _subject("General", "settings", "general", "about"),
-    _subject("Games", "library", "atlas", "cache"),
+    _subject("Games", "library", "atlas", "inbox", "cache"),
     _subject("Speed and network", "gauge", "speed", "limits", "queue", "networks", "offline"),
     _subject("Connections", "plug", "connections", "integrations", "api", "webhooks", "feeds", "sites", "recipes"),
     _subject("Alerts and e-mail", "bell", "notifications", "mail"),
@@ -1593,6 +1635,46 @@ def _cache(config: Config, f: Mapping[str, str]) -> None:
     config.cache = CachePlan("cache" in f, room, where or None, now.extra, "cache_ahead" in f, *hours)
 
 
+#: The ways of naming offered on the page of the arrival folder.
+NAMINGS = (
+    ("A folder for each game", INBOX_TEMPLATE),
+    ("All in one folder", "{name} [{app_id}][v{version}].{ext}"),
+    ("As RomM expects", "roms/switch/{name}/{name} [{app_id}][v{version}].{ext}"),
+)
+
+
+def _inbox(config: Config, f: Mapping[str, str]) -> None:
+    now = config.inbox
+    if "inbox" not in f:
+        config.inbox = None
+        return
+    path, to = f.get("inbox_path", "").strip(), f.get("inbox_to", "")
+    if not path or "\0" in path or not Path(path).is_absolute():
+        raise Refused("inbox_path", "Write the whole path of a folder, such as /data/games.")
+    if not any(isinstance(s, FolderSource) and s.id == to and s.writable for s in config.sources):
+        raise Refused("inbox_to", "Choose a folder of the library that is open to changes.")
+    table: dict[str, Any] = {
+        **(now.extra if now is not None else {}),
+        "path": path,
+        "to": to,
+        "wait": number(f, "inbox_wait", now.wait if now is not None else 120),
+        "mode": f.get("inbox_mode", "auto"),
+    }
+    try:
+        parse_inbox(table, config.sources)
+    except ConfigError as error:
+        raise Refused(
+            "inbox_path", "The arrival folder and the folders of the library must not contain one another."
+        ) from error
+    try:
+        config.inbox = parse_inbox({**table, "template": f.get("inbox_template", "").strip()}, config.sources)
+    except ConfigError as error:
+        raise Refused(
+            "inbox_template",
+            "The file name must keep the id of the game, its version and its extension, as in the examples.",
+        ) from error
+
+
 def _backup(config: Config, f: Mapping[str, str]) -> None:
     now = config.backup
     config.backup = parse_backup(
@@ -1619,6 +1701,7 @@ EDITS: dict[str, Callable[[Config, Mapping[str, str]], None]] = {
     "limits": _limits,
     "queue": _queue,
     "cache": _cache,
+    "inbox": _inbox,
     "atlas": _atlas,
     "notifications": _notifications,
     "mail": _mail,
@@ -1681,6 +1764,7 @@ def states(
         }.get(config.queue.mode, switch(False)),
         "cache": (room, "") if config.cache.enabled else switch(False),
         "atlas": switch(config.atlas),
+        "inbox": switch(config.inbox is not None),
         "notifications": switch(bool(config.notify)),
         "mail": switch(config.mail.enabled),
         "webhooks": (n("{count} webhook", "{count} webhooks", webhooks), "") if webhooks else switch(False),

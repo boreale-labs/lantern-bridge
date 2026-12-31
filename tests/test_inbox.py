@@ -829,3 +829,140 @@ def test_an_update_or_an_add_on_alone_leaves_the_request_open(tmp_path: Path) ->
     runtime._scanned_at = None
     runtime.cycle(batch=50)
     assert [r.status for r in runtime.requests.requests()] == ["done"]
+
+
+# -- what a person decides, on the page ----------------------------------------------------------------------
+
+
+def test_a_damaged_file_is_filed_when_somebody_says_so(tmp_path: Path) -> None:
+    bench = Bench(tmp_path)
+    bad = damaged()
+    bench.drop(f"a [{GAME}].nsp", bad)
+    bench.settle()
+    bench.now += 800
+    assert bench.engine.step() == 1
+    bench.engine.retry(bench.lines()[0].id, "boss")
+    assert bench.held() == {f"arrival/a [{GAME}].nsp": bad}
+    assert bench.lines()[0].state == "returned"
+    assert bench.settle(1) == 1
+    assert bench.held() == {FILED: bad}
+    assert (bench.lines()[0].kind, bench.lines()[0].checked) == ("filed", content.DAMAGED)
+
+
+def test_an_unknown_file_is_filed_as_the_game_somebody_picks(tmp_path: Path) -> None:
+    bench = Bench(tmp_path)
+    data = pfs0([("c" * 32 + ".nca", b"y")])
+    bench.drop("mystery.nsp", data)
+    assert bench.settle() == 1
+    bench.engine.retry(bench.lines()[0].id, "boss", game=(GAME, 0, "Frost Garden"))
+    bench.settle(1)
+    if bench.lines()[0].reason == "damaged":  # its NCA is not named after its content
+        bench.engine.retry(bench.lines()[0].id, "boss")
+        bench.settle(1)
+    assert bench.held() == {FILED: data}
+
+
+def test_both_files_of_a_version_are_kept_under_two_names(tmp_path: Path) -> None:
+    bench = Bench(tmp_path)
+    data, other = package(), package(body=b"z" * 90)
+    bench.drop(f"one [{GAME}].nsp", data)
+    bench.settle()
+    bench.drop(f"two [{GAME}].nsp", other)
+    bench.settle()
+    assert bench.lines()[0].reason == "same_version"
+    bench.engine.retry(bench.lines()[0].id, "boss")
+    bench.settle(1)
+    second = f"games/Frost Garden/Frost Garden (2) [{GAME}][v0].nsp"
+    assert bench.held() == {FILED: data, second: other}
+
+
+def test_a_filing_taken_back_can_be_filed_again(tmp_path: Path) -> None:
+    bench = Bench(tmp_path)
+    data = package()
+    bench.drop(f"a [{GAME}].nsp", data)
+    bench.settle()
+    ident = bench.lines()[0].id
+    bench.engine.undo(ident)
+    assert [line.id for line in inbox.held(bench.lines())] == [ident]
+    bench.engine.retry(ident)
+    assert inbox.held(bench.lines()) == []
+    assert bench.settle(1) == 1
+    assert bench.held() == {FILED: data}
+
+
+def test_a_retry_never_writes_over_and_leaves_what_changed(tmp_path: Path) -> None:
+    bench = Bench(tmp_path)
+    bench.drop("notes.txt", b"hello")
+    bench.settle()
+    ident = bench.lines()[0].id
+    bench.drop("notes.txt", b"newer")
+    with pytest.raises(inbox.InboxError, match="already in the arrival folder"):
+        bench.engine.retry(ident)
+    (bench.arrival / "notes.txt").unlink()
+    (bench.arrival / "_a-voir" / "notes.txt").write_bytes(b"changed")
+    with pytest.raises(inbox.InboxError, match="changed"):
+        bench.engine.retry(ident)
+    assert bench.lines()[0].state == "done"
+
+
+def test_in_ask_mode_nothing_moves_before_a_click(tmp_path: Path) -> None:
+    bench = Bench(tmp_path, mode="ask")
+    data = package()
+    bench.drop(f"a [{GAME}].nsp", data)
+    assert bench.settle() == 0
+    decision = bench.engine.looked[f"a [{GAME}].nsp"]
+    assert decision.action == "file"
+    with pytest.raises(inbox.InboxError):
+        bench.engine.approve(decision.unit.key, "1-1")
+    bench.engine.approve(decision.unit.key, inbox.signature(decision.unit))
+    assert bench.engine.step() == 1
+    assert bench.held() == {FILED: data}
+
+
+def test_the_mode_is_kept_in_the_settings(tmp_path: Path) -> None:
+    uid = new_uid()
+    folders: list[Any] = [FolderSource("games", tmp_path / "games", writable=True)]
+    plan = InboxPlan(tmp_path / "arrival", "games", mode="ask")
+    assert parse_text(Config(uid=uid, sources=folders, inbox=plan).to_toml()).inbox == plan
+    with pytest.raises(ConfigError, match=r"inbox\.mode"):
+        parse_text(Config(uid=uid, sources=folders, inbox=plan).to_toml().replace('"ask"', '"later"'))
+
+
+def test_the_page_shows_what_came_and_takes_the_clicks(tmp_path: Path) -> None:
+    app = _served(tmp_path)
+    boss = _operator(app)
+    _arrive(app, {f"a [{GAME}].nsp": package(), "notes.txt": b"hello"})
+    page = boss.get("/admin/library/arrivals")
+    assert page.status_code == 200
+    assert "notes.txt" in page.text and "Frost Garden" in page.text and str(tmp_path) not in page.text
+    lines = app.state.runtime.inbox.journal.lines()
+    filed = next(x for x in lines if x.kind == "filed")
+    csrf = page.text.split('name="csrf" value="')[1].split('"')[0]
+    done = boss.post(f"/admin/library/arrivals/{filed.id}/undo", data={"csrf": csrf}, follow_redirects=False)
+    assert done.status_code == 303
+    assert app.state.runtime.arrivals_waiting() == (2, 0)
+    back = boss.post(f"/admin/library/arrivals/{filed.id}/retry", data={"csrf": csrf}, follow_redirects=False)
+    assert back.status_code == 303 and (tmp_path / "arrival" / f"a [{GAME}].nsp").is_file()
+    assert boss.get(f"/admin/library/arrivals/{filed.id}/game", follow_redirects=False).status_code == 303
+    aside = next(x for x in lines if x.kind == "aside")
+    assert boss.get(f"/admin/library/arrivals/{aside.id}/game").status_code == 200
+
+
+def test_the_settings_of_the_arrival_folder_are_saved(tmp_path: Path) -> None:
+    app = _served(tmp_path)
+    boss = _operator(app)
+    page = boss.get("/admin/config/inbox")
+    csrf = page.text.split('name="csrf" value="')[1].split('"')[0]
+    form = {"csrf": csrf, "inbox": "on", "inbox_path": str(tmp_path / "arrival"), "inbox_to": "games"}
+    form |= {"inbox_mode": "ask", "inbox_wait": "60", "inbox_template": "{name} [{app_id}][v{version}].{ext}"}
+    assert boss.post("/admin/config/inbox", data=form, follow_redirects=False).status_code == 303
+    saved = app.state.admin_pages.file().inbox
+    assert saved is not None and (saved.mode, saved.wait) == ("ask", 60)
+    wrong = boss.post("/admin/config/inbox", data={**form, "inbox_template": "{name}.{ext}"})
+    assert wrong.status_code == 400 and "keep the id of the game" in wrong.text
+
+
+def test_the_page_follows_the_folder_by_itself(tmp_path: Path) -> None:
+    from lantern_bridge.admin import _FOLLOWED
+
+    assert "/admin/library/arrivals" in _FOLLOWED

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block look %} work folk wide deck{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/admin/static/watch.css"><link rel="stylesheet" href="/admin/static/people.css"><link rel="stylesheet" href="/admin/static/deck.css">{% endblock %}
+{% block scripts %}<script src="/admin/static/watch.js" defer></script>{% endblock %}
+{% block title %}{{ _("Arrivals") }}{% endblock %}
+{% block body %}
+<p class="lede">{{ _("Drop copies of your own cartridges and games in the arrival folder: the bridge checks them, names them and files them in your library. Nothing is ever deleted.") }}{% if on and can("/admin/config/inbox") %} <a href="/admin/config/inbox">{{ _("Settings") }}</a>{% endif %}</p>
+{% if not on %}<div class="empty card"><p>{{ _("There is no arrival folder yet.") }}</p>{% if can("/admin/config/inbox") %}<p><a class="button" href="/admin/config/inbox">{{ _("Set it up") }}</a></p>{% endif %}</div>
+{% else %}<div id="live" data-live="/admin/library/arrivals?fragment=1">{% include "_arrivals.html" %}</div>{% endif %}
+{% endblock %}
