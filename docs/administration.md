@@ -133,7 +133,7 @@ The state is the one of the health checks, so this page, *Health*, *Home* and `/
 
 ### Recipes
 
-*Settings › Connections › Recipes* has what to paste in five programs, with the address and the topics of this bridge already in it, what must be on first, and a button to copy. Each was tried with the real program:
+*Settings › Connections › Recipes* has what to paste in seven programs, eight recipes in all, with the address and the topics of this bridge already in it, what must be on first, and a button to copy. Each was tried with the real program:
 
 | Program | What you get | Tried with |
 | --- | --- | --- |
@@ -142,8 +142,11 @@ The state is the one of the health checks, so this page, *Health*, *Home* and `/
 | Homepage | a tile with the state, the games and what is left to hash, through the API | 2.11.0 |
 | Homarr | a tile with a dot that says whether the bridge works | 2.17.1 |
 | Uptime Kuma | a monitor of `/healthz` | 2.5.13 |
+| Home Assistant, again | [through the API](api.md#with-home-assistant-n8n-and-romm), without a broker: read the sources again, see the games asked for, answer the oldest | 2026.12.4 |
+| n8n | a form that lists the games asked for and answers one | 3.7.8 |
+| RomM | the bridge reads RomM as soon as a scan of RomM has ended, through Home Assistant | 5.5.2 |
 
-No secret is in a recipe: a token is made in *Settings › API*. Open the page by the address of the bridge on your network, since that address is the one written in the texts.
+No secret is in a recipe: a token is made in *Settings › API*, with the rights the recipe names and no other. Open the page by the address of the bridge on your network, since that address is the one written in the texts.
 
 ## MQTT
 

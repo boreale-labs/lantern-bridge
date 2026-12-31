@@ -71,6 +71,7 @@
   "faq_12_a": "Yes: an S3 or compatible storage, a WebDAV server such as Nextcloud, or an SFTP server, with nothing to mount and nothing ever written there. The bridge first shows how much there is to read, because each file is downloaded once in full and some storages bill that; it starts only when you say so. What consoles take is then kept on the bridge.",
   "faq_11_q": "Why is a download slow?",
   "faq_11_a": "The bridge tells you. The Network page follows each download from the shop to the console and names what holds it back: a slow shop, the disk, the bridge's processor, your connection, or the console's own Wi-Fi. Consoles whose user agrees also say what slows them on their side. It keeps figures only: never which game, nor a whole address. Give your networks a name, and it says at which place. When several consoles download, they share the speed fairly, and you can set a limit for some hours, a place, an account or a console.",
+  "api_description": "What a script or another program can read and do on the bridge, with which token and which right. The reference is in English.",
   "ops_description": "How to run the bridge in production: a hardened install, backups and restores, the index, sources that stop answering, updates, and access to the pages.",
   "nav_does": "What it does",
   "nav_start": "Getting started",

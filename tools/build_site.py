@@ -7,7 +7,7 @@ In the fifteen languages of Boréale's sites (English at the root, each other
 language in its folder): the home page (site/home.html), getting started
 (start/, site/start.html), sending a game from Atlas to a console (send/,
 site/send.html), what a second bridge is for (several/, site/several.html), the operating guide (operations/, written from
-docs/operations*.md) and the page not found. site/template.html is the page
+docs/operations*.md), the reference of the API (api/, written from docs/api.md) and the page not found. site/template.html is the page
 around them, in boreale-site's landscape (its docs/design.md); each {{key}} is
 the key's text in the language's catalog, site/i18n/<language>.json. What Boréale's sites share
 (the languages, the header's two menus, the links out and their UTM tags, the
@@ -83,6 +83,7 @@ def page_footer(language: str, catalog: dict, root: str) -> str:
                     (catalog["send_title"], f"{here}send/"),
                     (catalog["several_title"], f"{here}several/"),
                     (catalog["nav_guide"], f"{here}operations/"),
+                    ("API", f"{here}api/"),
                 ],
             ),
             (
@@ -474,6 +475,29 @@ def guide_values(catalog: dict, root: str, guide: str) -> dict:
     }
 
 
+# ---- The reference of the API.
+
+
+def api_values(catalog: dict, root: str, reference: str) -> dict:
+    """docs/api.md as a page. It is in English only, and says so to a reader of another language by its `lang`."""
+    text = md_page.to_html(re.sub(r"\A\s*# [^\n]*\n", "", reference, count=1), named=True)
+    chapters = "".join(
+        f'<li><a href="#{key}">{name}</a></li>' for key, name in re.findall(r'<h2 id="([\w-]+)">(.*?)</h2>', text)
+    )
+    contents = catalog["toc_label"]
+    return {
+        "title": "API · Lantern Bridge",
+        "description": html.escape(catalog["api_description"], quote=True),
+        "hero": inner_hero("API", html.escape(catalog["api_description"])),
+        "body": (
+            f'<div class="wrap guide"><nav class="toc" aria-label="{html.escape(contents, quote=True)}">'
+            f'<details open><summary>{contents}</summary><ul lang="en">{chapters}</ul></details></nav>'
+            f'<article class="prose" lang="en">{text}</article></div>'
+        ),
+        "scripts": script(root, "count") + copy_script(catalog, root) + script(root, "toc"),
+    }
+
+
 # ---- Every page.
 
 
@@ -491,7 +515,7 @@ def copy_script(catalog: dict, root: str) -> str:
 
 def page_html(template: str, language: str, catalog: dict, path: str | None, guide: str = "") -> str:
     """A page: `path` in its language's folder, "" the home page, "start/", "send/", "several/", "operations/"
-    (`guide`, its Markdown), or None, the page not found."""
+    or "api/" (`guide`, their Markdown), or None, the page not found."""
     root = "../" * ((language != ENGLISH) + bool(path))
     if path is None:
         root = boreale.urlparse(SITE_URL).path  # 404.html is served at any depth
@@ -536,6 +560,8 @@ def page_html(template: str, language: str, catalog: dict, path: str | None, gui
         values["body"] = fill((SITE / "several.html").read_text(encoding="utf-8"), values)
     elif path == "operations/":
         values.update(guide_values(catalog, root, guide))
+    elif path == "api/":
+        values.update(api_values(catalog, root, guide))
     else:
         # The root's 404.html (the English one) sends a visitor reading another language to that language's 404.html
         # (boreale-site's lang.js); the site's path tells it where.
@@ -605,10 +631,12 @@ def main() -> None:
     for language, _, _, _ in LANGUAGES:
         guide = "operations.md" if language == ENGLISH else f"operations.{language}.md"
         guide = (ROOT / "docs" / guide).read_text(encoding="utf-8")
-        for path in ("", "start/", "send/", "several/", "operations/", None):
+        reference = (ROOT / "docs" / "api.md").read_text(encoding="utf-8")
+        for path in ("", "start/", "send/", "several/", "operations/", "api/", None):
             target = out / folder(language) / ("404.html" if path is None else f"{path}index.html")
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(page_html(template, language, catalogs[language], path, guide), encoding="utf-8")
+            text = reference if path == "api/" else guide
+            target.write_text(page_html(template, language, catalogs[language], path, text), encoding="utf-8")
             if path is not None:
                 urls.append(SITE_URL + folder(language) + path)
     (out / "sitemap.xml").write_text(
