@@ -1,10 +1,7 @@
 {
- "New versions of the homebrew": "Nuevas versiones de los homebrew",
  "A new version of a homebrew is here.": "Ya hay una versión nueva de un homebrew.",
  "New versions of {count} homebrew are here.": "Ya hay versiones nuevas de {count} homebrew.",
  "New version of a homebrew": "Versión nueva de un homebrew",
- "Homebrew that cannot be fetched": "Homebrew que no se puede obtener",
- "Homebrew that could not be fetched for more than a day: {name}": "Homebrew que no se ha podido obtener desde hace más de un día: {name}",
  "Read {share} more this week": "Esta semana se leyó un {share} más",
  "All the consoles together, by the clock of this machine: the lowest limit wins. Empty the speed to take a line away.": "Todas las consolas juntas, según el reloj de esta máquina: gana el límite más bajo. Vacía la velocidad para quitar una línea.",
  "Add its address in a Lantern-compatible app on your console to browse and download the library.": "Agrega su dirección en una aplicación compatible con Lantern en su consola para explorar y descargar la biblioteca.",

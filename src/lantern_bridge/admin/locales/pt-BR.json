@@ -1,8 +1,6 @@
 {
  "New versions of the homebrew": "Novas versões dos homebrews",
- "A new version of a homebrew is here.": "Chegou uma nova versão de um homebrew.",
  "New versions of {count} homebrew are here.": "Chegaram novas versões de {count} homebrews.",
- "New version of a homebrew": "Nova versão de um homebrew",
  "Homebrew that cannot be fetched": "Homebrew que não pode ser baixado",
  "Homebrew that could not be fetched for more than a day: {name}": "Homebrews que não podem ser baixados há mais de um dia: {name}",
  "Games of this server like those you play, downloaded here or follow. Only you see this.": "Jogos deste servidor parecidos com os que você joga, baixou aqui ou segue. Só você vê isto.",
