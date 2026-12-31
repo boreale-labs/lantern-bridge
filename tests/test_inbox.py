@@ -10,16 +10,24 @@ import hashlib
 import json
 import os
 import sqlite3
+import time
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
+from lantern.server.title_requests import StoredRequest
 from lantern.uid import new_uid
 
-from lantern_bridge import compress, content, hashing, inbox
+from lantern_bridge import compress, content, hashing, history, hook_events, inbox
 from lantern_bridge import package as pkg
 from lantern_bridge.__main__ import main
-from lantern_bridge.config import Config, ConfigError, FolderSource, InboxPlan, load, parse_text, save
+from lantern_bridge.api import BASE
+from lantern_bridge.api.rights import MEMBER_RIGHTS
+from lantern_bridge.config import ApiPlan, Config, ConfigError, FolderSource, InboxPlan, load, parse_text, save
+from lantern_bridge.notices import APP, OPERATOR, Reader
+from test_account_pages import _bridge, _operator
+from test_api_reading import _bearer, _client, _member
 from test_nup import make_nup
 from test_package import cartridge, pfs0
 
@@ -707,3 +715,117 @@ def test_a_journal_made_before_the_check_gains_the_column(tmp_path: Path) -> Non
     new = inbox.Journal(bench.state / inbox.JOURNAL)
     assert new.lines()[0].checked == ""
     new.close()
+
+
+# -- what is told, and the API ------------------------------------------------------------------------------
+
+#: The routes of the arrival folder that change something (test_api_people.py checks every address is in a table).
+WRITES: dict[tuple[str, str], tuple[str, None]] = {("POST", "/library/inbox/{number}/undo"): ("inbox.undo", None)}
+
+
+def _served(tmp_path: Path, **settings: object) -> Any:
+    """A bridge with an arrival folder, and its engine on a clock of its own."""
+    arrival, games = tmp_path / "arrival", tmp_path / "games"
+    arrival.mkdir(exist_ok=True)
+    games.mkdir(exist_ok=True)
+    app = _bridge(
+        tmp_path,
+        sources=[FolderSource("games", games, writable=True)],
+        inbox=InboxPlan(arrival, "games"),
+        api=ApiPlan(True, True, tuple(MEMBER_RIGHTS)),
+        **settings,
+    )
+    app.state.runtime.cycle(batch=50)
+    return app
+
+
+def _arrive(app: Any, files: dict[str, bytes]) -> None:
+    engine = app.state.runtime.inbox
+    now = [engine.clock()]
+    engine.clock = lambda: now[0]
+    for name, data in files.items():
+        (engine.plan.path / name).write_bytes(data)
+    engine.step()
+    now[0] += 121
+    assert engine.step() == len(files)
+
+
+def test_many_files_that_come_together_are_one_notice_of_each_kind(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app = _served(tmp_path)
+    _operator(app)
+    boss = Reader(OPERATOR, "boss", app.state.accounts.user("boss").created)
+    notices = app.state.notices
+    for key in ("inbox_filed", "inbox_aside"):
+        notices.set(boss, key, APP, True)
+    clock = [1000.0]
+    monkeypatch.setattr(time, "monotonic", lambda: clock[0])
+    _arrive(app, {f"a [{GAME}].nsp": package(), "note.txt": b"hello", "other.zip": b"PK"})
+    said = app.state.runtime.inbox_said
+    said()
+    assert notices.store.lines(boss) == []  # more may still come
+    clock[0] += 181
+    said()
+    lines = {line.subject: line for line in notices.store.lines(boss)}
+    assert {key: line.count for key, line in lines.items()} == {"inbox_filed": 1, "inbox_aside": 2}
+    assert lines["inbox_filed"].facts["games"] == GAME
+    assert lines["inbox_aside"].facts["why"] == "not_a_package"
+    said()
+    assert len(notices.store.lines(boss)) == 2  # told once
+
+
+def test_the_events_say_the_game_and_why_but_no_file(tmp_path: Path) -> None:
+    line = history.Event(0.0, "inbox_aside", "", "not_a_package", "")
+    assert hook_events.of_line(line) == ("inbox.set_aside", {"title_id": None, "why": "not_a_package"})
+    filed = history.Event(0.0, "inbox_filed", GAME, "", "")
+    assert hook_events.of_line(filed) == ("inbox.filed", {"title_id": GAME})
+
+
+def test_the_api_lists_the_arrivals_and_undoes_a_filing(tmp_path: Path) -> None:
+    app = _served(tmp_path)
+    _arrive(app, {f"a [{GAME}].nsp": package(), "note.txt": b"hello"})
+    (app.state.runtime.inbox.plan.path / "late.nsp.part").write_bytes(b"")
+    client = _client(app)
+
+    listed = client.get(f"{BASE}/library/inbox", headers=_bearer(app, "inbox.read"))
+    assert listed.status_code == 200, listed.text
+    moves = {move["kind"]: move for move in listed.json()["items"]}
+    assert moves["filed"]["files"] == [f"a [{GAME}].nsp"]
+    assert moves["aside"]["why"] == "not_a_package"
+    assert str(tmp_path) not in listed.text
+
+    number = moves["filed"]["number"]
+    refused = client.post(f"{BASE}/library/inbox/{number}/undo", headers=_bearer(app, "inbox.read"))
+    assert refused.status_code == 403
+    assert client.get(f"{BASE}/library/inbox", headers=_member(app)).status_code == 403
+    done = client.post(f"{BASE}/library/inbox/{number}/undo", headers=_bearer(app, "inbox.undo"))
+    assert done.status_code == 200, done.text
+    assert done.json()["move"]["state"] == "undone"
+    again = client.post(f"{BASE}/library/inbox/{number}/undo", headers=_bearer(app, "inbox.undo"))
+    assert again.status_code == 404
+
+
+def test_the_api_says_when_there_is_no_arrival_folder(tmp_path: Path) -> None:
+    app = _bridge(tmp_path, api=ApiPlan(True, True, ()))
+    answer = _client(app).get(f"{BASE}/library/inbox", headers=_bearer(app, "inbox.read"))
+    assert (answer.status_code, answer.json()["code"]) == (409, "turned_off")
+
+
+def test_an_update_or_an_add_on_alone_leaves_the_request_open(tmp_path: Path) -> None:
+    app = _served(tmp_path)
+    runtime = app.state.runtime
+    app.state.accounts.update_user("lea", scopes=("library", "requests"))
+    runtime.asks.add(StoredRequest("r1", "lea", "switch", GAME, "open", "2026-12-20T10:00:00Z"))
+    games = tmp_path / "games"
+
+    for name in (f"Frost Garden [{UPDATE}][v65536].nsp", f"Frost Garden DLC [{DLC}][v0].nsp"):
+        (games / name).write_bytes(name.encode())
+    runtime._scanned_at = None
+    runtime.cycle(batch=50)
+    assert [r.status for r in runtime.requests.requests()] == ["open"]
+
+    (games / f"Frost Garden [{GAME}][v0].nsp").write_bytes(b"base")
+    runtime._scanned_at = None
+    runtime.cycle(batch=50)
+    assert [r.status for r in runtime.requests.requests()] == ["done"]

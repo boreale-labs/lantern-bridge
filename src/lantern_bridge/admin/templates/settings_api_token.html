@@ -12,18 +12,24 @@
     <div><dt>{{ _("Ends") }}</dt><dd>{% if token.expires is not none %}{{ words.on(token.expires) | date }}{% else %}{{ _("Never") }}{% endif %}</dd></div>
     <div><dt>{{ _("Last used") }}</dt><dd>{% if token.used %}{{ words.on(token.used) | date }}{% if token.address %} <span class="under">{{ token.address }}</span>{% endif %}{% else %}{{ _("Never") }}{% endif %}</dd></div>
     <div><dt>{{ _("Allowed addresses") }}</dt><dd>{% if token.networks %}{% for one in token.networks %}<code>{{ one }}</code>{% if not loop.last %} {% endif %}{% endfor %}{% else %}{{ _("Any address") }}{% endif %}</dd></div>
+    {% if not token.member %}<div><dt>{{ _("Sources") }}</dt><dd>{% if token.sources %}{% for one in token.sources %}<code>{{ one }}</code>{% if not loop.last %} {% endif %}{% endfor %}{% else %}{{ _("All") }}{% endif %}</dd></div>
+    <div><dt>{{ _("Accounts") }}</dt><dd>{% if token.accounts %}{% for one in token.account_names %}<bdi>{{ one }}</bdi>{% if not loop.last %}, {% endif %}{% endfor %}{% else %}{{ _("All") }}{% endif %}</dd></div>{% endif %}
   </dl>
   <h3>{{ _("What it opens") }}</h3>
-  {{ keys.opens(rights) }}
+  {{ keys.opens(rights, shut=words.closed(rights, token.sources, token.accounts)) }}
 </section>
 {% if can("/admin/config/api/limit", "POST") %}
 <form method="post" action="/admin/config/api/limit" class="card" autocomplete="off" aria-labelledby="narrow-title">
   <h2 id="narrow-title">{{ _("Narrow it") }}</h2>
-  <p class="muted">{{ _("Untick a right or shorten the list of addresses: it applies at once. To give it more, make another token.") }}</p>
+  <p class="muted">{{ _("Untick a right, a source or an account, or shorten the list of addresses: it applies at once. To give it more, make another token.") }}</p>
   <input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="id" value="{{ token.id }}">
   {% if wrong == "rights" %}<p class="error small" role="alert">{{ said }}</p>{% endif %}
   <fieldset class="setting"><legend>{{ _("Rights") }}</legend><div class="ticks wide">{% for right in token.rights %}<label class="check"><input type="checkbox" name="right.{{ right }}"{% if right in kept %} checked{% endif %}><span>{{ _(words.WORDS[right].label if right in words.WORDS else words.OWN[right].label) }}</span></label>{% endfor %}</div></fieldset>
   {{ keys.addresses(listed, wrong, said, _("Empty: from anywhere the API answers.") if not token.networks else _("Only addresses inside those it has now.")) }}
+  {% if not token.member %}
+  {{ keys.only("source", _("Sources"), token.sources or source_names, ticked_sources, wrong, said) }}
+  {{ keys.only("account", _("Accounts"), (token.account_names | list) if token.accounts else account_names, ticked_accounts, wrong, said) }}
+  {% endif %}
   <p class="row"><button data-confirm="{{ _('Narrow the token {name}? What it loses stops at once.', name=token.name) }}">{{ _("Narrow the token") }}</button></p>
 </form>
 {% endif %}

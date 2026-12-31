@@ -16,10 +16,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from lantern.server.accounts import User
+
 from lantern_bridge.api.rights import RIGHTS, TEMPLATES
 from lantern_bridge.api.tokens import DEFAULT_DAYS, FILE, LIFETIMES, Token, TokenError, TokensOff, TokenStore
 from lantern_bridge.cli_accounts import ACTOR
-from lantern_bridge.config import ConfigError, load
+from lantern_bridge.config import Config, ConfigError, load
 
 
 def add_parsers(commands: Any, default_config: Path, config_help: str) -> None:
@@ -46,7 +48,21 @@ def add_parsers(commands: Any, default_config: Path, config_help: str) -> None:
         metavar="ADDRESS",
         help="an address or network it is taken from, repeated; default: any the API answers to",
     )
-    narrow = actions.add_parser("narrow", help="take rights from a token, or limit it to fewer addresses, at once")
+    create.add_argument(
+        "--source",
+        dest="sources",
+        action="append",
+        metavar="ID",
+        help="a source it is limited to, repeated; default: every source",
+    )
+    create.add_argument(
+        "--only-account",
+        dest="only",
+        action="append",
+        metavar="NAME",
+        help="an account it is limited to, repeated; default: every account",
+    )
+    narrow = actions.add_parser("narrow", help="take rights from a token, or limit it further, at once")
     narrow.add_argument("id", help="the token's id, as `token list` shows it")
     narrow.add_argument(
         "--from",
@@ -54,6 +70,12 @@ def add_parsers(commands: Any, default_config: Path, config_help: str) -> None:
         action="append",
         metavar="ADDRESS",
         help="the list it keeps, repeated: inside the one it has, if it has one",
+    )
+    narrow.add_argument(
+        "--source", dest="sources", action="append", metavar="ID", help="the sources it keeps, repeated"
+    )
+    narrow.add_argument(
+        "--only-account", dest="only", action="append", metavar="NAME", help="the accounts it keeps, repeated"
     )
     narrow.add_argument("--drop", action="append", choices=RIGHTS, metavar="RIGHT", help="a right it loses, repeated")
     listing = actions.add_parser("list", help="the tokens, their rights and when they were last used")
@@ -83,6 +105,8 @@ def _doc(token: Token) -> dict[str, Any]:
         "last_used": _day(token.used),
         "address": token.address or None,
         "networks": list(token.networks),
+        "sources": list(token.sources),
+        "accounts": list(token.account_names),
     }
 
 
@@ -101,9 +125,9 @@ def run(args: argparse.Namespace) -> int:
         store = TokenStore(state / FILE)
         try:
             if args.action == "create":
-                return _create(args, store, state, config.api.enabled, config.api.member_rights)
+                return _create(args, store, state, config)
             if args.action == "narrow":
-                return _narrow(args, store, state)
+                return _narrow(args, store, state, config)
             return _list(args, store) if args.action == "list" else _revoke(args, store, state)
         finally:
             store.close()
@@ -112,17 +136,28 @@ def run(args: argparse.Namespace) -> int:
         return 1
 
 
-def _create(
-    args: argparse.Namespace, store: TokenStore, state: Path, enabled: bool, member_rights: tuple[str, ...]
-) -> int:
+def _accounts(state: Path, names: list[str] | None) -> list[User]:
     from lantern.server import SqliteAccounts
 
-    owner = None
-    if args.account is not None:
+    found = []
+    if names:
         with SqliteAccounts(state / "accounts.sqlite3") as accounts:
-            owner = accounts.user(args.account)
-        if owner is None:
-            raise TokenError("No such account.")
+            for name in names:
+                if (user := accounts.user(name)) is None:
+                    raise TokenError("No such account.")
+                found.append(user)
+    return found
+
+
+def _sources(config: Config, ids: list[str] | None) -> list[str]:
+    if set(ids or ()) - {source.id for source in config.sources}:
+        raise TokenError("No such source.")
+    return ids or []
+
+
+def _create(args: argparse.Namespace, store: TokenStore, state: Path, config: Config) -> int:
+    enabled, member_rights = config.api.enabled, config.api.member_rights
+    owner = _accounts(state, [args.account])[0] if args.account is not None else None
     secret, made = store.create(
         args.name,
         args.right or TEMPLATES[args.template],
@@ -131,6 +166,8 @@ def _create(
         owner=owner,
         member_rights=member_rights,
         networks=args.networks or (),
+        sources=_sources(config, args.sources),
+        accounts=_accounts(state, args.only),
     )
     _note(state, "token_created", made)
     if args.json:
@@ -156,13 +193,18 @@ def _list(args: argparse.Namespace, store: TokenStore) -> int:
         end = "expired" if doc["expired"] else doc["expires"] or "no end"
         rights = " ".join(doc["rights"])
         where = " ".join(doc["networks"]) or "-"
-        print("\t".join((doc["id"], doc["name"], doc["account"] or "-", end, doc["last_used"] or "-", rights, where)))
+        only = [" ".join(doc["sources"]) or "-", " ".join(doc["accounts"]) or "-"]
+        print(
+            "\t".join(
+                (doc["id"], doc["name"], doc["account"] or "-", end, doc["last_used"] or "-", rights, where, *only)
+            )
+        )
     return 0
 
 
-def _narrow(args: argparse.Namespace, store: TokenStore, state: Path) -> int:
-    if not args.networks and not args.drop:
-        raise TokenError("Say what it loses: --drop a right, or --from a shorter list of addresses.")
+def _narrow(args: argparse.Namespace, store: TokenStore, state: Path, config: Config) -> int:
+    if not (args.networks or args.drop or args.sources or args.only):
+        raise TokenError("Say what it loses: --drop a right, or --from, --source or --only-account with what it keeps.")
     held = store.get(args.id)
     if held is None:
         raise TokenError("No such token.")
@@ -170,12 +212,20 @@ def _narrow(args: argparse.Namespace, store: TokenStore, state: Path) -> int:
         args.id,
         rights=[right for right in held.rights if right not in args.drop] if args.drop else None,
         networks=args.networks,
+        sources=_sources(config, args.sources) if args.sources else None,
+        accounts=_narrowing(state, held, args.only) if args.only else None,
     )
     if changed is None:
         raise TokenError("No such token.")
     _note(state, "token_narrowed", changed[1])
     print(f"The token {held.name} is narrowed.")
     return 0
+
+
+def _narrowing(state: Path, held: Token, names: list[str]) -> list[User | str]:
+    """The accounts a token is to keep: those it has by name, and new ones as they are now."""
+    known = set(held.account_names)
+    return [*(n for n in names if n in known), *_accounts(state, [n for n in names if n not in known])]
 
 
 def _revoke(args: argparse.Namespace, store: TokenStore, state: Path) -> int:

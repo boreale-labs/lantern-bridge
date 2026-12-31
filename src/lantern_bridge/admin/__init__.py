@@ -37,6 +37,7 @@ from importlib import resources
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from urllib.parse import parse_qs, quote, urlencode, urlsplit
+from zlib import crc32
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
@@ -151,7 +152,6 @@ from lantern_bridge.admin.roles import BEYOND, JOINED, UNWRITABLE, Granted, cove
 from lantern_bridge.admin.settings import ENV_NAME
 from lantern_bridge.admin.watching import requests as waiting_requests
 from lantern_bridge.api import BASE as API_BASE
-from lantern_bridge.api.rights import RIGHTS
 from lantern_bridge.api.tokens import LIFETIMES, TokenError, TokensOff, TokenStore
 from lantern_bridge.app_backups import app_names
 from lantern_bridge.arrivals import Arrival, Arrivals
@@ -353,6 +353,7 @@ _STATIC = {
     "slide.js": "text/javascript",
     "title.css": "text/css",
     "title.js": "text/javascript",
+    "people.css": "text/css",
     "watch.css": "text/css",
     "watch.js": "text/javascript",
     "theme.js": "text/javascript",
@@ -750,6 +751,7 @@ class Admin:
         )
         words.install(self.env)
         self.env.globals["agreed_names"] = pairing_state.names
+        self.env.globals["tone_of"] = lambda name: crc32(name.encode()) % 12  # one of app.css's colours
         self.env.globals["still"] = {"top": opening.STILL, "looks": opening.looks()}
 
     # -- state ---------------------------------------------------------------
@@ -1528,8 +1530,8 @@ class Admin:
         limit, path = _BODY_LIMIT, request.url.path
         if path == "/admin/config/about":
             limit = about.FORM_LIMIT
-        elif path == "/admin/requests":
-            limit = _ANSWER_LIMIT
+        elif path in ("/admin/requests", "/admin/config/api/new", "/admin/config/api/limit"):
+            limit = _ANSWER_LIMIT  # a box for each of hundreds of requests, or of accounts
         elif _COMPOSER.fullmatch(path) is not None:
             limit = composer.FORM_LIMIT
         elif _SHEET_FORM.fullmatch(path) is not None:
@@ -4802,6 +4804,21 @@ def mount(app: FastAPI, admin: Admin) -> None:
         now = {x.id: tokens.standing(x, users.get(x.account), admin.config.api.member_rights) for x in shown.rows}
         return {**around, "list": shown, "now": now}
 
+    def limit_choices() -> dict[str, list[str]]:
+        """What a token of the bridge can be limited to, today."""
+        accounts = admin.lantern.accounts
+        return {
+            "source_names": [source.id for source in admin.config.sources],
+            "account_names": sorted((u.name for u in accounts.users()), key=str.casefold) if accounts else [],
+        }
+
+    def chosen_accounts(names: tuple[str, ...]) -> list[User]:
+        accounts = admin.lantern.accounts
+        found = [user for name in names if accounts is not None and (user := accounts.user(name)) is not None]
+        if len(found) != len(names):  # deleted since the form was shown: fewer names must not mean every account
+            raise TokenError("No such account.", "accounts")
+        return found
+
     def token_page(
         request: Request, session: Session, status: int = 200, *, error: TokenError | None = None, **more: Any
     ) -> Response:
@@ -4817,6 +4834,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             words=tokens,
             days=LIFETIMES,
             address=api_address(request),
+            **limit_choices(),
             wrong=error.field or "name" if error is not None else "",
             said=t(error.text, **error.values) if error is not None else "",
             **{"wanted": tokens.Draft(), **more},
@@ -4846,10 +4864,19 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return token_page(request, session, wanted=draft)
         try:
             admin.tokens.check(draft.name, draft.rights, days=draft.days, networks=draft.networks)
+            if set(draft.sources) - {source.id for source in admin.config.sources}:
+                raise TokenError("No such source.", "sources")
+            accounts = chosen_accounts(draft.accounts)
             if draft.risks and fields.get("sure") != draft.seal:
                 return token_page(request, session, wanted=draft, asks=draft.risks)
             secret, made = admin.tokens.create(
-                draft.name, draft.rights, made_by=session.name, days=draft.days, networks=draft.networks
+                draft.name,
+                draft.rights,
+                made_by=session.name,
+                days=draft.days,
+                networks=draft.networks,
+                sources=draft.sources,
+                accounts=accounts,
             )
         except TokenError as error:
             return token_page(request, session, 400, error=error, wanted=draft)
@@ -4866,7 +4893,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         status: int = 200,
         *,
         error: TokenError | None = None,
-        typed: tuple[tuple[str, ...], str] | None = None,
+        typed: tokens.Draft | None = None,
     ) -> Response:
         """One token: what it may do, from where, what the journal says of it, and the ways to narrow or end it."""
         t = admin.tr(request)
@@ -4893,8 +4920,11 @@ def mount(app: FastAPI, admin: Admin) -> None:
             reads=reads,
             lines=tokens.about(token, history.events(MAX_EVENTS))[:10] if reads else [],
             labels={kind: t(label) for kind, label in words.EVENTS.items()},
-            kept=typed[0] if typed else token.rights,
-            listed=typed[1] if typed else " ".join(token.networks),
+            kept=typed.rights if typed else token.rights,
+            listed=typed.networks if typed else " ".join(token.networks),
+            ticked_sources=typed.sources if typed else token.sources,
+            ticked_accounts=typed.accounts if typed else token.account_names,
+            **limit_choices(),
             wrong=error.field if error is not None else "",
             said=t(error.text, **error.values) if error is not None else "",
         )
@@ -4912,18 +4942,36 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if refused is not None or session is None:
             return refused or redirect("/login", request)
         ident = fields.get("id", "")
-        rights = tuple(right for right in RIGHTS if f"right.{right}" in fields)
-        listed = " ".join(fields.get("from", "").split())
+        typed = dataclasses.replace(tokens.read(fields, own=True), networks=" ".join(fields.get("from", "").split()))
         try:
-            changed = admin.tokens.narrow(ident, rights=rights, networks=listed) if admin.tokens is not None else None
+            held = admin.tokens.get(ident) if admin.tokens is not None else None
+            changed = None
+            if admin.tokens is not None and held is not None:
+                # an account deleted since stays in the limit as it was: it opens nothing, and is not ticked away
+                known = set(held.account_names)
+                there = chosen_accounts(tuple(n for n in typed.accounts if n not in known))
+                if set(typed.sources) - {*held.sources, *(source.id for source in admin.config.sources)}:
+                    raise TokenError("No such source.", "sources")
+                changed = admin.tokens.narrow(
+                    ident,
+                    rights=typed.rights,
+                    networks=typed.networks,
+                    sources=typed.sources,
+                    accounts=[*there, *(n for n in typed.accounts if n in known)],
+                )
         except TokenError as error:
-            return card_page(request, session, ident, 400, error=error, typed=(rights, listed))
+            return card_page(request, session, ident, 400, error=error, typed=typed)
         except (TokensOff, sqlite3.Error):
             return redirect("/config/api", request)
         if changed is None:
             return redirect("/config/api", request)
         old, new = changed
-        if (old.rights, old.networks) != (new.rights, new.networks):
+        if (old.rights, old.networks, old.sources, old.accounts) != (
+            new.rights,
+            new.networks,
+            new.sources,
+            new.accounts,
+        ):
             log.info("a token of the API was narrowed from the pages")
             admin.runtime.history.event("token_narrowed", new.name, new.account, actor=session.name)
         return redirect(f"/config/api/token/{new.id}?m=token_narrowed", request)

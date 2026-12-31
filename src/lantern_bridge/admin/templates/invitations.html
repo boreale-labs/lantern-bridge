@@ -1,4 +1,7 @@
 {% extends "base.html" %}
+{% block look %} work folk wide{% endblock %}
+{% block scripts %}<script src="/admin/static/watch.js" defer></script>{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/admin/static/watch.css"><link rel="stylesheet" href="/admin/static/people.css">{% endblock %}
 {% import "_list.html" as lists with context %}
 {% block title %}{{ _("Invitations") }}{% endblock %}
 {% block action %}<a class="button" href="/admin/invitations/new">{{ icon("plus", 18) }}{{ _("Invite someone") }}</a>{% endblock %}
@@ -7,12 +10,12 @@
 {{ lists.bar(list, _("A name, a code or a note")) }}
 <div id="results">
 {% if list.rows %}
-<div class="scroll"><table class="list">
+<div class="scroll"><table class="list roster invites">
   <thead><tr>{{ lists.th(list, "name") }}<th scope="col">{{ _("Code") }}</th><th scope="col">{{ _("Used") }}</th>{{ lists.th(list, "expires") }}<th scope="col">{{ _("Note") }}</th><td></td></tr></thead>
   <tbody>
   {% for i in list.rows %}
   <tr>
-    <td class="lead"><span class="who-row"><span class="avatar" aria-hidden="true">{{ i.user[:1] | upper }}</span><a href="/admin/accounts/{{ i.user }}">{{ i.user }}</a></span></td><td class="wide"><a href="/admin/invitations/{{ i.id }}"><code>{{ i.code }}</code></a></td><td data-label="{{ _('Used') }}"><span class="nobr">{{ _("{n} of {total}", n=i.used, total=i.devices) }}</span></td><td data-label="{{ _('Expires') }}">{{ i.expires | stamp }}</td><td class="{{ '' if i.note else 'none' }}">{{ i.note or "–" }}</td>
+    <td class="lead"><span class="who-row"><span class="avatar tone-{{ tone_of(i.user) }}" aria-hidden="true">{{ i.user[:1] | upper }}</span><a href="/admin/accounts/{{ i.user }}">{{ i.user }}</a></span></td><td class="wide"><a class="given-code" href="/admin/invitations/{{ i.id }}"><code>{{ i.code }}</code></a></td><td data-label="{{ _('Used') }}" data-k="{{ _('Used') }}"><span class="nobr">{{ _("{n} of {total}", n=i.used, total=i.devices) }}</span></td><td data-label="{{ _('Expires') }}" data-k="{{ _('Expires') }}">{{ i.expires | stamp }}</td><td class="{{ '' if i.note else 'none' }}" data-k="{{ _('Note') }}">{{ i.note or "–" }}</td>
     <td class="deed"><form method="post" action="/admin/invitations/{{ i.id }}/revoke"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="danger small" aria-label="{{ _('Revoke') }}: {{ i.user }}" data-confirm="{{ _('Revoke the invitation of {name}? Its code stops working at once.', name=i.user) }}">{{ _("Revoke") }}</button></form></td>
   </tr>
   {% endfor %}

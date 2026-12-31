@@ -26,7 +26,7 @@ import os
 import sqlite3
 import threading
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -169,7 +169,9 @@ class BridgeMessages(SqliteMessages):
 
     # -- their list, for the API -----------------------------------------------------------
 
-    def _tellable(self, user: str | None, sender: str | None, since: str | None, days: int) -> tuple[str, list[object]]:
+    def _tellable(
+        self, user: str | None, sender: str | None, since: str | None, days: int, among: Collection[str] | None = None
+    ) -> tuple[str, list[object]]:
         """Which messages the API tells of: none that telemetry chose, as being chosen says what a console has, and
         nobody agreed that a script reads that; and none that is over."""
         now = datetime.now(UTC)
@@ -184,6 +186,13 @@ class BridgeMessages(SqliteMessages):
             if value is not None:
                 where.append(f"l.{column} = ?")
                 args.append(value)
+        if among is not None:  # their conversations, and what was sent to many, one of them included
+            marks = ",".join("?" * len(among))
+            where.append(
+                f"(l.user IN ({marks}) OR (l.user IS NULL AND EXISTS "  # noqa: S608  (only question marks)
+                f"(SELECT 1 FROM message_to r WHERE r.message = l.id AND r.user IN ({marks}))))"
+            )
+            args += [*among, *among]
         return " AND ".join(where), args
 
     def lines(
@@ -195,25 +204,32 @@ class BridgeMessages(SqliteMessages):
         days: int,
         before: int | None = None,
         limit: int,
+        among: Collection[str] | None = None,
     ) -> list[StoredMessage]:
         """Messages, the newest first: at most `limit`, those before the number `before`."""
-        where, args = self._tellable(user, sender, since, days)
+        where, args = self._tellable(user, sender, since, days, among)
         if before is not None:
             where, args = f"{where} AND l.seq < ?", [*args, before]
         inner = f"SELECT l.seq FROM messages l WHERE {where} ORDER BY l.seq DESC LIMIT ?"  # noqa: S608
         return self._select(f"seq IN ({inner})", (*args, limit))[::-1]
 
     def count_lines(
-        self, *, user: str | None = None, sender: str | None = None, since: str | None = None, days: int
+        self,
+        *,
+        user: str | None = None,
+        sender: str | None = None,
+        since: str | None = None,
+        days: int,
+        among: Collection[str] | None = None,
     ) -> int:
-        where, args = self._tellable(user, sender, since, days)
+        where, args = self._tellable(user, sender, since, days, among)
         with self._file.lock:
             found = self._file.db.execute(f"SELECT COUNT(*) FROM messages l WHERE {where}", args).fetchone()  # noqa: S608
         return int(found[0])
 
-    def line(self, message_id: str, *, days: int) -> StoredMessage | None:
+    def line(self, message_id: str, *, days: int, among: Collection[str] | None = None) -> StoredMessage | None:
         """A message the API tells of."""
-        where, args = self._tellable(None, None, None, days)
+        where, args = self._tellable(None, None, None, days, among)
         found = self._select(f"seq IN (SELECT l.seq FROM messages l WHERE {where} AND l.id = ?)", (*args, message_id))  # noqa: S608
         return found[0] if found else None
 

@@ -69,6 +69,7 @@ from lantern_bridge.api.answers import (
 )
 from lantern_bridge.api.door import Caller
 from lantern_bridge.api.paging import Pages
+from lantern_bridge.api.rights import ACCOUNTS, BOTH
 from lantern_bridge.api.routes import Routes, stamp
 from lantern_bridge.catalog import KINDS as KINDS_OF_ISSUES
 from lantern_bridge.catalog import TYPES, Catalog, FileInfo, TitleInfo, chooser, file_id
@@ -169,6 +170,21 @@ class Library:
     def offered(self) -> Shelf:
         cut = (replace(t, files=[f for f in t.files if f.served]) for t in self.catalog.titles.values())
         return Shelf((t for t in cut if t.files), self.dates)
+
+    def within(self, sources: frozenset[str]) -> Library:
+        """The library as if these sources were the only ones: no game, file or issue of the others."""
+        if (kept := self._within.get(sources)) is None:
+            cut = {
+                ident: replace(t, files=files)
+                for ident, t in self.catalog.titles.items()
+                if (files := [f for f in t.files if f.source in sources])
+            }
+            kept = self._within[sources] = Library(replace(self.catalog, titles=cut), self.dates)
+        return kept
+
+    @cached_property
+    def _within(self) -> dict[frozenset[str], Library]:
+        return {}
 
     @cached_property
     def issues(self) -> list[tuple[SortKey, IssueLine]]:
@@ -308,6 +324,12 @@ class Reader:
     shelves: Shelves
     accounts: BridgeAccounts
 
+    def library(self, request: Request) -> Library:
+        """The library as the token of this request may know it."""
+        caller: Caller = request.state.caller
+        library = self.shelves.now()
+        return library if caller.sources is None else library.within(caller.sources)
+
     def limit(self, account: User | None) -> Limit | None:
         """What is hidden from a member; None for the bridge's own token, from which nothing is."""
         return self.accounts.limit(account) if account is not None else None
@@ -363,7 +385,7 @@ def add_routes(routes: Routes, runtime: Runtime, accounts: BridgeAccounts, pages
 def _add_library(routes: Routes, reader: Reader) -> None:
     runtime = reader.runtime
 
-    @routes.add("GET", "/library/titles", "library.read", Titles, members=True)
+    @routes.add("GET", "/library/titles", "library.read", Titles, members=True, keeps=BOTH)
     def list_titles(  # noqa: PLR0917 (they are the filters of the address)
         request: Request,
         q: Annotated[str, Query(max_length=100, description="Part of a name or of an id.")] = "",
@@ -410,7 +432,7 @@ def _add_library(routes: Routes, reader: Reader) -> None:
         inside = account is None
         if not inside and (source or state or sheet):
             raise ProblemError(403, "forbidden", "A member's token does not narrow by source, state nor sheet.")
-        library, limit = reader.shelves.now(), reader.limit(account)
+        library, limit = reader.library(request), reader.limit(account)
         allowed = allows(runtime, limit)
         shelf = library.whole if inside else library.offered
         mirrors = runtime.mirrors if state == "unmirrored" else None
@@ -441,14 +463,14 @@ def _add_library(routes: Routes, reader: Reader) -> None:
             items=[TitleLine(**_title(t, shelf, inside), files=len(t.files) if inside else None) for t in items], **said
         )
 
-    @routes.add("GET", "/library/titles/{title_id}", "library.read", TitleSheet, members=True)
+    @routes.add("GET", "/library/titles/{title_id}", "library.read", TitleSheet, members=True, keeps=BOTH)
     def get_title(request: Request, title_id: str) -> TitleSheet:
         """A title and its files.
 
         A member gets the files this server gives out, without where they are.
         """
         account = account_of(request)
-        library = reader.shelves.now()
+        library = reader.library(request)
         shelf = library.whole if account is None else library.offered
         title = shelf.by_id.get(title_id.upper())
         limit = reader.limit(account)
@@ -460,7 +482,7 @@ def _add_library(routes: Routes, reader: Reader) -> None:
         files = [_file(f, shelf, account is None) for f in title.files]
         return TitleSheet(**_title(title, shelf, account is None), **about if sheet is not None else {}, files=files)
 
-    @routes.add("GET", "/library/arrivals", "library.read", ArrivalList, members=True)
+    @routes.add("GET", "/library/arrivals", "library.read", ArrivalList, members=True, keeps=BOTH)
     def list_arrivals(
         request: Request, since: Moment = None, cursor: Cursor = None, page_size: Size = None
     ) -> ArrivalList:
@@ -469,7 +491,7 @@ def _add_library(routes: Routes, reader: Reader) -> None:
         Those that were there before the bridge noted dates have none, and are not listed. Ask again with `since` to
         read only what came meanwhile.
         """
-        account, library, start = account_of(request), reader.shelves.now(), moment(since, "since")
+        account, library, start = account_of(request), reader.library(request), moment(since, "since")
         shelf, limit = library.whole if account is None else library.offered, reader.limit(account)
         allowed = allows(runtime, limit)
         found = [
@@ -495,7 +517,7 @@ def _add_library(routes: Routes, reader: Reader) -> None:
             **said,
         )
 
-    @routes.add("GET", "/library/homebrew", "library.read", HomebrewList, members=True)
+    @routes.add("GET", "/library/homebrew", "library.read", HomebrewList, members=True, keeps=(ACCOUNTS,))
     def list_homebrew(request: Request, cursor: Cursor = None, page_size: Size = None) -> HomebrewList:
         """The homebrew this server follows, by name.
 
@@ -524,17 +546,17 @@ def _add_library(routes: Routes, reader: Reader) -> None:
 
 
 def _add_files_to_settle(routes: Routes, reader: Reader) -> None:
-    @routes.add("GET", "/library/issues", "library.read", Issues)
+    @routes.add("GET", "/library/issues", "library.read", Issues, keeps=BOTH)
     def list_issues(request: Request, cursor: Cursor = None, page_size: Size = None) -> Issues:
         """What there is to look at in the library.
 
         The same file twice, two files for one version, an add-on without its game, a name that says another game than
         its content. The files are in the sheet of the title.
         """
-        items, said = reader.cut(request, reader.shelves.now().issues, lambda i: i[0], cursor, page_size)
+        items, said = reader.cut(request, reader.library(request).issues, lambda i: i[0], cursor, page_size)
         return Issues(items=[line for _, line in items], **said)
 
-    @routes.add("GET", "/library/ignored", "library.read", IgnoredList)
+    @routes.add("GET", "/library/ignored", "library.read", IgnoredList, keeps=BOTH)
     def list_ignored(request: Request, cursor: Cursor = None, page_size: Size = None) -> IgnoredList:
         """The files the library leaves out, and why."""
         lines = [
@@ -547,10 +569,17 @@ def _add_files_to_settle(routes: Routes, reader: Reader) -> None:
                 assignable=bool(key),
             )
             for source, path, size, why, _, key in reader.runtime.left_out()
+            if within(request, source)
         ]
         lines.sort(key=_ignored)
         items, said = reader.cut(request, lines, _ignored, cursor, page_size)
         return IgnoredList(items=items, **said)
+
+
+def within(request: Request, source: str) -> bool:
+    """Whether a source is one the token of this request may know of."""
+    caller: Caller = request.state.caller
+    return caller.sources is None or source in caller.sources
 
 
 def _ignored(line: IgnoredLine) -> SortKey:
@@ -606,16 +635,20 @@ def _sources(runtime: Runtime) -> list[SourceLine]:
     return lines
 
 
+def _jobs(runtime: Runtime) -> list[Job]:
+    return runtime.compressor.jobs() if runtime.compressor is not None else []
+
+
 def _add_state(routes: Routes, reader: Reader) -> None:
     runtime = reader.runtime
 
-    @routes.add("GET", "/sources", "status.read", Sources)
-    def list_sources() -> Sources:
+    @routes.add("GET", "/sources", "status.read", Sources, keeps=BOTH)
+    def list_sources(request: Request) -> Sources:
         """The sources, in the order of the settings.
 
         How each is and what it holds. It names no path and no address.
         """
-        lines = _sources(runtime)
+        lines = [line for line in _sources(runtime) if within(request, line.id)]
         return Sources(items=lines, total=len(lines))
 
     @routes.add("GET", "/traffic", "status.read", TrafficTotals)
@@ -637,20 +670,19 @@ def _add_state(routes: Routes, reader: Reader) -> None:
             ],
         )
 
-    @routes.add("GET", "/tasks", "status.read", Tasks)
-    def list_tasks() -> Tasks:
+    @routes.add("GET", "/tasks", "status.read", Tasks, keeps=BOTH)
+    def list_tasks(request: Request) -> Tasks:
         """The conversions, the last asked for first.
 
         The fifty last ones since the bridge started. The hashing still to do is in the status and the sources.
         """
-        jobs = runtime.compressor.jobs() if runtime.compressor is not None else []
+        jobs = [j for j in _jobs(runtime) if within(request, j.source)]
         return Tasks(items=[TaskLine(**task(job)) for job in jobs], total=len(jobs))
 
-    @routes.add("GET", "/tasks/{task_id}", "status.read", Task)
-    def get_task(task_id: str) -> Task:
+    @routes.add("GET", "/tasks/{task_id}", "status.read", Task, keeps=BOTH)
+    def get_task(request: Request, task_id: str) -> Task:
         """A task."""
-        jobs = runtime.compressor.jobs() if runtime.compressor is not None else []
-        job = next((j for j in jobs if str(j.id) == task_id), None)
+        job = next((j for j in _jobs(runtime) if str(j.id) == task_id and within(request, j.source)), None)
         if job is None:
             raise not_found("No such task: it is too old, or the bridge restarted.")
         return Task(**task(job))

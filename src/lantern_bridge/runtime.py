@@ -407,6 +407,8 @@ class Runtime:
         self._chunk_thread: threading.Thread | None = None
         self.inbox = self._arrivals(config) if config.inbox is not None else None
         self._inbox_thread: threading.Thread | None = None
+        #: Called after each pass of the arrival folder: the notices tell then what it did (notice_events.py).
+        self.inbox_said: Callable[[], None] | None = None
         #: What the arrival folder read of the files it filed, by (source, path): (size, date, SHA-256, pieces).
         self._arrival_reads: dict[tuple[str, str], tuple[int, int, str, bytes]] = {}
         self.keeper = keeping.Keeper(self, state_dir)  # which of them are read before anybody asks
@@ -549,6 +551,11 @@ class Runtime:
                 engine.step()
             except Exception:
                 log.exception("the arrival folder could not be handled; trying again")
+            if self.inbox_said is not None:
+                try:
+                    self.inbox_said()
+                except Exception:
+                    log.exception("what the arrival folder did could not be told")
             if engine.problem != said:
                 said = engine.problem
                 if said:

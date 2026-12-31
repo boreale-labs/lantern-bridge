@@ -27,6 +27,8 @@ RIGHTS = (
     "sheets.write",
     "sheets.age",
     "files.delete",
+    "inbox.read",
+    "inbox.undo",
     "people.read",
     "accounts.write",
     "people.delete",
@@ -72,6 +74,24 @@ _SPLIT: dict[str, tuple[str, ...]] = {
     "people.write": ("accounts.write", "devices.write", "pairings.approve", "invitations.write", "queue.write"),
     "settings.write": ("settings.write", "backup.run", "webhooks.run"),
 }
+
+
+#: What a token may be limited to: some sources of games, some accounts.
+SOURCES, ACCOUNTS = "sources", "accounts"
+BOTH = (SOURCES, ACCOUNTS)
+_WHOLE = (  # what tells of the whole bridge at once: no limit keeps to it
+    "journal.read",
+    "statistics.read",
+    "mirrors.run",
+    "maintenance.write",
+    "queue.write",
+    "settings.read",
+    "settings.write",
+    "backup.run",
+    "webhooks.run",
+)
+#: The rights that open nothing to a token with such a limit; a test compares them with the routes.
+CLOSED = {SOURCES: frozenset((*_WHOLE, "homebrew.write")), ACCOUNTS: frozenset((*_WHOLE, "pairings.approve"))}
 
 
 def taken_over(rights: Collection[str], *, member: bool) -> tuple[str, ...]:

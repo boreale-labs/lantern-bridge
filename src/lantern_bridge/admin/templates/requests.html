@@ -1,4 +1,7 @@
 {% extends "base.html" %}
+{% block look %} work folk wide{% endblock %}
+{% block scripts %}<script src="/admin/static/watch.js" defer></script>{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/admin/static/watch.css"><link rel="stylesheet" href="/admin/static/people.css">{% endblock %}
 {% import "_list.html" as lists with context %}
 {% block title %}{{ _("Game requests") }}{% endblock %}
 {% block body %}

@@ -15,7 +15,18 @@ from dataclasses import dataclass
 from lantern.server.accounts import User
 
 from lantern_bridge.admin.listing import Column, Listing, arrange
-from lantern_bridge.api.rights import MEMBER_RIGHTS, MEMBER_ROUTED, OF_EVENTS, RIGHTS, ROUTED, TEMPLATES, for_member
+from lantern_bridge.api.rights import (
+    ACCOUNTS,
+    CLOSED,
+    MEMBER_RIGHTS,
+    MEMBER_ROUTED,
+    OF_EVENTS,
+    RIGHTS,
+    ROUTED,
+    SOURCES,
+    TEMPLATES,
+    for_member,
+)
 from lantern_bridge.api.tokens import DEFAULT_DAYS, Token
 from lantern_bridge.history import Event
 
@@ -62,6 +73,12 @@ WORDS: dict[str, Right] = {
     ),
     "files.delete": Right(
         "Delete game files", "Files are erased from the disk.", "It can erase game files from the disk, for good."
+    ),
+    "inbox.read": Right(
+        "See the arrival folder", "What waits in it, what was filed or set aside and why, with the names of the files."
+    ),
+    "inbox.undo": Right(
+        "Undo a filing", "Take a filed file out of the library again, into the folder of what is set aside."
     ),
     "people.read": Right("See the accounts and the consoles", "Their names and rights, the pairings, the invitations."),
     "accounts.write": Right(
@@ -120,6 +137,8 @@ GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "sheets.write",
             "sheets.age",
             "files.delete",
+            "inbox.read",
+            "inbox.undo",
         ),
     ),
     (
@@ -168,6 +187,8 @@ class Draft:
     rights: tuple[str, ...] = ()
     days: int | None = DEFAULT_DAYS
     networks: str = ""  # as typed; the store says what is wrong in it
+    sources: tuple[str, ...] = ()  # none ticked: every source
+    accounts: tuple[str, ...] = ()  # likewise
 
     @property
     def risks(self) -> list[tuple[str, str]]:
@@ -192,7 +213,21 @@ def read(f: Mapping[str, str], *, own: bool = False) -> Draft:
         rights=TEMPLATES.get(kind, ticked),
         days=None if days == "never" else int(days) if days.isascii() and days.isdigit() and len(days) < 6 else 0,
         networks=" ".join(f.get("from", "").split()),
+        sources=ticked_in(f, "source"),
+        accounts=ticked_in(f, "account"),
     )
+
+
+def ticked_in(f: Mapping[str, str], kind: str) -> tuple[str, ...]:
+    """The boxes of one list that a form has ticked: `source.<id>`, `account.<name>`."""
+    mark = f"{kind}."
+    return tuple(sorted(key.removeprefix(mark) for key in f if key.startswith(mark)))
+
+
+def closed(rights: Collection[str], sources: Collection[object], accounts: Collection[object]) -> tuple[str, ...]:
+    """Those of these rights that open nothing to a token with these limits."""
+    limits = ((SOURCES, sources), (ACCOUNTS, accounts))
+    return tuple(r for r in rights if any(limit and r in CLOSED[kind] for kind, limit in limits))
 
 
 def about(token: Token, events: Collection[Event]) -> list[Event]:

@@ -93,6 +93,8 @@ TOKEN_RIGHTS = {
     "sheets.write": "sheets.edit",
     "sheets.age": "sheets.edit",
     "files.delete": "library.manage",
+    "inbox.read": "library.manage",
+    "inbox.undo": "library.manage",
     "people.read": "accounts.manage",
     "accounts.write": "accounts.manage",
     "people.delete": "accounts.manage",

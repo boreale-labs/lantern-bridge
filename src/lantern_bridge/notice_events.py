@@ -66,6 +66,12 @@ JOURNAL = (
 #: Those whose line is about a game; the others name a source or an account.
 _GAMES = ("converted",)
 MAX_GAMES = 200  # named in one notice
+#: The lines of the arrival folder: many files may come together, so they are told in one go (`Events.arrivals`).
+_ARRIVALS = ("inbox_filed", "inbox_aside")
+#: Seconds without another file, over the wait of a copy, after which what was filed or set aside is told; after
+#: `ARRIVING` at the latest.
+ARRIVED = 60.0
+ARRIVING = 600.0
 #: The platforms of a wish whose releases Atlas dates.
 _CONSOLES = ("switch", "switch-2")
 #: Seconds after which what came is told although files still wait to be read: since the last thing that came (a file
@@ -121,6 +127,9 @@ class Events:
             maintenance = runtime.maintenance
             self.alerts.opened = lambda: maintenance.opened
         self._swept = self._wished_at = 0.0
+        #: Files filed or set aside and not told yet, by kind: (title id, why), with when the first and last came.
+        self._arrivals: dict[str, list[tuple[str, str]]] = {}
+        self._first_arrival = self._last_arrival = 0.0
 
     # -- who ------------------------------------------------------------------------------------------------------
 
@@ -248,6 +257,13 @@ class Events:
 
     def on_line(self, event: Event) -> None:
         """A line of the journal."""
+        if event.kind in _ARRIVALS:
+            now = time.monotonic()
+            if not self._arrivals:
+                self._first_arrival = now
+            self._last_arrival = now
+            self._arrivals.setdefault(event.kind, []).append((event.subject, event.detail))
+            return
         if event.kind not in JOURNAL:
             return
         name = event.subject or (event.detail if event.kind == "update" else "")
@@ -257,6 +273,22 @@ class Events:
         facts = {"games" if event.kind in _GAMES else "name": name} if name else {}
         key = event.detail if event.kind == "update" else f"{event.ts}:{event.subject}"
         self.notices.tell(event.kind, facts, key=key)
+
+    def arrivals(self) -> None:
+        """What the arrival folder filed and set aside, one notice for each of the two however many files: once no
+        other file came for a while (those copied together are ready a little apart), or after `ARRIVING`."""
+        if not self._arrivals:
+            return
+        inbox, now = self.runtime.config.inbox, time.monotonic()
+        quiet = (inbox.wait if inbox is not None else 0) + ARRIVED
+        if now - self._last_arrival < quiet and now - self._first_arrival < ARRIVING:
+            return
+        arrived, self._arrivals = self._arrivals, {}
+        for kind, files in arrived.items():
+            games = dict.fromkeys(title for title, _ in files if title)
+            why = dict.fromkeys(reason for _, reason in files if reason)
+            facts = {"games": "\n".join(islice(games, MAX_GAMES)), "why": "\n".join(why)}
+            self.notices.tell(kind, {k: v for k, v in facts.items() if v}, key=f"{time.time()}", count=len(files))
 
     def asked(self, name: str, wish: str | None) -> None:
         """An account asked for a game, on a console or on its page; `wish`: the languages it asked in. The first time,
@@ -504,6 +536,7 @@ def wire(events: Events) -> None:
     events.mail.still = events.group.still
     runtime.history.listeners.append(events.on_line)
     runtime.tidy.append(events.tidy)
+    runtime.inbox_said = events.arrivals
     runtime.desk_left = events.sweep
     accounts.paired = events.paired
     events.operators.opened = events.signed_in
