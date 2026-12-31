@@ -378,6 +378,23 @@ def shops(catalog: dict) -> str:
     return "".join(out) + f'<p class="hint">{catalog["gen_note"]}</p>'
 
 
+# The arrival folder: one mount, so that a file is renamed rather than copied.
+INBOX_COMPOSE = """    volumes:
+      - ./config:/config
+      - /srv/lantern:/data   # /data/arrival, /data/games"""
+INBOX_CONFIG = """[[sources]]
+id = "games"
+kind = "folder"
+path = "/data/games"
+writable = true
+
+[inbox]
+path = "/data/arrival"
+to = "games"
+"""
+INBOX_CONFIG = INBOX_CONFIG.rstrip()
+
+
 def inner_hero(title: str, lede: str) -> str:
     return f'<section class="hero hero-inner">\n    <h1>{title}</h1>\n    <p class="lede">{lede}</p>\n  </section>'
 
@@ -395,6 +412,8 @@ def start_values(catalog: dict, root: str) -> dict:
         "https_compose": HTTPS_COMPOSE,
         "https_config": HTTPS_CONFIG,
         "https_run": HTTPS_RUN,
+        "inbox_compose": INBOX_COMPOSE,
+        "inbox_config": INBOX_CONFIG,
         "compat": compat(catalog),
         "questions": questions(catalog, START_QUESTIONS),
         "scripts": script(root, "count")

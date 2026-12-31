@@ -118,6 +118,21 @@ Gebruik `network_mode: host` niet voor de bridge zelf alleen om de aankondiging
 te krijgen: daarmee vervalt de netwerkisolatie waarop de vergrendeling
 hierboven steunt.
 
+### De aankomstmap
+
+Optioneel en standaard uit. Zet de kopieën van je eigen cartridges en spellen in één map: de brug controleert ze, geeft ze een naam en zet ze in een map van de bibliotheek, en legt apart wat ze niet kan opbergen. Niets wordt verwijderd of overschreven.
+
+- Koppel de aankomstmap en de map van de bibliotheek onder **één** bovenliggende map, beide beschrijfbaar voor de gebruiker van de brug (uid `10001` in de image). Met twee koppelingen wordt elk bestand gekopieerd in plaats van hernoemd:
+
+  ```yaml
+  volumes:
+    - ./config:/config
+    - /srv/lantern:/data   # /data/arrival, /data/games
+  ```
+- Sta in die bron het wijzigen van bestanden toe (*Bronnen*) en zet de map dan aan in *Instellingen › Spellen › Aankomstmap*. *Bibliotheek › Binnengekomen* toont wat wacht, wat is opgeborgen en wat apart is gelegd.
+
+[Alles over de aankomstmap](sources.md#the-arrival-folder) (in het Engels).
+
 ## 2. Back-up en herstel
 
 Maak een back-up van de instellingen, de index (met de al berekende hashes) en

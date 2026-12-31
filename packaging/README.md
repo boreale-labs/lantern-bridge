@@ -27,6 +27,20 @@ the real one before it is offered.
 
 Consoles only accept `https` addresses. Unraid, TrueNAS, CasaOS and Home Assistant need a reverse proxy in front.
 
+## The arrival folder
+
+Every entry mounts the games read-only, and [the arrival folder](../docs/sources.md#the-arrival-folder) is off by
+default, so none of them changes. It needs the arrival folder and the folder that receives its files under **one**
+mount, written by the bridge's user:
+
+- **Unraid**: add a path to a share, read/write (`99:100` owns the shares).
+- **TrueNAS**: add an entry under *Additional Storage*, writable by user `568`.
+- **CasaOS**: add a volume in the app's settings, writable by `10001`.
+- **Umbrel**: not possible, the app's volumes cannot be changed by the person.
+- **Home Assistant**: not possible, the app sees `media` and `share` read-only.
+
+None of this was tried on the real systems.
+
 ## What each catalog is likely to say
 
 - **Unraid**: likely accepted (Ownfoil is listed). A repository holding only templates is strongly advised, with

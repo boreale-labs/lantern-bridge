@@ -120,6 +120,21 @@ Non usare `network_mode: host` per il bridge stesso solo per ottenere
 l'annuncio: elimina l'isolamento di rete su cui si basa la blindatura descritta
 sopra.
 
+### La cartella di arrivo
+
+Facoltativa, disattivata per impostazione predefinita. Metti in una cartella le copie delle tue cartucce e dei tuoi giochi: il ponte le controlla, dà loro un nome e le sistema in una cartella della libreria, e mette da parte ciò che non può sistemare. Nulla viene cancellato né sovrascritto.
+
+- Monta la cartella di arrivo e la cartella della libreria sotto **un'unica** cartella principale, entrambe scrivibili dall'utente del ponte (uid `10001` nell'immagine). Con due montaggi, ogni file viene copiato invece di essere rinominato:
+
+  ```yaml
+  volumes:
+    - ./config:/config
+    - /srv/lantern:/data   # /data/arrival, /data/games
+  ```
+- Consenti la modifica dei file in quella sorgente (*Sorgenti*), poi attiva la cartella in *Impostazioni › Giochi › Cartella di arrivo*. *Libreria › Arrivi* mostra ciò che è in attesa, ciò che è stato sistemato e ciò che è stato messo da parte.
+
+[Tutto sulla cartella di arrivo](sources.md#the-arrival-folder) (in inglese).
+
 ## 2. Backup e ripristino
 
 Esegui il backup delle impostazioni, dell'indice (con gli hash già calcolati) e

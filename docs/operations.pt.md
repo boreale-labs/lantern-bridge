@@ -117,6 +117,21 @@ contentor, por isso os clientes na rede local não a encontram. Há duas soluç�
 Não use `network_mode: host` na própria ponte só para obter o anúncio: isso
 elimina o isolamento de rede em que assentam as restrições acima.
 
+### A pasta de chegada
+
+Opcional e desligada por predefinição. Coloque numa pasta as cópias dos seus próprios cartuchos e jogos: a ponte verifica-as, dá-lhes um nome e arruma-as numa pasta da biblioteca, e põe de lado o que não consegue arrumar. Nada é apagado nem substituído.
+
+- Monte a pasta de chegada e a pasta da biblioteca sob **uma única** pasta principal, ambas com permissão de escrita para o utilizador da ponte (uid `10001` na imagem). Com duas montagens, cada ficheiro é copiado em vez de ter o nome mudado:
+
+  ```yaml
+  volumes:
+    - ./config:/config
+    - /srv/lantern:/data   # /data/arrival, /data/games
+  ```
+- Permita alterar ficheiros nessa fonte (*Fontes*) e ligue a pasta em *Definições › Jogos › Pasta de chegada*. *Biblioteca › Chegadas* mostra o que espera, o que foi arrumado e o que foi posto de lado.
+
+[Tudo sobre a pasta de chegada](sources.md#the-arrival-folder) (em inglês).
+
 ## 2. Cópia de segurança e restauro
 
 Faça cópia de segurança das definições, do índice (com os hashes já calculados) e

@@ -111,6 +111,21 @@ Do not use `network_mode: host` for the bridge itself just to get the
 announcement: it removes the network isolation that the lock-down above
 relies on.
 
+### The arrival folder
+
+Optional, off by default. Drop the copies of your own cartridges and games in one folder: the bridge checks them, names them and files them in a folder of the library, and sets aside what it cannot file. Nothing is deleted or written over.
+
+- Mount the arrival folder and the folder of the library under **one** parent, both writable by the bridge's user (uid `10001` in the image). With two mounts, each file is copied instead of renamed:
+
+  ```yaml
+  volumes:
+    - ./config:/config
+    - /srv/lantern:/data   # /data/arrival, /data/games
+  ```
+- Allow changing files in that source (*Sources*), then turn it on in *Settings › Games › Arrival folder*. *Library › Arrivals* shows what waits, what was filed and what was set aside.
+
+[Everything about the arrival folder](sources.md#the-arrival-folder).
+
 ## 2. Backup and restore
 
 Back up the settings, the index (with the hashes already computed) and the

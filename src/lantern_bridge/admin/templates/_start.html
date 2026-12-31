@@ -147,3 +147,11 @@
 {% endif %}
 {% endcall %}
 </ol>
+{# not a step: the bridge is ready without it #}
+{% if arrival and can("/admin/config/inbox") %}
+<section class="aside-step">
+  <h2>{{ _("Arrival folder") }} <span class="badge">{{ _("Optional") }}</span></h2>
+  <p>{{ _("Drop copies of your own cartridges and games in the arrival folder: the bridge checks them, names them and files them in your library. Nothing is ever deleted.") }}</p>
+  <p><a class="button ghost" href="/admin/config/inbox">{{ _("Settings") }}</a></p>
+</section>
+{% endif %}

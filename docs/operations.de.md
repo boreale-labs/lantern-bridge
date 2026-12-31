@@ -121,6 +121,21 @@ Verwenden Sie `network_mode: host` nicht für die Bridge selbst, nur um die
 Ankündigung zu bekommen: Damit entfällt die Netzwerkisolation, auf der die
 obige Abriegelung beruht.
 
+### Der Eingangsordner
+
+Optional, standardmäßig aus. Legen Sie die Kopien Ihrer eigenen Spielkarten und Spiele in einen Ordner: Die Brücke prüft sie, benennt sie und sortiert sie in einen Ordner der Bibliothek ein. Was sie nicht einsortieren kann, legt sie beiseite. Nichts wird gelöscht oder überschrieben.
+
+- Binden Sie den Eingangsordner und den Ordner der Bibliothek unter **einem** gemeinsamen Verzeichnis ein, beide beschreibbar für den Benutzer der Brücke (uid `10001` im Image). Bei zwei Einbindungen wird jede Datei kopiert statt umbenannt:
+
+  ```yaml
+  volumes:
+    - ./config:/config
+    - /srv/lantern:/data   # /data/arrival, /data/games
+  ```
+- Erlauben Sie in dieser Quelle die Änderung von Dateien (*Quellen*) und schalten Sie den Ordner dann unter *Einstellungen › Spiele › Eingangsordner* ein. *Bibliothek › Neuzugänge* zeigt, was wartet, was einsortiert und was beiseitegelegt wurde.
+
+[Alles zum Eingangsordner](sources.md#the-arrival-folder) (auf Englisch).
+
 ## 2. Sicherung und Wiederherstellung
 
 Sichern Sie die Einstellungen, den Index (mit den bereits berechneten Hashes) und

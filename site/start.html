@@ -57,6 +57,17 @@ docker compose logs | grep "setup code"</code></pre>
     </ol>
   </section>
 
+  <section class="section split" id="arrival">
+    <div class="section-head"><h2>{{start_inbox_t}}</h2><p>{{start_inbox_x}}</p></div>
+    <div>
+      <p>{{start_inbox_then}}</p>
+      <h3>docker-compose.yml</h3>
+      <pre tabindex="0"><code class="language-yaml">{{inbox_compose}}</code></pre>
+      <h3>config/config.toml</h3>
+      <pre tabindex="0"><code class="language-toml">{{inbox_config}}</code></pre>
+    </div>
+  </section>
+
   <section class="section split" id="plain">
     <div class="section-head"><h2>{{start_plain_t}}</h2><p>{{start_plain_x}}</p></div>
     <pre tabindex="0"><code>git clone --recurse-submodules \

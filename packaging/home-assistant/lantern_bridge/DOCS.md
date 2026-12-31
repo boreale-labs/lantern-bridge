@@ -7,6 +7,9 @@
 3. Add your folder of games. The app sees Home Assistant's `media` and `share` folders, read-only:
    for example `/media/games`.
 
+The [arrival folder](https://github.com/boreale-labs/lantern-bridge/blob/main/docs/sources.md#the-arrival-folder),
+which files what you drop there, is not available in this app: it sees `media` and `share` read-only.
+
 ## HTTPS
 
 Consoles only accept `https://` addresses. Put a reverse proxy in front of the app (for example the

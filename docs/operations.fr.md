@@ -113,6 +113,21 @@ les clients du réseau local ne le trouvent pas. Deux solutions :
 Ne passez pas le pont lui-même en `network_mode: host` pour l'annonce : cela
 retire l'isolation réseau sur laquelle repose le verrouillage ci-dessus.
 
+### Le dossier d'arrivée
+
+Facultatif, éteint par défaut. Déposez les copies de vos propres cartouches et jeux dans un dossier : le pont les vérifie, les nomme et les range dans un dossier de la bibliothèque, et met de côté ce qu'il ne peut pas ranger. Rien n'est supprimé ni écrasé.
+
+- Montez le dossier d'arrivée et le dossier de la bibliothèque sous **un seul** parent, tous deux ouverts en écriture à l'utilisateur du pont (uid `10001` dans l'image). Avec deux montages, chaque fichier est copié au lieu d'être renommé :
+
+  ```yaml
+  volumes:
+    - ./config:/config
+    - /srv/lantern:/data   # /data/arrival, /data/games
+  ```
+- Autorisez la modification des fichiers dans cette source (*Sources*), puis activez le dossier dans *Réglages › Jeux › Dossier d'arrivée*. *Bibliothèque › Arrivées* montre ce qui attend, ce qui a été rangé et ce qui a été mis de côté.
+
+[Tout sur le dossier d'arrivée](sources.md#the-arrival-folder) (en anglais).
+
 ## 2. Sauvegarde et restauration
 
 Sauvegardez les réglages, l'index (avec les empreintes déjà calculées) et l'historique
