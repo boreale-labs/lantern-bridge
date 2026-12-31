@@ -150,7 +150,7 @@ class Events:
         if (locked := self.operators.people.locked) is not None:
             raise PeopleSchemaError(locked)
         user = self.accounts.user(who.name)
-        if user is None or user.created != who.created or user.state != "active":
+        if user is None or user.created != who.created or user.frozen:
             return None
         return self.operators.people.standing(user)
 
@@ -170,7 +170,7 @@ class Events:
             return True
         if key == "message":
             return self.reads(user)
-        if not self.runtime.config.account_pages.enabled or user.state != "active":
+        if not self.runtime.config.account_pages.enabled or user.frozen:
             return False
         if key == "request_answered":
             return self.runtime.asks is not None and "requests" in user.scopes
@@ -193,7 +193,7 @@ class Events:
     def reads(self, user: User) -> bool:
         """Whether an account may read the messages of the server on its pages."""
         there = self.runtime.config.account_pages.enabled and self.runtime.messages is not None
-        return there and user.state == "active" and "messages" in user.scopes
+        return there and not user.frozen and "messages" in user.scopes
 
     def account(self, who: Reader) -> User | None:
         """The account of a reader; None once it is gone, or another one of its name."""

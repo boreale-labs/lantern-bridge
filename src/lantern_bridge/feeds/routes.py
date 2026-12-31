@@ -62,7 +62,7 @@ def offered(space: Space) -> bool:
 
 def available(space: Space, user: User) -> list[str]:
     """The kinds of feeds this account may have now."""
-    if not offered(space) or user.state != "active":
+    if not offered(space) or user.frozen:
         return []
     return [
         kind

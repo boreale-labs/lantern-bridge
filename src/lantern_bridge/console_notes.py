@@ -142,7 +142,7 @@ class ConsoleChannel:
         user, accounts = self.user(who), self.lantern.accounts
         if user is None or accounts is None or not self.reads(user):
             return False
-        return any(SCOPE in d.scopes and not d.suspended for d in accounts.devices(user.name))
+        return any(SCOPE in d.scopes and not d.frozen for d in accounts.devices(user.name))
 
     def write(self, who: Reader, lines: list[Line], summary: str) -> None:
         user, store = self.user(who), self.lantern.requests

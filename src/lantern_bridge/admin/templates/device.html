@@ -10,7 +10,7 @@
 {% block head %}
 <div class="overshore">
   <p class="crumb"><a href="{{ parent[0] }}">{{ icon("back", 16) }}{{ parent[1] }}</a></p>
-  <div class="pagehead"><h1 dir="auto">{{ device.device }}{% if device.suspended %} <span class="pill wait">{{ _("suspended") }}</span>{% endif %}{% if held %} <span class="pill wait">{{ _("held") }}</span>{% endif %}</h1>
+  <div class="pagehead"><h1 dir="auto">{{ device.device }}{% if device.frozen %} <span class="pill wait">{{ _("suspended") }}</span>{% endif %}{% if held %} <span class="pill wait">{{ _("held") }}</span>{% endif %}</h1>
     <div class="do">{% if writes and not kind and can("/admin/messages/with/" ~ device.user) %}<a class="button" href="/admin/messages/with/{{ device.user }}" aria-label="{{ _('Write to {name}', name=device.user) }}"><span class="long">{{ _("Write to {name}", name=device.user) }}</span><span class="short">{{ _("Write") }}</span></a>{% endif %}</div></div>
   <p class="say">{% if kind == "mirror" %}{{ _("This is a mirror, not a console") }}{% elif kind == "standby" %}{{ _("This is a bridge that leaves its copies here, not a console") }}{% elif kind %}{{ _("This is a linked bridge, not a console") }}
     {%- elif not sheet %}{{ _("This console shares nothing with you") }}
@@ -106,7 +106,7 @@
 <section class="card access" aria-labelledby="access">
   <h2 id="access">{{ _("Access") }}</h2>
   <dl>
-    <div><dt>{{ _("Account") }}</dt><dd>{% if account %}<a href="/admin/accounts/{{ account.name }}">{{ account.name }}</a>{% else %}{{ device.user }}{% endif %}{% if account and account.state != "active" %} <span class="pill wait">{{ _("frozen") }}</span>{% endif %}</dd></div>
+    <div><dt>{{ _("Account") }}</dt><dd>{% if account %}<a href="/admin/accounts/{{ account.name }}">{{ account.name }}</a>{% else %}{{ device.user }}{% endif %}{% if account and account.frozen %} <span class="pill wait">{{ _("frozen") }}</span>{% endif %}</dd></div>
     <div><dt>{{ _("Rights") }}</dt><dd>{{ rights(device.scopes) }}</dd></div>
     <div><dt>{{ _("Age limit") }}</dt><dd>{% if in_force is not none %}{{ in_force }}{% else %}{{ _("no limit") }}{% endif %}</dd></div>
     <div><dt>{{ _("Paired") }}</dt><dd>{{ device.created | stamp }}</dd></div>

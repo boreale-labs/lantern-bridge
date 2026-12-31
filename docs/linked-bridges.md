@@ -104,7 +104,7 @@ Your consoles can go on with another bridge **of yours**: the one in the holiday
 
 From then on:
 
-- **An account is changed on the main bridge**, and follows on the other one within a minute: its rights, its age limit, and whether it is frozen. Over there, its page says so and offers no form. The right to administer is never copied.
+- **An account is changed on the main bridge**, and follows on the other one within a minute: its rights, its age limit, and whether it is frozen (not the reason given for it, nor its end, which takes effect there when the main bridge says so). Over there, its page says so and offers no form. The right to administer is never copied.
 - **A console you revoke, suspend or limit on the main bridge** is revoked, suspended or limited on the other one as well. When the other one is off, this is done as soon as it is back.
 - **An account that has the same name on both sides is left alone.** The other bridge lists it: *Same person* makes it follow the main bridge.
 - **An account deleted on the main bridge is frozen on the other one, not erased.** The page lists it there, for you to delete or to thaw.

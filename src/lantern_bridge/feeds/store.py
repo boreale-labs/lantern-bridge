@@ -154,7 +154,7 @@ class FeedStore:
             raise ValueError(f"no such feed: {kind}")
         if kind == LIBRARY and not parts:
             raise FeedError("Choose at least one thing to be told of.")
-        if owner.state != "active" or SCOPES[kind] not in owner.scopes:
+        if owner.frozen or SCOPES[kind] not in owner.scopes:
             raise FeedError("Your account may not have this feed.")
         return self._make(owner, kind, tuple(p for p in PARTS if p in parts), lang)
 
