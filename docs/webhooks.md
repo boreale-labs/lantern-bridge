@@ -109,6 +109,7 @@ n8n lets a Code node use `crypto` only when its environment has `NODE_FUNCTION_A
 | `task` | `task.finished`, `task.failed` | `task`, `source`, `title_id`, `to` |
 | `mirror` | `mirror.down`, `mirror.up` | `mirror` (its name), and `why` when it is down: `silent`, `unreached` or `wrong` |
 | `backup` | `backup.done`, `backup.failed` | nothing more |
+| `homebrew` | `homebrew.updated`, `homebrew.failing` | `homebrew` (its id), and `version` when it was updated |
 | `bridge` | `bridge.started`, `bridge.update_available`, `bridge.health_changed`, `bridge.settings_changed`, `bridge.signin_blocked`, `bridge.token_created`, `bridge.token_revoked`, `bridge.webhook_off` | `version`, `status` and `before`, `token` or `webhook` (its name) |
 
 Never in a call: a path, the address of a source, a secret, a pairing code, the text of a message, what a console says of itself (telemetry), or what a person downloads. The events of `request`, `pairing`, `device`, `account` and `message` name an account or a device. Nothing is written down for an event that no destination chose, unless [the API](api.md#follow-what-happens) is on, and an account that is deleted is taken out of the events still kept.

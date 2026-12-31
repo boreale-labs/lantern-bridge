@@ -11,6 +11,7 @@
         {% for one in x.needs %}<li{% if one.met %} class="met"{% endif %}>{{ icon("check" if one.met else "next", 18) }}<a href="{{ one.href }}">{{ _(one.text) }}</a>{% if one.met is false %} <span class="pill wait">{{ _("to turn on") }}</span>{% endif %}</li>
         {% endfor %}
       </ul>{% endif %}
+      {% if x.rights %}<p class="muted">{{ _("The rights of its token, and no other:") }} {% for right in x.rights %}<code translate="no">{{ right }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
       <ol>{% for step in x.steps %}<li>{{ _(step) }}</li>{% endfor %}</ol>
       {% for one in x.pastes %}<div class="paste{% if "\n" not in one.text %} line{% endif %}">
         <p class="where"><span translate="no">{{ one.where }}</span><button type="button" class="ghost small" data-copy-text="{{ one.text }}" aria-label="{{ _('Copy {name}', name=one.where) }}">{{ icon("copy", 16) }}{{ _("Copy") }}</button></p>

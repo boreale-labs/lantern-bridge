@@ -137,6 +137,7 @@ def test_the_tokens_of_before_are_taken_over_once(tmp_path: Path) -> None:
     with sqlite3.connect(path) as db:  # as a bridge of before left it
         db.execute("UPDATE tokens SET rights = 'status.run settings.write requests.write' WHERE name = 'Script'")
         db.execute("UPDATE tokens SET rights = 'library.read' WHERE name = 'Narrow'")
+        db.execute("ALTER TABLE tokens DROP COLUMN networks")
         db.execute("PRAGMA user_version = 1")
 
     def rights() -> dict[str, tuple[str, ...]]:
@@ -157,7 +158,7 @@ def test_the_tokens_of_before_are_taken_over_once(tmp_path: Path) -> None:
         "webhooks.run",
     }
     with sqlite3.connect(path) as db:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 2
+        assert db.execute("PRAGMA user_version").fetchone()[0] == kept.SCHEMA
         stored = " ".join(row[0] for row in db.execute("SELECT rights FROM tokens"))
     assert "status.run" not in stored and "requests.write" not in stored
     # one made since with a name that stayed gets nothing more at the next start

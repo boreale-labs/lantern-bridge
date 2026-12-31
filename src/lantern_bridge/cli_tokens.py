@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 JigSawFr
 # SPDX-License-Identifier: MIT
-"""`lantern-bridge token create|list|revoke`: the tokens of the API from a terminal, for a bridge in a container.
+"""`lantern-bridge token create|list|narrow|revoke`: the tokens of the API from a terminal, for a bridge in a container.
 
 The bridge may be running: a token serves, or stops, at once. The token itself is printed once, alone on the standard
 output, so that a script can keep it; everything else goes to the standard error.
@@ -39,11 +39,28 @@ def add_parsers(commands: Any, default_config: Path, config_help: str) -> None:
         help=f"how long it lives (default: {DEFAULT_DAYS})",
     )
     create.add_argument("--account", help="make it a member's: the settings must let members have tokens")
+    create.add_argument(
+        "--from",
+        dest="networks",
+        action="append",
+        metavar="ADDRESS",
+        help="an address or network it is taken from, repeated; default: any the API answers to",
+    )
+    narrow = actions.add_parser("narrow", help="take rights from a token, or limit it to fewer addresses, at once")
+    narrow.add_argument("id", help="the token's id, as `token list` shows it")
+    narrow.add_argument(
+        "--from",
+        dest="networks",
+        action="append",
+        metavar="ADDRESS",
+        help="the list it keeps, repeated: inside the one it has, if it has one",
+    )
+    narrow.add_argument("--drop", action="append", choices=RIGHTS, metavar="RIGHT", help="a right it loses, repeated")
     listing = actions.add_parser("list", help="the tokens, their rights and when they were last used")
     listing.add_argument("--account", help="only those of this account")
     revoke = actions.add_parser("revoke", help="end a token at once")
     revoke.add_argument("id", help="the token's id, as `token list` shows it")
-    for parser in (create, listing, revoke):
+    for parser in (create, listing, narrow, revoke):
         parser.add_argument("--config", type=Path, default=default_config, help=config_help)
     for parser in (create, listing):
         parser.add_argument("--json", action="store_true", help="print JSON (schema 1)")
@@ -65,6 +82,7 @@ def _doc(token: Token) -> dict[str, Any]:
         "expired": token.expired(),
         "last_used": _day(token.used),
         "address": token.address or None,
+        "networks": list(token.networks),
     }
 
 
@@ -84,6 +102,8 @@ def run(args: argparse.Namespace) -> int:
         try:
             if args.action == "create":
                 return _create(args, store, state, config.api.enabled, config.api.member_rights)
+            if args.action == "narrow":
+                return _narrow(args, store, state)
             return _list(args, store) if args.action == "list" else _revoke(args, store, state)
         finally:
             store.close()
@@ -110,6 +130,7 @@ def _create(
         days=None if args.days == "never" else int(args.days),
         owner=owner,
         member_rights=member_rights,
+        networks=args.networks or (),
     )
     _note(state, "token_created", made)
     if args.json:
@@ -134,7 +155,26 @@ def _list(args: argparse.Namespace, store: TokenStore) -> int:
     for doc in docs:
         end = "expired" if doc["expired"] else doc["expires"] or "no end"
         rights = " ".join(doc["rights"])
-        print("\t".join((doc["id"], doc["name"], doc["account"] or "-", end, doc["last_used"] or "-", rights)))
+        where = " ".join(doc["networks"]) or "-"
+        print("\t".join((doc["id"], doc["name"], doc["account"] or "-", end, doc["last_used"] or "-", rights, where)))
+    return 0
+
+
+def _narrow(args: argparse.Namespace, store: TokenStore, state: Path) -> int:
+    if not args.networks and not args.drop:
+        raise TokenError("Say what it loses: --drop a right, or --from a shorter list of addresses.")
+    held = store.get(args.id)
+    if held is None:
+        raise TokenError("No such token.")
+    changed = store.narrow(
+        args.id,
+        rights=[right for right in held.rights if right not in args.drop] if args.drop else None,
+        networks=args.networks,
+    )
+    if changed is None:
+        raise TokenError("No such token.")
+    _note(state, "token_narrowed", changed[1])
+    print(f"The token {held.name} is narrowed.")
     return 0
 
 

@@ -67,7 +67,8 @@ def _table(rows: list[str]) -> str:
     return "".join(out)
 
 
-def to_html(markdown: str) -> str:
+def to_html(markdown: str, named: bool = False) -> str:
+    """`named`: headings take the anchor GitHub gives them, for a page whose links lead to them."""
     lines = markdown.splitlines()
     out: list[str] = []
     paragraph: list[str] = []
@@ -130,7 +131,9 @@ def to_html(markdown: str) -> str:
             close_list()
             heading_index += 1
             level = len(heading.group(1))
-            out.append(f'<h{level} id="{_slug(heading_index)}">{inline(heading.group(2).strip())}</h{level}>')
+            title = heading.group(2).strip()
+            anchor = re.sub(r"[^\w\- ]", "", title.lower()).replace(" ", "-") if named else _slug(heading_index)
+            out.append(f'<h{level} id="{anchor}">{inline(title)}</h{level}>')
             i += 1
             continue
 

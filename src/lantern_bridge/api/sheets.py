@@ -23,7 +23,7 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from lantern_bridge import sheet_edits, sheet_images
-from lantern_bridge.api.door import REALM
+from lantern_bridge.api.door import REALM, LacksRight
 from lantern_bridge.api.reading import Reader
 from lantern_bridge.api.routes import Asked, Document, Routes
 from lantern_bridge.api.writing import actor_of
@@ -227,10 +227,9 @@ def add_routes(routes: Routes, reader: Reader) -> None:
         now = [_rating(mine)] if isinstance(mine, str) else list(said.ratings or ())
         then = [_rating(rating)] if rating is not None else list(said.ratings or ())
         if "sheets.age" not in request.state.caller.rights and _opens(now, then):
-            raise ProblemError(
-                403,
-                "forbidden",
+            raise LacksRight(
                 "This token lacks the right sheets.age: the game would open to younger people.",
+                "sheets.age",
                 headers={"WWW-Authenticate": f'{REALM}, error="insufficient_scope", scope="sheets.age"'},
             )
 

@@ -1,4 +1,7 @@
 {
+ "A new version of a homebrew is here.": "Ya hay una versión nueva de un homebrew.",
+ "New versions of {count} homebrew are here.": "Ya hay versiones nuevas de {count} homebrew.",
+ "New version of a homebrew": "Versión nueva de un homebrew",
  "Read {share} more this week": "Esta semana se leyó un {share} más",
  "All the consoles together, by the clock of this machine: the lowest limit wins. Empty the speed to take a line away.": "Todas las consolas juntas, según el reloj de esta máquina: gana el límite más bajo. Vacía la velocidad para quitar una línea.",
  "Add its address in a Lantern-compatible app on your console to browse and download the library.": "Agrega su dirección en una aplicación compatible con Lantern en su consola para explorar y descargar la biblioteca.",
@@ -191,5 +194,16 @@
  "No icon": "Sin ícono",
  "A wished game is out": "Salió un juego deseado",
  "A game you wished for is out.": "Salió un juego que deseaba.",
- "{count} games you wished for are out.": "Salieron {count} juegos que deseaba."
+ "{count} games you wished for are out.": "Salieron {count} juegos que deseaba.",
+ "Put the token in the file secrets.yaml, after the word Bearer.": "Pon el token en el archivo secrets.yaml, después de la palabre Bearer.",
+ "Paste the rest at the end of configuration.yaml, then restart Home Assistant.": "Pega el resto al final de configuration.yaml y reinicia Home Assistant.",
+ "If the file already has a part named rest_command:, add only the lines below it to that part.": "Si el archivo ya tiene una sección llamada rest_command:, agrega a ella solo las líneas que siguen.",
+ "Put the three scripts on a dashboard, beside the sensor of the oldest request. An answer is final.": "Pon los tres scripts en un panel, junto al sensor de la petición más antigua. Una respuesta es definitiva.",
+ "Copy this, and paste it on the canvas of a new workflow.": "Copia esto y pégalo en el lienzo de un flujo nuevo.",
+ "In the two HTTP Request nodes, make a Header Auth credential: the name Authorization, the value Bearer then the token.": "En los dos nodos HTTP Request, crea una credencial Header Auth: el nombre Authorization y el valor Bearer seguido del token.",
+ "In the form node at the start, make a Basic Auth credential: the name and password the form asks for.": "En el nodo de formulario del principio, crea una credencial Basic Auth: el nombre y la contraseña que pedirá el formulario.",
+ "Publish the workflow, and open the production address of the form. An answer is final.": "Publica el flujo y abre la dirección de producción del formulario. Una respuesta es definitiva.",
+ "RomM cannot send a token, so Home Assistant passes its call on. Put the token in secrets.yaml.": "RomM no puede enviar un token, así que Home Assistant transmite su llamada. Pon el token en secrets.yaml.",
+ "Paste the next part at the end of configuration.yaml, with an id of your own, and restart Home Assistant.": "Pega la parte siguiente al final de configuration.yaml, con un identificador propio, y reinicia Home Assistant.",
+ "In RomM, as an administrator, add a notification channel of the type Webhook, for the scans, with this address and the same id. Then run a scan.": "En RomM, como administrador, agrega un canal de notificación de tipo Webhook, para los escaneos, con esta dirección y el mismo identificador. Luego inicia un escaneo."
 }
