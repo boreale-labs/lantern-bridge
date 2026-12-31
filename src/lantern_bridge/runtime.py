@@ -489,7 +489,12 @@ class Runtime:
         game its age limit hides."""
         atlas, asked = self.atlas, self.projection.sheet_id(title_id)
         known = atlas.get(asked) if atlas is not None else None
-        return known.name if known is not None else (atlas.title_name(asked) if atlas is not None else None)
+        if atlas is None:
+            return None
+        if known is not None:
+            return known.name
+        # a game still to come may be known by its date alone
+        return atlas.title_name(asked) or (atlas.dates(asked) or {}).get("name")
 
     def _arrivals(self, config: Config) -> inbox.Inbox:
         assert config.inbox is not None  # noqa: S101

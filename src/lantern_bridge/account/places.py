@@ -69,6 +69,7 @@ def build(has: Collection[str], _: Callable[..., str]) -> Places:
     games = held(
         Tab("games", _("Library"), "/account/games"),
         Tab("wishes", _("My wishes"), "/account/wishes"),
+        Tab("upcoming", _("Upcoming"), "/account/upcoming"),
         Tab("follows", _("What I follow"), "/account/follows"),
         Tab("sent", _("Sent to my consoles"), "/account/sent"),
         Tab("requests", _("Game requests"), "/account/requests"),
