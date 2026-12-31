@@ -847,6 +847,9 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   Enquanto um dispositivo emparelha, a página onde o aprova mostra o que o
   utilizador aceitou, em que ponto está o emparelhamento e o tempo que resta
   ao código.
+  Cada coisa pode também ficar *Recusada*: a aplicação não a pede, e o bridge
+  não guarda nada dela, mesmo que uma aplicação a envie. Recusar apaga o que
+  já foi recebido, por isso a página pede confirmação.
 - **Quem transfere o quê.** *Estatísticas* abre em *Transferências*: quanto
   saiu deste servidor, dia a dia; que consolas transferiram mais; a que horas
   e em que dias; para que redes e de que fontes; e o que falta: os jogos

@@ -2,9 +2,9 @@
 {% import "_settings.html" as ui with context %}
 {# What the server proposes and requires of the telemetry (SPEC.md § 5.10, "What a server asks for"): one line a
    choice, three states. Nothing is proposed nor required until somebody says so here. #}
-{% macro line(row) %}<div class="askline" role="radiogroup" aria-labelledby="a-{{ row.choice }}">
+{% macro line(row) %}<div class="askline" role="radiogroup" aria-labelledby="a-{{ row.choice }}"{% if row.choice in refused_now %} data-refused{% endif %}>
   <p class="what"><strong id="a-{{ row.choice }}">{{ _(row.label) }}</strong><small>{{ _(row.hint) }}</small></p>
-  <p class="three">{% for value, label in (("optional", _("Optional")), ("proposed", _("Proposed")), ("required", _("Required"))) %}<label class="{{ value }}"><input type="radio" name="ask_{{ row.choice }}" value="{{ value }}"{% if row.now == value %} checked{% endif %}{% if locked or not file.telemetry.enabled %} disabled{% endif %}><span>{{ label }}</span></label>{% endfor %}</p>
+  <p class="three">{% for value, label in (("refused", _("Refused")), ("optional", _("Optional")), ("proposed", _("Proposed")), ("required", _("Required"))) %}<label class="{{ value }}"><input type="radio" name="ask_{{ row.choice }}" value="{{ value }}"{% if row.now == value %} checked{% endif %}{% if locked or not file.telemetry.enabled %} disabled{% endif %}><span>{{ label }}</span></label>{% endfor %}</p>
 </div>{% endmacro %}
 {% block pane %}
 {% set required, proposed = asked_now %}
@@ -20,6 +20,11 @@
     <h3>{{ _("What this server does with it") }}</h3>
     {% for row in ask_uses %}{{ line(row) }}{% endfor %}
   </fieldset>
+  {% if kept_consoles %}<div class="warned" data-asks-refused>
+    <p class="note">{{ icon("warn", 18) }} <span><strong>{{ _("Refusing something erases what was already received of it.") }}</strong> {{ _("At once, for every console, and it cannot be undone: a server does not keep what it no longer asks for. To keep it, leave the line as it is.") }} {{ _n("{count} console has sent something.", "{count} consoles have sent something.", kept_consoles) }}</span></p>
+    <label class="check"><input type="checkbox" name="erase_refused" id="f-telemetry_erase"{% if wrong and wrong[0] == "telemetry_erase" %} aria-describedby="e-telemetry_erase" aria-invalid="true" autofocus{% endif %}{% if locked %} disabled{% endif %}> {{ _("Erase what was received of what I refuse") }}</label>
+    {% if wrong and wrong[0] == "telemetry_erase" %}<p class="error small" id="e-telemetry_erase">{{ wrong[1] }}</p>{% endif %}
+  </div>{% endif %}
   <div class="warned" data-asks-required{% if not required %} hidden{% endif %}>
     <p class="note">{{ icon("warn", 18) }} <span><strong>{{ _("An app that is older than this choice can no longer pair with this server.") }}</strong> {{ _("It is refused, and told to update. A console that refuses what is required does not pair either: it sends nothing, not even its refusal.") }}</span></p>
     <div class="setting">

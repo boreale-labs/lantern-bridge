@@ -863,6 +863,9 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   dispositivo si abbina, la pagina in cui lo approvi mostra che cosa ha
   accettato il suo utente, a che punto è l'abbinamento e il tempo che resta al
   suo codice.
+  Ogni cosa può anche essere *Rifiutata*: l'app non la chiede, e il bridge
+  non ne conserva nulla, anche se un'app la invia. Rifiutare cancella ciò che
+  se ne è già ricevuto, perciò la pagina chiede conferma.
 - **Chi scarica che cosa.** *Statistiche* si apre su *Download*: quanto è
   partito da questo server, giorno per giorno; quali console hanno scaricato
   di più; a che ore e in quali giorni; verso quali reti e da quali fonti; e

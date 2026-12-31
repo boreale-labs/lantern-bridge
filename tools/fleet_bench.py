@@ -120,6 +120,7 @@ PAGES = (
     "/messages/consoles",
     "/library",
     "/library/0100000000000000",  # the page of one game
+    "/library/0100000000000000/glance",  # the same game beside the shelf, on a wide screen
     "/library/kept",
     "/library/cleanup",
     "/homebrew",

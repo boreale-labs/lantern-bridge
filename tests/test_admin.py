@@ -275,3 +275,17 @@ def test_the_static_files_are_served_and_no_other(tmp_path: Path) -> None:
         assert marked.headers["content-type"].startswith("image/svg+xml") and marked.text.count("<circle") == 2
     assert client.get("/admin/static/bridge-other.svg").status_code == 404
     assert "img-src 'self';" in client.get("/admin/login").headers["content-security-policy"]
+
+
+def test_the_title_beside_the_shelf_is_a_piece_of_its_page(tmp_path: Path) -> None:
+    client = _client(tmp_path, sources=True)
+    (tmp_path / "games" / "Frost Garden [0100ABCD00010000][v0].nsp").write_bytes(b"x" * 4096)
+    glance = "/admin/library/0100ABCD00010000/glance"
+    assert client.get(glance).status_code == 303  # to the sign-in
+    _admin(client)
+    client.app.state.runtime.cycle(batch=1)  # type: ignore[attr-defined]
+    assert f'data-glance="{glance}"' in client.get("/admin/library").text
+    piece = client.get(glance)
+    assert piece.status_code == 200 and "Frost Garden" in piece.text and "<html" not in piece.text
+    assert 'href="/admin/library/0100ABCD00010000"' in piece.text
+    assert client.get("/admin/library/0100FFFF00000000/glance").status_code == 404

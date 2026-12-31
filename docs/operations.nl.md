@@ -869,6 +869,9 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   u voorstelt of vereist bent u zelf verantwoordelijk. Terwijl een apparaat
   koppelt, toont de pagina waarop u het goedkeurt waarmee de gebruiker heeft
   ingestemd, hoe ver de koppeling is en hoelang de code nog geldig is.
+  Elk onderdeel kan ook *Geweigerd* worden: de app vraagt er niet om, en de
+  bridge bewaart er niets van, ook als een app het stuurt. Weigeren wist wat
+  er al van ontvangen is, daarom vraagt de pagina om bevestiging.
 - **Wie downloadt wat.** *Statistieken* opent op *Downloads*: hoeveel er van
   deze server is vertrokken, dag na dag; welke consoles het meest hebben
   gedownload; op welke uren en dagen; naar welke netwerken en uit welke

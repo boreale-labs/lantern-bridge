@@ -32,6 +32,8 @@
     trees: "#9aabd0", house: "#566d99", water: "#cfd3e8", shade: "232 236 246", glint: "255 255 255",
   };
   const AURORA = [92, 235, 198];
+  // The library tints the sky with the game under the pointer (library.js); the colour drifts to it and back.
+  let tone = AURORA, aim = AURORA;
 
   let width = 0, height = 0, scale = 1, horizon = 0, land = null, stars = [], colours = NIGHT, day = false;
   const mirror = document.createElement("canvas"); // the far shore upside down, what the lake shows
@@ -141,6 +143,8 @@
   }
 
   function night(s) {
+    tone = tone.map((v, i) => v + (aim[i] - v) * 0.08);
+    const lights = tone.map(Math.round);
     for (const star of stars) {
       cx.globalAlpha = 0.25 + 0.6 * (0.5 + 0.5 * Math.sin(s * star.v + star.p));
       cx.fillStyle = "#dbe8ff";
@@ -176,7 +180,7 @@
     const w = veil.width, base = horizon / height * veil.height;
     vx.clearRect(0, 0, w, veil.height);
     vx.globalCompositeOperation = "lighter";
-    const curtains = [[0.52, 0.34, 0.11, AURORA, 0.34], [0.4, 0.3, -0.08, [108, 132, 255], 0.22], [0.64, 0.22, 0.15, AURORA, 0.2]];
+    const curtains = [[0.52, 0.34, 0.11, lights, 0.34], [0.4, 0.3, -0.08, [108, 132, 255], 0.22], [0.64, 0.22, 0.15, lights, 0.2]];
     const step = 2;
     curtains.forEach(([level, tall, speed, c, alpha], i) => {
       for (let x = 0; x < w; x += step) {
@@ -198,6 +202,9 @@
   function dawn(s) {
     const x = width * (width > 700 ? 0.7 : 0.84), y = horizon * 0.3;
     const r = Math.max(18, Math.min(width, height) * 0.034);
+    tone = tone.map((v, i) => v + (aim[i] - v) * 0.08);
+    const tinted = Math.min(1, tone.reduce((sum, v, i) => sum + Math.abs(v - AURORA[i]), 0) / 60);
+    if (tinted > 0.02) glow(width * 0.45, horizon * 0.35, 0, width * 0.55, tone.map(Math.round).join(" "), 0.3 * tinted);
     glow(x, y, r, r * 9, "255 214 170", 0.75);
     disc(x, y, r, "#fff6e4");
     // thin clouds that drift, and three birds far off
@@ -343,6 +350,12 @@
     measure();
     go();
   };
+  window.addEventListener("lb-tone", (e) => {
+    aim = e.detail || AURORA;
+    if (frame) return; // the next pictures drift to it
+    tone = aim;
+    draw(clock);
+  });
   document.addEventListener("visibilitychange", go);
   still.addEventListener("change", go);
   new MutationObserver(redraw).observe(root, { attributes: true, attributeFilter: ["data-theme"] });

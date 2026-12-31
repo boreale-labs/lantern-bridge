@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -42,7 +42,9 @@ from lantern_bridge.config import (
     SECOND_FOR,
     SITES_MOST,
     STATUS_READERS,
+    TELEMETRY_CHOICES,
     TELEMETRY_MAIN_USES,
+    TELEMETRY_REFUSABLE,
     TELEMETRY_SECTIONS,
     About,
     BackupPlan,
@@ -965,7 +967,8 @@ _ALL: tuple[Topic, ...] = (
                 "telemetry_asks",
                 "What each choice is",
                 "telemetry.required",
-                "Optional: the app asks, and the line starts at No. Proposed: the line starts at Yes, and says that "
+                "Refused: the app does not ask, and the bridge keeps nothing of it, even if an app sends it. Optional: "
+                "the app asks, and the line starts at No. Proposed: the line starts at Yes, and says that "
                 "this server proposes it. Required: a console whose user refuses it does not pair, and one that "
                 "stops it later is held until its user agrees again.",
             ),
@@ -1399,8 +1402,8 @@ def _telemetry(config: Config, f: Mapping[str, str]) -> None:
     )
 
 
-#: The three things a choice of telemetry may be, as the form says them.
-ASKS = ("optional", "proposed", "required")
+#: The four things a choice of telemetry may be, as the form says them.
+ASKS = ("refused", "optional", "proposed", "required")
 #: What each choice is, in a few words, beside its name.
 ASK_HINTS = {
     "system": "Model, system version and custom firmware",
@@ -1428,18 +1431,44 @@ class Ask:
 
 def ask_rows(config: Config, typed: Mapping[str, str] | None = None) -> tuple[list[Ask], list[Ask]]:
     """The lines of the page: the sections, then the uses; `typed`, what a refused form held."""
-    required, proposed = asked(config)
 
     def row(choice: str) -> Ask:
-        now = "required" if choice in required else "proposed" if choice in proposed else "optional"
+        now = said_now(config, choice)
         if typed is not None:
-            now = typed.get(f"ask_{choice}", "optional")
+            now = typed.get(f"ask_{choice}", now)
         label = shared.SECTION_NAMES.get(choice) or shared.USE_NAMES[choice]
         return Ask(choice, label, ASK_HINTS[choice], now if now in ASKS else "optional", choice in TELEMETRY_MAIN_USES)
 
-    offered = asking(config)
-    sections = [row(c) for c in offered if c in TELEMETRY_SECTIONS]
-    return sections, [row(c) for c in offered if c not in TELEMETRY_SECTIONS]
+    lines = ask_choices(config)
+    sections = [row(c) for c in lines if c in TELEMETRY_SECTIONS]
+    return sections, [row(c) for c in lines if c not in TELEMETRY_SECTIONS]
+
+
+def ask_choices(config: Config) -> tuple[str, ...]:
+    """What has a line on the page: what this server offers, or could if it were not refused."""
+    plan = config.telemetry
+    days = config.account_pages.activity_days if config.account_pages.enabled else 0
+    everything = replace(plan, sections=TELEMETRY_SECTIONS, rankings=True, refused=())
+    cannot = set()
+    if not config.messages.enabled:
+        cannot.add("messages")
+    if days <= 0:
+        cannot.add("downloads")
+    if not rankings.given(everything, days):
+        cannot.add("rankings")
+    return tuple(c for c in TELEMETRY_CHOICES if c not in cannot)
+
+
+def said_now(config: Config, choice: str) -> str:
+    if config.telemetry.enabled and choice not in asking(config):
+        return "refused"
+    required, proposed = asked(config)
+    return "required" if choice in required else "proposed" if choice in proposed else "optional"
+
+
+def newly_refused(before: Config, f: Mapping[str, str]) -> list[str]:
+    """What a form of this page stops asking for: what the consoles sent of it goes."""
+    return [c for c in asking(before) if f.get(f"ask_{c}") == "refused"]
 
 
 def ask_gone(config: Config) -> list[str]:
@@ -1465,10 +1494,13 @@ def asked(config: Config) -> tuple[tuple[str, ...], tuple[str, ...]]:
 
 
 def _asks(config: Config, f: Mapping[str, str]) -> None:
+    if not config.telemetry.enabled:  # every line is greyed out
+        return
     offered = asking(config)
-    said = {choice: f.get(f"ask_{choice}", "optional") for choice in offered}
+    said = {c: f.get(f"ask_{c}", said_now(config, c) if c not in offered else "optional") for c in ask_choices(config)}
     if not set(said.values()) <= set(ASKS):
-        raise Refused("telemetry_asks", "Choose one of the three for each line.")
+        raise Refused("telemetry_asks", "Choose one of the four for each line.")
+    _refusals(config, said, offered)
     required = [choice for choice, what in said.items() if what == "required"]
     if required and not set(required) & set(TELEMETRY_MAIN_USES):
         raise Refused(
@@ -1490,6 +1522,33 @@ def _asks(config: Config, f: Mapping[str, str]) -> None:
             "held_from": f"{until.isoformat()}T00:00:00Z" if until is not None else None,
         }
     )
+
+
+def _refusals(config: Config, said: Mapping[str, str], offered: Sequence[str]) -> None:
+    """Turns the lines refused, or taken back, into the settings that hold them. A line that stays as it was leaves its
+    setting alone."""
+    plan = config.telemetry
+    turned = {c: what != "refused" for c, what in said.items() if (what != "refused") != (c in offered)}
+    if not turned:
+        return
+    sections = [s for s in TELEMETRY_SECTIONS if turned.get(s, s in plan.sections)]
+    if not sections:
+        raise Refused(
+            "telemetry_asks", "Keep at least one of what a console says, or turn the telemetry off on its page."
+        )
+    refused = [u for u in TELEMETRY_REFUSABLE if not turned.get(u, u not in plan.refused)]
+    switches = {name: turned.get(name, getattr(plan, name)) for name in ("messages", "history", "rankings")}
+    table = {k: v for k, v in plan.table().items() if k != "refused"}
+    config.telemetry = parse_telemetry({**table, **switches, "sections": sections, "refused": refused})
+    offered = asking(config)
+    if not offered or not set(offered) & set(TELEMETRY_MAIN_USES):
+        raise Refused(
+            "telemetry_asks",
+            "Keep one of these: See each console, Statistics, Write to chosen consoles or Rankings. Or turn the "
+            "telemetry off on its page.",
+        )
+    if said.get("rankings", "refused") != "refused" and "rankings" not in offered:
+        raise Refused("telemetry_asks", "Rankings read Games or Play time: keep one of them.")
 
 
 #: The numbers of accounts offered for the rankings: for whom, what it lets others guess, and `wait` for a risky one.
@@ -1736,7 +1795,7 @@ def lost(before: Config, after: Config, histories: int) -> list[str]:
         "opens": after.public and not before.public,
         "messages": after.messages.days < before.messages.days,
         "views": seen(before) and not seen(after),
-        "telemetry_sections": set(was.sections) > set(now.sections),
+        "telemetry_sections": set(was.sections) > set(now.sections) or set(now.refused) > set(was.refused),
         "histories": histories and was.enabled and was.history and not (now.enabled and now.history),
         "older_histories": histories and now.enabled and now.history and shorter,
         "activity": after.account_pages.activity_days < before.account_pages.activity_days,

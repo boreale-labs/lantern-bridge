@@ -922,20 +922,20 @@
   }
 
   // -- the library keeps the view you chose (grid or list) ------------------------------------------------------
-  const views = document.querySelector(".views");
-  if (views) {
+  if (document.querySelector(".views")) {
     const VIEW = "lb-view";
     const params = new URLSearchParams(location.search);
     if (!params.get("view") && store(VIEW) === "list") { params.set("view", "list"); location.replace(`${location.pathname}?${params}`); }
-    views.addEventListener("click", (e) => {
-      const a = e.target.closest && e.target.closest("a[href*='view=']");
+    // the list is redrawn under its filters, and the switch with it: listened from the page
+    document.addEventListener("click", (e) => {
+      const a = e.target.closest && e.target.closest(".views a[href*='view=']");
       if (a) store(VIEW, new URL(a.href).searchParams.get("view") === "list" ? "list" : "grid");
     });
   }
 
   // -- a title's sheet beside the shelf, without leaving it; the arrows go to the next or the previous one -----------
   let peekAt = null; // opens the sheet of the title at this place in the shelf (set once the panel exists)
-  if (document.querySelector("[data-peek]") && typeof HTMLDialogElement === "function") {
+  if (document.querySelector("[data-peek], #results") && typeof HTMLDialogElement === "function") {
     let panel = null, body, shown = -1;
     const buttons = () => [...document.querySelectorAll("[data-peek]")];
     const close = () => { if (panel && panel.open) panel.close(); };
@@ -1123,6 +1123,13 @@
   for (const more of document.querySelectorAll("[data-asks-required]")) {
     const form = more.closest("form");
     const look = () => { more.hidden = !form.querySelector('.askset input[value="required"]:checked'); };
+    form.addEventListener("change", look);
+    look();
+  }
+  // What a line newly refused erases, and the box that confirms it, show only then
+  for (const more of document.querySelectorAll("[data-asks-refused]")) {
+    const form = more.closest("form");
+    const look = () => { more.hidden = !form.querySelector('.askline:not([data-refused]) input[value="refused"]:checked'); };
     form.addEventListener("change", look);
     look();
   }

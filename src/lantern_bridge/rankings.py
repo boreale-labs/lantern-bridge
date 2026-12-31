@@ -51,11 +51,10 @@ _EVERY = 3600.0
 def given(plan: TelemetryPlan, activity_days: int) -> tuple[str, ...]:
     """The lists this server makes: those chosen, of the sections it asks the consoles for, and of the activity when it
     is kept long enough. The use wants games or play time (spec § 5.10): without either, no list is made."""
+    downloads = activity_days >= ACTIVITY_DAYS and "downloads" not in plan.refused
     if not plan.rankings or not set(plan.sections) & set(READS.values()):
         return ()
-    return tuple(
-        k for k in plan.rankings_kinds if (READS[k] in plan.sections if k in READS else activity_days >= ACTIVITY_DAYS)
-    )
+    return tuple(k for k in plan.rankings_kinds if (READS[k] in plan.sections if k in READS else downloads))
 
 
 def _start(first: date) -> datetime:

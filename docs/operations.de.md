@@ -909,6 +909,10 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   verlangen, verantworten Sie selbst. Während ein Gerät gekoppelt wird, zeigt
   die Seite, auf der Sie es genehmigen, wozu sein Nutzer zugestimmt hat, wie
   weit die Kopplung ist und wie lange der Code noch gilt.
+  Jede Angabe kann auch *Abgelehnt* werden: Die App fragt nicht danach, und
+  die Bridge behält nichts davon, auch wenn eine App es sendet. Ablehnen
+  löscht, was davon schon empfangen wurde; deshalb verlangt die Seite eine
+  Bestätigung.
 - **Wer was herunterlädt.** *Statistik* beginnt mit *Downloads*: wie viel
   diesen Server verlassen hat, Tag für Tag; welche Konsolen am meisten geladen
   haben; zu welchen Stunden und an welchen Tagen; in welche Netzwerke und aus
