@@ -66,7 +66,7 @@ def test_an_image_is_taken_once_from_igdbs_host_and_kept_by_content(tmp_path: Pa
     images = _images(tmp_path, seen)
     stored = images.fetch("cover", "co1mxf")
     assert stored is not None and (stored.width, stored.height) == (264, 374)
-    assert str(seen[0].url) == f"{HOST}/t_cover_big/co1mxf.jpg" and len(seen) == 1
+    assert str(seen[0].url) == f"{HOST}/t_cover_big_2x/co1mxf.jpg" and len(seen) == 1
     assert stored.path.name == f"{stored.sha256}.jpg" and stored.path.read_bytes().startswith(b"\xff\xd8")
     assert images.get("cover", "co1mxf") == stored and len(seen) == 1  # asked again: from the folder
     images.save()
@@ -154,7 +154,7 @@ def test_the_cover_of_atlas_becomes_the_icon_served_from_the_bridge_and_says_so(
     )
     assert (sheet.icon.width, sheet.icon.height) == (264, 374) and sheet.icon.sha256
     assert runtime.projection.provenance[QUEST]["icon"] == "atlas"
-    assert [str(r.url) for r in seen] == [f"{HOST}/t_cover_big/co1mxf.jpg"]
+    assert [str(r.url) for r in seen] == [f"{HOST}/t_cover_big_2x/co1mxf.jpg"]
     runtime.cycle(batch=5)  # nothing more to take
     assert len(seen) == 1
     image = client.get(f"/admin/library/{QUEST}/image/icon")
@@ -211,3 +211,45 @@ def test_images_taken_again_stay_until_the_new_copy_is_here(tmp_path: Path) -> N
     assert images.stale == 0 and sheet.icon != first and not old.path.exists()
     served = client.get(f"/admin/library/{QUEST}/image/icon")
     assert served.status_code == 200 and hashlib.sha256(served.content).hexdigest() == sheet.icon.sha256
+
+
+def test_an_image_held_in_a_smaller_size_is_served_until_the_larger_one_takes_its_place(tmp_path: Path) -> None:
+    images = _images(tmp_path, body=jpeg(264, 374))
+    old = images.obtain("cover", "co1mxf")
+    assert old is not None
+    images.save()
+    index = tmp_path / "atlas-images" / "index.json"
+    held = json.loads(index.read_text())
+    del held["sizes"]  # as a version that only took cover_big left it
+    index.write_text(json.dumps(held))
+    seen: list[httpx.Request] = []
+    images = _images(tmp_path, seen, body=jpeg(528, 748))
+    assert images.get("cover", "co1mxf") is not None and images.due("cover", "co1mxf")
+    fresh = images.fetch("cover", "co1mxf")
+    assert fresh is not None and (fresh.width, fresh.height) == (528, 748) and not old.path.exists()
+    images.save()
+    assert not _images(tmp_path).due("cover", "co1mxf")
+    assert [str(r.url) for r in seen] == [f"{HOST}/t_cover_big_2x/co1mxf.jpg"]
+
+
+def test_a_wide_cover_of_an_edition_gives_way_to_the_cover_of_its_game(tmp_path: Path) -> None:
+    client = _shelf(tmp_path)
+    runtime = client.app.state.runtime  # type: ignore[attr-defined]
+    atlas = runtime.atlas
+    other = "0100ABCD00020000"
+    games = dict(atlas._state[0])
+    games[other] = {"name": "The game", "igdb_cover": "cogame"}
+    games[QUEST] = {**games[QUEST], "igdb_cover": "cowide"}
+    atlas._state = (games, {})
+    atlas.sides["editions"].data[QUEST] = other
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        wide = "cowide" in request.url.path
+        return httpx.Response(200, content=jpeg(528, 415, 1) if wide else jpeg(528, 704, 2))
+
+    runtime.atlas_images = runtime.projection.atlas_images = AtlasImages(
+        tmp_path / "atlas-images", client=httpx.Client(transport=httpx.MockTransport(answer)), pause=0
+    )
+    runtime.cycle(batch=5)
+    sheet = runtime.projection.title(QUEST)
+    assert sheet is not None and sheet.icon is not None and (sheet.icon.width, sheet.icon.height) == (528, 704)
