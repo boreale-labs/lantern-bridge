@@ -320,6 +320,15 @@ SUBJECTS: tuple[Subject, ...] = (
         "/admin/tasks",
     ),
     Subject(
+        "homebrew_version",
+        OPERATOR,
+        "New versions of the homebrew",
+        "A new version of a homebrew is here.",
+        "New versions of {count} homebrew are here.",
+        "/admin/homebrew",
+        first=True,
+    ),
+    Subject(
         "update",
         OPERATOR,
         "A newer version of the bridge",
