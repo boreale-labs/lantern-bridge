@@ -1,10 +1,11 @@
 {# The maintenance: the form that plans it, begins it or changes it, beside what a console shows (maintenance_page.py). The
    bar above, which every page has, ends it. Without script the hour is the server's and the preview stands still. #}
 {% extends "base.html" %}
+{% block look %} work folk wide deck{% endblock %}
 {% block title %}{{ _("Maintenance") }}{% endblock %}
-{% block styles %}<link rel="stylesheet" href="/admin/static/editor.css">
+{% block styles %}<link rel="stylesheet" href="/admin/static/watch.css"><link rel="stylesheet" href="/admin/static/people.css"><link rel="stylesheet" href="/admin/static/deck.css"><link rel="stylesheet" href="/admin/static/editor.css">
 <link rel="stylesheet" href="/admin/static/console.css">{% endblock %}
-{% block scripts %}<script src="/admin/static/when.js" defer></script><script src="/admin/static/maintenance.js" defer></script>{% endblock %}
+{% block scripts %}<script src="/admin/static/watch.js" defer></script><script src="/admin/static/when.js" defer></script><script src="/admin/static/maintenance.js" defer></script>{% endblock %}
 {% macro bad(field) %}{% if wrong and wrong.field == field %} aria-invalid="true" aria-describedby="fault-{{ field }}"{% endif %}{% endmacro %}
 {% macro fault(field) %}{% if wrong and wrong.field == field %}<p class="fault" id="fault-{{ field }}" role="alert">{{ icon("todo", 18) }}<span>{{ _(wrong | string) }}</span></p>{% endif %}{% endmacro %}
 {% block body %}
