@@ -768,6 +768,13 @@ _ALL: tuple[Topic, ...] = (
                 "From elsewhere, nobody can even try a password.",
             ),
             Field(
+                "plain_http",
+                "Accept consoles without HTTPS on the local network",
+                "plain_http",
+                "Whoever is on your network can then read what passes, and change what a console downloads and "
+                "installs. HTTPS stays the safer way. Never from the internet.",
+            ),
+            Field(
                 "account_pages",
                 "Pages for the accounts",
                 "account_pages.enabled",
@@ -1380,6 +1387,7 @@ def _feeds(config: Config, f: Mapping[str, str]) -> None:
 
 def _access(config: Config, f: Mapping[str, str]) -> None:
     config.public, config.admin_lan_only = "public" in f, "admin_lan_only" in f
+    config.plain_http = "plain_http" in f
     config.account_pages = parse_account_pages(
         {
             **config.account_pages.extra,

@@ -32,7 +32,7 @@ mkdir -p config && sudo chown 10001:10001 config && chmod 0700 config
 docker run --name lantern-bridge -p 8080:8080 -v ./config:/config -v /srv/games:/games:ro ghcr.io/boreale-labs/lantern-bridge:dev
 ```
 
-`/srv/games` is the folder of games, mounted read-only. Open `http://<host>:8080/admin/` and enter the one-time setup code printed in the log. Consoles only accept `https://`: [how to add it](https://bridge.lantern.boreale.dev/start/?utm_source=github&utm_medium=readme#https). [Image tags and a locked-down compose file](docs/container.md)
+`/srv/games` is the folder of games, mounted read-only. Open `http://<host>:8080/admin/` and enter the one-time setup code printed in the log. Consoles only accept `https://`: [how to add it](https://bridge.lantern.boreale.dev/start/?utm_source=github&utm_medium=readme#https). Without a certificate, a setting lets an app that offers it use `http://` on your network only, after a warning: [what it costs](docs/administration.md#without-https). [Image tags and a locked-down compose file](docs/container.md)
 
 ## Sources
 

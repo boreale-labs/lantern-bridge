@@ -165,7 +165,7 @@
   "start_open_t": "Open the administration",
   "start_open_x": "Go to http://YOUR-SERVER:8080/admin/, or to the port you chose. The first time, it asks for the setup code written in the log, then for the name and the password you choose. You are then signed in, and a guide in five steps opens.",
   "start_https_t": "Give it an https:// address",
-  "start_https_x": "The apps of a console only talk to a server over HTTPS. Without a domain name, a certificate you make yourself is enough: the console asks once whether you recognise its key. If you already have a reverse proxy, use it: the operating guide says how.",
+  "start_https_x": "The apps of a console only talk to a server over HTTPS. Without a domain name, a certificate you make yourself is enough: the console asks once whether you recognise its key. If you already have a reverse proxy, use it: the operating guide says how. Without a certificate, a setting also lets an app that offers it reach the bridge over http:// on your network, after a warning: whoever is on it can read and change what passes.",
   "start_https_ip": "Address of your server on your network",
   "start_https_make": "The certificate, valid for ten years",
   "start_https_compose": "At the end of docker-compose.yml",

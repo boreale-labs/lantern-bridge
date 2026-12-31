@@ -2667,5 +2667,15 @@
   "Erase all my game saves": "Apagar todos os meus saves",
   "Your game saves were erased.": "Seus saves foram apagados.",
   "The save was erased.": "O save foi apagado.",
-  "Of the console": "Do console"
+  "Of the console": "Do console",
+  "Accept consoles without HTTPS on the local network": "Aceitar consoles sem HTTPS na rede local",
+  "Whoever is on your network can then read what passes, and change what a console downloads and installs. HTTPS stays the safer way. Never from the internet.": "Quem estiver na sua rede poderá ler o que trafega e alterar o que um console baixa e instala. O HTTPS continua sendo o caminho mais seguro. Nunca pela Internet.",
+  "Consoles are accepted without HTTPS on the local network: whoever is on it can read what passes and change what they install.": "Consoles são aceitos sem HTTPS na rede local: quem estiver nela pode ler o que trafega e alterar o que eles instalam.",
+  "A request was refused: a proxy that the bridge does not know forwards it": "Uma solicitação foi recusada: ela é encaminhada por um proxy que a ponte não conhece",
+  "If {ip} is your reverse proxy, add this line to the settings file: {line}": "Se {ip} for o seu proxy reverso, adicione esta linha ao arquivo de configurações: {line}",
+  "A request was refused: your reverse proxy does not say whom it forwards": "Uma solicitação foi recusada: seu proxy reverso não informa para quem a encaminha",
+  "A console was refused: it came without HTTPS": "Um console foi recusado: ele chegou sem HTTPS",
+  "Give it the https:// address of this server, or accept consoles without HTTPS in the settings.": "Informe a ele o endereço https:// deste servidor ou aceite consoles sem HTTPS nas configurações.",
+  "If your proxy at {ip} ends the HTTPS itself, have it send X-Forwarded-Proto: https.": "Se o seu proxy em {ip} encerra o HTTPS, faça-o enviar X-Forwarded-Proto: https.",
+  "A console came without HTTPS": "Um console chegou sem HTTPS"
 }

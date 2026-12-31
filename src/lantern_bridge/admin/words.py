@@ -312,6 +312,7 @@ EVENTS = {
     "settings": "Settings saved",
     "paired": "Device paired",
     "pairing_refused": "Pairing refused",
+    "plain_console": "A console came without HTTPS",
     "revoked": "Device revoked",
     "bridge_invited": "Another bridge invited",
     "bridge_shared": "Share with another bridge changed",
@@ -474,6 +475,7 @@ FAMILIES = (
         (
             "paired",
             "pairing_refused",
+            "plain_console",
             "revoked",
             "device_changed",
             "queue_pass",
@@ -787,7 +789,7 @@ def happened(kind: str, detail: str, tr: Callable[..., str], tn: Callable[..., s
     if kind in ("queue_moved", "queue_rank"):  # `Living room: first`, or the rank alone
         name, mark, where = detail.rpartition(": ")
         return f"{name}{mark}{tr(_TURNS[where])}" if where in _TURNS else detail
-    if kind in ("paired", "pairing_refused", "revoked", "queue_pass", "queue_removed", "message"):
+    if kind in ("paired", "pairing_refused", "plain_console", "revoked", "queue_pass", "queue_removed", "message"):
         return detail  # the name of a device
     if kind == "token_refused":  # `right library.read`, `address 192.0.2.9`
         why, _, what = detail.partition(" ")

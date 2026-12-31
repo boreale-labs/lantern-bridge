@@ -65,12 +65,14 @@ def copy_with_image(source: Path, to: Path, image: str) -> None:
 def serves(container: str, port: int, uid: int, config: str) -> None:
     """The app answers, shows its setup code, keeps its settings as `uid`, and cannot write the games."""
     url = f"http://127.0.0.1:{port}"
+    # Asked from inside: from another machine, plain HTTP is answered only when the owner says so
+    probe = ("docker", "exec", container, "wget", "-q", "-O", "-", "http://127.0.0.1:8080/.well-known/lantern")
     for attempt in range(60):
+        answer = subprocess.run(probe, capture_output=True, text=True, check=False)
         try:
-            with urllib.request.urlopen(f"{url}/.well-known/lantern", timeout=2) as answer:  # noqa: S310
-                json.load(answer)["uid"]
+            json.loads(answer.stdout)["uid"]
             break
-        except (OSError, KeyError, ValueError):
+        except (KeyError, ValueError):
             if attempt == 59:
                 sys.exit(f"{run('docker', 'logs', container)}\nnothing answers on {url}")
             time.sleep(1)
@@ -85,7 +87,9 @@ def serves(container: str, port: int, uid: int, config: str) -> None:
         container,
         "sh",
         "-c",
-        "for p in /proc/[0-9]*; do tr '\\0' ' ' <$p/cmdline | grep -q 'lantern-bridge serve' && grep ^Uid: $p/status && break; done",
+        # Not this shell, whose own words name it too: by the order of the names it can come first
+        "for p in /proc/[0-9]*; do [ $p != /proc/$$ ] && tr '\\0' ' ' <$p/cmdline | grep -q 'lantern-bridge serve'"
+        " && grep ^Uid: $p/status && break; done",
     )
     assert status.split()[1] == str(uid), f"runs as {status.split()[1]}, not {uid}"
     assert run("docker", "exec", container, "stat", "-c", "%u", config).strip() == str(uid), "the settings' owner"

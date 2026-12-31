@@ -1445,6 +1445,8 @@ class Config:
     public: bool = False
     # True: the administration pages answer only to addresses of the local network (and the machine itself).
     admin_lan_only: bool = True
+    # Lantern in plain HTTP on the local network (spec § 2.6): off until the owner asks.
+    plain_http: bool = False
     # True: the administration pages add a developer page (requests, raw JSON, timings). Off by default.
     developer: bool = False
     # True: titles get their genres, developer and publisher from Atlas (a public file fetched once a day).
@@ -1565,6 +1567,8 @@ class Config:
         data["remote_rate"] = self.remote_rate
         data["public"] = self.public
         data["admin_lan_only"] = self.admin_lan_only
+        if self.plain_http:
+            data["plain_http"] = True
         data["developer"] = self.developer
         data["atlas"] = self.atlas
         data["atlas_images"] = self.atlas_images
@@ -2031,6 +2035,7 @@ def _parse(data: dict[str, Any]) -> Config:
         "remote_rate",
         "public",
         "admin_lan_only",
+        "plain_http",
         "developer",
         "atlas",
         "atlas_images",
@@ -2091,6 +2096,9 @@ def _parse(data: dict[str, Any]) -> Config:
     public = data.get("public", False)
     if not isinstance(public, bool):
         raise ConfigError("`public` must be true or false")
+    plain_http = data.get("plain_http", False)
+    if not isinstance(plain_http, bool):
+        raise ConfigError("`plain_http` must be true or false")
     lan_only = data.get("admin_lan_only", True)
     if not isinstance(lan_only, bool):
         raise ConfigError("`admin_lan_only` must be true or false")
@@ -2312,6 +2320,7 @@ def _parse(data: dict[str, Any]) -> Config:
         remote_rate=float(rate),
         public=public,
         admin_lan_only=lan_only,
+        plain_http=plain_http,
         developer=developer,
         atlas=atlas,
         atlas_images=atlas_images,

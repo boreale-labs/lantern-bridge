@@ -15,7 +15,7 @@ import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from lantern_bridge import hook_health
+from lantern_bridge import hook_health, plain_http
 from lantern_bridge.config import ShopSource
 from lantern_bridge.connections import NTFY, SIGNIN
 from lantern_bridge.game_cache import WRONG
@@ -119,6 +119,8 @@ def run(runtime: Runtime, now: float | None = None) -> list[Check]:
         if mirror.state == "on":  # the bridge gives everything itself without one: worth a look, never a failure
             ill = mirror.ill
             checks.append(Check(f"mirror:{mirror.device}", WARN if ill else OK, MIRROR_WHY.get(ill, ""), ill))
+    if (plain := _plain_http(runtime, now)) is not None:
+        checks.append(plain)
     return checks + _links(runtime)
 
 
@@ -174,6 +176,21 @@ def _backup_check(schedule: Scheduled, now: float) -> Check:
     if now - last > allowed:
         return Check("backup", WARN, f"the last one is {int((now - last) // 86400)} days old", "stale")
     return Check("backup", OK)
+
+
+#: How long a refusal of a plain HTTP request is told, in seconds.
+REFUSED_FOR = 86400
+
+
+def _plain_http(runtime: Runtime, now: float) -> Check | None:
+    """A request refused for coming in plain HTTP, from the local network; or that plain HTTP is answered there."""
+    for one in runtime.plain.refusals:
+        # an address from outside says nothing about the settings of this house
+        if one.why != plain_http.FAR and now - one.at < REFUSED_FOR and plain_http.is_local_network(one.peer):
+            return Check("https", WARN, f"a plain HTTP request from {one.peer} was refused", one.why)
+    if runtime.config.plain_http:
+        return Check("https", OK, "consoles are answered without HTTPS on the local network", "plain")
+    return None
 
 
 def overall(checks: list[Check]) -> str:

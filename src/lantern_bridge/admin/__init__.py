@@ -776,6 +776,8 @@ class Admin:
         )
         words.install(self.env)
         self.env.globals["agreed_names"] = pairing_state.names
+        self.env.globals["plain_on"] = lambda: self.config.plain_http
+        self.env.globals["came_plain"] = lambda device: device in self.runtime.plain.consoles
         self.env.globals["tone_of"] = lambda name: crc32(name.encode()) % 12  # one of app.css's colours
         self.env.globals["still"] = {"top": opening.STILL, "looks": opening.looks()}
 

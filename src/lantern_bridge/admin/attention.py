@@ -19,8 +19,8 @@ from urllib.parse import urlencode
 
 from lantern.server.accounts import parse_time, utc
 
-from lantern_bridge import health, hook_health
-from lantern_bridge.admin import hooks, words
+from lantern_bridge import health, hook_health, plain_http
+from lantern_bridge.admin import hooks, netguard, words
 from lantern_bridge.admin.mirrors import place
 from lantern_bridge.admin.outgoing import headline
 from lantern_bridge.admin.tokens import SOON
@@ -29,6 +29,7 @@ from lantern_bridge.config import ShopSource
 from lantern_bridge.copies import when
 from lantern_bridge.game_requests import OPEN, gather
 from lantern_bridge.mirrors import SILENCE, UNREACHED, WRONG
+from lantern_bridge.nearby import proxies_of
 
 if TYPE_CHECKING:
     from lantern.server.pairing import Pending
@@ -125,6 +126,28 @@ _ILL = {
 }
 
 
+def _refused(runtime: Runtime, level: str, why: str) -> Item:
+    """What to set so that the request refused for coming in plain HTTP is answered."""
+    one = next(r for r in runtime.plain.refusals if r.why == why and plain_http.is_local_network(r.peer))
+    href, link = "/admin/config/access", "Settings"
+    network = f"{one.peer}/{128 if ':' in one.peer else 32}"
+    fields = {"ip": one.peer, "line": f'trusted_proxies = ["{network}"]'}
+    if why == plain_http.PROXY:
+        text = "A request was refused: a proxy that the bridge does not know forwards it"
+        note = "If {ip} is your reverse proxy, add this line to the settings file: {line}"
+        return Item(level, text, fields, note=note, at=one.at)
+    if why == plain_http.SILENT:
+        text = "A request was refused: your reverse proxy does not say whom it forwards"
+        note = "Have the proxy at {ip} send X-Forwarded-For and X-Forwarded-Proto."
+        return Item(level, text, fields, note=note, at=one.at)
+    text = "A console was refused: it came without HTTPS"
+    note = "Give it the https:// address of this server, or accept consoles without HTTPS in the settings."
+    proxied = netguard.within(one.peer, netguard.parse_networks(proxies_of(runtime.config)))
+    if proxied or (one.client != one.peer and netguard.within(one.peer, netguard.parse_networks(["127.0.0.0/8"]))):
+        note = "If your proxy at {ip} ends the HTTPS itself, have it send X-Forwarded-Proto: https."
+    return Item(level, text, fields, note=note, detail=one.client, at=one.at, href=href, link=link)
+
+
 def _source(runtime: Runtime, name: str, level: str, detail: str) -> Item:
     source = next((s for s in runtime.config.sources if s.id == name), None)
     held = runtime.certificate(source) if isinstance(source, ShopSource) else None
@@ -211,6 +234,8 @@ def _asked(runtime: Runtime, check: health.Check) -> Item | None:
     if kind == "mail":
         text = "The e-mails do not leave"
         return Item(level, text, detail=detail, href="/admin/config/mail", link="Settings")
+    if kind == "https":
+        return _refused(runtime, level, check.code)
     if kind == "signin":
         text = "The sign-in provider does not answer: nobody can sign in with it"
         return Item(level, text, detail=detail, href="/admin/connections", link="Connections")

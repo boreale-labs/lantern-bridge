@@ -25,7 +25,7 @@ the real one before it is offered.
   a trusted proxy on the first start.
 - **Home Assistant** starts as root, gives `/data` to `10001`, then drops to it.
 
-Consoles only accept `https` addresses. Unraid, TrueNAS, CasaOS and Home Assistant need a reverse proxy in front.
+Consoles use `https` addresses (a setting, *Settings › Access*, lets an app that offers it use `http` on the local network). Unraid, TrueNAS, CasaOS and Home Assistant need a reverse proxy in front for `https`.
 
 ## The arrival folder
 

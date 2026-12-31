@@ -163,7 +163,7 @@ def test_the_settings_say_how_they_stand() -> None:
 
 def test_the_handshake_says_it_to_everyone_and_a_pairing_without_it_is_refused(tmp_path: Path) -> None:
     app = _bridge(tmp_path, telemetry=REQUIRED)
-    stranger = TestClient(app, client=("203.0.113.50", 1))
+    stranger = TestClient(app, base_url="https://testserver", client=("203.0.113.50", 1))
     asks = stranger.get("/.well-known/lantern").json()["asks"]["telemetry"]
     assert (asks["required"], asks["proposed"]) == (["play", "view"], ["statistics"])
     refused = _begin(stranger)
@@ -171,7 +171,7 @@ def test_the_handshake_says_it_to_everyone_and_a_pairing_without_it_is_refused(t
     assert refused.json()["asks"]["telemetry"]["required"] == ["play", "view"]
     assert _begin(stranger, agreed=["play", "view"]).status_code == 200
     (tmp_path / "plain").mkdir()
-    plain = TestClient(_bridge(tmp_path / "plain"), client=("203.0.113.50", 1))
+    plain = TestClient(_bridge(tmp_path / "plain"), base_url="https://testserver", client=("203.0.113.50", 1))
     assert "asks" not in plain.get("/.well-known/lantern").json() and _begin(plain).status_code == 200
 
 
@@ -181,7 +181,7 @@ def test_the_handshake_says_it_to_everyone_and_a_pairing_without_it_is_refused(t
 def test_the_console_learns_that_its_code_was_typed_then_the_page_follows_it_to_its_end(tmp_path: Path) -> None:
     app = _bridge(tmp_path, telemetry=REQUIRED)
     boss, (_, clock) = _operator(app), _desk(app)
-    console = TestClient(app, client=("203.0.113.50", 1))
+    console = TestClient(app, base_url="https://testserver", client=("203.0.113.50", 1))
     asked = _begin(console, agreed=["play", "view"]).json()
     waiting = _poll(console, asked, clock)
     assert waiting.status_code == 202 and waiting.json()["state"] == "waiting"
@@ -244,7 +244,7 @@ def test_the_first_steps_keep_their_own_way_back(tmp_path: Path) -> None:
 def test_an_account_follows_its_own_pairing_and_no_other(tmp_path: Path) -> None:
     app = _bridge(tmp_path, telemetry=REQUIRED)
     lea, zoe, (desk, clock) = _signed(app), _signed(app, "zoe"), _desk(app)
-    console = TestClient(app, client=("203.0.113.50", 1))
+    console = TestClient(app, base_url="https://testserver", client=("203.0.113.50", 1))
     asked = _begin(console, agreed=["play", "view"]).json()
     page = lea.get("/account/pair", params={"code": asked["code"]})
     assert 'data-state="seen"' in page.text and "/account/static/pairing.js" in page.text
@@ -336,7 +336,7 @@ def test_a_refused_choice_is_neither_asked_for_nor_offered_and_can_be_taken_back
     assert saved.status_code == 303, saved.text
     plan = app.state.admin_pages.config.telemetry
     assert "homebrew" not in plan.sections and plan.refused == ("view",) and not plan.history
-    said = TestClient(app, client=("203.0.113.50", 1)).get("/.well-known/lantern").json()
+    said = TestClient(app, base_url="https://testserver", client=("203.0.113.50", 1)).get("/.well-known/lantern").json()
     told = app.state.admin_pages.lantern.telemetry.settings
     assert "homebrew" not in told.sections and not {"view", "history"} & set(told.uses)
     assert "asks" not in said

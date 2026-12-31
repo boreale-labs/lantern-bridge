@@ -59,7 +59,9 @@ class Bridge:
                 accounts.update_user(name, rating_cap=cap)
             token, _ = accounts.issue(name, "Switch", ["library", "account"])
             headers = {"authorization": f"Bearer {token}"}
-            self.consoles[name] = TestClient(self.app, client=("203.0.113.50", 1), headers=headers)
+            self.consoles[name] = TestClient(
+                self.app, base_url="https://testserver", client=("203.0.113.50", 1), headers=headers
+            )
 
     def _answer(self, request: httpx.Request) -> httpx.Response:
         if self.out or (self.ages_out and "with_provider_metadata=true" in str(request.url)):

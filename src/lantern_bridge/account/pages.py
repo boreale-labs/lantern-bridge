@@ -33,6 +33,7 @@ from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from jinja2 import ChoiceLoader, Environment, PackageLoader, PrefixLoader, select_autoescape
 from lantern import ratings
+from lantern import signatures as sig
 from lantern.http import Headers
 from lantern.server.accounts import Device, User, key_suspended, typed_code, utc
 from lantern.server.http import ProblemError, ServerRequest
@@ -302,6 +303,7 @@ class Space:
         self.env.filters.update(admin.env.filters)
         self.env.globals["still"] = admin.env.globals["still"]
         self.env.globals["agreed_names"] = admin.env.globals["agreed_names"]
+        self.env.globals["fingerprint"] = lambda key: sig.short_fingerprint(key) if key else ""
 
     # -- a request ---------------------------------------------------------------
 

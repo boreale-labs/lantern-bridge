@@ -442,7 +442,7 @@ def _serve(args: argparse.Namespace) -> int:
 
     import uvicorn
 
-    from lantern_bridge import nearby
+    from lantern_bridge import nearby, plain_door
     from lantern_bridge.app import make_app
     from lantern_bridge.dated import Dated
     from lantern_bridge.heap import keep_heap_small
@@ -485,7 +485,12 @@ def _serve(args: argparse.Namespace) -> int:
         # the stores to be closed properly.
         patience = 7 if nearby.HOST is None else 2
         served = uvicorn.Config(
-            Dated(app), host=args.host, port=args.port, timeout_graceful_shutdown=patience, date_header=False
+            plain_door.served(Dated(app)),
+            host=args.host,
+            port=args.port,
+            timeout_graceful_shutdown=patience,
+            date_header=False,
+            proxy_headers=False,
         )
         server = uvicorn.Server(served)
         running[:] = [server]

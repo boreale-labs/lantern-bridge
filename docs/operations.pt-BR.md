@@ -57,6 +57,16 @@ quebrar, ou a partir de um clone do repositório (veja o README).
   Somente os endereços em `trusted_proxies` podem definir `X-Forwarded-For` ou
   `X-Forwarded-Proto`; mantenha a ponte acessível apenas pelo proxy e faça o
   proxy remover esses cabeçalhos dos clientes.
+- **Sem certificado, somente na sua rede.** *Configurações › Acesso › Aceitar
+  consoles sem HTTPS na rede local* (`plain_http = true` em `config.toml`,
+  desativado por padrão) permite que um app que ofereça isso acesse o bridge por
+  `http://`, depois de avisar a pessoa. Quem estiver nessa rede pode ler o que
+  trafega e alterar o que um console baixa e instala. Uma solicitação vinda da
+  internet é recusada (403 `https_required`), assim como uma encaminhada por um
+  proxy que `trusted_proxies` não lista: o proxy precisa estar lá e enviar
+  `X-Forwarded-For` e `X-Forwarded-Proto`. A página inicial e a de Integridade dizem
+  qual linha adicionar quando uma solicitação é recusada. Um bridge sem endereço
+  `https://` não é anunciado na rede.
 - **Restrinja as páginas de administração.** `admin_lan_only = true` (o padrão)
   as limita a endereços privados. Adicione `admin_allow = ["192.168.1.0/24"]`
   para indicar as redes que você usa. O proxy em espaço de usuário do Docker

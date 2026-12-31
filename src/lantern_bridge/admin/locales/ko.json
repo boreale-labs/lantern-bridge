@@ -5808,5 +5808,17 @@
   "Space for the game saves of one account (MiB)": "계정 하나의 게임 세이브 공간(MiB)",
   "Once it is full, a new save is refused until some are erased.": "가득 차면 일부를 지우기 전까지 새 세이브를 거절합니다.",
   "{size} MiB per account": "계정당 {size} MiB",
-  "Write {least} at least: the largest save has to fit.": "{least} 이상을 입력하세요. 가장 큰 세이브가 들어가야 합니다."
+  "Write {least} at least: the largest save has to fit.": "{least} 이상을 입력하세요. 가장 큰 세이브가 들어가야 합니다.",
+  "Accept consoles without HTTPS on the local network": "로컬 네트워크에서 HTTPS 없는 콘솔 허용",
+  "Whoever is on your network can then read what passes, and change what a console downloads and installs. HTTPS stays the safer way. Never from the internet.": "그러면 네트워크에 있는 누구나 오가는 내용을 읽고 콘솔이 내려받아 설치하는 것을 바꿀 수 있습니다. HTTPS가 더 안전합니다. 인터넷에서는 절대 허용하지 않습니다.",
+  "Consoles are accepted without HTTPS on the local network: whoever is on it can read what passes and change what they install.": "로컬 네트워크에서 HTTPS 없는 콘솔을 허용 중입니다. 같은 네트워크의 누구나 오가는 내용을 읽고 설치하는 것을 바꿀 수 있습니다.",
+  "no HTTPS": "HTTPS 없음",
+  "A request was refused: a proxy that the bridge does not know forwards it": "요청이 거부되었습니다: 브리지가 모르는 프록시가 전달하고 있습니다",
+  "If {ip} is your reverse proxy, add this line to the settings file: {line}": "{ip}이(가) 사용 중인 리버스 프록시라면 설정 파일에 다음 줄을 추가하세요: {line}",
+  "A request was refused: your reverse proxy does not say whom it forwards": "요청이 거부되었습니다: 리버스 프록시가 누구를 대신해 전달하는지 알리지 않습니다",
+  "Have the proxy at {ip} send X-Forwarded-For and X-Forwarded-Proto.": "{ip}의 프록시가 X-Forwarded-For와 X-Forwarded-Proto를 보내도록 하세요.",
+  "A console was refused: it came without HTTPS": "콘솔이 거부되었습니다: HTTPS 없이 접속했습니다",
+  "Give it the https:// address of this server, or accept consoles without HTTPS in the settings.": "콘솔에 이 서버의 https:// 주소를 입력하거나, 설정에서 HTTPS 없는 콘솔을 허용하세요.",
+  "If your proxy at {ip} ends the HTTPS itself, have it send X-Forwarded-Proto: https.": "{ip}의 프록시가 HTTPS를 직접 종료한다면 X-Forwarded-Proto: https를 보내도록 하세요.",
+  "A console came without HTTPS": "콘솔이 HTTPS 없이 접속했습니다"
 }

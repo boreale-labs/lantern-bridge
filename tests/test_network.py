@@ -419,7 +419,9 @@ def test_nothing_is_left_of_a_console_that_goes(network: Network, clock: Clock) 
 def _bridge(tmp_path: Path, *sources: Source, **more: Any) -> tuple[TestClient, dict[str, str], str]:
     """A bridge with a game, a console paired, and the address of the game's file."""
     config = Config(uid=new_uid(), name="Shelf", atlas=False, announce=False, sources=list(sources), **more)
-    client = TestClient(make_app(config, tmp_path / "state", run=False), client=("192.168.1.20", 50000))
+    client = TestClient(
+        make_app(config, tmp_path / "state", run=False), base_url="https://testserver", client=("192.168.1.20", 50000)
+    )
     state: Any = client.app.state  # type: ignore[attr-defined]
     while state.runtime.cycle(batch=5):
         pass

@@ -58,6 +58,17 @@ gaan, of vanuit een checkout (zie de README).
   vertrouwt. Alleen adressen in `trusted_proxies` mogen `X-Forwarded-For` of
   `X-Forwarded-Proto` instellen; zorg dat de bridge alleen via de proxy
   bereikbaar is en laat de proxy die headers van clients verwijderen.
+- **Zonder certificaat, alleen op je netwerk.** *Instellingen › Toegang ›
+  Consoles zonder HTTPS op het lokale netwerk toestaan* (`plain_http = true` in
+  `config.toml`, standaard uit) laat een app die dat aanbiedt de bridge via
+  `http://` bereiken, nadat ze heeft gewaarschuwd. Iedereen op dat netwerk kan
+  meelezen en veranderen wat een console downloadt en installeert. Een verzoek
+  van internet wordt geweigerd (403 `https_required`), net als een verzoek dat
+  wordt doorgestuurd door een proxy die niet in `trusted_proxies` staat: een
+  proxy moet daar genoemd zijn en `X-Forwarded-For` en `X-Forwarded-Proto`
+  meesturen. De startpagina en de pagina Gezondheid zeggen welke regel je toevoegt
+  als een verzoek wordt geweigerd. Een bridge zonder `https://`-adres wordt niet
+  op het netwerk aangekondigd.
 - **Beperk de beheerpagina's.** `admin_lan_only = true` (de standaard) beperkt
   ze tot privéadressen. Voeg `admin_allow = ["192.168.1.0/24"]` toe om de
   netwerken te benoemen die je gebruikt. De userland-proxy van Docker kan elk

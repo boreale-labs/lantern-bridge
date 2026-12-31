@@ -59,6 +59,17 @@ ogni modifica e può non funzionare, o da un checkout (vedi il README).
   `X-Forwarded-For` o `X-Forwarded-Proto`; fai in modo che il bridge sia
   raggiungibile solo tramite il proxy e che il proxy rimuova quelle intestazioni
   dalle richieste dei client.
+- **Senza certificato, solo sulla tua rete.** *Impostazioni › Accesso › Accetta le
+  console senza HTTPS sulla rete locale* (`plain_http = true` in
+  `config.toml`, disattivato per impostazione predefinita) permette a un'app che
+  lo offre di raggiungere il bridge in `http://`, dopo aver avvisato la persona.
+  Chiunque sia su quella rete può leggere ciò che passa e cambiare ciò che una
+  console scarica e installa. Una richiesta da Internet viene rifiutata (403
+  `https_required`), così come una inoltrata da un proxy che `trusted_proxies`
+  non nomina: il proxy deve comparire lì e inviare `X-Forwarded-For` e
+  `X-Forwarded-Proto`. La pagina iniziale e quella di Stato indicano la riga da
+  aggiungere quando una richiesta viene rifiutata. Un bridge senza indirizzo
+  `https://` non si annuncia sulla rete.
 - **Restringi le pagine di amministrazione.** `admin_lan_only = true` (il valore
   predefinito) le limita agli indirizzi privati. Aggiungi
   `admin_allow = ["192.168.1.0/24"]` per indicare le reti che usi. Il proxy

@@ -37,7 +37,7 @@ def test_a_suspended_console_that_signs_out_leaves_its_key_behind(tmp_path: Path
     token, device = accounts.issue("lea", "Switch", ("library",), key=key.public)
     accounts.update_device(device.id, suspended=True)
     console = _operator(app)
-    url = f"http://bridge.lan{PROTOCOL}/account/devices/current"
+    url = f"https://bridge.lan{PROTOCOL}/account/devices/current"
     headers = {"Authorization": f"Bearer {token}"}
     sig.sign_request(key, "DELETE", url, headers, None)
     done = console.delete(url, headers=headers)

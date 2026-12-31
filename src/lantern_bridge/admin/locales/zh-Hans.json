@@ -5808,5 +5808,17 @@
   "Space for the game saves of one account (MiB)": "每个账户的游戏存档空间（MiB）",
   "Once it is full, a new save is refused until some are erased.": "空间满后，清除一些之前会拒绝新存档。",
   "{size} MiB per account": "每个账户 {size} MiB",
-  "Write {least} at least: the largest save has to fit.": "请至少填写 {least}：必须容得下最大的存档。"
+  "Write {least} at least: the largest save has to fit.": "请至少填写 {least}：必须容得下最大的存档。",
+  "Accept consoles without HTTPS on the local network": "在本地网络上接受不使用 HTTPS 的主机",
+  "Whoever is on your network can then read what passes, and change what a console downloads and installs. HTTPS stays the safer way. Never from the internet.": "这样，同一网络中的任何人都能读取传输内容，并篡改主机下载和安装的内容。HTTPS 仍是更安全的方式。绝不接受来自互联网的请求。",
+  "Consoles are accepted without HTTPS on the local network: whoever is on it can read what passes and change what they install.": "本地网络上接受不使用 HTTPS 的主机：同一网络中的任何人都能读取传输内容，并篡改主机安装的内容。",
+  "no HTTPS": "无 HTTPS",
+  "A request was refused: a proxy that the bridge does not know forwards it": "请求被拒绝：转发它的代理不为桥接器所知",
+  "If {ip} is your reverse proxy, add this line to the settings file: {line}": "如果 {ip} 是你的反向代理，请在设置文件中添加这一行：{line}",
+  "A request was refused: your reverse proxy does not say whom it forwards": "请求被拒绝：你的反向代理没有说明为谁转发",
+  "Have the proxy at {ip} send X-Forwarded-For and X-Forwarded-Proto.": "请让 {ip} 上的代理发送 X-Forwarded-For 和 X-Forwarded-Proto。",
+  "A console was refused: it came without HTTPS": "主机被拒绝：它未使用 HTTPS",
+  "Give it the https:// address of this server, or accept consoles without HTTPS in the settings.": "请给主机填写本服务器的 https:// 地址，或在设置中接受不使用 HTTPS 的主机。",
+  "If your proxy at {ip} ends the HTTPS itself, have it send X-Forwarded-Proto: https.": "如果 {ip} 上的代理自行处理 HTTPS，请让它发送 X-Forwarded-Proto: https。",
+  "A console came without HTTPS": "有主机未使用 HTTPS 连接"
 }

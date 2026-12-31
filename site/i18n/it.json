@@ -165,7 +165,7 @@
   "start_open_t": "Apri l'amministrazione",
   "start_open_x": "Vai a http://IL-TUO-SERVER:8080/admin/, o alla porta che hai scelto. La prima volta chiede il codice di configurazione scritto nel registro, poi il nome e la password che scegli. A quel punto hai già effettuato l'accesso, e si apre una guida in cinque passi.",
   "start_https_t": "Dagli un indirizzo https://",
-  "start_https_x": "Le app di una console parlano con un server solo in HTTPS. Senza nome di dominio basta un certificato fatto da te: la console chiede una volta se ne riconosci la chiave. Se hai già un reverse proxy, usalo: la guida all'uso spiega come.",
+  "start_https_x": "Le app di una console parlano con un server solo in HTTPS. Senza nome di dominio basta un certificato fatto da te: la console chiede una volta se ne riconosci la chiave. Se hai già un reverse proxy, usalo: la guida all'uso spiega come. Senza certificato, un'impostazione permette anche a un'app che lo offre di raggiungere il bridge in http:// sulla tua rete, dopo un avviso: chiunque vi si trovi può leggere e cambiare ciò che passa.",
   "start_https_ip": "Indirizzo del tuo server nella tua rete",
   "start_https_make": "Il certificato, valido dieci anni",
   "start_https_compose": "Alla fine di docker-compose.yml",

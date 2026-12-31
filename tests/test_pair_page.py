@@ -36,10 +36,10 @@ XV6IBQnp75tV1GVP5DhL7kI=
 -----END CERTIFICATE-----"""
 
 
-def _served(tmp_path: Path, host: str = "127.0.0.1", **settings: Any) -> TestClient:
+def _served(tmp_path: Path, host: str = "127.0.0.1", base: str = "http://testserver", **settings: Any) -> TestClient:
     config = Config(uid=new_uid(), name="Test shelf", atlas=False, **settings)
     app = make_app(config, tmp_path / "state", run=False)
-    return TestClient(app, client=(host, 50000), follow_redirects=False)
+    return TestClient(app, base_url=base, client=(host, 50000), follow_redirects=False)
 
 
 def _ask(client: TestClient, device: str = "Switch", **headers: str) -> dict[str, Any]:
@@ -229,7 +229,7 @@ def test_a_code_is_typed_in_any_case_and_wrong_ones_are_counted(tmp_path: Path) 
 
 
 def test_from_outside_the_page_says_the_key_and_what_to_do_and_nothing_of_the_code(tmp_path: Path) -> None:
-    client = _served(tmp_path, host="8.8.8.8", tls_spki=SPKI)
+    client = _served(tmp_path, host="8.8.8.8", base="https://testserver", tls_spki=SPKI)
     asked = _ask(client)
     page = client.get(_path(asked["verify_complete"]))
     assert page.status_code == 200 and "/admin" not in page.text
@@ -268,7 +268,8 @@ def test_behind_a_trusted_proxy_the_qr_code_is_an_https_address(tmp_path: Path) 
     behind = _served(tmp_path / "a", host="172.18.0.2", trusted_proxies=["172.18.0.0/16"])
     assert _ask(behind, **told)["verify_complete"].startswith("https://shelf.example.org/pair?code=")
     stranger = _served(tmp_path / "b", host="172.19.0.2", trusted_proxies=["172.18.0.0/16"])
-    assert _ask(stranger, **told)["verify"] == "http://shelf.example.org/pair"  # not believed
+    refused = stranger.post("/api/lantern/v1/pairing", json={"schema": 1}, headers=told)  # not believed, nor answered
+    assert (refused.status_code, refused.json()["code"]) == (403, "https_required")
 
 
 def test_the_settings_of_the_key_are_checked_and_kept(tmp_path: Path) -> None:

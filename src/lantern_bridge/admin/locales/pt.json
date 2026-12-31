@@ -5808,5 +5808,17 @@
   "Space for the game saves of one account (MiB)": "Espaço para os jogos guardados de uma conta (MiB)",
   "Once it is full, a new save is refused until some are erased.": "Quando está cheio, um novo é recusado até serem apagados alguns.",
   "{size} MiB per account": "{size} MiB por conta",
-  "Write {least} at least: the largest save has to fit.": "Escreva pelo menos {least}: o maior jogo guardado tem de caber."
+  "Write {least} at least: the largest save has to fit.": "Escreva pelo menos {least}: o maior jogo guardado tem de caber.",
+  "Accept consoles without HTTPS on the local network": "Aceitar consolas sem HTTPS na rede local",
+  "Whoever is on your network can then read what passes, and change what a console downloads and installs. HTTPS stays the safer way. Never from the internet.": "Quem estiver na sua rede pode então ler o que passa e alterar o que uma consola transfere e instala. O HTTPS continua a ser a via mais segura. Nunca a partir da Internet.",
+  "Consoles are accepted without HTTPS on the local network: whoever is on it can read what passes and change what they install.": "As consolas são aceites sem HTTPS na rede local: quem estiver nela pode ler o que passa e alterar o que instalam.",
+  "no HTTPS": "sem HTTPS",
+  "A request was refused: a proxy that the bridge does not know forwards it": "Um pedido foi recusado: é reencaminhado por um proxy que a ponte não conhece",
+  "If {ip} is your reverse proxy, add this line to the settings file: {line}": "Se {ip} for o seu proxy inverso, adicione esta linha ao ficheiro de definições: {line}",
+  "A request was refused: your reverse proxy does not say whom it forwards": "Um pedido foi recusado: o seu proxy inverso não diz por quem o reencaminha",
+  "Have the proxy at {ip} send X-Forwarded-For and X-Forwarded-Proto.": "Faça o proxy em {ip} enviar X-Forwarded-For e X-Forwarded-Proto.",
+  "A console was refused: it came without HTTPS": "Uma consola foi recusada: chegou sem HTTPS",
+  "Give it the https:// address of this server, or accept consoles without HTTPS in the settings.": "Dê-lhe o endereço https:// deste servidor, ou aceite consolas sem HTTPS nas definições.",
+  "If your proxy at {ip} ends the HTTPS itself, have it send X-Forwarded-Proto: https.": "Se o seu proxy em {ip} termina ele próprio o HTTPS, faça-o enviar X-Forwarded-Proto: https.",
+  "A console came without HTTPS": "Uma consola chegou sem HTTPS"
 }

@@ -54,6 +54,16 @@ break, or from a checkout (see the README).
   Only addresses in `trusted_proxies` may set `X-Forwarded-For` or
   `X-Forwarded-Proto`; keep the bridge reachable only through the proxy and
   have the proxy strip those headers from clients.
+- **Without a certificate, on your network only.** *Settings › Access › Accept
+  consoles without HTTPS on the local network* (`plain_http = true` in
+  `config.toml`, off by default) lets an app that offers it reach the bridge
+  over `http://`, after it has warned its user. Whoever is on that network can
+  read what passes and change what a console downloads and installs. A request
+  from the internet is refused (403 `https_required`), and so is one forwarded
+  by a proxy that `trusted_proxies` does not name: a proxy has to be named and
+  to send `X-Forwarded-For` and `X-Forwarded-Proto`. The Health page and the
+  home page say which line to add when a request is refused. A bridge with no
+  `https://` address is not announced to the network.
 - **Narrow the administration pages.** `admin_lan_only = true` (the default)
   limits them to private addresses. Add `admin_allow = ["192.168.1.0/24"]` to
   name the networks you use. Docker's userland proxy can show every request

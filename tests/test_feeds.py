@@ -249,7 +249,9 @@ def test_a_feed_is_not_given_in_clear_over_a_network(tmp_path: Path) -> None:
 
 def _shown(app: Any, token: str) -> set[str]:
     """The games a console of this account sees."""
-    console = TestClient(app, client=("203.0.113.50", 1), headers={"authorization": f"Bearer {token}"})
+    console = TestClient(
+        app, base_url="https://testserver", client=("203.0.113.50", 1), headers={"authorization": f"Bearer {token}"}
+    )
     items = console.get("/api/lantern/v1/apps?platform=switch").json()["items"]
     return {one["title_id"] for one in items}
 

@@ -10,6 +10,7 @@
   <h2>{{ entry.device }}</h2>
   <dl class="compare">
     <div><dt>{{ _("Code") }}</dt><dd><code class="code">{{ entry.code }}</code></dd></div>
+    {% if entry.key %}<div><dt>{{ _("The device's own key") }}</dt><dd><code class="code">{{ fingerprint(entry.key) }}</code></dd></div>{% endif %}
     <div><dt>{{ _("This server's key") }}</dt><dd>{% if server_key %}<code class="code">{{ server_key }}</code>{% if key_read_at %}<span class="muted small read-at">{{ _("Read by the bridge at {address}. A device that reaches it another way may see another key.", address=key_read_at) }}</span>{% endif %}{% else %}<span class="muted">{{ _("The bridge does not know it: the HTTPS certificate is held in front of it. If your device asks you to compare a key, ask the person who runs the server for it.") }}</span>{% endif %}</dd></div>
   </dl>
   <p class="note">{% if server_key %}{{ _("Approve only a device you have in front of you, whose screen shows this very code and this server's key.") }}{% else %}{{ _("Approve only a device you have in front of you, whose screen shows this very code.") }}{% endif %} {{ _("If somebody sent you this link or this code, refuse: you would open your account to their device.") }}</p>
