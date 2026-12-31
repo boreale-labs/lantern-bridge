@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Game saves") }}{% endblock %}
+{% block body %}
+<p class="lede">{{ _("The game saves your consoles keep here, to bring one back after a lost card or to go on with a game on another console.") }}</p>
+<p class="note plain">{{ _("An encrypted save cannot be read by this server: only your recovery phrase opens it on a console. A save that is not encrypted can also be downloaded here.") }}</p>
+{% if "saves" not in account.scopes %}<p class="note" role="status">{{ _("Your account may not send game saves. Ask the person who runs the server for this right.") }}</p>{% endif %}
+{% if games %}
+<p class="muted">{{ _("{used} used of {room}.", used=used | size, room=room | size) }} {{ _("The server keeps the last {count} of each game, and erases the older ones. It never erases the latest of a console, nor one side of a game that went two ways.", count=kept) }}</p>
+{% if used > room %}<p class="note" role="status">{{ _("Your saves take more than the room this server gives an account. They are all kept, and no new one is taken until you erase some.") }}</p>{% endif %}
+{% for g in games %}
+<h2>{{ g.name }}</h2>
+{% if g.apart %}<p class="note" role="status">{{ _("This game went separate ways: the saves marked below did not come from one another. They are all kept. Choose which one to go on with on a console.") }}</p>{% endif %}
+<div class="scroll"><table class="list">
+  <thead><tr><th scope="col">{{ _("When") }}</th><th scope="col">{{ _("Device") }}</th><th scope="col" class="num">{{ _("Size") }}</th><td></td></tr></thead>
+  <tbody>
+  {% for s in g.saves %}<tr><td class="lead">{{ s.created | stamp }}<span class="dim small holds">{% if s.save_id in g.apart %}<strong>{{ _("Went another way") }}</strong> · {% endif %}{{ _("Encrypted") if s.encryption else _("Not encrypted") }}{% if s.kind in kinds %} · {{ _(kinds[s.kind]) }}{% endif %}{% if s.profile %} · {{ s.profile }}{% endif %}{% if s.note %} · {{ s.note }}{% endif %}{% if not s.encryption %} · <a href="/account/game-saves/{{ s.save_id }}" aria-label="{{ _('Download the save of {when}', when=s.created) }}">{{ _("Download a copy") }}</a>{% endif %}</span></td><td>{{ s.device or "–" }}</td><td class="num">{{ s.size | size }}</td><td class="deed"><form method="post" action="/account/game-saves/erase"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost small" name="id" value="{{ s.save_id }}" aria-label="{{ _('Erase the save of {when}', when=s.created) }}" data-confirm="{{ _('Erase this save? It cannot be undone.') }}">{{ _("Erase") }}</button></form></td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+<form class="actions" method="post" action="/account/game-saves/erase">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <button class="ghost small" name="game" value="{{ g.key }}" data-confirm="{{ _('Erase every save of {game}? It cannot be undone.', game=g.name) }}">{{ _("Erase every save of this game") }}</button>
+</form>
+{% endfor %}
+<form class="actions" method="post" action="/account/game-saves/erase">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <button class="danger" name="all" value="1" data-confirm="{{ _('Erase all your game saves, of every game? It cannot be undone.') }}">{{ _("Erase all my game saves") }}</button>
+</form>
+{% else %}<p class="empty card">{{ _("Nothing yet. A save starts from the app, on the console.") }}</p>{% endif %}
+{% endblock %}

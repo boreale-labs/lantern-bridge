@@ -468,6 +468,24 @@ MESSAGE_LIMITS = {"days": 365, "kept": 5000, "per_minute": 60, "per_day": 1000}
 
 
 @dataclass(slots=True)
+class GameSaves:
+    """How much of the game saves the consoles send is kept (see game_saves.py)."""
+
+    size_mib: int = 1024  # the largest one
+    kept: int = 10  # of one game, per account: the oldest goes, never the latest of a console or of a diverged branch
+    account_mib: int = 2048  # what one account keeps, all its games together: beyond, a new one is refused
+    # Everything this version does not know, kept to be written back.
+    extra: dict[str, Any] = field(default_factory=dict, repr=False)
+
+    def table(self) -> dict[str, Any]:
+        return {**self.extra, **{key: getattr(self, key) for key in GAME_SAVE_LIMITS}}
+
+
+#: The most each limit may be; the least is 1.
+GAME_SAVE_LIMITS = {"size_mib": 16_384, "kept": 100, "account_mib": 1_048_576}
+
+
+@dataclass(slots=True)
 class AppBackups:
     """What the consoles' apps keep of their own data, encrypted before it leaves them (see app_backups.py), and how
     much of it."""
@@ -797,6 +815,22 @@ def parse_messages(raw: object) -> Messages:
         limits[key] = value
     extra = {k: v for k, v in raw.items() if k not in ("enabled", "rich", "views", *MESSAGE_LIMITS)}
     return Messages(enabled, rich, views, **limits, extra=extra)
+
+
+def parse_saves(raw: object) -> GameSaves:
+    if raw is None:
+        return GameSaves()
+    if not isinstance(raw, dict):
+        raise ConfigError("`saves` must be a table")
+    limits = {}
+    for key, most in GAME_SAVE_LIMITS.items():
+        value = raw.get(key, getattr(GameSaves(), key))
+        if not isinstance(value, int) or isinstance(value, bool) or not 1 <= value <= most:
+            raise ConfigError(f"`saves.{key}` must be a number from 1 to {most}")
+        limits[key] = value
+    if limits["size_mib"] > limits["account_mib"]:
+        raise ConfigError("`saves`: one save fits in what its account keeps")
+    return GameSaves(**limits, extra={k: v for k, v in raw.items() if k not in GAME_SAVE_LIMITS})
 
 
 def parse_app_backups(raw: object) -> AppBackups:
@@ -1456,6 +1490,7 @@ class Config:
     api: ApiPlan = field(default_factory=ApiPlan)
     feeds: FeedsPlan = field(default_factory=FeedsPlan)
     messages: Messages = field(default_factory=Messages)
+    saves: GameSaves = field(default_factory=GameSaves)
     app_backups: AppBackups = field(default_factory=AppBackups)
     # What people may ask for.
     requests: GameRequestsPlan = field(default_factory=GameRequestsPlan)
@@ -1576,6 +1611,8 @@ class Config:
         if self.feeds != FeedsPlan():
             data["feeds"] = self.feeds.table()
         data["messages"] = self.messages.table()
+        if self.saves != GameSaves():
+            data["saves"] = self.saves.table()
         data["app_backups"] = self.app_backups.table()
         data["requests"] = self.requests.table()
         data["pickups"] = self.pickups.table()
@@ -2030,6 +2067,7 @@ def _parse(data: dict[str, Any]) -> Config:
         "api",
         "feeds",
         "messages",
+        "saves",
         "app_backups",
         "requests",
         "pickups",
@@ -2123,6 +2161,7 @@ def _parse(data: dict[str, Any]) -> Config:
     api = parse_api(data.get("api"))
     feeds = parse_feeds(data.get("feeds"))
     messages = parse_messages(data.get("messages"))
+    saves = parse_saves(data.get("saves"))
     app_backups = parse_app_backups(data.get("app_backups"))
     requests = parse_requests(data.get("requests"))
     pickups = parse_pickups(data.get("pickups"))
@@ -2289,6 +2328,7 @@ def _parse(data: dict[str, Any]) -> Config:
         api=api,
         feeds=feeds,
         messages=messages,
+        saves=saves,
         app_backups=app_backups,
         requests=requests,
         pickups=pickups,

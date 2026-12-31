@@ -30,7 +30,7 @@ from typing import Any
 from urllib.parse import quote, unquote, urlencode
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from jinja2 import ChoiceLoader, Environment, PackageLoader, PrefixLoader, select_autoescape
 from lantern import ratings
 from lantern.http import Headers
@@ -41,7 +41,7 @@ from lantern.server.pairing import Limiter, Pending
 from lantern.server.title_requests import StoredRequest
 
 from lantern_bridge import composer, console_history, kept_lists, links, notice_pages, tls, wish_list, wish_releases
-from lantern_bridge.account import export, family_pages, own_network, picks, places, sends, upcoming
+from lantern_bridge.account import export, family_pages, game_saves, own_network, picks, places, sends, upcoming
 from lantern_bridge.account import find as finding
 from lantern_bridge.account import game as facts_of
 from lantern_bridge.account.diary import Line
@@ -181,6 +181,8 @@ _DONE = {
     "erased": "Your activity was erased.",
     "backup_erased": "The backup was erased.",
     "backups_erased": "Your apps' backups were erased.",
+    "save_erased": "The save was erased.",
+    "saves_erased": "Your game saves were erased.",
     "request_withdrawn": "The request is withdrawn.",
     "request_made": "The request is sent. Its answer will be on the page of your requests.",
     "game_sent": "The game is sent.",
@@ -486,6 +488,7 @@ class Space:
                 ("requests", self.asks(user)),
                 ("messages", unread is not None),
                 ("activity", True),
+                ("game-saves", self.saves_games(user)),
                 ("app-backups", self.keeps(user)),
                 ("telemetry", self.shares(user)),
                 ("family", not user.frozen and bool(self.runtime.family.children(user))),
@@ -520,6 +523,11 @@ class Space:
         """Whether the pages speak of the apps' backups: the server takes them, or this account still has some."""
         store = self.accounts.app_backups
         return store is not None and (self.config.app_backups.enabled or bool(store.backups(user.name)))
+
+    def saves_games(self, user: User) -> bool:
+        """Whether the pages speak of game saves: this account may send some, or has some here."""
+        store = self.runtime.own_saves  # the bridge's own list: no AeroFoil is asked for a menu
+        return store is not None and ("saves" in user.scopes or bool(store.saves(user.name)))
 
     def asks(self, user: User) -> bool:
         """Whether the pages speak of the games asked for: this account may ask, or did."""
@@ -1736,6 +1744,59 @@ def mount(app: FastAPI, space: Space) -> None:
         if store is not None:
             store.drop(who[1].name, {one} if one else {e.backup_id for e in store.of(who[1].name)})
         return redirect("/app-backups?m=" + ("backup_erased" if one else "backups_erased"))
+
+    # -- the games' saves -------------------------------------------------------------------------
+
+    @router.get("/game-saves")
+    async def game_saves_page(request: Request) -> Response:
+        who, _, refused = await authed(request)
+        if who is None:
+            return refused or redirect("/login")
+        store, kept, user = space.runtime.saves, space.config.saves, who[1]
+        mine = await asyncio.to_thread(game_saves.held, space.lantern, store, user.name) if store is not None else []
+        return space.page(
+            request,
+            "game_saves.html",
+            who,
+            active="game-saves",
+            games=game_saves.games(mine, partial(space.name_for, user)),
+            used=sum(save.size for save in mine),
+            room=kept.account_mib << 20,
+            kept=kept.kept,
+            kinds=game_saves.KINDS,
+        )
+
+    @router.get("/game-saves/{save_id}")
+    async def download_game_save(request: Request, save_id: str) -> Response:
+        """One of the account's own, as it is kept."""
+        who, _, refused = await authed(request)
+        if who is None:
+            return refused or redirect("/login")
+        store = space.runtime.saves
+        mine = await asyncio.to_thread(game_saves.held, space.lantern, store, who[1].name) if store is not None else []
+        save = next((one for one in mine if one.save_id == save_id), None)
+        ref = store.archive(who[1].name, save_id) if store is not None and save is not None else None
+        if save is None or ref is None:
+            return Response("No such save.", 404, headers=_HEADERS)
+        name = f"{save.title_id}-{save.created[:10]}-{save.save_id}.{'zip' if save.encryption is None else 'bin'}"
+        return FileResponse(
+            ref.path,
+            media_type=ref.content_type,
+            headers={**_HEADERS, "Content-Disposition": f'attachment; filename="{name}"'},
+        )
+
+    @router.post("/game-saves/erase")
+    async def erase_game_saves(request: Request) -> Response:
+        """One, every one of a game, or all of them; a form that names none erases nothing."""
+        who, fields, refused = await authed(request)
+        if refused is not None or who is None:
+            return refused or redirect("/login")
+        store = space.runtime.saves
+        one, game = fields.get("id") or None, fields.get("game") or None
+        if store is None or (one is None and game is None and fields.get("all") != "1"):
+            return redirect("/game-saves")
+        await asyncio.to_thread(game_saves.erase, space.lantern, store, who[1].name, one, game)
+        return redirect("/game-saves?m=" + ("save_erased" if one else "saves_erased"))
 
     # -- the games asked for ---------------------------------------------------------------------
 

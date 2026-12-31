@@ -125,10 +125,11 @@ answer its index). An AeroFoil reached over HTTPS that checks its host (Tinfoil'
 `hauth_env = "AEROFOIL_HAUTH"`: the variable holds the value AeroFoil stored from its first administrator
 connection (*Settings › Shop*), and the `url` must use the host name AeroFoil is set up with. The *Add a source* form has a field for it too. On top of it, the first `aerofoil` source of the file also gives:
 
-- **Saves.** The bridge keeps its own copy of each account's backups and mirrors it both ways: a backup made
+- **Saves.** The bridge keeps [each account's game saves](administration.md#game-saves) with or without an AeroFoil;
+  with one, it mirrors the plain ones both ways: a backup made
   through Lantern is uploaded (`account` and `device` kinds, as AeroFoil's save types), and one that only
   AeroFoil has (from CyberFoil, say) is brought over, zip archives only. A backup deleted on one side is
-  deleted on the other. The bridge turns encrypted backups off, since AeroFoil keeps plain archives.
+  deleted on the other. An encrypted backup stays on the bridge, since AeroFoil keeps plain archives.
 - **Cheats.** The cheat sets of AeroFoil appear as Lantern cheat sets. A client with the `cheats.write` scope
   writes through to AeroFoil, whose login must then be an administrator's, or the write is refused.
 - **Requests.** A request is also made on AeroFoil, and when AeroFoil closes it (`done`) or denies it

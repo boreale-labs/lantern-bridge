@@ -571,6 +571,22 @@ rich = true        # false: what an administrator sends is a text and its priori
 views = true       # false: nobody is asked whether they saw a message, and what was said is erased
 ```
 
+## Game saves
+
+The bridge keeps the game saves a Lantern app sends (spec § 9), with or without an AeroFoil, in `saves/`. Each person sees them, downloads the plain ones and erases any at `/account/game-saves`; they are in their *Download a copy* and are erased with their account.
+
+- **Two consoles that went separate ways** leave two saves that did not come from one another (spec § 9.6). Both are kept, the page marks them, and a person chooses on a console: the bridge never picks one.
+- **Encrypted saves** (spec § 9.4) are kept as sent: the bridge has no key, so it cannot read them, and they are never copied to an AeroFoil.
+- **Limits**, in *Settings › Game saves*. Beyond `kept`, the oldest save of a game goes, but never the latest of a console nor a side of a game that went two ways. An account over `account_mib` keeps everything and takes no new save until it erases some or the limit is raised; the log says so at start. A bridge already in service had no such room before: check the log after the update.
+- **Backups.** Only the [complete copy](operations.md) holds them; the plain backup does not.
+
+```toml
+[saves]
+size_mib = 1024      # the largest save (1 to 16384)
+kept = 10            # of each game for one account (1 to 100)
+account_mib = 2048   # what one account keeps, all its games together
+```
+
 ## App backups
 
 A Lantern app may keep backups of its own data on the server (Lantern spec § 9.5): its settings, what it recorded. The app encrypts them on the console, and the bridge never has the key: it knows which app, which console, when and how large, and, only where the person agreed to it in the app, what kinds of data the backup holds. The person turns it on in their app, and sees and erases what is kept at `/account/app-backups`. *App backups*, in the administration, shows how many each account keeps, their size and the date of the last one.

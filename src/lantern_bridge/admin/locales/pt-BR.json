@@ -2304,7 +2304,6 @@
  "How many there are and their size, never what is in them": "Quantos são e o tamanho, nunca o conteúdo",
  "What your consoles share, once you agreed to it in an app": "O que os seus consoles compartilham, se aceitou em um app",
  "Password and passkeys": "Senha e chaves de acesso",
- "This is what the pages show. The person who runs the server also holds the machine, and could open the files kept there: only the app backups are encrypted on your console before they leave it.": "Isto é o que as páginas mostram. A pessoa que administra o servidor também tem a máquina e poderia abrir os arquivos nela guardados: só os backups de apps são criptografados no seu console antes de sair.",
  "For a child's account, name the parents. From their own pages, they set its age limit within their own, pause it, answer what it asks for, and see its consoles and its downloads. They read neither its messages nor its wishes, and its own pages say who they are.": "Na conta de uma criança, indique os pais. Nas suas próprias páginas, definem o limite de idade dentro do deles, põem a conta em pausa, respondem ao que pede e veem os consoles e os downloads. Não leem as mensagens nem os desejos, e as páginas da conta dizem quem são.",
  "The file of the families cannot be read: nobody looks after an account for now. The logs say why.": "O arquivo das famílias não pode ser lido: por enquanto ninguém cuida de uma conta. Os registros dizem por quê.",
  "Sports": "Esportes",
@@ -2661,5 +2660,12 @@
   "{count} backup says it.": "{count} backup diz.",
   "{count} backups say it.": "{count} backups dizem.",
   "Required: an app that is older than this choice can no longer back up here. It still pairs, takes its backups back and erases them.": "Obrigatório: um app mais antigo que esta escolha não pode mais fazer backup aqui. Ele ainda pareia, recupera seus backups e os apaga.",
-  "The telemetry is off: nothing of what a console says of itself is asked for.": "A telemetria está desativada: nada do que um console diz de si é pedido."
+  "The telemetry is off: nothing of what a console says of itself is asked for.": "A telemetria está desativada: nada do que um console diz de si é pedido.",
+  "Game saves": "Jogos salvos",
+  "Download the save of {when}": "Baixar o save de {when}",
+  "Erase this save? It cannot be undone.": "Apagar este save? Não pode ser desfeito.",
+  "Erase all my game saves": "Apagar todos os meus saves",
+  "Your game saves were erased.": "Seus saves foram apagados.",
+  "The save was erased.": "O save foi apagado.",
+  "Of the console": "Do console"
 }
