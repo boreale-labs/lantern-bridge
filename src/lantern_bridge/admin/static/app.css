@@ -1956,6 +1956,20 @@ form.aged{display:flex;flex-wrap:wrap;align-items:flex-end;gap:.8rem 1.4rem}form
   .work form.glassbar>label{flex:1 1 17%}
   .work form.glassbar>.grow{flex:1 1 30%}
 }
+/* the games to come (upcoming.html): a month, its covers, and under each one what can be done */
+.month{margin-top:2rem;scroll-margin-top:5rem}.month h2{margin:0 0 1rem;font:500 1.5rem/1.2 var(--display)}
+.month h2::first-letter{text-transform:uppercase}
+.wall.coming{list-style:none;margin:0;padding:0;display:grid}
+@media (min-width:40rem){.shelf.wall.coming{grid-template-columns:repeat(auto-fill,minmax(clamp(11.5rem,11vw,14.5rem),1fr))}}
+.wall.coming>li{display:flex;flex-direction:column;gap:.6rem;scroll-margin-top:5rem}
+.wall.coming .game{height:auto;flex:1;color:var(--snow);text-decoration:none}
+.wall.coming .cover{position:relative}
+.wall.coming .meta{display:grid}.wall.coming .badge{justify-self:start}
+.wall .cover .soon{position:absolute;inset-inline-start:.5rem;bottom:.5rem;padding:.2rem .6rem;border-radius:99px;background:rgb(8 16 32 / .82);color:#fff;font:600 .78rem/1.4 var(--body);letter-spacing:0}
+.wall.coming .deeds{display:grid;justify-items:center;gap:.4rem}
+.wall.coming .deeds form{margin:0;width:100%}.wall.coming .deeds button{width:100%;min-height:2.6rem}
+.wall.coming button.wished{background:color-mix(in srgb,var(--aurora) 18%,transparent);border-color:var(--aurora);color:var(--snow)}
+.wall.coming .eshop{font-size:.85rem}
 /* the panel: from 1900px, with script */
 @media (min-width:118.75em){
   .lib:has(>.glance:not([hidden])){grid-template-columns:minmax(0,1fr) 24rem}

@@ -101,6 +101,8 @@ class AtlasImages:
             timeout=20.0, follow_redirects=False, headers={"User-Agent": "lantern-bridge"}
         )
         self._lock = threading.Lock()
+        #: One image is taken at a time, whoever asks: the runtime's pass or a page.
+        self._taking = threading.Lock()
         #: "<kind>/<id>" -> (sha256, extension, size, width, height, last used)
         self._have: dict[str, tuple[str, str, int, int, int, float]] = {}
         #: "<kind>/<id>" -> the time it may be tried again
@@ -159,7 +161,8 @@ class AtlasImages:
         """Write the index when it changed. Never raises."""
         if not self._dirty or not self._writable:
             return
-        body = {"schema": SCHEMA, "images": {key: list(row) for key, row in self._have.items()}}
+        with self._lock:
+            body = {"schema": SCHEMA, "images": {key: list(row) for key, row in self._have.items()}}
         try:
             self.folder.mkdir(parents=True, exist_ok=True)
             tmp = self._index().with_suffix(".tmp")
@@ -208,9 +211,19 @@ class AtlasImages:
 
     # -- fetching ------------------------------------------------------------------------------
 
+    def obtain(self, kind: str, image_id: str) -> Stored | None:
+        """The image from the folder, else taken now; for a page that shows a game the library does not serve."""
+        with self._taking:
+            stored = self.get(kind, image_id)
+            return stored if stored is not None or not self.due(kind, image_id) else self._fetch(kind, image_id)
+
     def fetch(self, kind: str, image_id: str) -> Stored | None:
         """Take one image from IGDB (after the pause that keeps the requests apart); None when it cannot be
         taken, which is noted so that it is not asked again before its time. Never raises."""
+        with self._taking:
+            return self._fetch(kind, image_id)
+
+    def _fetch(self, kind: str, image_id: str) -> Stored | None:
         spec = KINDS.get(kind)
         if spec is None or not ID.fullmatch(image_id) or not self._writable:
             return None

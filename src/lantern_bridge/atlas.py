@@ -39,7 +39,7 @@ import os
 import re
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -667,6 +667,11 @@ class Atlas:
     def dates(self, title_id: str) -> dict[str, Any] | None:
         """What ``dates.json`` says of a game."""
         found: dict[str, Any] | None = self._side("dates", title_id)
+        return found
+
+    def announced(self) -> Mapping[str, dict[str, Any]]:
+        """Every game ``dates.json`` gives a date to, by title id; empty while the file is not published."""
+        found: Mapping[str, dict[str, Any]] = self.sides["dates"].data
         return found
 
     def latest(self, title_id: str) -> Latest | None:
