@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% block styles %}<link rel="stylesheet" href="/admin/static/watch.css">{% endblock %}
+{% block scripts %}<script src="/admin/static/watch.js" defer></script>{% endblock %}
 {% block title %}{{ _("Traffic") }}{% endblock %}
 {% block body %}
 <p class="lede">{{ _("How much the library sends, and to which machines.") }}</p>

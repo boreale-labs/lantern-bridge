@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% block styles %}<link rel="stylesheet" href="/admin/static/watch.css">{% endblock %}
+{% block scripts %}<script src="/admin/static/watch.js" defer></script>{% endblock %}
 {# The pages of statistics: their tabs keep the period and the filters. An `error` is the filters' own, said beside them. #}
 {% block title %}{{ _("Statistics") }}{% endblock %}
 {% block tab %}{{ {"answers": _("Downloads"), "fleet": _("Fleet"), "games": _("Games and homebrew"), "play": _("Play time"), "consoles": _("Consoles"), "rankings": _("Rankings"), "messages": _("Messages")}[tab] }} · {% endblock %}

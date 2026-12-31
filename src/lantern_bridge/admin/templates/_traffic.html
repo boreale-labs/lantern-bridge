@@ -1,6 +1,8 @@
 {% import "_list.html" as lists with context %}
 {% include "_rates.html" %}
 
+<div class="two">
+<section class="slab">
 <h2 id="machines">{{ _("Machines seen") }}</h2>
 <div class="scroll"><table class="list">
   <thead><tr>{{ lists.th(machines, "name") }}<th scope="col">{{ _("Program") }}</th>{{ lists.th(machines, "last") }}{{ lists.th(machines, "requests", "num") }}{{ lists.th(machines, "sent", "num") }}</tr></thead>
@@ -13,7 +15,9 @@
   </tbody>
 </table></div>
 {{ lists.pager(machines) }}
+</section>
 
+<section class="slab">
 <h2>{{ _("The last days") }}</h2>
 <div class="scroll"><table class="list">
   <thead><tr><th scope="col">{{ _("Day") }}</th><th scope="col" class="num">{{ _("Sent") }}</th><td></td><th scope="col" class="num">{{ _("Requests") }}</th><th scope="col" class="num">{{ _("Errors") }}</th></tr></thead>
@@ -24,3 +28,5 @@
   </tbody>
 </table></div>
 <p class="dim small">{{ _("Up for") }} {{ uptime | duration }}. {{ _("The tiles above start again with the bridge; the days and the machines are kept for 90 days.") }}</p>
+</section>
+</div>

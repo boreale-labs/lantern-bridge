@@ -353,6 +353,8 @@ _STATIC = {
     "slide.js": "text/javascript",
     "title.css": "text/css",
     "title.js": "text/javascript",
+    "watch.css": "text/css",
+    "watch.js": "text/javascript",
     "theme.js": "text/javascript",
     "when.js": "text/javascript",
     "bridge.svg": "image/svg+xml",
