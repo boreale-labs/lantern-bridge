@@ -147,11 +147,14 @@ def test_the_bridge_says_what_to_set_when_it_refuses(tmp_path: Path) -> None:
     assert item.fields["line"] == 'trusted_proxies = ["172.18.0.5/32"]'
 
 
-def test_the_pages_show_what_to_set(tmp_path: Path) -> None:
+def test_the_pages_show_what_to_set(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
     app = _bridge(tmp_path)
     admin = _admin(TestClient(app, client=("127.0.0.1", 50000), follow_redirects=False))
     forwarded = {"x-forwarded-proto": "https", "x-forwarded-for": FAR}
     assert _client(app, PROXY).get("/.well-known/lantern", headers=forwarded).status_code == 403
+    assert 'trusted_proxies = ["172.18.0.5/32"]' in caplog.text
+    # whoever runs the bridge is not shut out with the consoles: the administration answers through that same proxy
+    assert _client(app, PROXY).get("/admin/login", headers=forwarded).status_code == 200
     for path in ("/admin/", "/admin/status"):
         page = admin.get(path, follow_redirects=True)
         assert page.status_code == 200, path

@@ -14,6 +14,7 @@ never passes for a machine of the house.
 from __future__ import annotations
 
 import ipaddress
+import logging
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, replace
@@ -37,6 +38,8 @@ LOCAL = tuple(
         "fe80::/10",
     )
 )
+log = logging.getLogger("lantern_bridge.plain_http")
+
 #: How many refusals are remembered, the latest first.
 MOST = 8
 
@@ -77,6 +80,15 @@ class Watch:
         self.consoles: frozenset[str] = frozenset()  # the devices whose last signed call came in plain HTTP
 
     def refused(self, refusal: Refusal) -> None:
+        new = all((one.why, one.peer) != (refusal.why, refusal.peer) for one in self.refusals)
+        if new and refusal.why == PROXY and is_local_network(refusal.peer):
+            network = f"{refusal.peer}/{128 if ':' in refusal.peer else 32}"
+            log.warning(
+                "A request was refused: a proxy that the settings do not name forwards it in plain HTTP. "
+                'If %s is your reverse proxy, add this line to the settings file: trusted_proxies = ["%s"]',
+                refusal.peer,
+                network,
+            )
         kept = [one for one in self.refusals if (one.why, one.peer) != (refusal.why, refusal.peer)]
         self.refusals = (replace(refusal, at=self.clock()), *kept)[:MOST]
 
