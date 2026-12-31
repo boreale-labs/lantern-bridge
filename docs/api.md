@@ -43,7 +43,9 @@ In a terminal:
 lantern-bridge token create "Status screen"                      # the template read, 90 days
 lantern-bridge token create "Nightly job" --template automation --days 365
 lantern-bridge token create "Shelf" --right library.read --days 30
+lantern-bridge token create "Home" --from 192.168.1.20 --days 365 # taken from that address only
 lantern-bridge token list
+lantern-bridge token narrow t_0123456789abcdef --from 192.168.1.20 --drop sources.scan
 lantern-bridge token revoke t_0123456789abcdef
 ```
 
@@ -52,9 +54,31 @@ keeps only its SHA-256, in `api-tokens.sqlite3`, which is not in the backup:
 after a restore on another machine, make new ones. `--days` takes 30, 90, 365
 or `never`. Revoking works at once, and both are lines of the journal.
 
-To change a token before it ends, or once it was seen by somebody: make another
+To replace a token before it ends, or once it was seen by somebody: make another
 with the same rights, give it to the script, then revoke the first. Both work
 in between. `GET /token` says when the one in use ends.
+
+## Limit a token to some addresses
+
+A token may carry a list of addresses and networks (`192.168.1.20`,
+`192.168.1.0/24`, `fd00::/8`, sixteen at most): *Allowed addresses* in the form,
+`--from` in a terminal. Without one, it is taken from wherever the API answers.
+A list only narrows that: `lan_only` and HTTPS still apply. From any other
+address the answer is `403`, `forbidden`. The address is the one the bridge
+sees: behind a reverse proxy that `trusted_proxies` does not name, that is the
+proxy's. The card of the token shows the address it was last used from.
+
+## The card of a token, and narrowing it
+
+On the pages, the name of a token opens its card: its rights, its addresses,
+its last use, its latest lines in the journal, and *Revoke*. There, or with
+`token narrow`, a token loses rights or is limited to fewer addresses, at once
+and with the same secret. It never gains any: for more, make another one.
+
+The journal keeps what was refused to a token that is good: one line a day for a
+right it lacks, and one for an address it is not taken from.
+
+## Rights
 
 A token has one right for each kind of action, and nothing is ticked until you
 tick it: give it what its script does, and no more.
@@ -174,7 +198,7 @@ curl -H "Authorization: Bearer $TOKEN" http://bridge.lan:8080/api/bridge/v1/stat
 | --- | --- | --- |
 | 400 | `bad_request` | a filter, a date, a cursor or a field the address does not know, or a `confirm` that is not the right one |
 | 401 | `unauthorized` | no token, or one that is wrong, expired or revoked |
-| 403 | `forbidden` | the token lacks the right, or the caller is not on the local network |
+| 403 | `forbidden` | the token lacks the right, is not taken from this address, or the caller is not on the local network |
 | 403 | `https_required` | from outside, without HTTPS |
 | 403 | `account_frozen` | the account of a member's token is frozen |
 | 403 | `protected` | only an administrator may change this account, or give this right, on the pages |

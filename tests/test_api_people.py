@@ -152,7 +152,8 @@ def test_each_gesture_asks_for_its_right_and_is_closed_to_members(tmp_path: Path
     refused = _as(app, _bearer(app, *(r for r in BRIDGE_RIGHTS if r != right)), method, path, body)
     assert refused.status_code == 403 and right in refused.json()["detail"]
     assert _as(app, _member(app), method, path, body).status_code == 403
-    assert app.state.runtime.history.count_events() == lines
+    # nothing was done: the only line is the refusal of the token that lacks the right
+    assert app.state.runtime.history.count_events() == lines + 1
     assert _as(app, _bearer(app, right), method, path, body).status_code in (200, 201, 404)
 
 

@@ -32,7 +32,7 @@ from lantern_bridge import build as this_build
 from lantern_bridge import health, sheet_images
 from lantern_bridge.admin import netguard
 from lantern_bridge.api import BASE
-from lantern_bridge.api.door import Caller, Door, Gate, problem
+from lantern_bridge.api.door import Caller, Door, Gate, LacksRight, problem
 from lantern_bridge.api.limits import HEAVY, Limits
 from lantern_bridge.api.live import EventStream, Live
 from lantern_bridge.api.paging import Pages
@@ -40,6 +40,7 @@ from lantern_bridge.api.paging import Pages
 if TYPE_CHECKING:
     from lantern_bridge.accounts import BridgeAccounts
     from lantern_bridge.admin import Admin
+    from lantern_bridge.api.tokens import Token
     from lantern_bridge.config import Config
     from lantern_bridge.runtime import Runtime
     from lantern_bridge.webhooks import Webhooks
@@ -96,6 +97,9 @@ class TokenSheet(Document):
     rights: list[str] = Field(description="What it may do now.")
     created: str
     expires: str | None = Field(None, description="Absent: it has no end.")
+    networks: list[str] | None = Field(
+        None, description="The addresses and networks it is taken from. Absent: any the API answers to."
+    )
 
 
 class Check(BaseModel):
@@ -195,6 +199,7 @@ class _Route(APIRoute):
     right: str | None = None
     members = heavy = upload = False
     turns: Callable[[str], AbstractAsyncContextManager[None]]
+    tell: Callable[[Token, str, str], None]
 
     def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
         handler = super().get_route_handler()
@@ -213,7 +218,11 @@ class _Route(APIRoute):
             async with self.turns(caller.token.id):
                 if self.upload:  # an image is read in its turn: only a few are held at once
                     whole = await _bounded(request, sheet_images.MAX_IMAGE, UPLOAD_TIME)
-                answer = await handler(whole)
+                try:
+                    answer = await handler(whole)
+                except LacksRight as error:  # a right the route looks at itself
+                    self.tell(caller.token, "right", error.right)
+                    raise
             answer.headers.update(caller.counted.headers())
             if isinstance(answer, EventStream):
                 return answer  # it says its own, and has no end to be known by
@@ -295,6 +304,7 @@ class Routes:
             assert isinstance(route, _Route)  # noqa: S101
             route.check = self.door.needs(right, members=members, heavy=heavy)
             route.turns = self.door.limits.turns.turn
+            route.tell = self.door.tell
             route.right, route.members, route.heavy, route.upload = right, members, heavy, upload
             return function
 
@@ -344,6 +354,7 @@ def _add_routes(routes: Routes, runtime: Runtime, live: Live) -> None:
             rights=list(caller.rights),
             created=stamp(token.created),
             expires=stamp(token.expires) if token.expires is not None else None,
+            networks=list(token.networks) or None,
         )
 
     @routes.add("GET", "/events", None, Event, stream=True)
@@ -485,6 +496,7 @@ def mount(
         admin.client,
         limits=limits,
         blocked=lambda: runtime.history.event("signin_blocked", detail="too many wrong tokens (API)"),
+        refused=lambda token, why: runtime.history.event("token_refused", token.name, why, actor=f"API: {token.name}"),
     )
     api = build(runtime, door, Live(webhooks, door), admin, accounts)
     app.mount(BASE, Gate(api, config, admin))
