@@ -9,8 +9,10 @@
 {% macro named(found) %}{% for p in found.paths %}<code>{{ p }}</code>{% if not loop.last %}<br>{% endif %}{% endfor %}{% endmacro %}
 {% set labels = {"old_update": _("Old update or DLC"), "same_content": _("The same file twice"), "same_version": _("Two files for one version"), "untaken": _("Not downloaded")} %}
 <p class="lede">{{ _("What your folders of games could do without, and the room it would free. Nothing is deleted or moved: copy or export the list, then act on the files yourself.") }}</p>
+<div class="told">
 <p class="note plain">{{ _("Only the files of the folders of this server are looked at, never those of a shop or of another server.") }}{% if since %} {{ _h("Downloads are dated since {date}, one date a game, with no account and no console; a copy made from a card, or a download from a mirror, is not seen.", date=since | day) }}{% endif %}</p>
 {% if not counted %}<p class="note plain">{{ _("No game is proposed as not downloaded yet: the bridge has to count for {days} days first.", days=least) }}</p>{% endif %}
+</div>
 {% if total %}<p><strong>{{ _("{size} to gain", size=gain | size) }}</strong></p>{% endif %}
 <nav class="chips" aria-label="{{ _('Finding') }}">
   <a href="/admin/library/cleanup?days={{ days }}"{% if not kind %} aria-current="true"{% endif %}>{{ _("All") }} <b>{{ total }}</b></a>

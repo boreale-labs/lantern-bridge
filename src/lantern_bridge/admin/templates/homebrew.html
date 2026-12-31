@@ -13,6 +13,8 @@
 </section>
 {% endif %}
 
+<div class="brewdesk">
+<div>
 <ul class="sources">
 {% for s in sources %}
   <li class="card source">
@@ -57,6 +59,7 @@
   <p><button>{{ _("Read it") }}</button></p>
 </form>
 
+</div>
 <section class="card" id="repositories">
 <h2>{{ _("GitHub repositories") }}</h2>
 <p class="muted">{{ _("The releases of GitHub repositories, served to devices as homebrew: the bridge reads the latest release of each, keeps its .nro or .zip, and serves it again by itself when a newer one comes out. Only public repositories are read.") }}</p>
@@ -95,4 +98,5 @@
 </form>
 <p class="muted small">{{ _("GitHub allows 60 reads an hour without a token and 5,000 with one; a repository is read every six hours, and an unchanged release costs one light read. A project can describe itself with a lantern.json file among the assets of its release (id, name, kind, summary, description, author, license, tags, genres, language). A zip may only write under /switch/ in a folder named like the id, under /atmosphere/ or under /switch/.overlays/.") }}{% if token_set %} {{ _("A GitHub token is set.") }}{% endif %}</p>
 </section>
+</div>
 {% endblock %}
