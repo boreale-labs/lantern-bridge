@@ -44,6 +44,7 @@ _ADVICE = {
     "slow": "The bridge tries again by itself. If it lasts, look at its machine, or at the network up to it.",
     "disk": "Make room on this disk, or keep fewer games of the shops there.",
     "cache": "Check that the folder exists and that the bridge may write in it.",
+    "inbox": "Check the two folders of the arrival folder in its settings.",
     "index": "The bridge reads the files again by itself: leave it on until it is done.",
     "mqtt": "Check that the broker is on, then its address and its login.",
     "alerts": "Check the address, then send a test from its page: the trouble is over as soon as one is taken.",

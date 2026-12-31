@@ -35,6 +35,7 @@ _ADMIN = _MANAGER | {
     "accounts.advanced_rights",  # the scopes that reach further than playing (`presets.ADVANCED_SCOPES`)
     "statistics.curate",
     "library.manage",
+    "inbox.manage",  # the arrival folder: what is filed, set aside, taken back
     "sheets.edit",  # what is written in place of what the sources say of a game
     "homebrew.manage",
     "sources.manage",
@@ -67,6 +68,7 @@ PERMISSIONS: frozenset[str] = frozenset(_OWNER)
 _NEEDS = {
     "library.manage": ("library.view",),
     "sheets.edit": ("library.view",),
+    "inbox.manage": ("library.view",),
     "statistics.curate": ("statistics.view",),
     "accounts.logins": ("accounts.manage",),
     "accounts.advanced_rights": ("accounts.manage",),
@@ -93,8 +95,8 @@ TOKEN_RIGHTS = {
     "sheets.write": "sheets.edit",
     "sheets.age": "sheets.edit",
     "files.delete": "library.manage",
-    "inbox.read": "library.manage",
-    "inbox.undo": "library.manage",
+    "inbox.read": "inbox.manage",
+    "inbox.undo": "inbox.manage",
     "people.read": "accounts.manage",
     "accounts.write": "accounts.manage",
     "people.delete": "accounts.manage",
@@ -170,6 +172,7 @@ _RULES: tuple[tuple[re.Pattern[str], str, bool], ...] = tuple(
             "dashboard.view",
             True,
         ),
+        (r"/admin/library/arrivals(/.*)?", "inbox.manage", False),
         (r"/admin/library/[^/]+/sheet", "sheets.edit", False),
         # What the folders could do without, with its paths on this machine
         (r"/admin/library/cleanup(/.*)?", "library.manage", False),

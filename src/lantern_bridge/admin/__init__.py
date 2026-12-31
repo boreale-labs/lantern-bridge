@@ -118,6 +118,7 @@ from lantern_bridge.admin import (
     home,
     homebrew_page,
     hooks,
+    inbox_page,
     maintenance_page,
     mirrors,
     nav,
@@ -169,6 +170,7 @@ from lantern_bridge.compress import CONVERSIONS
 from lantern_bridge.conditions import RuleError, dumps, version_key
 from lantern_bridge.config import (
     ATLAS_SITE,
+    INBOX_TEMPLATE,
     NETWORK_NAME,
     NOT_A_MIRROR,
     About,
@@ -356,6 +358,7 @@ _STATIC = {
     "people.css": "text/css",
     "deck.css": "text/css",
     "watch.css": "text/css",
+    "inbox.js": "text/javascript",
     "watch.js": "text/javascript",
     "theme.js": "text/javascript",
     "when.js": "text/javascript",
@@ -562,6 +565,7 @@ _FOLLOWED = (
     "/admin/activity/network",
     "/admin/activity/queue",
     "/admin/library/kept",
+    "/admin/library/arrivals",
     "/admin/bridges",
     "/admin/mirrors",
     "/admin/standby",
@@ -1328,6 +1332,7 @@ class Admin:
         put("overview", len(look), "bad" if any(i.level == attention.BAD for i in look) else "wait")
         put("activity", len(runtime.traffic.active), "info")
         put("library", len(runtime.browser.catalog().flagged()), "wait")
+        put("inbox", sum(runtime.arrivals_waiting()), "wait")
         put("pairings", len(pairings), "wait")
         down = sum(1 for state in runtime.stats.sources.values() if state.reachable is False)
         slow = sum(1 for state in runtime.stats.sources.values() if state.degraded)
@@ -1348,7 +1353,7 @@ class Admin:
         put("messages", runtime.messages.waiting() if runtime.messages is not None else 0, "wait")
         put("messages-outbox", len(runtime.messages.outbox.missed()) if runtime.messages is not None else 0, "wait")
         # Only the pages the role may open carry a dot
-        where = {"overview": "", "messages-outbox": "messages/outbox"}
+        where = {"overview": "", "messages-outbox": "messages/outbox", "inbox": "library/arrivals"}
         return {k: v for k, v in found.items() if may(role, "GET", f"/admin/{where.get(k, k)}")}
 
     def report(self, full: bool = False) -> str:
@@ -3020,6 +3025,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
         _, _, refused = await authed(request)
         return refused if refused is not None else await admin.image(title_id, kind)
 
+    inbox_page.routes(router, admin, authed=authed, redirect=redirect, game_names=game_names)
+
     @router.get("/library")
     async def library_page(request: Request) -> Response:
         session, _, refused = await authed(request)
@@ -4670,6 +4677,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             extra = network_page.limits(file, typed)
         elif key == "queue":
             extra = queue_page.given(admin, file.queue)
+        elif key == "inbox":
+            extra = arrival_settings(file, typed)
         elif key == "cache":
             cache = admin.runtime.cache
             extra = {
@@ -4721,6 +4730,28 @@ def mount(app: FastAPI, admin: Admin) -> None:
             **extra,
             **more,
         )
+
+    def arrival_settings(file: Config, typed: Mapping[str, str] | None) -> dict[str, Any]:
+        """What the page of the arrival folder needs: the folders it may file in, and what each naming gives."""
+        sample = build_identity("0100ABCD00010000", 0, "Frost Garden", "nsp")
+        template = (typed or {}).get("inbox_template") or (file.inbox.template if file.inbox else INBOX_TEMPLATE)
+        shown = template
+        for name, value in (
+            ("name", sample.name),
+            ("title_id", sample.title_id),
+            ("app_id", sample.app_id),
+            ("version", "0"),
+            ("type", "base"),
+            ("console", "switch"),
+            ("ext", "nsp"),
+        ):
+            shown = shown.replace("{" + name + "}", value)
+        return {
+            "folders": [s for s in file.sources if isinstance(s, FolderSource) and s.writable],
+            "naming": template,
+            "example": shown,
+            "namings": [(label, value) for label, value in settings.NAMINGS],
+        }
 
     def copies_of(file: Config) -> dict[str, Any]:
         """What the page of the backup says of the complete copies, and of the one this bridge comes from."""

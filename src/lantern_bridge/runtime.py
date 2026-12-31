@@ -535,6 +535,22 @@ class Runtime:
                 done += 1
         return done
 
+    def arrivals_waiting(self) -> tuple[int, int]:
+        """(files set aside that somebody is to look at, files that wait for a click)."""
+        engine = self.inbox
+        if engine is None:
+            return 0, 0
+        asked = 0
+        if engine.plan.mode == "ask":
+            asked = sum(1 for d in engine.looked.values() if d.action != "wait" and not engine.approved(d.unit))
+        journal = inbox.Journal(engine.state / inbox.JOURNAL, write=False)
+        try:
+            return len(inbox.held(journal.lines(300))), asked
+        except sqlite3.Error:
+            return 0, asked
+        finally:
+            journal.close()
+
     def _filed(self) -> None:
         """A file came into a folder or left it: the folders are read again now."""
         self._scanned_at = None

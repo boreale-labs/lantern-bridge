@@ -1,0 +1,60 @@
+{# What is in the arrival folder and what became of what came in it (inbox_page.py). #}
+{% macro post(action, label, confirm="", kind="ghost small", key="", seen="") %}<form method="post" action="{{ action }}"><input type="hidden" name="csrf" value="{{ session.csrf }}">{% if key %}<input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="seen" value="{{ seen }}">{% endif %}<button class="{{ kind }}"{% if confirm %} data-confirm="{{ confirm }}"{% endif %}>{{ label }}</button></form>{% endmacro %}
+{% if problem %}<p class="error" role="alert">{{ _("The arrival folder is left alone: {why}", why=problem) }}</p>{% endif %}
+{% if not waiting and not aside and not history %}<p class="empty card">{{ _("Nothing has arrived yet.") }}</p>{% endif %}
+{% if waiting %}
+<section class="arrivals" aria-labelledby="h-waiting">
+  <h2 id="h-waiting">{{ _("Waiting") }} <span class="badge">{{ waiting | length }}</span></h2>
+  <ul class="arriving">
+    {% for r in waiting %}
+    <li class="card">
+      <p class="arrival-name"><code>{{ r.name }}</code></p>
+      <p class="dim small">{{ r.size | size }}{% if r.parts %} · {{ _n("{count} part", "{count} parts", r.parts) }}{% endif %}</p>
+      <p><span class="pill {{ r.tone }}{% if r.tone == 'wait' %} live{% endif %}">{{ _(r.state) }}</span></p>
+      {% if r.to %}<p class="small">{{ _("Goes to") }} <code>{{ r.to }}</code></p>{% endif %}
+      {% if r.ask %}{{ post("/admin/library/arrivals/approve", _(r.deed), kind="small", key=r.key, seen=r.seen) }}{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% if aside %}
+<section aria-labelledby="h-aside">
+  <h2 id="h-aside">{{ _("Set aside") }} <span class="badge">{{ aside | length }}</span></h2>
+  <ul class="filelist">
+    {% for r in aside %}
+    <li class="filerow">
+      <div class="fmain">
+        <strong>{{ r.name or r.file }}</strong>
+        <span class="dim small fname"><code>{{ r.file }}</code></span>
+        {% if r.other %}<span class="small">{{ _("The other file:") }} <code>{{ r.other }}</code></span>{% endif %}
+      </div>
+      <div class="fmeta"><span class="pill wait">{{ _(r.why) }}</span><span class="dim small">{{ r.at | when }}</span></div>
+      <div class="factions">
+        {% if r.reason == "unknown" %}<a class="button small" href="/admin/library/arrivals/{{ r.id }}/game">{{ _("Choose the game") }}</a>
+        {% elif r.deed %}{{ post("/admin/library/arrivals/" ~ r.id ~ "/retry", _(r.deed), _("The content of this file is not what the package announces: it is filed only because you say so.") if r.reason == "damaged" else "") }}{% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% if history %}
+<section aria-labelledby="h-history">
+  <h2 id="h-history">{{ _("History") }}</h2>
+  <div class="scroll"><table class="list full">
+    <thead><tr><th scope="col">{{ _("Game") }}</th><th scope="col">{{ _("Where it went") }}</th><th scope="col">{{ _("When") }}</th><th scope="col">{{ _("State") }}</th><td></td></tr></thead>
+    <tbody>
+    {% for r in history %}
+    <tr>
+      <td class="lead">{% if r.title_id and r.name %}<a href="/admin/library/{{ r.title_id }}">{{ r.name }}</a>{% else %}{{ r.name or r.file }}{% endif %}</td>
+      <td class="wide" data-label="{{ _('Where it went') }}"><code>{{ r.place }}</code>{% if r.structure %} <span class="dim small">{{ _("structure only: content not verified") }}</span>{% endif %}{% if r.detail %} <span class="error small">{{ r.detail }}</span>{% endif %}</td>
+      <td data-label="{{ _('When') }}">{{ r.at | when }}</td>
+      <td data-label="{{ _('State') }}">{% if r.state == "done" and not r.reason %}<span class="pill ok">{{ _("Filed") }}</span>{% elif r.state == "failed" %}<span class="pill bad">{{ _("Not moved") }}</span>{% elif r.state == "returned" %}<span class="pill">{{ _("Looked at again") }}</span>{% else %}<span class="pill">{{ _("Set aside") }}</span>{% endif %}</td>
+      <td class="deed">{% if r.state == "done" and not r.reason %}{{ post("/admin/library/arrivals/" ~ r.id ~ "/undo", _("Undo"), _("Take this file out of the library? It goes with what is set aside.")) }}{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endif %}

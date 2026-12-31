@@ -683,7 +683,7 @@ With an [`[inbox]` table](sources.md#the-arrival-folder) in the settings; else b
 
 | Address | Right | What it does |
 | --- | --- | --- |
-| `GET /library/inbox` | `inbox.read` | `waiting` and `waiting_files`, `problem` when nothing moves, and the moves, the last first (1000 at most): `number`, `kind` (`filed`, `aside`), `state`, `why`, `checked`, `title_id`, `files` |
+| `GET /library/inbox` | `inbox.read` | `waiting` and `waiting_files`, `problem` when nothing moves, and the moves, the last first (1000 at most): `number`, `kind` (`filed`, `aside`), `state` (`returning` and `returned` for what was put back to be looked at again), `why`, `checked`, `title_id`, `files` |
 | `POST /library/inbox/{number}/undo` | `inbox.undo` | puts a filed file aside again (`_a-voir`); `409` when that cannot be done safely |
 
 ## Follow what happens

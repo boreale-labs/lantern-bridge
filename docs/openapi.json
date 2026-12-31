@@ -6833,6 +6833,8 @@
               "done",
               "undoing",
               "undone",
+              "returning",
+              "returned",
               "failed"
             ],
             "title": "State"

@@ -59,3 +59,16 @@ body.deck.wide main>.lede{max-width:46rem}
 
 /* -- logs: the whole height of the window ----------------------------------------------------------------------------- */
 .deck #log{max-height:max(24rem,calc(100dvh - 19rem))}
+
+/* -- arrivals: a card for each file that waits, side by side --------------------------------------------------------- */
+.deck main ul.arriving{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,22rem),1fr));gap:1rem;align-items:start;margin-block:.5rem 1.5rem}
+.deck main ul.arriving>.card{margin:0;min-width:0}
+.deck main ul.arriving p{margin:.35rem 0}
+.deck main .arrival-name code{word-break:break-all}
+@media (prefers-reduced-motion:no-preference){
+  .deck main ul.arriving>.card{transition:border-color .2s,opacity .25s cubic-bezier(.23,1,.32,1),transform .25s cubic-bezier(.23,1,.32,1)}
+  @starting-style{.deck main ul.arriving>.card{opacity:0;transform:translateY(.4rem)}}
+}
+.deck .namings{display:flex;flex-wrap:wrap;gap:.5rem;margin-block:.25rem .5rem}
+.deck .namings button[aria-pressed=true]{border-color:var(--aurora);color:var(--aurora)}
+.deck .naming-example{word-break:break-all}

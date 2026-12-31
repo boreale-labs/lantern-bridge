@@ -176,6 +176,9 @@ def _asked(runtime: Runtime, check: health.Check) -> Item | None:
         if check.code == "newer":
             text = "The games of the shops are not kept: a newer version of the bridge left them here"
         return Item(level, text, href="/admin/config/cache", link="Settings")
+    if kind == "inbox":
+        text = "The arrival folder is left alone: nothing moves"
+        return Item(level, text, detail=detail, href="/admin/config/inbox", link="Settings")
     if kind == "backup":
         return _backup(runtime, level, detail)
     if kind == "twin":
@@ -216,6 +219,19 @@ def _asked(runtime: Runtime, check: health.Check) -> Item | None:
         return Item(level, text, detail=detail, href="/admin/logs", link="Logs")
     # a check the page does not know yet is still shown
     return Item(level, "A check needs a look", detail=f"{check.name}: {detail}".strip(": "))
+
+
+ARRIVALS = "/admin/library/arrivals"
+
+
+def _arrivals(runtime: Runtime) -> list[Item]:
+    """What the arrival folder waits for somebody to decide."""
+    held, asked = runtime.arrivals_waiting()
+    found = []
+    for count, text in ((held, "Arrivals set aside: {count}"), (asked, "Arrivals that wait for your click: {count}")):
+        if count:
+            found.append(Item(WAIT, text, {"count": count}, href=ARRIVALS, link="Look at them", private=True))
+    return found
 
 
 def _people(runtime: Runtime, pairings: Sequence[Pending]) -> list[Item]:
@@ -470,6 +486,7 @@ def collect(runtime: Runtime, pairings: Sequence[Pending], restart: bool, paired
     items += _unread(runtime)
     items += _missed(runtime)
     items += _mirrors(runtime)
+    items += _arrivals(runtime)
     items += standby_items(runtime)
     items += bridge_items(runtime)
     items += _hooks(runtime)
