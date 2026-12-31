@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import os
 import sqlite3
+from collections.abc import Iterator
 from typing import Any
 
 import jinja2
@@ -12,6 +13,7 @@ import pytest
 from argon2 import PasswordHasher
 from jinja2.bccache import Bucket, BytecodeCache
 
+from forgetting import forget_endpoints
 from lantern_bridge import open_source, outbox
 from lantern_bridge.account import store as people_store
 from lantern_bridge.admin import auth
@@ -80,6 +82,13 @@ def _environment_with_cache(self: jinja2.Environment, *args: Any, **kwargs: Any)
 
 
 jinja2.Environment.__init__ = _environment_with_cache  # type: ignore[method-assign]
+
+
+@pytest.fixture(autouse=True)
+def _let_go() -> Iterator[None]:
+    """The bridge a test made is freed after it: kept, they add up until the machine has no memory left."""
+    yield
+    forget_endpoints()
 
 
 @pytest.fixture(autouse=True)
