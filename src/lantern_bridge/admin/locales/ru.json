@@ -5605,5 +5605,15 @@
  "The person who runs the server can approve it.": "Её может одобрить тот, кто управляет сервером.",
  "Approve as administrator": "Одобрить как администратор",
  "Read by the bridge at {address}. A device that reaches it another way may see another key.": "Прочитан мостом по адресу {address}. Устройство, подключающееся иначе, может увидеть другой ключ.",
- "The bridge does not know it: the HTTPS certificate is held in front of it. Give the server's https address in Settings › Messages, or name the certificate in the settings file (tls_certificate).": "Мост его не знает: сертификат HTTPS находится перед ним. Укажите https-адрес сервера в «Настройки › Сообщения» или сертификат в файле настроек (tls_certificate)."
+ "The bridge does not know it: the HTTPS certificate is held in front of it. Give the server's https address in Settings › Messages, or name the certificate in the settings file (tls_certificate).": "Мост его не знает: сертификат HTTPS находится перед ним. Укажите https-адрес сервера в «Настройки › Сообщения» или сертификат в файле настроек (tls_certificate).",
+ "The repository is not the one followed until now: it was created again, or changed owner. The version served stays until you accept it.": "Это уже не тот репозиторий, что отслеживался раньше: его создали заново или у него сменился владелец. Раздаваемая версия остаётся, пока вы не подтвердите.",
+ "The release gives another id than the one served until now. The version served stays until you accept it.": "В выпуске указан другой идентификатор, чем у раздаваемой версии. Раздаваемая версия остаётся, пока вы не подтвердите.",
+ "The asset is not what GitHub announces: its size or its checksum differs.": "Файл не соответствует заявленному на GitHub: отличается размер или контрольная сумма.",
+ "lantern.json takes an id that is not this project's.": "lantern.json занимает идентификатор, не принадлежащий этому проекту.",
+ "Too many redirects from GitHub.": "Слишком много перенаправлений от GitHub.",
+ "GitHub now calls it {name}.": "Теперь на GitHub он называется {name}.",
+ "archived on GitHub": "в архиве на GitHub",
+ "Accept this change? The consoles get what the repository releases now.": "Принять это изменение? Консоли получат то, что репозиторий выпускает сейчас.",
+ "Accepted: the repository is read again in a moment.": "Принято: репозиторий сейчас будет прочитан заново.",
+ "That changed: read it again.": "Это изменилось: перечитайте страницу."
 }

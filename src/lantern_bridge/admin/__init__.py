@@ -455,6 +455,7 @@ _DONE = {
     "homebrew_added": "The repository is added: its latest release is read in a moment.",
     "homebrew_removed": "The repository is removed.",
     "homebrew_checking": "Reading GitHub again.",
+    "homebrew_accepted": "Accepted: the repository is read again in a moment.",
     "homebrew_source_added": "The source is added: choose what the consoles see of it.",
     "homebrew_source_set": "The settings of the source are saved.",
     "homebrew_source_removed": "The source is removed.",
@@ -5877,6 +5878,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 "prerelease": r.prerelease,
                 **status_of.get(r.repo, {}),
             }
+            if row.get("moved"):
+                row["moved"] = t("GitHub now calls it {name}.", name=row["moved"])
             if row.get("error") in releases.FIXED:
                 row["error"] = t(row["error"])
             rows.append(row)
@@ -5933,6 +5936,18 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return None
 
         return await change(request, edit, "homebrew_removed")
+
+    @router.post("/homebrew/accept")
+    async def homebrew_accept(request: Request) -> Response:
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        repo = fields.get("repo", "")
+        found = admin.runtime.releases
+        if found is None or not found.accept(repo, fields.get("pending", "")):
+            return homebrew_view(request, session, 409, error=admin.tr(request)("That changed: read it again."))
+        admin.runtime.history.event("settings_saved", "homebrew", repo, actor=session.name)
+        return redirect("/homebrew?m=homebrew_accepted", request)
 
     @router.post("/homebrew/check")
     async def homebrew_check(request: Request) -> Response:

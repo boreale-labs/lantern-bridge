@@ -351,6 +351,9 @@ class RepositoryLine(BaseModel):
     prerelease: bool
     release: str | None = Field(default=None, description="The release served.")
     served: bool
+    renamed: str | None = Field(default=None, description="The name GitHub now gives it, when it was renamed.")
+    archived: bool = Field(default=False, description="Whether GitHub says the repository is archived.")
+    held: bool = Field(default=False, description="Whether an update waits for a person to accept it, on the pages.")
     checked: str | None = Field(default=None, description="When GitHub was last asked.")
     problem: str | None = Field(default=None, description="Why it is not served or not read, in English.")
 

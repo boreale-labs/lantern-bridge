@@ -5490,5 +5490,15 @@
  "The person who runs the server can approve it.": "サーバーの管理者が承認できます。",
  "Approve as administrator": "管理者として承認",
  "Read by the bridge at {address}. A device that reaches it another way may see another key.": "ブリッジが {address} で読み取った鍵です。別の経路で接続する端末には異なる鍵が見える場合があります。",
- "The bridge does not know it: the HTTPS certificate is held in front of it. Give the server's https address in Settings › Messages, or name the certificate in the settings file (tls_certificate).": "ブリッジはこの鍵を知りません。HTTPS証明書はブリッジの手前にあります。「設定 › メッセージ」でサーバーのhttpsアドレスを指定するか、設定ファイル（tls_certificate）で証明書を指定してください。"
+ "The bridge does not know it: the HTTPS certificate is held in front of it. Give the server's https address in Settings › Messages, or name the certificate in the settings file (tls_certificate).": "ブリッジはこの鍵を知りません。HTTPS証明書はブリッジの手前にあります。「設定 › メッセージ」でサーバーのhttpsアドレスを指定するか、設定ファイル（tls_certificate）で証明書を指定してください。",
+ "The repository is not the one followed until now: it was created again, or changed owner. The version served stays until you accept it.": "このリポジトリはこれまで追っていたものではありません。作り直されたか、所有者が変わりました。承認するまで、配信中のバージョンのままです。",
+ "The release gives another id than the one served until now. The version served stays until you accept it.": "リリースの ID が、これまで配信していたものと異なります。承認するまで、配信中のバージョンのままです。",
+ "The asset is not what GitHub announces: its size or its checksum differs.": "ファイルが GitHub の情報と一致しません。サイズまたはチェックサムが異なります。",
+ "lantern.json takes an id that is not this project's.": "lantern.json が、このプロジェクトのものではない ID を使っています。",
+ "Too many redirects from GitHub.": "GitHub からのリダイレクトが多すぎます。",
+ "GitHub now calls it {name}.": "GitHub での名前は {name} に変わりました。",
+ "archived on GitHub": "GitHub でアーカイブ済み",
+ "Accept this change? The consoles get what the repository releases now.": "この変更を承認しますか？本体には、リポジトリが現在公開しているものが配信されます。",
+ "Accepted: the repository is read again in a moment.": "承認しました。まもなくリポジトリを読み直します。",
+ "That changed: read it again.": "内容が変わりました。ページを読み直してください。"
 }

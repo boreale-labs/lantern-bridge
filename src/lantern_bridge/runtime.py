@@ -365,7 +365,9 @@ class Runtime:
         self.releases: Releases | None = None
         if config.homebrew:
             token = os.environ.get(config.github_token_env or "") if config.github_token_env else None
-            self.releases = Releases(state_dir, library, list(config.homebrew), token=token or None)
+            self.releases = Releases(
+                state_dir, library, list(config.homebrew), token=token or None, foreign=self._source_id
+            )
         self._releases_thread: threading.Thread | None = None
         self.homebrew_sources: HomebrewSources | None = None  # Bivouac, and those the administrators added
         if isinstance(library, BridgeLibrary):
@@ -373,7 +375,9 @@ class Runtime:
                 state_dir,
                 library,
                 config.homebrew_sources,
-                followed=lambda: [one.repo for one in config.homebrew],
+                followed=lambda: (
+                    [one.repo for one in config.homebrew] + (self.releases.renamed() if self.releases else [])
+                ),
                 event=self.history.event,
             )
         self._sources_thread: threading.Thread | None = None
@@ -1414,6 +1418,11 @@ class Runtime:
     def wake(self) -> None:
         """Run the next pass now rather than after the idle wait."""
         self._wake.set()
+
+    def _source_id(self, ident: str) -> bool:
+        """Whether an id is in the names of a homebrew source: a repository followed on its own may not take it."""
+        shelves = self.homebrew_sources.shelves.values() if self.homebrew_sources is not None else ()
+        return any(s.source is not None and ident.startswith(f"{s.source.id}.") for s in list(shelves))
 
     def start(self) -> None:
         self.history.event("started", detail=__version__)

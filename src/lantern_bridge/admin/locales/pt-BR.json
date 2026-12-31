@@ -2557,5 +2557,13 @@
  "of the {count} that says which system it runs": "de {count} que informa qual sistema usa",
  "of the {count} that say which system they run": "de {count} que informam qual sistema usam",
  "If the update is already installed and the game no longer starts, Goldleaf can remove it and reset the version the game asks for. A save made with the update may not load afterwards.": "Se a atualização já estiver instalada e o jogo não abrir mais, o Goldleaf pode removê-la e redefinir a versão que o jogo exige. Um save feito com a atualização pode não carregar depois.",
- "Sphaira has install options that lower the system a package asks for. The game may still not run: updating the console is the reliable way.": "O Sphaira tem opções de instalação que reduzem o sistema exigido por um pacote. O jogo ainda pode não funcionar: atualizar o console é o caminho confiável."
+ "Sphaira has install options that lower the system a package asks for. The game may still not run: updating the console is the reliable way.": "O Sphaira tem opções de instalação que reduzem o sistema exigido por um pacote. O jogo ainda pode não funcionar: atualizar o console é o caminho confiável.",
+ "The repository is not the one followed until now: it was created again, or changed owner. The version served stays until you accept it.": "O repositório não é mais o acompanhado até agora: ele foi recriado ou mudou de dono. A versão servida continua até você aceitar.",
+ "The release gives another id than the one served until now. The version served stays until you accept it.": "A versão publicada informa um identificador diferente do servido até agora. A versão servida continua até você aceitar.",
+ "The asset is not what GitHub announces: its size or its checksum differs.": "O arquivo não é o que o GitHub anuncia: o tamanho ou a soma de verificação são diferentes.",
+ "Too many redirects from GitHub.": "Redirecionamentos demais do GitHub.",
+ "GitHub now calls it {name}.": "O GitHub agora o chama de {name}.",
+ "Accept this change? The consoles get what the repository releases now.": "Aceitar esta mudança? Os consoles recebem o que o repositório publica agora.",
+ "Accepted: the repository is read again in a moment.": "Aceito: o repositório será lido novamente em instantes.",
+ "That changed: read it again.": "Isso mudou: leia a página novamente."
 }

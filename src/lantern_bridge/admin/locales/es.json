@@ -5490,5 +5490,15 @@
  "The person who runs the server can approve it.": "Quien gestiona el servidor puede aprobarla.",
  "Approve as administrator": "Aprobar como administrador",
  "Read by the bridge at {address}. A device that reaches it another way may see another key.": "Leída por el puente en {address}. Un dispositivo que llegue por otro camino puede ver otra clave.",
- "The bridge does not know it: the HTTPS certificate is held in front of it. Give the server's https address in Settings › Messages, or name the certificate in the settings file (tls_certificate).": "El puente no la conoce: el certificado HTTPS está delante de él. Indica la dirección https del servidor en Ajustes › Mensajes, o el certificado en el archivo de ajustes (tls_certificate)."
+ "The bridge does not know it: the HTTPS certificate is held in front of it. Give the server's https address in Settings › Messages, or name the certificate in the settings file (tls_certificate).": "El puente no la conoce: el certificado HTTPS está delante de él. Indica la dirección https del servidor en Ajustes › Mensajes, o el certificado en el archivo de ajustes (tls_certificate).",
+ "The repository is not the one followed until now: it was created again, or changed owner. The version served stays until you accept it.": "El repositorio ya no es el que se seguía: se ha vuelto a crear o ha cambiado de propietario. La versión servida se mantiene hasta que lo aceptes.",
+ "The release gives another id than the one served until now. The version served stays until you accept it.": "La publicación da un identificador distinto del servido hasta ahora. La versión servida se mantiene hasta que lo aceptes.",
+ "The asset is not what GitHub announces: its size or its checksum differs.": "El archivo no es el que anuncia GitHub: su tamaño o su suma de verificación difieren.",
+ "lantern.json takes an id that is not this project's.": "lantern.json toma un identificador que no es de este proyecto.",
+ "Too many redirects from GitHub.": "Demasiadas redirecciones de GitHub.",
+ "GitHub now calls it {name}.": "GitHub ahora lo llama {name}.",
+ "archived on GitHub": "archivado en GitHub",
+ "Accept this change? The consoles get what the repository releases now.": "¿Aceptar este cambio? Las consolas reciben lo que el repositorio publica ahora.",
+ "Accepted: the repository is read again in a moment.": "Aceptado: el repositorio se vuelve a leer en un momento.",
+ "That changed: read it again.": "Eso ha cambiado: vuelve a leer la página."
 }
