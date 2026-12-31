@@ -30,7 +30,7 @@ def _bridge(tmp_path: Path, settings: str = "") -> Any:
     games.mkdir(exist_ok=True)
     config = tmp_path / "config.toml"
     config.write_text(
-        f'name = "Shelf"\natlas = false\n{settings}\n\n[[sources]]\nid = "games"\nkind = "folder"\npath = "{games}"\n',
+        f'name = "Shelf"\natlas = false\n{settings}\n\n[[sources]]\nid = "games"\nkind = "folder"\npath = "{games.as_posix()}"\n',
         encoding="utf-8",
     )
     return make_app(load_or_create(config), tmp_path / "state", run=False, config_path=config)
