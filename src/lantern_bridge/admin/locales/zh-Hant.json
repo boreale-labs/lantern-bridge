@@ -5503,5 +5503,12 @@
  "archived on GitHub": "已在 GitHub 封存",
  "Accept this change? The consoles get what the repository releases now.": "接受此變更嗎？主機將收到此儲存庫現在發佈的內容。",
  "Accepted: the repository is read again in a moment.": "已接受：稍後會重新讀取此儲存庫。",
- "That changed: read it again.": "內容已變更：請重新讀取頁面。"
+ "That changed: read it again.": "內容已變更：請重新讀取頁面。",
+ "A wished game is out": "願望清單遊戲已發售",
+ "A game you wished for is out.": "您想要的遊戲已發售。",
+ "{count} games you wished for are out.": "您想要的 {count} 款遊戲已發售。",
+ "{game} on the eShop": "eShop 上的 {game}",
+ "eShop": "eShop",
+ "The service that carries the e-mails can read them.": "傳送電子郵件的服務可以讀取其內容。",
+ "Q{quarter} {year}": "{year}年第{quarter}季"
 }

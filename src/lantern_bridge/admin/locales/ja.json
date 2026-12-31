@@ -5503,5 +5503,12 @@
  "archived on GitHub": "GitHub でアーカイブ済み",
  "Accept this change? The consoles get what the repository releases now.": "この変更を承認しますか？本体には、リポジトリが現在公開しているものが配信されます。",
  "Accepted: the repository is read again in a moment.": "承認しました。まもなくリポジトリを読み直します。",
- "That changed: read it again.": "内容が変わりました。ページを読み直してください。"
+ "That changed: read it again.": "内容が変わりました。ページを読み直してください。",
+ "A wished game is out": "ほしいゲームが発売されました",
+ "A game you wished for is out.": "ほしいゲームが発売されました。",
+ "{count} games you wished for are out.": "ほしいゲームが{count}本発売されました。",
+ "{game} on the eShop": "eShop の {game}",
+ "eShop": "eShop",
+ "The service that carries the e-mails can read them.": "メールを運ぶサービスは内容を読めます。",
+ "Q{quarter} {year}": "{year}年第{quarter}四半期"
 }

@@ -2568,5 +2568,8 @@
  "GitHub now calls it {name}.": "O GitHub agora o chama de {name}.",
  "Accept this change? The consoles get what the repository releases now.": "Aceitar esta mudança? Os consoles recebem o que o repositório publica agora.",
  "Accepted: the repository is read again in a moment.": "Aceito: o repositório será lido novamente em instantes.",
- "That changed: read it again.": "Isso mudou: leia a página novamente."
+ "That changed: read it again.": "Isso mudou: leia a página novamente.",
+ "A wished game is out": "Um jogo desejado foi lançado",
+ "A game you wished for is out.": "Um jogo que você desejava foi lançado.",
+ "{count} games you wished for are out.": "{count} jogos que você desejava foram lançados."
 }

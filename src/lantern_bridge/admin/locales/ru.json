@@ -5618,5 +5618,12 @@
  "archived on GitHub": "в архиве на GitHub",
  "Accept this change? The consoles get what the repository releases now.": "Принять это изменение? Консоли получат то, что репозиторий выпускает сейчас.",
  "Accepted: the repository is read again in a moment.": "Принято: репозиторий сейчас будет прочитан заново.",
- "That changed: read it again.": "Это изменилось: перечитайте страницу."
+ "That changed: read it again.": "Это изменилось: перечитайте страницу.",
+ "A wished game is out": "Вышла желаемая игра",
+ "A game you wished for is out.": "Вышла игра, которую вы хотели.",
+ "{count} games you wished for are out.": "Вышло желаемых игр: {count}.",
+ "{game} on the eShop": "{game} в eShop",
+ "eShop": "eShop",
+ "The service that carries the e-mails can read them.": "Служба, доставляющая письма, может их читать.",
+ "Q{quarter} {year}": "{quarter}-й квартал {year}"
 }

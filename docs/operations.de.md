@@ -772,6 +772,7 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   merken möchte: *Meine Merkliste* unter `/account`. Eine Konsole, die ihre
   Merkliste mit diesem Server synchronisiert, zeigt dieselbe Liste. In der
   Verwaltung sehen Sie sie nicht.
+- **Wenn ein gewünschtes Spiel erscheint.** *Meine Merkliste* zeigt zu jedem Spiel den Erscheinungstag, oder den angekündigten Monat, das Quartal oder Jahr, mit einem Link zu seiner Seite im eShop. Wer in *Meine Benachrichtigungen* *Ein gewünschtes Spiel ist erschienen* gewählt hat, erfährt es einmal, am Tag des eShops seiner Sprache (Europa, Amerika oder Japan), sonst am frühesten bekannten: auf der Seite, auf seinen Geräten, per E-Mail oder in der Zusammenfassung. Der erste Wunsch schaltet es ein, auf der Seite und auf den Geräten. Nur ein Tag wird gemeldet, ein verschobenes Datum nicht erneut, und ein beim Wünschen schon erschienenes Spiel nie. Eine E-Mail nennt das Spiel, der Dienst, der sie befördert, liest also den Namen; eine Gerätebenachrichtigung nennt nichts. Die Tage stammen von Atlas (`platforms/switch/dates.json`), werden einmal täglich gelesen und auf der Brücke verglichen: Nichts über einen Wunsch verlässt sie. Mit `atlas = false` erscheint nichts davon.
 - **Einem Spiel oder einer Serie folgen.** *Was ich verfolge* unter `/account`
   meldet einer Person die Updates und DLC eines Spiels oder die neuen Spiele
   einer Serie; ein Spiel ihrer Merkliste meldet, wenn es eintrifft. Wo, wählt

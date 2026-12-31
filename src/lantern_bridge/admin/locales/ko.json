@@ -5503,5 +5503,12 @@
  "archived on GitHub": "GitHub에서 보관됨",
  "Accept this change? The consoles get what the repository releases now.": "이 변경을 수락할까요? 콘솔은 저장소가 지금 배포하는 것을 받습니다.",
  "Accepted: the repository is read again in a moment.": "수락했습니다. 잠시 후 저장소를 다시 읽습니다.",
- "That changed: read it again.": "내용이 바뀌었습니다. 페이지를 다시 읽어 주세요."
+ "That changed: read it again.": "내용이 바뀌었습니다. 페이지를 다시 읽어 주세요.",
+ "A wished game is out": "위시리스트 게임 출시",
+ "A game you wished for is out.": "원하던 게임이 출시되었습니다.",
+ "{count} games you wished for are out.": "원하던 게임 {count}개가 출시되었습니다.",
+ "{game} on the eShop": "eShop의 {game}",
+ "eShop": "eShop",
+ "The service that carries the e-mails can read them.": "이메일을 전달하는 서비스는 내용을 읽을 수 있습니다.",
+ "Q{quarter} {year}": "{year}년 {quarter}분기"
 }

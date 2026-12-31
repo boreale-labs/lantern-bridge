@@ -735,6 +735,7 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
 - **I desideri.** Ogni persona ha una lista di giochi da ricordare, *I miei
   desideri* su `/account`. Una console che sincronizza i desideri con questo
   server mostra la stessa lista. Nell'amministrazione lei non la vede.
+- **Quando esce un gioco desiderato.** *I miei desideri* mostra il giorno di uscita di ogni gioco, o il mese, il trimestre o l'anno annunciato, con un link alla sua pagina nell'eShop. Chi ha scelto *È uscito un gioco desiderato* in *Le mie notifiche* è avvisato una volta, nel giorno dell'eShop della sua lingua (Europa, America o Giappone), altrimenti il primo conosciuto: sulla pagina, sui suoi dispositivi, per e-mail o nel riepilogo. Il primo desiderio lo attiva, sulla pagina e sui dispositivi. Si annuncia solo un giorno preciso, una data che si sposta non è ripetuta, e un gioco già uscito quando è stato desiderato non è mai annunciato. Un'e-mail nomina il gioco, quindi il servizio che la trasporta legge quel nome; una notifica su un dispositivo non nomina nulla. Le date sono quelle di Atlas (`platforms/switch/dates.json`), lette una volta al giorno e confrontate sul ponte: nulla di un desiderio ne esce. Con `atlas = false`, niente di tutto questo compare.
 - **Seguire un gioco o una serie.** *Ciò che seguo*, su `/account`, avvisa una
   persona degli aggiornamenti e dei DLC di un gioco, o dei nuovi giochi di una
   serie; un gioco dei suoi desideri avvisa quando arriva. Ognuno sceglie dove

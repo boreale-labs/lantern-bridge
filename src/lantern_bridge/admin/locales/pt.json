@@ -5503,5 +5503,12 @@
  "archived on GitHub": "arquivado no GitHub",
  "Accept this change? The consoles get what the repository releases now.": "Aceitar esta alteração? As consolas recebem o que o repositório publica agora.",
  "Accepted: the repository is read again in a moment.": "Aceite: o repositório volta a ser lido dentro de momentos.",
- "That changed: read it again.": "Isso mudou: leia a página de novo."
+ "That changed: read it again.": "Isso mudou: leia a página de novo.",
+ "A wished game is out": "Saiu um jogo desejado",
+ "A game you wished for is out.": "Saiu um jogo que desejava.",
+ "{count} games you wished for are out.": "Saíram {count} jogos que desejava.",
+ "{game} on the eShop": "{game} na eShop",
+ "eShop": "eShop",
+ "The service that carries the e-mails can read them.": "O serviço que transporta os e-mails pode lê-los.",
+ "Q{quarter} {year}": "T{quarter} {year}"
 }
