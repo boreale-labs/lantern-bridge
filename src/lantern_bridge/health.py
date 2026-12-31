@@ -130,7 +130,8 @@ def _links(runtime: Runtime) -> list[Check]:
         else:
             checks.append(Check("homebrew", OK))
     if (sources := runtime.homebrew_sources) is not None:
-        held, failing = len(sources.held()), sources.failing()
+        followed = runtime.releases.status() if runtime.releases is not None else []
+        held, failing = len(sources.held()) + sum(bool(row.get("held")) for row in followed), sources.failing()
         if held:
             checks.append(Check("homebrew-risks", WARN, str(held), "held"))
         if failing:  # what it offered is still served; a source nobody uses is not worth a look

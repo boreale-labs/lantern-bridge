@@ -353,7 +353,14 @@ class RepositoryLine(BaseModel):
     served: bool
     renamed: str | None = Field(default=None, description="The name GitHub now gives it, when it was renamed.")
     archived: bool = Field(default=False, description="Whether GitHub says the repository is archived.")
-    held: bool = Field(default=False, description="Whether an update waits for a person to accept it, on the pages.")
+    held: bool = Field(
+        default=False,
+        description="Whether it waits for a person, on the pages: an update to accept, or a grave risk nobody "
+        "accepted, which takes it off the offer.",
+    )
+    risks: list[str] = Field(
+        default_factory=list, description="The kinds of risk the homebrew sources know of it, the gravest first."
+    )
     checked: str | None = Field(default=None, description="When GitHub was last asked.")
     problem: str | None = Field(default=None, description="Why it is not served or not read, in English.")
 

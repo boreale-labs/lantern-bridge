@@ -1316,6 +1316,7 @@ class Admin:
         put("sources", down or slow, "bad" if down else "wait")
         service = runtime.homebrew_sources
         risky, unread = (len(service.held()), len(service.failing())) if service is not None else (0, 0)
+        risky += sum(bool(row.get("held")) for row in (runtime.releases.status() if runtime.releases else []))
         wrong = sum(1 for row in (runtime.releases.status() if runtime.releases else []) if row["error"])
         put("homebrew", wrong + risky + unread, "bad" if wrong or risky else "wait")
         jobs = runtime.compressor.jobs() if runtime.compressor is not None else []

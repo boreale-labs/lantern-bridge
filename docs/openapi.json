@@ -12604,8 +12604,16 @@
           "held": {
             "type": "boolean",
             "title": "Held",
-            "description": "Whether an update waits for a person to accept it, on the pages.",
+            "description": "Whether it waits for a person, on the pages: an update to accept, or a grave risk nobody accepted, which takes it off the offer.",
             "default": false
+          },
+          "risks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Risks",
+            "description": "The kinds of risk the homebrew sources know of it, the gravest first."
           },
           "checked": {
             "anyOf": [
@@ -12718,8 +12726,16 @@
           "held": {
             "type": "boolean",
             "title": "Held",
-            "description": "Whether an update waits for a person to accept it, on the pages.",
+            "description": "Whether it waits for a person, on the pages: an update to accept, or a grave risk nobody accepted, which takes it off the offer.",
             "default": false
+          },
+          "risks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Risks",
+            "description": "The kinds of risk the homebrew sources know of it, the gravest first."
           },
           "checked": {
             "anyOf": [

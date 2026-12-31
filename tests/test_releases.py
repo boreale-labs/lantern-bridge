@@ -16,6 +16,7 @@ import httpx
 import pytest
 from lantern.server.library import MemoryLibrary
 
+from homebrew_host import Host, only, served
 from lantern_bridge.config import HomebrewRepo
 from lantern_bridge.releases import (
     HELD_ID,
@@ -30,6 +31,8 @@ from lantern_bridge.releases import (
 )
 from lantern_bridge.upstream import BridgeLibrary
 
+BRICK = {"kind": "brick", "what": "Writes to the internal memory", "protect": "Make a backup first"}
+CRASH = {"kind": "crash", "what": "May freeze a game that is loading"}
 NRO = b"NRO0" + b"\x00" * 60 + b"homebrew bytes"
 
 
@@ -444,3 +447,87 @@ def test_another_id_from_one_release_to_the_next_waits_for_a_person(tmp_path: Pa
     assert releases.check(repo).error == "" and _ids(library) == ["org.example.renamed"]
     fake.tag, fake.etag, fake.manifest = "v3.0.0", '"three"', None  # a release without lantern.json keeps it
     assert releases.check(repo).error == "" and _ids(library) == ["org.example.renamed"]
+
+
+# -- the risks the homebrew sources know of a project --
+
+
+def _known(tmp_path: Path, *risks: dict[str, str], number: int = 100) -> tuple[Any, Any, Any]:
+    """A source that lists the project of the stand-in, with those risks."""
+    host = Host()
+    repository = {"id": number, "url": "https://github.com/someone/tool"}
+    host.app("lamp", repository=repository, risks=list(risks))
+    host.publish()
+    sources, library = served(tmp_path, host)
+    sources.pass_()
+    return host, sources, library
+
+
+def _weighing(tmp_path: Path, fake: Fake, sources: Any, library: Any) -> tuple[Releases, list[tuple[Any, ...]]]:
+    releases = _releases(tmp_path, fake, library=library)
+    said: list[tuple[Any, ...]] = []
+    releases.risks_of = sources.risks_of
+    releases.event = lambda *a, **k: said.append(a)
+    assert releases.check(releases.repos[0]).error == ""
+    return releases, said
+
+
+def test_a_followed_repository_says_the_risks_a_source_knows(tmp_path: Path) -> None:
+    _, sources, library = _known(tmp_path, CRASH)
+    releases, said = _weighing(tmp_path, Fake(), sources, library)
+    (entry,) = library.homebrew(())
+    assert entry.summary == "Can crash. A tool for the console"
+    assert entry.description.startswith("KNOWN RISKS\n- Can crash. May freeze a game")
+    assert entry.description.endswith("Release notes") and not said
+    assert releases.status()[0]["risks"][0]["kind"] == "crash"
+
+
+@pytest.mark.parametrize("number", [100, 999])  # recognised by GitHub's number, or by its name alone
+def test_a_grave_risk_withdraws_a_followed_repository_until_accepted(tmp_path: Path, number: int) -> None:
+    _, sources, library = _known(tmp_path, BRICK, number=number)
+    releases, said = _weighing(tmp_path, Fake(), sources, library)
+    assert not list(library.homebrew(()))
+    assert releases.status()[0]["held"] == "brick" and releases.status()[0]["served"] is False
+    assert said == [("homebrew_held", "com.github.someone.tool", "brick")]
+    releases.weigh()
+    assert len(said) == 1  # said once
+    assert not releases.accept("someone/tool", "risk:security")
+    assert releases.accept("someone/tool", "risk:brick")
+    (entry,) = library.homebrew(())
+    assert entry.summary.startswith("Can brick the console. ") and releases.status()[0]["held"] == ""
+
+
+def test_a_risk_accepted_by_choosing_in_the_source_is_not_asked_again(tmp_path: Path) -> None:
+    host = Host()
+    host.app("lamp", repository={"id": 100, "url": "https://github.com/someone/tool"}, risks=[BRICK])
+    host.publish()
+    sources, library = served(tmp_path, host)
+    sources.pass_()
+    sources.choose(only(sources).key, "lamp")
+    _, said = _weighing(tmp_path, Fake(), sources, library)
+    assert [e.id for e in library.homebrew(())] == ["com.github.someone.tool"] and not said
+
+
+def test_a_risk_that_appears_withdraws_what_is_served_and_a_restart_remembers_it(tmp_path: Path) -> None:
+    host, sources, library = _known(tmp_path)
+    releases, said = _weighing(tmp_path, Fake(), sources, library)
+    assert len(list(library.homebrew(()))) == 1
+    host.app("lamp", repository={"id": 100, "url": "https://github.com/someone/tool"}, risks=[BRICK])
+    host.publish()
+    sources.recheck()
+    sources.pass_()
+    releases.weigh()
+    assert not list(library.homebrew(())) and len(said) == 1
+    other = BridgeLibrary(base="/api/lantern")
+    assert _releases(tmp_path, Fake(), library=other).status()[0]["held"] == "brick"
+    assert not list(other.homebrew(()))
+
+
+def test_a_source_that_does_not_answer_keeps_what_it_said(tmp_path: Path) -> None:
+    host, sources, library = _known(tmp_path, BRICK)
+    releases, _ = _weighing(tmp_path, Fake(), sources, library)
+    for copy in only(sources).folder.glob("app-*.json"):
+        copy.unlink()
+    host.answer = lambda request, address: httpx.Response(503)
+    releases.weigh()
+    assert releases.status()[0]["held"] == "brick"
