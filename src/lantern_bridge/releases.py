@@ -13,6 +13,9 @@ Only public repositories are read, only addresses of GitHub are called, and an a
 refused. What was served is kept in `homebrew/state.json` (`schema` 1; a file of a newer schema is read as
 absent and never written over), so a reload or a restart serves it again without a download.
 
+A project that a homebrew source knows keeps what the source says of its risks, however it is followed: its texts
+start with them, and a grave one that nobody accepted takes it off the offer until a person does.
+
 A name of GitHub is not an identity. The numbers GitHub gives the repository and its owner are kept from the first
 read: when they change (the repository was created again under the same name, or given to someone else), what is
 served stays until a person accepts the change. The same holds for the Lantern id of the homebrew. A renamed
@@ -41,6 +44,9 @@ import httpx
 from lantern.models import Homebrew
 from lantern.server.files import FileRef
 from lantern.server.library import MemoryLibrary, make_package
+
+from lantern_bridge.homebrew_sources import Known, risks_text, warning_of
+from lantern_bridge.open_source import GRAVE, Risk, weight
 
 log = logging.getLogger("lantern_bridge.releases")
 
@@ -149,6 +155,17 @@ def stamp_of(text: object) -> int:
         return 0
 
 
+def _warned(entry: Homebrew, risks: tuple[Risk, ...]) -> Homebrew:
+    """The entry as it is served: its known risks first, in its texts, since it has no field for them."""
+    if not risks:
+        return entry
+    return replace(
+        entry,
+        summary=warning_of(risks) + (entry.summary or ""),
+        description="\n\n".join(filter(None, (risks_text(risks), entry.description))),
+    )
+
+
 def pick_asset(assets: list[dict[str, Any]], pattern: str | None) -> dict[str, Any]:
     """The asset to serve: the one the pattern names, else the only `.nro`, else the only `.zip`."""
     named = [a for a in assets if isinstance(a.get("name"), str) and a.get("state", "uploaded") == "uploaded"]
@@ -218,6 +235,24 @@ class Watch:
     pending: str = ""  # what waits for a person: `repository:<repo id>:<owner id>` or `id:<lantern id>`
     allowed_id: str = ""  # an id a person accepted, not yet served
     redo: bool = False  # read the release again even if nothing moved
+    known: dict[str, Any] = field(default_factory=dict)  # source -> {"risks": [...], "accepted": [...]}
+    accepted_risks: list[str] = field(default_factory=list)  # the grave risks a person accepted here
+
+    @property
+    def risks(self) -> tuple[Risk, ...]:
+        """The risks the homebrew sources know of this project, the gravest first."""
+        found: dict[tuple[str, str], Risk] = {}
+        for one in self.known.values():
+            for said in one.get("risks", []):
+                risk = Risk(str(said["kind"]), str(said["what"]), said.get("protect"))
+                found[(risk.kind, risk.what)] = risk
+        return tuple(sorted(found.values(), key=lambda risk: weight(risk.kind)))
+
+    @property
+    def held(self) -> list[str]:
+        """The grave risks nobody accepted, here or by choosing it in a source."""
+        accepted = {*self.accepted_risks, *(k for one in self.known.values() for k in one.get("accepted", []))}
+        return sorted({risk.kind for risk in self.risks} & set(GRAVE) - accepted, key=weight)
 
     def row(self) -> dict[str, Any]:
         return {
@@ -227,7 +262,9 @@ class Watch:
             "size": self.size,
             "checked": self.checked,
             "error": self.error,
-            "served": self.entry is not None,
+            "served": self.entry is not None and not self.held,
+            "risks": [{"kind": r.kind, "what": r.what, "protect": r.protect} for r in self.risks],
+            "held": ",".join(self.held),
             "consoles": ((self.entry or {}).get("package") or {}).get("consoles") or [],
             "moved": self.moved,
             "archived": self.archived,
@@ -246,6 +283,9 @@ class Releases:
     client: httpx.Client | None = None
     clock: Callable[[], float] = time.time
     foreign: Callable[[str], bool] = lambda ident: False  # ids that are another's (the homebrew sources')
+    # what the homebrew sources know of a project (`HomebrewSources.risks_of`)
+    risks_of: Callable[[set[str], int], tuple[dict[str, Known], set[str]]] = lambda names, number: ({}, set())
+    event: Callable[..., None] = lambda *a, **k: None
     watches: dict[str, Watch] = field(default_factory=dict)
     _lock: threading.RLock = field(default_factory=threading.RLock)
     _wake: threading.Event = field(default_factory=threading.Event)
@@ -320,12 +360,55 @@ class Releases:
             return
         try:
             entry = Homebrew.from_json(watch.entry)
+            if watch.held:
+                self._withdraw(entry.id)
+                return
+            entry = _warned(entry, watch.risks)
             ref = FileRef(watch.file, watch.size, watch.sha256)
             self.library.add_homebrew(entry, {entry.package.file: ref})
         except (ValueError, KeyError, TypeError) as error:
             log.warning("homebrew %s cannot be served: %s", watch.repo, error)
             watch.error = f"It cannot be served: {error}"
             watch.entry = None
+
+    def _withdraw(self, ident: str) -> None:
+        remove = getattr(self.library, "remove_homebrew", None)  # the bridge's library has it, the SDK's has not
+        if remove is not None:
+            remove("switch", ident)
+
+    # -- the risks the homebrew sources know ------------------------------------------------------------
+
+    def _weigh(self, watch: Watch) -> bool:
+        """Asks the sources what they know of this project; whether that changed."""
+        names = {watch.repo.lower(), watch.moved.lower()} - {""}
+        found, unknown = self.risks_of(names, watch.repo_id)
+        known = {key: one for key, one in watch.known.items() if key in unknown}
+        for key, said in found.items():
+            risks = [{"kind": r.kind, "what": r.what, "protect": r.protect} for r in said.risks]
+            accepted = sorted(said.accepted)
+            if key in unknown:  # part of it was not read: nothing known before is forgotten
+                before = known.get(key, {})
+                risks += [r for r in before.get("risks", []) if r not in risks]
+                accepted = sorted({*accepted, *before.get("accepted", [])})
+            known[key] = {"risks": risks, "accepted": accepted}
+        if known == watch.known:
+            return False
+        was = watch.held
+        with self._lock:
+            watch.known = known
+        if watch.held and watch.held != was:
+            ident = str((watch.entry or {}).get("id") or homebrew_id(watch.repo))
+            log.warning("homebrew %s is no longer offered: %s", ident, ", ".join(watch.held))
+            self.event("homebrew_held", ident, ", ".join(watch.held))
+        return True
+
+    def weigh(self) -> None:
+        """Brings what is served in line with what the sources now know."""
+        for watch in list(self.watches.values()):
+            if self._weigh(watch):
+                with self._lock:
+                    self._serve(watch)
+                    self._save()
 
     # -- reading GitHub ---------------------------------------------------------------------------------
 
@@ -394,6 +477,8 @@ class Releases:
     def _read(self, repo: Any, watch: Watch, force: bool) -> None:
         about = self._about(repo.repo)
         self._recognise(repo.repo, watch, about)
+        if self._weigh(watch):  # before anything is served, and even when the release did not move
+            self._serve(watch)
         url = f"{API}/repos/{repo.repo}/releases" + ("?per_page=10" if repo.prerelease else "/latest")
         reply = self._get(url, "" if force or watch.redo or watch.entry is None else watch.etag)
         if reply.status_code == 304:
@@ -430,13 +515,15 @@ class Releases:
             entry = replace(entry, build=later)
         cached = self._keep(data, ref.sha256)
         library_ref = FileRef(str(cached), ref.size, ref.sha256)
-        try:
-            self.library.add_homebrew(entry, {entry.package.file: library_ref})
-        except ValueError as error:  # what the specification forbids: a path outside the roots of the platform…
-            raise ReleaseError(f"The library refuses it: {error}") from error
-        remove = getattr(self.library, "remove_homebrew", None)  # the bridge's library has it, the SDK's has not
-        if old_id and old_id != entry.id and remove is not None:
-            remove("switch", old_id)
+        if watch.held:
+            self._withdraw(entry.id)
+        else:
+            try:
+                self.library.add_homebrew(_warned(entry, watch.risks), {entry.package.file: library_ref})
+            except ValueError as error:  # what the specification forbids: a path outside the roots of the platform…
+                raise ReleaseError(f"The library refuses it: {error}") from error
+        if old_id and old_id != entry.id:
+            self._withdraw(old_id)
         old = watch.file
         watch.etag, watch.tag, watch.asset = etag, tag, asset["name"]
         watch.mark, watch.manifest_mark = mark_of(asset), mark_of(listed)
@@ -586,7 +673,14 @@ class Releases:
         """A person accepts what was held, as it was shown to them: False when it is no longer that."""
         with self._lock:
             watch = self.watches.get(repo)
-            if watch is None or not pending or watch.pending != pending:
+            if watch is None or not pending:
+                return False
+            if watch.held and pending == f"risk:{','.join(watch.held)}":
+                watch.accepted_risks = sorted({*watch.accepted_risks, *watch.held})
+                self._serve(watch)
+                self._save()
+                return True
+            if watch.pending != pending:
                 return False
             kind, _, value = pending.partition(":")
             if kind == "repository":
@@ -613,6 +707,8 @@ class Releases:
                 watch = self.watches.get(repo.repo)
                 if watch is None or watch.next <= now:
                     self.check(repo)
+            if not stop.is_set():
+                self.weigh()
             self._wake.wait(60)
             self._wake.clear()
 
