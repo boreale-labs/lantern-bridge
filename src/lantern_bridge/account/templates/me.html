@@ -7,30 +7,31 @@
   {% for x in places.mine %}<li>{{ icon(x.icon) }}<div class="said"><p class="name"><a href="{{ x.href }}">{{ x.label }}</a><span class="what">{{ x.what }}</span></p>{% if x.key == "notifications" and untold %}<span class="how"><span class="dot info">{{ untold }}</span></span>{% endif %}</div>{{ icon("next", 18) }}</li>
   {% endfor %}
 </ul>
+<div class="sheets">
 {% if menu.runs %}
-<h2>{{ _("The bridge") }}</h2>
+<section><h2>{{ _("The bridge") }}</h2>
 <ul class="topics">
   <li>{{ icon("bell") }}<div class="said"><p class="name"><a href="/admin/notifications">{{ _("Bridge alerts") }}</a><span class="what">{{ _("What you are told of the bridge, and where") }}</span></p>{% if untold %}<span class="how"><span class="dot info">{{ untold }}</span></span>{% endif %}</div>{{ icon("next", 18) }}</li>
   <li>{{ icon("key") }}<div class="said"><p class="name"><a href="/admin/me/alerts">{{ _("Alerts by e-mail and RSS") }}</a><span class="what">{{ _("The address and the feed that tell you when the bridge needs attention") }}</span></p></div>{{ icon("next", 18) }}</li>
-</ul>
+</ul></section>
 {% endif %}
-<h2>{{ _("These pages") }}</h2>
+<section><h2>{{ _("These pages") }}</h2>
 <div class="card looks">
   <form method="post" action="/account/theme">
     <input type="hidden" name="next" value="{{ here }}">
     <div class="modes" role="group" aria-label="{{ _('Theme') }}">{% for value, label in (("auto", _("Automatic")), ("light", _("Light")), ("dark", _("Dark"))) %}<button name="theme" value="{{ value }}" aria-pressed="{{ 'true' if mode == value else 'false' }}">{{ icon(value, 18) }}{{ label }}</button>{% endfor %}</div>
   </form>
   {% include "_language.html" %}
-</div>
-<h2>{{ _("My rights") }}</h2>
+</div></section>
+<section><h2>{{ _("My rights") }}</h2>
 <div class="card">
   {% if rights %}<ul class="rights">{% for text in rights %}<li>{{ _(text) }}</li>{% endfor %}</ul>
   {% else %}<p>{{ _("This account has no rights yet.") }}{% if gives %} <a href="/admin/accounts/{{ account.name }}/access">{{ _("Give rights") }}</a>{% endif %}</p>{% endif %}
   {% if age is not none %}<div id="age"><h3>{{ _("Games up to age {age}", age=age) }}</h3>
   <p>{{ _("Games rated above it are not shown to you, here or on your consoles.") }}{% if account.rating_cap.unrated == "hide" %} {{ _("Neither are those whose age is not known.") }}{% endif %} {{ _("To change it, ask {names}, or the person who runs the server.", names=cared.parents | map(attribute=0) | join(", ")) if cared else _("To change it, ask the person who runs the server.") }}</p></div>{% endif %}
   <p class="muted small">{{ _("Account opened") }} {{ account.created | stamp }}. {{ _("The person who runs the server sets these rights; no device goes beyond them.") }}</p>
-</div>
-{% if suggestions is not none %}<h2>{{ _("Suggestions") }}</h2>
+</div></section>
+{% if suggestions is not none %}<section><h2>{{ _("Suggestions") }}</h2>
 <div class="card">
   <p>{{ _("Your home page suggests games of this server like those you play, downloaded here or follow. Only you see them.") }}</p>
   <form method="post" action="/account/for-you" class="row">
@@ -38,18 +39,19 @@
     {% if suggestions[0] %}<button class="ghost" name="do" value="on">{{ _("Show them again") }}</button>{% else %}<button class="ghost" name="do" value="off">{{ _("Hide this section") }}</button>{% endif %}
     {% if suggestions[1] %}<button class="ghost" name="do" value="again">{{ _n("Bring back {count} game put aside", "Bring back {count} games put aside", suggestions[1] | length) }}</button>{% endif %}
   </form>
-</div>{% endif %}
-<h2>{{ _("My data") }}</h2>
+</div></section>{% endif %}
+<section><h2>{{ _("My data") }}</h2>
 <div class="card">
   <p>{{ _("Everything this server keeps about this account, in one file: devices, activity, messages, requests, save backups, app backups and telemetry. No password or access code is in it.") }}</p>
   <p class="muted">{{ _("It also holds the network address each device last used. Everybody who uses this account can download it.") }}</p>
   <p><a class="button ghost" href="/account/export">{{ _("Download a copy") }}</a></p>
-</div>
-{% if site_lists %}<h2>{{ _("My lists from web sites") }}</h2>
+</div></section>
+{% if site_lists %}<section><h2>{{ _("My lists from web sites") }}</h2>
 <div class="card">
   <p>{{ _("The games you marked on a site, kept here so that you find them on your other devices.") }}</p>
   <ul class="rights">{% for x in site_lists %}<li><strong dir="ltr">{{ x.site }}</strong> · {{ _n("{count} game", "{count} games", x.games) }} · {{ x.updated | day }}
     <form method="post" action="/account/site-list/erase"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost small" name="site" value="{{ x.origin }}" aria-label="{{ _('Erase the list of {site}', site=x.site) }}">{{ _("Erase") }}</button></form></li>{% endfor %}</ul>
-</div>{% endif %}
+</div></section>{% endif %}
+</div>
 <form method="post" action="/account/logout" class="leave"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost">{{ icon("out") }}{{ _("Sign out") }}</button></form>
 {% endblock %}

@@ -357,6 +357,7 @@ _STATIC = {
     "title.js": "text/javascript",
     "people.css": "text/css",
     "deck.css": "text/css",
+    "mine.css": "text/css",
     "watch.css": "text/css",
     "watch.js": "text/javascript",
     "theme.js": "text/javascript",

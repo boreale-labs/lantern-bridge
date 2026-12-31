@@ -10,7 +10,7 @@
   {%- elif c.lacks %}{{ _n("{count} DLC to add", "{count} DLC to add", c.lacks) }}
   {%- elif c.version is not none %}{{ _("up to date") }}{% endif %}{% if c.lacks and c.late and not c.place %} · {{ _n("{count} DLC to add", "{count} DLC to add", c.lacks) }}{% endif %}</span>
 </li>{% endmacro %}
-<section class="stands" aria-labelledby="on-{{ g.id }}">
+<section class="pane stands" aria-labelledby="on-{{ g.id }}">
   <h2 id="on-{{ g.id }}">{{ _("On your consoles") }}</h2>
   {% if g.on.rows %}<ul class="berthed">{% for c in g.on.shown %}{{ berth(c) }}{% endfor %}</ul>
   {% if g.on.folded %}<details class="fold"><summary>{{ _n("{count} other console", "{count} other consoles", (g.on.folded | length) + g.on.more) }}</summary><ul class="berthed">{% for c in g.on.folded %}{{ berth(c) }}{% endfor %}</ul>{% if g.on.more %}<p class="muted small">{{ _n("and {count} more", "and {count} more", g.on.more) }}</p>{% endif %}</details>{% endif %}{% endif %}
