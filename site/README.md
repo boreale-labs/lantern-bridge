@@ -10,6 +10,7 @@ its folder), on GitHub Pages (Settings › Pages › Source: GitHub Actions, cus
 | From Atlas to a console (`/send/`) | For a player rather than an operator: the five steps from a game on Atlas to its download on the console, with two pictures of a person's own pages. Atlas and Pulka lead here. The buttons it names are in `<em>`, as each app writes them (`tests/test_site_send.py` holds the bridge's own). |
 | With a second bridge (`/several/`) | Mirrors, going on with one's other bridge and the standby, a picture each; what the machines need; four questions, one of which says what was only simulated. It speaks of the reader's own bridges alone. The details are in `docs/several-bridges.md`, in English. Its buttons are held by `tests/test_site_several.py`. |
 | Operating guide (`/operations/`) | `docs/operations.md` and its translations, with their chapters beside them. |
+| Reference of the API (`/api/`) | `docs/api.md`, in English, linked from the footer. |
 
 It says what the bridge does today, plainly that nothing is released yet, and names no draft of the specification: the
 text changes with the bridge.

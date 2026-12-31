@@ -264,6 +264,18 @@ def _want(app: Any, who: Reader, *keys: str) -> None:
         app.state.notices.set(who, key, APP, True)
 
 
+def test_new_versions_of_homebrew_make_one_notice_that_names_them(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    _operator(app)
+    _want(app, _boss(app), "homebrew_version")
+    history = app.state.runtime.history
+    history.event("homebrew_version", "com.github.someone.tool", "1.1.0")
+    history.event("homebrew_version", "com.github.someone.other", "2.0")
+    assert _told(app, _boss(app)) == [("homebrew_version", 2)]
+    (line,) = app.state.notices.store.lines(_boss(app))
+    assert set(line.facts["name"].split("\n")) == {"com.github.someone.tool 1.1.0", "com.github.someone.other 2.0"}
+
+
 def test_the_operators_are_told_of_what_their_role_may_see(tmp_path: Path) -> None:
     app = _bridge(tmp_path)
     _operator(app)
