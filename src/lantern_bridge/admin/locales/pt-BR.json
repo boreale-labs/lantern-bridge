@@ -2628,5 +2628,19 @@
  "Follow new versions again": "Voltar a seguir as versões novas",
  "The version you went back to was withdrawn for a serious risk. Follow new versions again to offer the latest.": "A versão para a qual você voltou foi retirada por um risco grave. Volte a seguir as versões novas para oferecer a mais recente.",
  "The consoles are offered the version before.": "A versão anterior é oferecida aos consoles.",
- "New versions are followed again.": "As versões novas voltam a ser seguidas."
+ "New versions are followed again.": "As versões novas voltam a ser seguidas.",
+  "Accept this change? A new version then waits for your approval.": "Aceitar esta alteração? Uma nova versão passará a aguardar sua aprovação.",
+  "Waiting for your approval": "Aguardando sua aprovação",
+  "The consoles keep the version they have until you approve the new one.": "Os consoles mantêm a versão que têm até você aprovar a nova.",
+  "{version} waits for your approval.": "A {version} aguarda sua aprovação.",
+  "New versions wait for your approval.": "Novas versões aguardam sua aprovação.",
+  "Update by itself? The version that waits is offered to the consoles at once.": "Atualizar sozinho? A versão em espera é oferecida aos consoles na hora.",
+  "Ask me first": "Perguntar antes",
+  "New versions reach the consoles by themselves.": "Novas versões chegam sozinhas aos consoles.",
+  "The consoles are offered the new version.": "A nova versão é oferecida aos consoles.",
+  "Homebrew to approve": "Homebrews a aprovar",
+  "A new version of a homebrew waits for your approval.": "Uma nova versão de um homebrew aguarda sua aprovação.",
+  "New versions of {count} homebrew wait for your approval.": "Novas versões de {count} homebrews aguardam sua aprovação.",
+  "Homebrew update to approve": "Atualização de homebrew para aprovar",
+  "Homebrew update waiting for approval": "Atualização de homebrew aguardando aprovação"
 }

@@ -5659,5 +5659,21 @@
   "Follow new versions again": "Suivre à nouveau les nouvelles versions",
   "The version you went back to was withdrawn for a serious risk. Follow new versions again to offer the latest.": "La version à laquelle vous étiez revenu a été retirée pour un risque grave. Suivez à nouveau les nouvelles versions pour proposer la dernière.",
   "The consoles are offered the version before.": "La version d'avant est proposée aux consoles.",
-  "New versions are followed again.": "Les nouvelles versions sont à nouveau suivies."
+  "New versions are followed again.": "Les nouvelles versions sont à nouveau suivies.",
+  "Accept this change? A new version then waits for your approval.": "Accepter ce changement ? Une nouvelle version attendra ensuite votre accord.",
+  "Waiting for your approval": "En attente de votre accord",
+  "The consoles keep the version they have until you approve the new one.": "Les consoles gardent leur version tant que vous n’avez pas approuvé la nouvelle.",
+  "{version} waits for your approval.": "La {version} attend votre accord.",
+  "New versions wait for your approval.": "Les nouvelles versions attendent votre accord.",
+  "Approve {version}": "Approuver la {version}",
+  "Update by itself? The version that waits is offered to the consoles at once.": "Mettre à jour automatiquement ? La version en attente est proposée aux consoles tout de suite.",
+  "Update by itself": "Mettre à jour automatiquement",
+  "Ask me first": "Me demander d’abord",
+  "New versions reach the consoles by themselves.": "Les nouvelles versions arrivent sur les consoles automatiquement.",
+  "The consoles are offered the new version.": "La nouvelle version est proposée aux consoles.",
+  "Homebrew to approve": "Homebrews à approuver",
+  "A new version of a homebrew waits for your approval.": "Une nouvelle version d’un homebrew attend votre accord.",
+  "New versions of {count} homebrew wait for your approval.": "De nouvelles versions de {count} homebrews attendent votre accord.",
+  "Homebrew update to approve": "Mise à jour de homebrew à approuver",
+  "Homebrew update waiting for approval": "Mise à jour de homebrew en attente d’accord"
 }

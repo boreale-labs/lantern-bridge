@@ -104,6 +104,7 @@ EVENT_NAMES: Mapping[str, str] = {
     "backup.done": "Backup made",
     "backup.failed": "Backup failed",
     "homebrew.updated": "New version of a homebrew",
+    "homebrew.waiting": "Homebrew update to approve",
     "homebrew.failing": "Homebrew that cannot be fetched",
     "bridge.started": "Bridge started",
     "bridge.update_available": "Newer version out",

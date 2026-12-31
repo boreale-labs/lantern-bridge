@@ -5659,5 +5659,21 @@
   "Follow new versions again": "重新跟随新版本",
   "The version you went back to was withdrawn for a serious risk. Follow new versions again to offer the latest.": "您退回到的版本因严重风险已被撤下。重新跟随新版本即可提供最新版。",
   "The consoles are offered the version before.": "已向主机提供上一个版本。",
-  "New versions are followed again.": "已重新跟随新版本。"
+  "New versions are followed again.": "已重新跟随新版本。",
+  "Accept this change? A new version then waits for your approval.": "接受此更改？之后的新版本将等待你批准。",
+  "Waiting for your approval": "等待你批准",
+  "The consoles keep the version they have until you approve the new one.": "在你批准新版本之前，主机保留现有版本。",
+  "{version} waits for your approval.": "{version} 等待你批准。",
+  "New versions wait for your approval.": "新版本需等待你批准。",
+  "Approve {version}": "批准 {version}",
+  "Update by itself? The version that waits is offered to the consoles at once.": "改为自动更新？等待中的版本会立即提供给主机。",
+  "Update by itself": "自动更新",
+  "Ask me first": "先询问我",
+  "New versions reach the consoles by themselves.": "新版本会自动送到主机。",
+  "The consoles are offered the new version.": "已向主机提供新版本。",
+  "Homebrew to approve": "待批准的自制软件",
+  "A new version of a homebrew waits for your approval.": "某个自制软件的新版本等待你批准。",
+  "New versions of {count} homebrew wait for your approval.": "{count} 个自制软件的新版本等待你批准。",
+  "Homebrew update to approve": "待批准的自制软件更新",
+  "Homebrew update waiting for approval": "等待批准的自制软件更新"
 }

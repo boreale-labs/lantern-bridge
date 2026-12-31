@@ -5659,5 +5659,21 @@
   "Follow new versions again": "Torna a seguire le nuove versioni",
   "The version you went back to was withdrawn for a serious risk. Follow new versions again to offer the latest.": "La versione a cui sei tornato è stata ritirata per un rischio grave. Torna a seguire le nuove versioni per offrire l'ultima.",
   "The consoles are offered the version before.": "Alle console viene offerta la versione precedente.",
-  "New versions are followed again.": "Le nuove versioni sono di nuovo seguite."
+  "New versions are followed again.": "Le nuove versioni sono di nuovo seguite.",
+  "Accept this change? A new version then waits for your approval.": "Accettare questa modifica? Una nuova versione aspetterà poi la tua approvazione.",
+  "Waiting for your approval": "In attesa della tua approvazione",
+  "The consoles keep the version they have until you approve the new one.": "Le console tengono la loro versione finché non approvi quella nuova.",
+  "{version} waits for your approval.": "{version} attende la tua approvazione.",
+  "New versions wait for your approval.": "Le nuove versioni attendono la tua approvazione.",
+  "Approve {version}": "Approva {version}",
+  "Update by itself? The version that waits is offered to the consoles at once.": "Aggiornare da solo? La versione in attesa viene offerta subito alle console.",
+  "Update by itself": "Aggiorna da solo",
+  "Ask me first": "Chiedimi prima",
+  "New versions reach the consoles by themselves.": "Le nuove versioni arrivano da sole sulle console.",
+  "The consoles are offered the new version.": "Alle console viene offerta la nuova versione.",
+  "Homebrew to approve": "Homebrew da approvare",
+  "A new version of a homebrew waits for your approval.": "Una nuova versione di un homebrew attende la tua approvazione.",
+  "New versions of {count} homebrew wait for your approval.": "Nuove versioni di {count} homebrew attendono la tua approvazione.",
+  "Homebrew update to approve": "Aggiornamento di homebrew da approvare",
+  "Homebrew update waiting for approval": "Aggiornamento di homebrew in attesa di approvazione"
 }

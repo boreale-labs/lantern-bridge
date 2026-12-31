@@ -616,3 +616,62 @@ def test_a_version_held_onto_that_a_risk_takes_off_does_not_come_back_by_itself(
     assert not library.homebrew(()) and releases.status()[0]["served"] is False
     assert releases.follow("someone/tool")
     assert _served(library)[0] == "1.1.0" and releases.status()[0]["previous"] == ""
+
+
+# -- waiting for a person -----------------------------------------------------------------------------------
+
+
+def _asking(tmp_path: Path, library: MemoryLibrary) -> tuple[Releases, HomebrewRepo, Fake, list[tuple[Any, ...]]]:
+    fake, repo = Fake(), HomebrewRepo("someone/tool", approve=True)
+    releases = _releases(tmp_path, fake, repo, library=library)
+    said: list[tuple[Any, ...]] = []
+    releases.event = lambda *line: said.append(line)
+    assert releases.check(repo).error == ""
+    releases.announce()
+    fake.tag, fake.etag, fake.assets = "v1.1.0", '"two"', {"tool.nro": OTHER}
+    assert releases.check(repo).error == ""
+    releases.announce()
+    return releases, repo, fake, said
+
+
+def test_a_new_release_waits_for_a_person_and_the_consoles_keep_theirs(tmp_path: Path) -> None:
+    library = MemoryLibrary()
+    releases, repo, fake, said = _asking(tmp_path, library)
+    version, build = _served(library)
+    assert version == "1.0.0"  # the first release did not wait, the second does
+    row = releases.status()[0]
+    assert (row["tag"], row["waiting"], row["previous"]) == ("v1.0.0", "1.1.0", "")
+    assert said == [("homebrew_waiting", "com.github.someone.tool", "1.1.0")]
+
+    fake.etag = '"two, downloaded once more"'  # GitHub counts the downloads: the answer moves, the file does not
+    before = len(fake.calls)
+    releases.check(repo)
+    releases.announce()
+    assert not [url for url in fake.calls[before:] if "/download/" in url] and len(said) == 1
+
+    library = MemoryLibrary()
+    restarted = _releases(tmp_path, fake, repo, library=library)
+    assert _served(library) == ("1.0.0", build) and restarted.status()[0]["waiting"] == "1.1.0"
+    assert not restarted.approve("someone/tool", "0" * 64)  # not what was shown
+    shown = restarted.status()[0]["waiting_sha256"]
+    assert restarted.approve("someone/tool", shown) and not restarted.approve("someone/tool", shown)
+    version, later = _served(library)
+    row = restarted.status()[0]
+    assert version == "1.1.0" and later > build
+    assert (row["tag"], row["waiting"], row["previous"]) == ("v1.1.0", "", "v1.0.0")
+
+
+def test_a_release_taken_back_waits_no_longer(tmp_path: Path) -> None:
+    library = MemoryLibrary()
+    releases, repo, fake, _ = _asking(tmp_path, library)
+    waited = Path(releases.watches["someone/tool"].waiting["file"])
+    fake.tag, fake.etag, fake.assets = "v1.0.0", '"back"', {"tool.nro": NRO}
+    releases.check(repo)
+    assert releases.status()[0]["waiting"] == "" and not waited.exists() and _served(library)[0] == "1.0.0"
+
+
+def test_a_repository_that_no_longer_asks_serves_what_waited(tmp_path: Path) -> None:
+    _, _, fake, _ = _asking(tmp_path, MemoryLibrary())
+    library = MemoryLibrary()
+    releases = _releases(tmp_path, fake, HomebrewRepo("someone/tool"), library=library)
+    assert _served(library)[0] == "1.1.0" and releases.status()[0]["waiting"] == ""

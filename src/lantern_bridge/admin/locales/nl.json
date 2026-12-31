@@ -5659,5 +5659,21 @@
   "Follow new versions again": "Nieuwe versies weer volgen",
   "The version you went back to was withdrawn for a serious risk. Follow new versions again to offer the latest.": "De versie waarnaar u terugging is ingetrokken wegens een ernstig risico. Volg nieuwe versies weer om de laatste aan te bieden.",
   "The consoles are offered the version before.": "De consoles krijgen de vorige versie aangeboden.",
-  "New versions are followed again.": "Nieuwe versies worden weer gevolgd."
+  "New versions are followed again.": "Nieuwe versies worden weer gevolgd.",
+  "Accept this change? A new version then waits for your approval.": "Deze wijziging accepteren? Een nieuwe versie wacht daarna op je goedkeuring.",
+  "Waiting for your approval": "Wacht op je goedkeuring",
+  "The consoles keep the version they have until you approve the new one.": "De consoles houden hun versie tot je de nieuwe goedkeurt.",
+  "{version} waits for your approval.": "{version} wacht op je goedkeuring.",
+  "New versions wait for your approval.": "Nieuwe versies wachten op je goedkeuring.",
+  "Approve {version}": "{version} goedkeuren",
+  "Update by itself? The version that waits is offered to the consoles at once.": "Vanzelf bijwerken? De wachtende versie wordt meteen aan de consoles aangeboden.",
+  "Update by itself": "Vanzelf bijwerken",
+  "Ask me first": "Eerst vragen",
+  "New versions reach the consoles by themselves.": "Nieuwe versies komen vanzelf op de consoles.",
+  "The consoles are offered the new version.": "De consoles krijgen de nieuwe versie aangeboden.",
+  "Homebrew to approve": "Goed te keuren homebrew",
+  "A new version of a homebrew waits for your approval.": "Een nieuwe versie van een homebrew wacht op je goedkeuring.",
+  "New versions of {count} homebrew wait for your approval.": "Nieuwe versies van {count} homebrews wachten op je goedkeuring.",
+  "Homebrew update to approve": "Homebrew-update om goed te keuren",
+  "Homebrew update waiting for approval": "Homebrew-update wacht op goedkeuring"
 }

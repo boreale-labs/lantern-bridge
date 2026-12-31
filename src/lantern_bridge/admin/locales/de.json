@@ -5659,5 +5659,21 @@
   "Follow new versions again": "Neuen Versionen wieder folgen",
   "The version you went back to was withdrawn for a serious risk. Follow new versions again to offer the latest.": "Die Version, zu der Sie zurückgekehrt sind, wurde wegen eines ernsten Risikos zurückgezogen. Folgen Sie neuen Versionen wieder, um die neueste anzubieten.",
   "The consoles are offered the version before.": "Den Konsolen wird die vorherige Version angeboten.",
-  "New versions are followed again.": "Neuen Versionen wird wieder gefolgt."
+  "New versions are followed again.": "Neuen Versionen wird wieder gefolgt.",
+  "Accept this change? A new version then waits for your approval.": "Diese Änderung annehmen? Eine neue Version wartet dann auf deine Zustimmung.",
+  "Waiting for your approval": "Wartet auf deine Zustimmung",
+  "The consoles keep the version they have until you approve the new one.": "Die Konsolen behalten ihre Version, bis du die neue freigibst.",
+  "{version} waits for your approval.": "{version} wartet auf deine Zustimmung.",
+  "New versions wait for your approval.": "Neue Versionen warten auf deine Zustimmung.",
+  "Approve {version}": "{version} freigeben",
+  "Update by itself? The version that waits is offered to the consoles at once.": "Von selbst aktualisieren? Die wartende Version wird den Konsolen sofort angeboten.",
+  "Update by itself": "Von selbst aktualisieren",
+  "Ask me first": "Erst fragen",
+  "New versions reach the consoles by themselves.": "Neue Versionen kommen von selbst auf die Konsolen.",
+  "The consoles are offered the new version.": "Den Konsolen wird die neue Version angeboten.",
+  "Homebrew to approve": "Freizugebende Homebrews",
+  "A new version of a homebrew waits for your approval.": "Eine neue Version eines Homebrews wartet auf deine Zustimmung.",
+  "New versions of {count} homebrew wait for your approval.": "Neue Versionen von {count} Homebrews warten auf deine Zustimmung.",
+  "Homebrew update to approve": "Homebrew-Update zum Freigeben",
+  "Homebrew update waiting for approval": "Homebrew-Update wartet auf Zustimmung"
 }

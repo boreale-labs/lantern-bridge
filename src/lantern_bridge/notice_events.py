@@ -62,6 +62,7 @@ JOURNAL = (
     "converted",
     "update",
     "homebrew_version",
+    "homebrew_waiting",
 )
 #: Those whose line is about a game; the others name a source or an account.
 _GAMES = ("converted",)
@@ -267,7 +268,7 @@ class Events:
         if event.kind not in JOURNAL:
             return
         name = event.subject or (event.detail if event.kind == "update" else "")
-        if event.kind == "homebrew_version":  # its name rather than its id, and the version
+        if event.kind in ("homebrew_version", "homebrew_waiting"):  # its name rather than its id, and the version
             names = (h.name for h in self.lantern.library.homebrew(()) if h.id == event.subject)
             name = f"{next(names, event.subject)} {event.detail}".strip()
         facts = {"games" if event.kind in _GAMES else "name": name} if name else {}

@@ -5659,5 +5659,21 @@
   "Follow new versions again": "Voltar a seguir as novas versões",
   "The version you went back to was withdrawn for a serious risk. Follow new versions again to offer the latest.": "A versão a que voltou foi retirada por um risco grave. Volte a seguir as novas versões para disponibilizar a mais recente.",
   "The consoles are offered the version before.": "A versão anterior é disponibilizada às consolas.",
-  "New versions are followed again.": "As novas versões voltam a ser seguidas."
+  "New versions are followed again.": "As novas versões voltam a ser seguidas.",
+  "Accept this change? A new version then waits for your approval.": "Aceitar esta alteração? Uma nova versão ficará depois à espera da sua aprovação.",
+  "Waiting for your approval": "À espera da sua aprovação",
+  "The consoles keep the version they have until you approve the new one.": "As consolas mantêm a sua versão até aprovar a nova.",
+  "{version} waits for your approval.": "A {version} aguarda a sua aprovação.",
+  "New versions wait for your approval.": "As novas versões aguardam a sua aprovação.",
+  "Approve {version}": "Aprovar a {version}",
+  "Update by itself? The version that waits is offered to the consoles at once.": "Atualizar sozinho? A versão em espera é oferecida às consolas de imediato.",
+  "Update by itself": "Atualizar sozinho",
+  "Ask me first": "Perguntar-me primeiro",
+  "New versions reach the consoles by themselves.": "As novas versões chegam sozinhas às consolas.",
+  "The consoles are offered the new version.": "A nova versão é oferecida às consolas.",
+  "Homebrew to approve": "Homebrew a aprovar",
+  "A new version of a homebrew waits for your approval.": "Uma nova versão de um homebrew aguarda a sua aprovação.",
+  "New versions of {count} homebrew wait for your approval.": "Novas versões de {count} homebrew aguardam a sua aprovação.",
+  "Homebrew update to approve": "Atualização de homebrew a aprovar",
+  "Homebrew update waiting for approval": "Atualização de homebrew à espera de aprovação"
 }

@@ -5659,5 +5659,21 @@
   "Follow new versions again": "新しいバージョンに再び追従する",
   "The version you went back to was withdrawn for a serious risk. Follow new versions again to offer the latest.": "戻したバージョンは重大なリスクのため取り下げられました。最新版を提供するには、新しいバージョンに再び追従してください。",
   "The consoles are offered the version before.": "本体に前のバージョンを提供します。",
-  "New versions are followed again.": "新しいバージョンに再び追従します。"
+  "New versions are followed again.": "新しいバージョンに再び追従します。",
+  "Accept this change? A new version then waits for your approval.": "この変更を承認しますか？以降の新しいバージョンは承認待ちになります。",
+  "Waiting for your approval": "承認待ち",
+  "The consoles keep the version they have until you approve the new one.": "新しいバージョンを承認するまで、本体は現在のバージョンのままです。",
+  "{version} waits for your approval.": "{version} は承認待ちです。",
+  "New versions wait for your approval.": "新しいバージョンは承認待ちになります。",
+  "Approve {version}": "{version} を承認",
+  "Update by itself? The version that waits is offered to the consoles at once.": "自動更新にしますか？待機中のバージョンはすぐに本体へ提供されます。",
+  "Update by itself": "自動で更新",
+  "Ask me first": "先に確認する",
+  "New versions reach the consoles by themselves.": "新しいバージョンは自動的に本体へ届きます。",
+  "The consoles are offered the new version.": "新しいバージョンを本体に提供します。",
+  "Homebrew to approve": "承認する Homebrew",
+  "A new version of a homebrew waits for your approval.": "Homebrew の新しいバージョンが承認を待っています。",
+  "New versions of {count} homebrew wait for your approval.": "{count} 件の Homebrew の新しいバージョンが承認を待っています。",
+  "Homebrew update to approve": "承認が必要な Homebrew の更新",
+  "Homebrew update waiting for approval": "承認待ちの Homebrew の更新"
 }

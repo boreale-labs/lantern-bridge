@@ -5776,5 +5776,21 @@
   "Follow new versions again": "Снова следить за новыми версиями",
   "The version you went back to was withdrawn for a serious risk. Follow new versions again to offer the latest.": "Версия, к которой вы вернулись, отозвана из-за серьёзного риска. Снова следите за новыми версиями, чтобы предлагать последнюю.",
   "The consoles are offered the version before.": "Консолям предлагается предыдущая версия.",
-  "New versions are followed again.": "Новые версии снова отслеживаются."
+  "New versions are followed again.": "Новые версии снова отслеживаются.",
+  "Accept this change? A new version then waits for your approval.": "Принять это изменение? Новая версия после этого будет ждать вашего одобрения.",
+  "Waiting for your approval": "Ждёт вашего одобрения",
+  "The consoles keep the version they have until you approve the new one.": "Консоли сохраняют свою версию, пока вы не одобрите новую.",
+  "{version} waits for your approval.": "Версия {version} ждёт вашего одобрения.",
+  "New versions wait for your approval.": "Новые версии ждут вашего одобрения.",
+  "Approve {version}": "Одобрить {version}",
+  "Update by itself? The version that waits is offered to the consoles at once.": "Обновлять автоматически? Ожидающая версия сразу будет предложена консолям.",
+  "Update by itself": "Обновлять автоматически",
+  "Ask me first": "Сначала спрашивать",
+  "New versions reach the consoles by themselves.": "Новые версии попадают на консоли автоматически.",
+  "The consoles are offered the new version.": "Консолям предлагается новая версия.",
+  "Homebrew to approve": "Homebrew на одобрение",
+  "A new version of a homebrew waits for your approval.": "Новая версия homebrew ждёт вашего одобрения.",
+  "New versions of {count} homebrew wait for your approval.": "Новые версии homebrew ждут вашего одобрения: {count}.",
+  "Homebrew update to approve": "Обновление homebrew на одобрение",
+  "Homebrew update waiting for approval": "Обновление homebrew ждёт одобрения"
 }

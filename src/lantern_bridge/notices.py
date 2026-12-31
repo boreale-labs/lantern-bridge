@@ -356,6 +356,15 @@ SUBJECTS: tuple[Subject, ...] = (
         first=True,
     ),
     Subject(
+        "homebrew_waiting",
+        OPERATOR,
+        "Homebrew to approve",
+        "A new version of a homebrew waits for your approval.",
+        "New versions of {count} homebrew wait for your approval.",
+        "/admin/homebrew",
+        first=True,
+    ),
+    Subject(
         "update",
         OPERATOR,
         "A newer version of the bridge",

@@ -5659,5 +5659,21 @@
   "Follow new versions again": "Volver a seguir las versiones nuevas",
   "The version you went back to was withdrawn for a serious risk. Follow new versions again to offer the latest.": "La versión a la que volvió se ha retirado por un riesgo grave. Vuelva a seguir las versiones nuevas para ofrecer la última.",
   "The consoles are offered the version before.": "Se ofrece a las consolas la versión anterior.",
-  "New versions are followed again.": "Se vuelven a seguir las versiones nuevas."
+  "New versions are followed again.": "Se vuelven a seguir las versiones nuevas.",
+  "Accept this change? A new version then waits for your approval.": "¿Aceptar este cambio? Una versión nueva esperará después tu aprobación.",
+  "Waiting for your approval": "Esperando tu aprobación",
+  "The consoles keep the version they have until you approve the new one.": "Las consolas conservan su versión hasta que apruebes la nueva.",
+  "{version} waits for your approval.": "{version} espera tu aprobación.",
+  "New versions wait for your approval.": "Las versiones nuevas esperan tu aprobación.",
+  "Approve {version}": "Aprobar {version}",
+  "Update by itself? The version that waits is offered to the consoles at once.": "¿Actualizar automáticamente? La versión en espera se ofrece a las consolas de inmediato.",
+  "Update by itself": "Actualizar automáticamente",
+  "Ask me first": "Preguntarme antes",
+  "New versions reach the consoles by themselves.": "Las versiones nuevas llegan solas a las consolas.",
+  "The consoles are offered the new version.": "Se ofrece la versión nueva a las consolas.",
+  "Homebrew to approve": "Homebrew por aprobar",
+  "A new version of a homebrew waits for your approval.": "Una versión nueva de un homebrew espera tu aprobación.",
+  "New versions of {count} homebrew wait for your approval.": "Versiones nuevas de {count} homebrew esperan tu aprobación.",
+  "Homebrew update to approve": "Actualización de homebrew por aprobar",
+  "Homebrew update waiting for approval": "Actualización de homebrew a la espera de aprobación"
 }
