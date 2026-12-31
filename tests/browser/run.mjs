@@ -938,6 +938,8 @@ await test("the command box finds titles by name, and the live blocks look old w
 });
 
 await test("the library: the page of a game walks the shelf one came from, by its links and by the arrows", { width: 1200, height: 800 }, async (page) => {
+  // no slide here: a key pressed while the cover is still sliding makes Chromium report the dropped transition
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(`${BASE}/library?sort=name&dir=desc`);
   const games = await page.locator("#results a.game").evaluateAll((all) => all.map((a) => a.getAttribute("href")));
   await page.locator("#results a.game").first().click();
