@@ -346,6 +346,7 @@ _STATIC = {
     "push.js": "text/javascript",
     "share.js": "text/javascript",
     "site-list.js": "text/javascript",
+    "library.js": "text/javascript",
     "sky.js": "text/javascript",
     "theme.js": "text/javascript",
     "when.js": "text/javascript",
@@ -455,6 +456,7 @@ _DONE = {
     "homebrew_added": "The repository is added: its latest release is read in a moment.",
     "homebrew_removed": "The repository is removed.",
     "homebrew_checking": "Reading GitHub again.",
+    "homebrew_accepted": "Accepted: the repository is read again in a moment.",
     "homebrew_source_added": "The source is added: choose what the consoles see of it.",
     "homebrew_source_set": "The settings of the source are saved.",
     "homebrew_source_removed": "The source is removed.",
@@ -3104,6 +3106,36 @@ def mount(app: FastAPI, admin: Admin) -> None:
             found[f"{f.source}/{f.path}"] = {"table": table, "default": default}
         return found
 
+    def demand_of(session: Session, title: TitleInfo) -> title_page.Demand | None:
+        """What the consoles say of a title, for whoever may read the statistics of the games."""
+        runtime = admin.runtime
+        records = admin.lantern.telemetry if admin.config.telemetry.enabled else None
+        if records is None or not may(session.role, "GET", "/admin/statistics/games"):
+            return None
+        now, shelf = datetime.now(UTC), telemetry.Shelf.of(runtime.projection)
+        units = fleet.units(records, "statistics", now, shelf, shared_downloads())
+        offered = game.offer(title, runtime.projection.library.apps(), runtime.history)
+        return title_page.demand(units, title.title_id, now, offered)
+
+    def glance_view(request: Request, session: Session, title_id: str) -> Response:
+        """The piece of a title's page shown beside the shelf (library.js). Not to be called from the loop."""
+        runtime, atlas = admin.runtime, admin.runtime.atlas
+        title = runtime.browser.catalog().titles.get(title_id.upper())
+        if title is None:
+            return Response("No such title.", 404, headers=_HEADERS)
+        sheet = runtime.projection.title(title.title_id)
+        return admin.page(
+            request,
+            "_glance.html",
+            session,
+            title=title,
+            sheet=sheet,
+            has_image=bool(sheet is not None and sheet.icon is not None),
+            atlas=atlas.get(runtime.projection.sheet_id(title.title_id)) if atlas is not None else None,
+            popular=atlas.popularity(title.title_id) if atlas is not None else None,
+            demand=demand_of(session, title),
+        )
+
     def title_view(request: Request, session: Session, title_id: str, done: str | None = None) -> Response:
         """Not to be called from the loop: what it counts takes longer the more consoles there are."""
         from lantern_bridge.accounts import BridgeAccounts  # here: that module reads this package
@@ -3116,12 +3148,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         sheet = runtime.projection.title(title.title_id)
         here = runtime.browser.catalog().titles
         close = title_page.alike(atlas.similar(title.title_id) if atlas else (), here, (title.title_id,))
-        asked, records = None, admin.lantern.telemetry if admin.config.telemetry.enabled else None
-        if records is not None and may(session.role, "GET", "/admin/statistics/games"):
-            now, shelf = datetime.now(UTC), telemetry.Shelf.of(runtime.projection)
-            units = fleet.units(records, "statistics", now, shelf, shared_downloads())
-            offered = game.offer(title, runtime.projection.library.apps(), runtime.history)
-            asked = title_page.demand(units, title.title_id, now, offered)
+        asked = demand_of(session, title)
         accounts, linked = admin.lantern.accounts, [share.account for share in runtime.shares.given()]
         return admin.page(
             request,
@@ -3317,6 +3344,13 @@ def mount(app: FastAPI, admin: Admin) -> None:
             any_mine=bool(mine or put),
             message=t(done) if done else None,
         )
+
+    @router.get("/library/{title_id}/glance")
+    async def library_glance(request: Request, title_id: str) -> Response:
+        session, _, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        return await run_in_threadpool(glance_view, request, session, title_id)
 
     @router.get("/library/{title_id}/sheet")
     async def title_edit(title_id: str, request: Request) -> Response:
@@ -5877,6 +5911,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 "prerelease": r.prerelease,
                 **status_of.get(r.repo, {}),
             }
+            if row.get("moved"):
+                row["moved"] = t("GitHub now calls it {name}.", name=row["moved"])
             if row.get("error") in releases.FIXED:
                 row["error"] = t(row["error"])
             rows.append(row)
@@ -5933,6 +5969,18 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return None
 
         return await change(request, edit, "homebrew_removed")
+
+    @router.post("/homebrew/accept")
+    async def homebrew_accept(request: Request) -> Response:
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        repo = fields.get("repo", "")
+        found = admin.runtime.releases
+        if found is None or not found.accept(repo, fields.get("pending", "")):
+            return homebrew_view(request, session, 409, error=admin.tr(request)("That changed: read it again."))
+        admin.runtime.history.event("settings_saved", "homebrew", repo, actor=session.name)
+        return redirect("/homebrew?m=homebrew_accepted", request)
 
     @router.post("/homebrew/check")
     async def homebrew_check(request: Request) -> Response:

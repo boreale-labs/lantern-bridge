@@ -12583,6 +12583,30 @@
             "type": "boolean",
             "title": "Served"
           },
+          "renamed": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Renamed",
+            "description": "The name GitHub now gives it, when it was renamed."
+          },
+          "archived": {
+            "type": "boolean",
+            "title": "Archived",
+            "description": "Whether GitHub says the repository is archived.",
+            "default": false
+          },
+          "held": {
+            "type": "boolean",
+            "title": "Held",
+            "description": "Whether an update waits for a person to accept it, on the pages.",
+            "default": false
+          },
           "checked": {
             "anyOf": [
               {
@@ -12672,6 +12696,30 @@
           "served": {
             "type": "boolean",
             "title": "Served"
+          },
+          "renamed": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Renamed",
+            "description": "The name GitHub now gives it, when it was renamed."
+          },
+          "archived": {
+            "type": "boolean",
+            "title": "Archived",
+            "description": "Whether GitHub says the repository is archived.",
+            "default": false
+          },
+          "held": {
+            "type": "boolean",
+            "title": "Held",
+            "description": "Whether an update waits for a person to accept it, on the pages.",
+            "default": false
           },
           "checked": {
             "anyOf": [

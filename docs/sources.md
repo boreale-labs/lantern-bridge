@@ -25,6 +25,39 @@ A package cut in parts to fit a FAT32 card is read as one file: `Name [0100ABCD0
 
 **A person may say which game an ignored file is.** On *Library › Ignored files*, an administrator presses *Choose the game* beside a package that nothing identifies, of a folder or of a shop: the page suggests games from the name of the file (the names Atlas and the library hold), searches others, or takes an id, and asks whether the file is the game, an update (with its version) or a DLC (with its number or its id). Nothing is picked for you. The file is then hashed and served like the others, under the name it has: neither the file nor its name is changed. The choice is for that very file (its source, path, size and date, and its SHA-256 once known); it outlives restarts and scans, can be changed or removed on the same page, and is dropped when another file takes its place. What a file says of itself comes first: a choice its header contradicts is refused, and when a header read later says another game, the choice is no longer used, *Home* and the page say so, and the file is served as what it says, or ignored again when that is not enough. A file its source no longer lists keeps its choice in case it comes back. Each change is a line of the journal, without path or name (`associated`, `association_removed`, `association_lost`, `association_conflict`). The choices are in `associations.json` (`schema` 1, 0600), which is in the backup; one from a newer bridge is read as absent and never written over.
 
+## The arrival folder
+
+Drop the copies of your own cartridges and games in one folder, and the bridge names them and files them in a folder of the library. It only handles what you put there: it looks for no game and downloads none, opens no archive, and changes nothing inside a file. Off until you add the table:
+
+```toml
+[[sources]]
+id = "games"
+kind = "folder"
+path = "/data/games"
+writable = true
+
+[inbox]
+path = "/data/arrival"
+to = "games"                 # the id of a folder source with writable = true
+# wait = 120                 # seconds a file stays unchanged before it is taken (30 to 3600)
+# template = "{name}/{name} [{app_id}][v{version}].{ext}"
+```
+
+The two folders, and the folder of the settings, cannot contain one another. In a container, mount **one parent folder**, both readable and written (`-v /srv/lantern:/data`): with two mounts every file is copied instead of renamed.
+
+- **A file still being copied waits**: one with a temporary name (`.part`, `.tmp`, `.filepart`, `.crdownload`, `~`, hidden) is not touched; another is taken once its size and date stayed unchanged for `wait` seconds. A package that does not hold all its header announces waits an hour. The content itself is not compared yet, so a copy that reserves the whole size first and then stalls for longer than `wait` could be taken too early: raise `wait` if your tool does that.
+- **The name** comes from the game's sheet, then Atlas, then the package, then the file you dropped. The template takes `{name}`, `{title_id}`, `{app_id}`, `{version}`, `{type}`, `{console}` (`switch1`, `switch2`) and `{ext}`; the file name needs `[{app_id}]`, `[v{version}]` and `.{ext}`. A `.nup` keeps its name; the parts of a cut package move together.
+- **What cannot be filed goes to `_a-voir/`** in the arrival folder: not a game package, incomplete or damaged, a game nothing names, a file the library has already, another file of a version it has, or a name already taken. Nothing is deleted or written over. Put the file back at the root of the arrival folder to have it looked at again.
+- Nothing moves during a maintenance. Only one tool should file: leave the organiser and clean-up of Ownfoil off, and have no other tool watch the arrival folder.
+
+```sh
+lantern-bridge inbox              # what waits, and what was done with what came
+lantern-bridge inbox --dry-run    # what would be done with what is there now; nothing moves
+lantern-bridge inbox undo 12      # put filing number 12 back into _a-voir
+```
+
+A filing is undone only if the file is still where it was put and unchanged. The moves are written in `inbox.sqlite3` (`schema` 1) before a file is touched, so that a stop in the middle is finished at the next start; it is in the complete copy. The general journal only says which game, never a path or a file name. Whoever asked for a filed game is told as for any game that reaches the library; undoing does not take that back.
+
 ## A Tinfoil shop as a source
 
 ```toml

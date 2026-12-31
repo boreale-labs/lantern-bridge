@@ -8,9 +8,9 @@
 <p class="lede">{{ _("Everything the bridge knows, from every source: games, their updates and their DLC.") }}{% if ignored %} <a href="/admin/library/ignored">{{ _n("{count} file ignored", "{count} files ignored", ignored) }}</a>{% endif %}{% if by_hand %} <a href="/admin/library/ignored#chosen">{{ _n("{count} file chosen by hand", "{count} files chosen by hand", by_hand) }}</a>{% endif %}{% if nups %} <a href="/admin/library/nup">{{ _n("{count} NUP file", "{count} NUP files", nups) }}</a>{% endif %}{% if issues %} <a href="/admin/library/checks">{{ _n("{count} thing to check", "{count} things to check", issues) }}</a>{% endif %}</p>
 
 {% if counts["all"] %}
-<form class="toolbar filters-bar" method="get" action="/admin/library" role="search" data-autosubmit>
+<form class="toolbar filters-bar glassbar" method="get" action="/admin/library" role="search" data-autosubmit data-results="results" data-lost="{{ _('The bridge does not answer: the list has not changed.') }}">
   <label class="grow find-label">{{ _("Search") }} <span class="searchbox"><input type="search" name="q" id="q" value="{{ f.q }}" placeholder="{{ _('A name or a title id') }}" maxlength="100"><kbd class="key" aria-hidden="true">/</kbd></span></label>
-  {% set narrowed = [f.source, f.console, f.genre, f.theme, f.press, f.buzz, f.state, f.sheet] | select | list | length %}<button type="button" class="ghost" data-folds hidden aria-expanded="false">{{ _("Filters") }}{% if narrowed %} <span class="dot info">{{ narrowed }}</span>{% endif %}</button>
+  {% set narrowed = [f.source, f.console, f.genre, f.theme, f.press, f.buzz, f.state, f.sheet] | select | list | length %}<button type="button" class="ghost" data-folds data-count hidden aria-expanded="false">{{ _("Filters") }} <span class="dot info"{% if not narrowed %} hidden{% endif %}>{{ narrowed }}</span></button>
   <label>{{ _("Source") }} <select name="source"><option value="">{{ _("All sources") }}</option>{% for s in sources %}<option value="{{ s }}"{% if f.source == s %} selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>
   {% if consoles.switch1 and consoles.switch2 or f.console %}<label>{{ _("Console") }} <select name="console"><option value="">{{ _("All consoles") }}</option><option value="switch1"{% if f.console == "switch1" %} selected{% endif %}>Switch 1 ({{ consoles.switch1 }})</option><option value="switch2"{% if f.console == "switch2" %} selected{% endif %}>Switch 2 ({{ consoles.switch2 }})</option></select></label>{% endif %}
   {% if genres %}<label>{{ _("Genre") }} <select name="genre"><option value="">{{ _("All genres") }}</option>{% for g, label in genres | genres %}<option value="{{ g }}"{% if f.genre == g %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>{% endif %}
@@ -34,24 +34,33 @@
   <input type="hidden" name="type" value="{{ f.type }}"><input type="hidden" name="view" value="{{ f.view }}">
   <button class="ghost" data-apply>{{ _("Apply") }}</button>
 </form>
+{% endif %}
 
+<div id="results">
+{% if counts["all"] %}
+<div class="libbar">
 <nav class="chips" aria-label="{{ _('Kind') }}">
   {% for key, label in [("", _("All")), ("base", _("Games")), ("update", _("Updates")), ("dlc", _("DLC"))] + ([("cheats", _("Cheats"))] if counts.cheats else []) %}
   <a href="/admin/library?type={{ key }}{% for k, v in f.items() if v and k not in ("type", "dir") %}&amp;{{ k }}={{ v | urlencode }}{% endfor %}"{% if f.type == key %} aria-current="true"{% endif %}>{{ label }} <b>{{ counts[key or "all"] | number }}</b></a>
   {% endfor %}
 </nav>
-{% endif %}
-{% if f.state == "unmirrored" %}<p class="note plain">{{ _("No console finds these games while this bridge is down. The mirrors copy what is asked for the most: pin a game, on its page, for them to copy it too.") }}{% if can("/admin/mirrors") %} <a href="/admin/mirrors">{{ _("Mirrors") }}</a>{% endif %}</p>{% endif %}
-
 {% if found.titles %}
-{% if order.sort in ("press", "popular", "trend") %}<p class="dim small">{{ _("Games without this figure come last.") }}</p>{% endif %}
-<div class="countbar"><p class="dim count">{{ _n("{count} title", "{count} titles", found.total) }}{% if found.pages > 1 %} · {{ _("page") }} {{ found.page }} / {{ found.pages }}{% endif %}</p>
+<div class="countbar"><p class="dim count" role="status">{{ _n("{count} title", "{count} titles", found.total) }}{% if found.pages > 1 %} · {{ _("page") }} {{ found.page }} / {{ found.pages }}{% endif %}</p>
   <span class="exports">{{ _("Export this list:") }} <a href="/admin/library/export?format=csv{% for k, v in f.items() if v and k in ('q', 'type', 'source', 'state', 'genre', 'console', 'theme', 'press', 'buzz', 'sheet') %}&amp;{{ k }}={{ v | urlencode }}{% endfor %}" aria-label="{{ _('Export this list:') }} CSV">CSV</a> <a href="/admin/library/export?format=json{% for k, v in f.items() if v and k in ('q', 'type', 'source', 'state', 'genre', 'console', 'theme', 'press', 'buzz', 'sheet') %}&amp;{{ k }}={{ v | urlencode }}{% endfor %}" aria-label="{{ _('Export this list:') }} JSON">JSON</a></span>
   <span class="views" role="group" aria-label="{{ _('View') }}">
     {% set rest %}{% for k, v in f.items() if v and k != "view" %}{{ k }}={{ v | urlencode }}&amp;{% endfor %}{% endset %}
     <a href="/admin/library?{{ rest }}view=grid"{% if f.view != "list" %} aria-current="true"{% endif %}>{{ _("Grid") }}</a>
     <a href="/admin/library?{{ rest }}view=list"{% if f.view == "list" %} aria-current="true"{% endif %}>{{ _("List") }}</a>
   </span></div>
+{% endif %}
+</div>
+{% endif %}
+{% if f.state == "unmirrored" %}<p class="note plain">{{ _("No console finds these games while this bridge is down. The mirrors copy what is asked for the most: pin a game, on its page, for them to copy it too.") }}{% if can("/admin/mirrors") %} <a href="/admin/mirrors">{{ _("Mirrors") }}</a>{% endif %}</p>{% endif %}
+
+{% if found.titles %}
+{% if order.sort in ("press", "popular", "trend") %}<p class="dim small">{{ _("Games without this figure come last.") }}</p>{% endif %}
+<div class="lib">
+<div class="shelves">
 {% if f.view == "list" %}
 <form method="post" action="/admin/library/rehash" class="bulkbar" data-bulk hidden>
   <input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="ids" value=""><input type="hidden" name="next" value="{{ link(found.page) | replace('&amp;', '&') }}">
@@ -64,8 +73,8 @@
   <thead><tr><th scope="col" class="tick"><input type="checkbox" name="pickall" data-pick-all aria-label="{{ _('Select all on this page') }}"></th>{{ th("name", _("Name"), false) }}<th scope="col">{{ _("Kind") }}</th>{{ th("version", _("Version"), true) }}{{ th("size", _("Size"), true, "num") }}{% if order.sort in ("press", "popular", "trend") %}{{ th(order.sort, {"press": _("Press score"), "popular": _("Popularity"), "trend": _("Trend of the week")}[order.sort], true) }}{% endif %}<th scope="col">{{ _("Source") }}</th><td></td></tr></thead>
   <tbody>
   {% for t in found.titles %}
-  <tr><td class="tick"><input type="checkbox" name="pick" data-pick value="{{ t.title_id }}" aria-label="{{ _('Select {name}', name=t.name) }}"></td>
-    <td class="lead"><a href="/admin/library/{{ t.title_id }}">{{ t.name }}</a> <code class="id">{{ t.title_id }}</code>{% for c in t.consoles if c %} <span class="badge">{{ "Switch 2" if c == "switch2" else "Switch 1" }}</span>{% endfor %}</td>
+  <tr class="tone-{{ t.tone }}" data-glance="/admin/library/{{ t.title_id }}/glance"><td class="tick"><input type="checkbox" name="pick" data-pick value="{{ t.title_id }}" aria-label="{{ _('Select {name}', name=t.name) }}"></td>
+    <td class="lead"><span class="cover mini" aria-hidden="true"><span>{{ t.initials }}</span>{% if t.title_id in icons %}<img src="/admin/library/{{ t.title_id }}/image/icon" alt="" loading="lazy">{% endif %}</span><a href="/admin/library/{{ t.title_id }}">{{ t.name }}</a> <code class="id">{{ t.title_id }}</code>{% for c in t.consoles if c %} <span class="badge">{{ "Switch 2" if c == "switch2" else "Switch 1" }}</span>{% endfor %}</td>
     <td>{% if t.count("base") %}<span class="badge">{{ _("game") }}</span> {% endif %}{% if t.count("update") %}<span class="badge">{{ _n("{count} update", "{count} updates", t.count("update")) }}</span> {% endif %}{% if t.count("dlc") %}<span class="badge">{{ t.count("dlc") }} DLC</span> {% endif %}{% if cheats.get(t.title_id) %}<span class="badge">{{ _n("{count} cheat", "{count} cheats", cheats[t.title_id]) }}</span>{% endif %}</td>
     <td class="{{ '' if t.latest or t.latest_name else 'none' }}">{{ version_of(t.latest, t.latest_name) or "–" }}{% if t.update_exists %} <span class="badge" title="{{ _('Newest version known') }}: {{ version_of(t.known.version) or _('first version') }}">{{ _("update out") }}</span>{% endif %}</td>
     <td class="num">{{ t.size | size }}</td>{% if order.sort in ("press", "popular", "trend") %}{% set said = figure(t, order.sort) %}<td class="{{ 'dim' if said else 'none' }}">{{ said or "–" }}</td>{% endif %}<td class="dim">{{ t.sources | join(", ") }}</td>
@@ -74,11 +83,11 @@
   </tbody>
 </table></div>
 {% else %}
-<ul class="shelf">
+<ul class="shelf wall">
   {% for t in found.titles %}
   <li><button type="button" class="peek" data-peek="/admin/library/{{ t.title_id }}" aria-label="{{ _('Open') }} {{ t.name }}" title="{{ _('Open') }}"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
-  <a class="game tone-{{ t.tone }}" href="/admin/library/{{ t.title_id }}">
-    <span class="cover" aria-hidden="true"><span>{{ t.initials }}</span>{% if t.title_id in icons %}<img src="/admin/library/{{ t.title_id }}/image/icon" alt="" loading="lazy">{% endif %}</span>
+  <a class="game tone-{{ t.tone }}" href="/admin/library/{{ t.title_id }}" data-glance="/admin/library/{{ t.title_id }}/glance">
+    <span class="cover" aria-hidden="true"><span>{{ t.initials }}</span>{% if t.title_id in icons %}<img class="back" src="/admin/library/{{ t.title_id }}/image/icon" alt="" loading="lazy"><img src="/admin/library/{{ t.title_id }}/image/icon" alt="" loading="lazy">{% endif %}</span>
     <span class="meta">
       <strong>{{ t.name }}</strong>
       <span class="badges">
@@ -100,7 +109,12 @@
 </ul>
 {% endif %}
 <div class="listfoot end">{{ lists.steps(found.page, found.pages, link(found.page - 1), link(found.page + 1)) }}</div>
+</div>
+<aside class="glance" aria-label="{{ _('Details') }}" hidden></aside>
+</div>
 {% else %}
 <div class="empty card">{% if counts["all"] %}<p>{{ _("No title matches these filters.") }} <a class="button small" href="/admin/library">{{ _("Clear the filters") }}</a></p>{% elif sources %}<p>{{ _("Nothing here yet: add a source, then let the bridge scan and hash it.") }}</p>{% if can("/admin/sources") %}<p><a class="button" href="/admin/sources">{{ _("Sources") }}</a></p>{% endif %}{% else %}<p>{{ _("Nothing here yet: add a source, then let the bridge scan and hash it.") }}</p>{% if can("/admin/start") %}<p><a class="button" href="/admin/start">{{ _("Start the setup") }}</a></p>{% endif %}{% endif %}</div>
 {% endif %}
+</div>
 {% endblock %}
+{% block scripts %}<script src="/admin/static/library.js" defer></script>{% endblock %}

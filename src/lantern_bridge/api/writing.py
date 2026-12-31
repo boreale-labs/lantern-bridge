@@ -360,6 +360,9 @@ def _repository(repo: HomebrewRepo, runtime: Runtime) -> dict[str, object]:
         "prerelease": repo.prerelease,
         "release": row.get("tag") or None,
         "served": bool(row.get("served")),
+        "renamed": row.get("moved") or None,
+        "archived": bool(row.get("archived")),
+        "held": bool(row.get("pending")),
         "checked": stamp(row["checked"]) if row.get("checked") else None,
         # the others may quote what was answered, or a path
         "problem": (error if error in releases.FIXED else "It cannot be read or served: the pages say why.")

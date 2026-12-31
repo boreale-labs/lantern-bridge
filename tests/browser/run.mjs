@@ -937,6 +937,18 @@ await test("the command box finds titles by name, and the live blocks look old w
   await page.waitForSelector("body:not([data-down])", { timeout: 8000 });
 });
 
+await test("the library: on a wide screen, the title under the pointer is told beside the shelf", { width: 2200, height: 1200 }, async (page) => {
+  await page.goto(`${BASE}/library`);
+  await page.locator(".glance h2").waitFor(); // the first of the shelf, without a gesture
+  await page.locator("li:has-text('Night Harbor') a.game").hover();
+  await page.waitForFunction(() => document.querySelector(".glance h2")?.textContent.trim() === "Night Harbor");
+  assert.match(await page.locator(".glance .open a").getAttribute("href"), /\/admin\/library\/0100BBBB00000000$/);
+  await page.fill("#q", "aurora"); // the filters redraw the shelf in place, and the panel follows
+  await page.waitForFunction(() => document.querySelector(".glance h2")?.textContent.trim() === "Aurora Quest");
+  assert.equal(await page.evaluate(() => document.activeElement.id), "q");
+  assert.ok(await noSideScroll(page), "the shelf and its panel scroll sideways");
+});
+
 await test("the library: j and k walk the shelf, Space looks at a title, the arrows go to the next, ? lists the keys", { width: 1200, height: 800 }, async (page) => {
   await page.goto(`${BASE}/library`);
   await page.keyboard.press("j");

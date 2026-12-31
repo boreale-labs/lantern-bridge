@@ -1304,6 +1304,77 @@ class HomebrewSource:
         return table
 
 
+#: Where a file of the arrival folder is filed, under the destination folder (`InboxPlan.template`).
+INBOX_TEMPLATE = "{name}/{name} [{app_id}][v{version}].{ext}"
+_INBOX_FIELDS = ("name", "title_id", "app_id", "version", "type", "console", "ext")
+
+
+@dataclass(frozen=True, slots=True)
+class InboxPlan:
+    """The arrival folder (`[inbox]`, inbox.py): what a person drops in `path` is checked, named and filed in `to`, a
+    folder source open to changes. Off without the table."""
+
+    path: Path
+    to: str
+    #: Seconds a file stays unchanged before it is taken for copied.
+    wait: int = 120
+    template: str = INBOX_TEMPLATE
+    #: The keys of the table this version does not know, kept to be written back.
+    extra: dict[str, Any] = field(default_factory=dict)
+
+    def table(self) -> dict[str, Any]:
+        table = {**self.extra, "path": str(self.path), "to": self.to}
+        if self.wait != 120:
+            table["wait"] = self.wait
+        if self.template != INBOX_TEMPLATE:
+            table["template"] = self.template
+        return table
+
+
+def _inbox_template(raw: object) -> str:
+    if not isinstance(raw, str) or len(raw) > 400:
+        raise ConfigError("`inbox.template` must be a path of at most 400 characters")
+    parts = raw.split("/")
+    if "\\" in raw or any(part in ("", ".", "..") or part.startswith(".") for part in parts):
+        raise ConfigError("`inbox.template` must be a relative path, without `..`, `\\` or hidden names")
+    rest = raw
+    for name in _INBOX_FIELDS:
+        rest = rest.replace("{" + name + "}", "")
+    if "{" in rest or "}" in rest:
+        raise ConfigError("`inbox.template` knows {" + "}, {".join(_INBOX_FIELDS) + "}")
+    last = parts[-1]
+    if "[{app_id}]" not in last or "[v{version}]" not in last or not last.endswith(".{ext}"):
+        raise ConfigError("the name `inbox.template` gives a file needs [{app_id}], [v{version}] and ends in .{ext}")
+    return raw
+
+
+def _within(one: Path, other: Path) -> bool:
+    """Whether a folder is the other or lies under it, by their names."""
+    a, b = (Path(os.path.normcase(os.path.abspath(p))) for p in (one, other))
+    return a.is_relative_to(b)
+
+
+def parse_inbox(raw: object, sources: list[Source]) -> InboxPlan | None:
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        raise ConfigError("`inbox` must be a table")
+    path, to, wait = raw.get("path"), raw.get("to"), raw.get("wait", 120)
+    if not isinstance(path, str) or not os.path.isabs(path):
+        raise ConfigError("`inbox.path` must be the full path of a folder")
+    folders = {s.id: s for s in sources if isinstance(s, FolderSource)}
+    target = folders.get(to) if isinstance(to, str) else None
+    if target is None or not target.writable:
+        raise ConfigError("`inbox.to` must be the id of a folder source with `writable = true`")
+    for source in folders.values():
+        if _within(Path(path), source.path) or _within(source.path, Path(path)):
+            raise ConfigError(f"`inbox.path` and the folder of source {source.id!r} must not contain one another")
+    if isinstance(wait, bool) or not isinstance(wait, int) or not 30 <= wait <= 3600:
+        raise ConfigError("`inbox.wait` must be a number of seconds from 30 to 3600")
+    extra = {k: v for k, v in raw.items() if k not in ("path", "to", "wait", "template")}
+    return InboxPlan(Path(path), target.id, wait, _inbox_template(raw.get("template", INBOX_TEMPLATE)), extra)
+
+
 @dataclass(slots=True)
 class Config:
     uid: str
@@ -1399,6 +1470,8 @@ class Config:
     # ntfy topic, a Gotify or Home Assistant notify hook, any tool that takes a POST. None: no call.
     notify: str | None = None
     sources: list[Source] = field(default_factory=list)
+    # The arrival folder: off without it.
+    inbox: InboxPlan | None = None
     # GitHub repositories whose releases are served as homebrew, and the environment variable holding a GitHub token
     # (optional: without it GitHub allows 60 reads an hour, with it 5 000).
     homebrew: list[HomebrewRepo] = field(default_factory=list)
@@ -1504,6 +1577,8 @@ class Config:
             ]
         if self.homebrew_sources != [HomebrewSource(BIVOUAC)]:
             data["homebrew_sources"] = [one.table() for one in self.homebrew_sources]
+        if self.inbox is not None:
+            data["inbox"] = self.inbox.table()
         data["sources"] = [{**self._extra_sources.get(s.id, {}), **_source_table(s)} for s in self.sources]
         return tomli_w.dumps(data)
 
@@ -1938,6 +2013,7 @@ def _parse(data: dict[str, Any]) -> Config:
         "sign_in",
         "notify",
         "sources",
+        "inbox",
     }
     extra = {k: v for k, v in data.items() if k not in known}
     uid = data.get("uid")
@@ -2216,6 +2292,7 @@ def _parse(data: dict[str, Any]) -> Config:
         about=about,
         notify=notify,
         sources=sources,
+        inbox=parse_inbox(data.get("inbox"), sources),
         _extra=extra,
         _extra_sources=extra_sources,
     )
