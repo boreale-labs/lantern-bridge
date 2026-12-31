@@ -110,7 +110,8 @@ def test_each_asks_for_its_right_and_is_closed_to_members(tmp_path: Path, call: 
     assert refused.status_code == 403 and right in refused.json()["detail"]
     assert ask(_member(app)).status_code == 403
     assert {p.name for p in (tmp_path / "games").iterdir()} == before
-    assert app.state.runtime.history.count_events() == lines
+    # nothing was done: the only line is the refusal of the token that lacks the right
+    assert app.state.runtime.history.count_events() == lines + 1
     assert ask(_bearer(app, right)).status_code in (200, 202, 404)
 
 

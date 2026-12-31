@@ -151,6 +151,7 @@ from lantern_bridge.admin.roles import BEYOND, JOINED, UNWRITABLE, Granted, cove
 from lantern_bridge.admin.settings import ENV_NAME
 from lantern_bridge.admin.watching import requests as waiting_requests
 from lantern_bridge.api import BASE as API_BASE
+from lantern_bridge.api.rights import RIGHTS
 from lantern_bridge.api.tokens import LIFETIMES, TokenError, TokensOff, TokenStore
 from lantern_bridge.app_backups import app_names
 from lantern_bridge.arrivals import Arrival, Arrivals
@@ -427,6 +428,7 @@ _DONE = {
     "converting": "Queued: the conversion starts when the ones before it are done.",
     "ended": "The session was ended.",
     "token_revoked": "The token is revoked: it opens nothing any more.",
+    "token_narrowed": "The token is narrowed.",
     "feed_deleted": "The feed is deleted: nothing answers at its address any more.",
     "roles_changed": "Roles changed.",
     "password_set": "Password set. Their sessions are closed.",
@@ -4810,10 +4812,12 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if "back" in fields:
             return token_page(request, session, wanted=draft)
         try:
-            admin.tokens.check(draft.name, draft.rights, days=draft.days)
+            admin.tokens.check(draft.name, draft.rights, days=draft.days, networks=draft.networks)
             if draft.risks and fields.get("sure") != draft.seal:
                 return token_page(request, session, wanted=draft, asks=draft.risks)
-            secret, made = admin.tokens.create(draft.name, draft.rights, made_by=session.name, days=draft.days)
+            secret, made = admin.tokens.create(
+                draft.name, draft.rights, made_by=session.name, days=draft.days, networks=draft.networks
+            )
         except TokenError as error:
             return token_page(request, session, 400, error=error, wanted=draft)
         except (TokensOff, sqlite3.Error):
@@ -4821,6 +4825,75 @@ def mount(app: FastAPI, admin: Admin) -> None:
         log.info("a token of the API was made from the pages")
         admin.runtime.history.event("token_created", made.name, actor=session.name)
         return token_page(request, session, made=made, secret=secret)
+
+    def card_page(
+        request: Request,
+        session: Session,
+        ident: str,
+        status: int = 200,
+        *,
+        error: TokenError | None = None,
+        typed: tuple[tuple[str, ...], str] | None = None,
+    ) -> Response:
+        """One token: what it may do, from where, what the journal says of it, and the ways to narrow or end it."""
+        t = admin.tr(request)
+        try:
+            token = admin.tokens.get(ident) if admin.tokens is not None else None
+        except (TokensOff, sqlite3.Error):
+            return redirect("/config/api", request)
+        if token is None:
+            return redirect("/config/api", request)
+        accounts = admin.lantern.accounts
+        user = accounts.user(token.account) if token.member and accounts is not None else None
+        reads = may(session.role, "GET", "/admin/activity/export")
+        history = admin.runtime.history
+        return admin.page(
+            request,
+            "settings_api_token.html",
+            session,
+            status=status,
+            **frame(request, session, "api"),
+            back=("/admin/config/api", t("API")),
+            words=tokens,
+            token=token,
+            now=tokens.standing(token, user, admin.config.api.member_rights),
+            reads=reads,
+            lines=tokens.about(token, history.events(MAX_EVENTS))[:10] if reads else [],
+            labels={kind: t(label) for kind, label in words.EVENTS.items()},
+            kept=typed[0] if typed else token.rights,
+            listed=typed[1] if typed else " ".join(token.networks),
+            wrong=error.field if error is not None else "",
+            said=t(error.text, **error.values) if error is not None else "",
+        )
+
+    @router.get("/config/api/token/{ident}")
+    async def token_card(request: Request, ident: str) -> Response:
+        session, _, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        return card_page(request, session, ident)
+
+    @router.post("/config/api/limit")
+    async def token_limit(request: Request) -> Response:
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        ident = fields.get("id", "")
+        rights = tuple(right for right in RIGHTS if f"right.{right}" in fields)
+        listed = " ".join(fields.get("from", "").split())
+        try:
+            changed = admin.tokens.narrow(ident, rights=rights, networks=listed) if admin.tokens is not None else None
+        except TokenError as error:
+            return card_page(request, session, ident, 400, error=error, typed=(rights, listed))
+        except (TokensOff, sqlite3.Error):
+            return redirect("/config/api", request)
+        if changed is None:
+            return redirect("/config/api", request)
+        old, new = changed
+        if (old.rights, old.networks) != (new.rights, new.networks):
+            log.info("a token of the API was narrowed from the pages")
+            admin.runtime.history.event("token_narrowed", new.name, new.account, actor=session.name)
+        return redirect(f"/config/api/token/{new.id}?m=token_narrowed", request)
 
     @router.post("/config/api/revoke")
     async def token_revoke(request: Request) -> Response:

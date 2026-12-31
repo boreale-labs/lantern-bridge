@@ -17,6 +17,7 @@ from lantern.server.accounts import User
 from lantern_bridge.admin.listing import Column, Listing, arrange
 from lantern_bridge.api.rights import MEMBER_RIGHTS, MEMBER_ROUTED, OF_EVENTS, RIGHTS, ROUTED, TEMPLATES, for_member
 from lantern_bridge.api.tokens import DEFAULT_DAYS, Token
+from lantern_bridge.history import Event
 
 #: A token that ends within this long is said to end soon, on its line and on the home page.
 SOON = 7 * 86400.0
@@ -166,6 +167,7 @@ class Draft:
     kind: str = "read"
     rights: tuple[str, ...] = ()
     days: int | None = DEFAULT_DAYS
+    networks: str = ""  # as typed; the store says what is wrong in it
 
     @property
     def risks(self) -> list[tuple[str, str]]:
@@ -189,7 +191,22 @@ def read(f: Mapping[str, str], *, own: bool = False) -> Draft:
         kind=kind,
         rights=TEMPLATES.get(kind, ticked),
         days=None if days == "never" else int(days) if days.isascii() and days.isdigit() and len(days) < 6 else 0,
+        networks=" ".join(f.get("from", "").split()),
     )
+
+
+def about(token: Token, events: Collection[Event]) -> list[Event]:
+    """The lines of the journal about this token: what it did or was refused, and what was done to it, since it was
+    made (a name may be taken again)."""
+    actor, since = f"API: {token.name}", token.created - 1
+    return [
+        e
+        for e in events
+        if e.ts >= since
+        and (
+            e.actor == actor or (e.kind.startswith("token_") and e.subject == token.name and e.detail == token.account)
+        )
+    ]
 
 
 def on(stamp: float) -> str:
