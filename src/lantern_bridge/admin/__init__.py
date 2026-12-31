@@ -103,6 +103,7 @@ from lantern_bridge import (
     tls,
     views,
 )
+from lantern_bridge import services as registry
 from lantern_bridge.account import game
 from lantern_bridge.account.errors import PeopleSchemaError
 from lantern_bridge.actions import Refused as NotDone
@@ -4785,12 +4786,11 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if store is not None and accounts is not None:
             saved = {device for user in accounts.users() for device in store.devices(user.name).values()}
         said = {
-            "app_backups": settings.service_said(file.app_backups.enabled, file.app_backups.level),
-            "saves": settings.service_said(file.saves.enabled, file.saves.level),
+            name: (typed or {}).get(f"service_{name}", chosen) for name, chosen in settings.services_said(file).items()
         }
-        said = {name: (typed or {}).get(f"service_{name}", chosen) for name, chosen in said.items()}
         return {
             "said": said,
+            "on": {name: registry.on(file, name) for name in ("telemetry", "messages")},
             "counts": {
                 "app_backups": len(backed),
                 "saves": len(saved),

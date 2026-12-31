@@ -55,6 +55,7 @@ from lantern_bridge import (
     takeover,
     twins,
 )
+from lantern_bridge import services as registry
 from lantern_bridge.about import server_about
 from lantern_bridge.account import pages as own_pages
 from lantern_bridge.account.store import PeopleStore
@@ -812,8 +813,9 @@ def _build(
         saves_new=config.saves.enabled,
         # What the owner proposes or requires of a service (page Services); only of one that has somewhere to keep it
         services={
-            **({"saves": config.saves.level} if runtime.saves is not None else {}),
-            **({"app_backups": config.app_backups.level} if backups is not None else {}),
+            name: level
+            for name, level in registry.levels(config).items()
+            if {"saves": runtime.saves, "app_backups": backups}[name] is not None
         },
         requests=runtime.asks,
         messages=messages,

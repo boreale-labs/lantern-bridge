@@ -16,6 +16,7 @@ from dataclasses import dataclass
 
 from lantern.server.pairing import PairingDesk, Pending
 
+from lantern_bridge import services as registry
 from lantern_bridge.telemetry import SECTION_NAMES, USE_NAMES
 
 #: Every state a page shows, in the order a pairing goes through them; the last three end it.
@@ -144,10 +145,6 @@ def names(choices: tuple[str, ...]) -> list[str]:
     return [SECTION_NAMES.get(c) or USE_NAMES.get(c, c) for c in choices]
 
 
-#: The services of spec § 5.12 that may be required, in the words of the pages.
-SERVICE_NAMES = {"app_backups": "App backups", "saves": "Game saves"}
-
-
-def service_names(services: tuple[str, ...]) -> list[str]:
+def service_names(names: tuple[str, ...]) -> list[str]:
     """The required services a console's user agreed to, in the words of the pages (translated there)."""
-    return [SERVICE_NAMES.get(s, s) for s in services]
+    return [registry.BY_KEY[s].label if s in registry.BY_KEY else s for s in names]

@@ -20,6 +20,7 @@ from typing import Any
 from lantern.links import server_address, site_origin_ok
 
 from lantern_bridge import rankings
+from lantern_bridge import services as registry
 from lantern_bridge import telemetry as shared
 from lantern_bridge.api.rights import MEMBER_RIGHTS
 from lantern_bridge.config import (
@@ -1224,11 +1225,13 @@ def service_said(on: bool, level: str) -> str:
     return level if on else "off"
 
 
+def services_said(config: Config) -> dict[str, str]:
+    """What the page Services shows as chosen for each service that has levels."""
+    return {name: service_said(registry.on(config, name), level) for name, level in registry.levels(config).items()}
+
+
 def _services(config: Config, f: Mapping[str, str]) -> None:
-    said = {
-        "app_backups": f.get("service_app_backups", service_said(config.app_backups.enabled, config.app_backups.level)),
-        "saves": f.get("service_saves", service_said(config.saves.enabled, config.saves.level)),
-    }
+    said = {name: f.get(f"service_{name}", now) for name, now in services_said(config).items()}
     for name, choice in said.items():
         if choice not in SERVICE_CHOICES:
             raise Refused(f"service_{name}", "Choose one of the four.")
@@ -1855,7 +1858,7 @@ def states(
     linked = [name for name, on in (("MQTT", config.mqtt is not None), ("Prometheus", config.metrics)) if on]
     limits = sum(map(bool, config.limits.table().values()))
     every = t("Every day") if config.backup.every == "daily" else t("Every week (Monday)")
-    used = (config.app_backups.enabled, config.saves.enabled, config.telemetry.enabled, config.messages.enabled)
+    used = [registry.on(config, one.key) for one in registry.CONSENTED]
     said = {
         "services": (n("{count} service on", "{count} services on", sum(used)), ""),
         "general": (config.name, ""),
