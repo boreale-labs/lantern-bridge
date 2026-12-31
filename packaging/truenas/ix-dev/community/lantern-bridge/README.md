@@ -8,4 +8,4 @@ After the first start, open the web UI and enter the one-time setup code printed
 Consoles only accept https:// addresses: put a reverse proxy in front of the app.
 
 The arrival folder (off by default) needs one entry under *Additional Storage* that holds both the arrival folder
-and the folder of the library that receives its files, writable by user `568`.
+and the folder of the library that receives its files, writable by user 568.
