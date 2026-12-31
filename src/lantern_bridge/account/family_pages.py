@@ -85,7 +85,7 @@ def to_decide(space: Space, parent: User, child: User) -> list[Asked]:
 
 def child_of(space: Space, parent: User, name: str) -> User | None:
     """The account of this name, if this parent looks after it now."""
-    user = space.accounts.user(name) if parent.state == "active" else None
+    user = space.accounts.user(name) if not parent.frozen else None
     held = (
         user is not None
         and space.runtime.family.looks_after(parent, user)
@@ -107,7 +107,7 @@ def line(space: Space, child: User) -> dict[str, Any]:
     return {
         "user": child,
         "age": child.rating_cap.age if child.rating_cap is not None else None,
-        "online": [d.device for d in devices if not d.suspended and space.runtime.traffic.online(d.id)],
+        "online": [d.device for d in devices if not d.frozen and space.runtime.traffic.online(d.id)],
         "last": max(seen, default=None),
         "asked": waiting(space, child),
         "paused_child": space.runtime.family.paused_by(child),
@@ -163,7 +163,7 @@ def pause(space: Space, parent: User, child: User, on: bool) -> None:
     """Pauses a child's account, or lifts the pause a parent made. Raises `Refused`, `OSError`."""
     runtime, family = space.runtime, space.runtime.family
     if on:
-        if child.state == "active":
+        if not child.frozen:
             people.set_accounts_state(
                 space.lantern, runtime, [child.name], "frozen", actor=parent.name, detail="paused by their family"
             )
@@ -173,7 +173,7 @@ def pause(space: Space, parent: User, child: User, on: bool) -> None:
                 people.set_accounts_state(space.lantern, runtime, [child.name], "active", actor=parent.name)
                 raise
         return
-    if child.state != "active" and not family.paused_by(child):
+    if child.frozen and not family.paused_by(child):
         raise Refused("frozen", "The person who runs the server froze this account: only they can thaw it.")
     people.set_accounts_state(
         space.lantern, runtime, [child.name], "active", actor=parent.name, detail="their family lifted the pause"

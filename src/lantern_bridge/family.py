@@ -169,7 +169,7 @@ class Family:
 
     def paused_by(self, child: User) -> str:
         """Who paused this account from their pages; nobody when it is not frozen, or when an operator froze it."""
-        found = self.care(child) if child.state != "active" else None
+        found = self.care(child) if child.frozen else None
         return found.paused_by if found is not None else ""
 
     def _change(self, child: Who, **what: Any) -> None:

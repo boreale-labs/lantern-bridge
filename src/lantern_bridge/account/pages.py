@@ -105,6 +105,7 @@ from lantern_bridge.second_pages import COOKIE as STEP_COOKIE
 from lantern_bridge.second_pages import LATE, Person, Side
 from lantern_bridge.second_pages import mount as mount_second
 from lantern_bridge.service_status import DOWN, PART
+from lantern_bridge.suspending import messages_open
 from lantern_bridge.telemetry import SECTION_NAMES, Sheet, own
 
 log = logging.getLogger("lantern_bridge.account")
@@ -447,8 +448,9 @@ class Space:
         return session is not None and permissions.may(session.role, method, path)
 
     def may_write(self, user: User) -> bool:
-        """Whether the account has its messages open: they are on, it holds the right, and it is not frozen."""
-        return self.runtime.messages is not None and "messages" in user.scopes and user.state == "active"
+        """Whether the account has its messages open: they are on, it holds the right, and no suspension closed
+        them."""
+        return self.runtime.messages is not None and messages_open(user)
 
     def unread(self, user: User) -> int | None:
         """How many messages the account has not read; None when the pages have nothing to say of messages."""
@@ -486,7 +488,7 @@ class Space:
                 ("activity", True),
                 ("app-backups", self.keeps(user)),
                 ("telemetry", self.shares(user)),
-                ("family", user.state == "active" and bool(self.runtime.family.children(user))),
+                ("family", not user.frozen and bool(self.runtime.family.children(user))),
                 ("feeds", bool(feeds.available(self, user) or self.feeds(user))),
                 ("status", self.config.status_page != "admins"),
             )
@@ -495,7 +497,7 @@ class Space:
 
     def browses(self, user: User) -> bool:
         """Whether the account sees the library on its pages, as its consoles do."""
-        return "library" in user.scopes and user.state == "active"
+        return "library" in user.scopes and not user.frozen
 
     def on(self, user: User) -> dict[str, list[On]]:
         """Where the person has each game, as far as their consoles say it here."""
@@ -538,7 +540,7 @@ class Space:
         return upcoming.coming(atlas.announced(), lang, datetime.now(UTC).date(), limit.hides)
 
     def may_follow(self, user: User) -> bool:
-        return self.notices.usable and user.state == "active" and "library" in user.scopes
+        return self.notices.usable and not user.frozen and "library" in user.scopes
 
     def watches(self, user: User) -> bool:
         """Whether the pages speak of what a person follows: this account may follow something, or does."""
@@ -698,7 +700,7 @@ class Space:
 
     def can(self, user: User, platform: str = "switch") -> dict[str, bool]:
         """What the account may do about a game the server lacks."""
-        may = user.state == "active" and platform == "switch"
+        may = not user.frozen and platform == "switch"
         return {
             "wish": may and self.accounts.sync is not None and "sync.write" in user.scopes,
             "ask": may and self.runtime.asks is not None and "requests" in user.scopes,
@@ -844,7 +846,7 @@ class Space:
         """The top of a person's own page: their consoles on the shore, and what those download on the bridge. It is
         dark when nothing can be downloaded, without a word of why: that is the operators' to know."""
         traffic, stats = self.runtime.traffic, self.runtime.stats
-        devices = [d for d in self.accounts.devices(user.name) if not d.suspended]
+        devices = [d for d in self.accounts.devices(user.name) if not d.frozen]
         names = {f"device:{d.id}": d.device for d in devices}
         crossings = [c for c in traffic.crossings() if c.key in names]
         loads = [
@@ -860,7 +862,7 @@ class Space:
         here_now = [c.key for c in crossings] + [f"device:{d.id}" for d in devices if traffic.online(d.id)]
         top = opening.Opening(
             "down" if out else "fine",
-            dark=out or user.state != "active",
+            dark=out or user.frozen,
             loads=loads,
             more=max(len(crossings) - opening.SHOWN, 0),
             consoles=len({c.key for c in crossings if not c.done}),
@@ -909,7 +911,7 @@ class Space:
 
     def has_suspended(self, user: User) -> bool:
         """Whether a console of this account is suspended: it may come back with a new key (spec § 5.11)."""
-        return any(d.suspended for d in self.accounts.devices(user.name)) or any(
+        return any(d.frozen for d in self.accounts.devices(user.name)) or any(
             h.user == user.name for h in holds_of(self.accounts)
         )
 
@@ -1646,7 +1648,7 @@ def mount(app: FastAPI, space: Space) -> None:
         found = space.own_device(who[1], device_id)
         if found is None:
             return Response("No such device.", 404, headers=_HEADERS)
-        if found.suspended:  # else it would come back by pairing again, no longer suspended
+        if found.frozen:  # else it would come back by pairing again, no longer suspended
             return account_page(
                 request,
                 who,
@@ -2077,7 +2079,7 @@ def mount(app: FastAPI, space: Space) -> None:
     def lists_for(user: User, asked: links.ShareLink) -> kept_lists.KeptLists | None:
         """Where the list goes; None when nothing is kept: the file cannot be used, the account is frozen, or the site
         is not (any more) one of those the person who runs the server chose."""
-        usable = user.state == "active" and links.shares(space.config, asked.origin)
+        usable = not user.frozen and links.shares(space.config, asked.origin)
         return accounts.lists if usable else None
 
     @router.get("/site-list/open")
@@ -2721,7 +2723,7 @@ def mount(app: FastAPI, space: Space) -> None:
             held = [x for x in store.page(user.name) if x.account_created == user.created]
         except (TokensOff, sqlite3.Error):
             return None
-        may = tokens.member_choices(user.scopes, plan.member_rights) if user.state == "active" else ()
+        may = tokens.member_choices(user.scopes, plan.member_rights) if not user.frozen else ()
         if not held and not may:
             return None
         return {
@@ -2818,6 +2820,7 @@ def mount(app: FastAPI, space: Space) -> None:
             wished=lambda who, ident, name: admin.events.wished_name(who[1], ident, name),
             headers=_HEADERS,
             address=lambda who: space.mail.mailbox(who[1]) if space.mail is not None else None,
+            offers_home=lambda who: admin.events.offers_home(who),  # noqa: PLW0108 (a reload replaces the events)
         ),
     )
 
@@ -3094,7 +3097,7 @@ def mount(app: FastAPI, space: Space) -> None:
             return redirect(f"/pair?m=refused{after}")
         if fields.get("decision") != "approve":
             return pair_page(request, who, 400, None, entry)
-        if user.state != "active":
+        if user.frozen:
             return pair_page(request, who, 403, t("Your account is frozen: it cannot add a device."), entry)
         if space.held_back(entry):
             return pair_page(

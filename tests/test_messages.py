@@ -16,6 +16,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from lantern.server.accounts import Suspension
 from lantern.server.messages import StoredMessage
 
 from lantern_bridge import backup
@@ -268,8 +269,10 @@ def test_the_page_says_why_an_account_cannot_write(tmp_path: Path) -> None:
     assert page.status_code == 200 and "cannot read or write messages yet" in page.text
     refused = _say(zoe, "Hello")
     assert refused.status_code == 403 and app.state.runtime.messages.every() == []
-    app.state.accounts.update_user("lea", state="suspended")
+    app.state.accounts.update_user("lea", state="frozen")
     assert "/account/messages" in lea.get("/account").text
+    assert "<textarea" in lea.get("/account/messages").text  # a suspension keeps the messages open
+    app.state.accounts.update_user("lea", state="frozen", suspension=Suspension(messages=False))
     assert "<textarea" not in lea.get("/account/messages").text
 
 

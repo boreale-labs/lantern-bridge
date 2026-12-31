@@ -157,3 +157,36 @@ def test_a_repository_goes_back_from_its_line_and_is_followed_again(tmp_path: Pa
     done = client.post("/admin/homebrew/follow", data={"csrf": csrf, "repo": repo.repo})
     assert done.headers["location"].endswith("?m=homebrew_follow")
     assert runtime.releases.watches[repo.repo].tag == "v1.1.0"
+
+
+def test_a_repository_can_ask_before_an_update_and_is_approved_from_its_line(tmp_path: Path) -> None:
+    from test_releases import Fake, _releases
+
+    client = _admin(_client(tmp_path, sources=True))
+    csrf = _csrf(client.get("/admin/homebrew").text)
+    _add(client, csrf, "someone/tool")
+    on = {"csrf": csrf, "back": "homebrew", "repo": "someone/tool", "on": "1"}
+    assert client.post("/admin/homebrew/ask", data=on).headers["location"] == "/admin/homebrew?m=homebrew_asks_set"
+    saved = load(tmp_path / "state" / "config.toml").homebrew
+    assert saved == [HomebrewRepo("someone/tool", approve=True)]
+    assert client.post("/admin/homebrew/ask", data={**on, "repo": "a/b"}).status_code == 400
+
+    runtime = client.app.state.runtime  # type: ignore[attr-defined]
+    fake = Fake()
+    runtime.releases = _releases(tmp_path / "read", fake, saved[0])
+    runtime.releases.check(saved[0])
+    fake.tag, fake.etag, fake.assets = "v1.1.0", '"two"', {"tool.nro": b"NRO0 newer"}
+    sha256 = runtime.releases.check(saved[0]).waiting["sha256"]
+    page = client.get("/admin/homebrew").text
+    assert "Waiting for your approval" in page and "Approve 1.1.0" in page and ">Update by itself</button>" in page
+    stale = client.post("/admin/homebrew/approve", data={"csrf": csrf, "repo": "someone/tool", "version": "x"})
+    assert stale.status_code == 409
+    done = client.post("/admin/homebrew/approve", data={"csrf": csrf, "repo": "someone/tool", "version": sha256})
+    assert done.headers["location"].endswith("?m=homebrew_approve")
+    assert runtime.releases.watches["someone/tool"].tag == "v1.1.0"
+
+
+def test_the_settings_file_keeps_who_asks_before_an_update() -> None:
+    head = 'uid = "6df832d0-7d7a-4b5e-9f2a-d8f775ed93f1"\nschema = 1\n'
+    config = parse_text(head + '[[homebrew]]\nrepo = "a/b"\napprove = true\n')
+    assert config.homebrew[0].approve and "approve = true" in config.to_toml()

@@ -35,9 +35,30 @@ class AskedLimit(Asked):
 # -- the accounts --------------------------------------------------------------------------------------
 
 
+class Suspension(BaseModel):
+    """Why an access is suspended (spec § 5.11)."""
+
+    reason: str | None = Field(default=None, description="What the one suspended reads.")
+    language: str | None = None
+    until: str | None = Field(default=None, description="When it ends by itself; absent: when somebody lifts it.")
+    messages: bool = Field(default=True, description="Whether their messages stay open meanwhile.")
+
+
+class AskedSuspension(Asked):
+    """What to say of a suspension. What is absent is not said: it replaces what there was."""
+
+    reason: Annotated[str, Field(max_length=512)] | None = Field(
+        default=None, description="Plain text the one suspended reads, 512 bytes of UTF-8 at most."
+    )
+    language: Annotated[str, Field(max_length=35)] | None = Field(default=None, description="The language of it: `en`.")
+    until: str | None = Field(default=None, description="A time to come, as `2027-01-07T00:00:00Z`.")
+    messages: bool = True
+
+
 class Account(BaseModel):
     name: str
     state: Literal["active", "frozen"]
+    suspension: Suspension | None = Field(default=None, description="With `state` `frozen`, what was said of it.")
     scopes: list[str] = Field(description="What it may do, as the Lantern protocol names it.")
     rating_cap: AgeLimit | None = Field(default=None, description="Its age limit, on all its consoles.")
     devices: int = Field(description="How many consoles it has.")
@@ -71,6 +92,7 @@ class AccountChange(Asked):
     """What to change of an account; what is absent stays."""
 
     state: Literal["active", "frozen"] | None = None
+    suspension: AskedSuspension | None = Field(default=None, description="Only with `state` `frozen`.")
     scopes: list[str] | None = Field(
         default=None, max_length=20, description="All it may do from now on: its consoles lose what it loses."
     )
@@ -129,6 +151,7 @@ class Device(BaseModel):
     name: str
     account: str
     state: Literal["active", "suspended"]
+    suspension: Suspension | None = Field(default=None, description="With `state` `suspended`, what was said of it.")
     held: bool = Field(
         default=False,
         description="Whether it is held: it no longer shares what this server requires, and its app is refused "
@@ -156,6 +179,7 @@ class DeviceChange(Asked):
 
     name: Annotated[str, Field(max_length=200)] | None = None
     state: Literal["active", "suspended"] | None = None
+    suspension: AskedSuspension | None = Field(default=None, description="Only with `state` `suspended`.")
     scopes: list[str] | None = Field(
         default=None, max_length=20, description="The rights it keeps. It gets none back: that takes a new pairing."
     )

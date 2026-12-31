@@ -106,7 +106,7 @@ def test_what_an_age_limit_hides_is_nowhere(tmp_path: Path, cap: RatingCap) -> N
 def test_a_frozen_account_sees_no_library(tmp_path: Path) -> None:
     app = _shelf(tmp_path)
     lea = _signed(app)
-    app.state.accounts.update_user("lea", state="suspended")
+    app.state.accounts.update_user("lea", state="frozen")
     assert "Moss Garden" not in lea.get("/account").text and "Moss Garden" not in lea.get(GAMES).text
 
 

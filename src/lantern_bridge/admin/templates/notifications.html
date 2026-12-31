@@ -60,6 +60,14 @@
       {% for key, label in columns %}<td>{% if carries(s, key) %}<label class="box"><input type="checkbox" name="{{ key }}:{{ s.key }}" aria-labelledby="of-{{ s.key }} to-{{ key }}"{% if on[(s.key, key)] %} checked{% endif %}></label>{% endif %}</td>{% endfor %}</tr>{% endfor %}
     </tbody>
   </table>
+  {% if home is not none %}
+  <div id="home-automation">
+    <h3>{{ _("Home automation") }}</h3>
+    <input type="hidden" name="home_asked" value="1">
+    <label class="check"><input type="checkbox" name="home"{% if home %} checked{% endif %}> {{ _("When a wished game comes out, tell the home automation of this server too") }}</label>
+    <p class="muted small">{{ _("The webhooks and the API of the administrator then receive your account name, the game, the day and its eShop page.") }}</p>
+  </div>
+  {% endif %}
   {% if pushes and not devices %}<p class="muted small">{{ _("No device takes notifications yet: turn them on above, on each device you want.") }}</p>{% endif %}
   {% if mailed %}
   <h3 id="by-mail">{{ _("By e-mail") }}</h3>

@@ -507,11 +507,11 @@ class Copied:
             accounts.update_user(person.name, rating_cap=person.cap, state=state)
             runtime.history.event("account_added", person.name, "copied from the main bridge", actor=one.name)
             return False
-        if (user.scopes, user.rating_cap, user.state) == (person.scopes, person.cap, state):
+        if (user.scopes, user.rating_cap, "frozen" if user.frozen else "active") == (person.scopes, person.cap, state):
             return False
         accounts.update_user(person.name, scopes=person.scopes, rating_cap=person.cap, state=state)
         runtime.history.event("account_changed", person.name, "as on the main bridge", actor=one.name)
-        return person.frozen and user.state == "active"
+        return person.frozen and not user.frozen
 
     def _follow_consoles(self, one: Main, said: Mapping[str, JSONObject | None]) -> None:
         """Does to the consoles invited for the main bridge what was done to them there (`_lock` is held)."""
@@ -590,7 +590,7 @@ class Copied:
             if one is None or one.state != "on" or accounts is None or runtime is None:
                 return None
             user = accounts.user(name) if one.accounts.get(name) == HERE else None
-            if user is None or user.state != "active":
+            if user is None or user.frozen:
                 return None
             rights = tuple(s for s in user.scopes if s in scopes and s in RIGHTS)
             if not rights:

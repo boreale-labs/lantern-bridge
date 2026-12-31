@@ -22,6 +22,23 @@ if TYPE_CHECKING:
 ACTOR = "(command line)"
 
 
+def _suspension_options(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--reason", help="what the person suspended reads (512 bytes at most)")
+    parser.add_argument("--language", help="the language of the reason (default: en)")
+    parser.add_argument("--until", help="when it ends by itself, as 2027-01-07T18:00:00Z")
+    parser.add_argument("--no-messages", action="store_true", help="close their messages meanwhile (open by default)")
+
+
+def _suspension(args: argparse.Namespace) -> Any:
+    """The suspension the options ask for; None for a plain one, which changes nothing of what was said before."""
+    from lantern_bridge.suspending import LANGUAGE_OF_NONE, built
+
+    if args.reason is None and args.until is None and not args.no_messages:
+        return None
+    reason = args.reason or ""
+    return built(reason, args.until, not args.no_messages, args.language or LANGUAGE_OF_NONE)
+
+
 def add_parsers(commands: Any, default_config: Path, config_help: str) -> list[argparse.ArgumentParser]:
     """Adds `account` and `device` to the command line; returns the parsers that take ``--config``."""
     from lantern_bridge.admin import presets
@@ -47,7 +64,10 @@ def add_parsers(commands: Any, default_config: Path, config_help: str) -> list[a
     create.add_argument("--age", help=f"an age limit (a child's account takes {presets.CHILD_AGE} when left out)")
     create.add_argument("--hide-unrated", action="store_true", help="with an age limit: hide what has no rating")
     for action, text in (("freeze", "refuse every console of an account, for now"), ("unfreeze", "lift the freeze")):
-        leaf(actions, action, text).add_argument("name")
+        one = leaf(actions, action, text)
+        one.add_argument("name")
+        if action == "freeze":
+            _suspension_options(one)
     leaf(
         actions,
         "reset-two-factor",
@@ -79,7 +99,10 @@ def add_parsers(commands: Any, default_config: Path, config_help: str) -> list[a
         ("suspend", "refuse a console for now, kept paired"),
         ("resume", "lift the suspension of a console"),
     ):
-        leaf(actions, action, text).add_argument("id", help="the console's id, as `device list` shows it")
+        one = leaf(actions, action, text)
+        one.add_argument("id", help="the console's id, as `device list` shows it")
+        if action == "suspend":
+            _suspension_options(one)
     return leaves
 
 
@@ -87,6 +110,7 @@ def run(args: argparse.Namespace) -> int:
     from lantern.server.accounts import AccountError
 
     from lantern_bridge.accounts import opened
+    from lantern_bridge.actions import Refused
 
     state = args.config.resolve().parent
     try:
@@ -94,6 +118,9 @@ def run(args: argparse.Namespace) -> int:
             if args.command == "account":
                 return _account(args, accounts, state)
             return _device(args, accounts, state)
+    except Refused as error:
+        print(f"lantern-bridge: {error.text}", file=sys.stderr)
+        return 1
     except AccountError as error:
         print(f"lantern-bridge: {error.detail}", file=sys.stderr)
         return 1
@@ -206,12 +233,22 @@ def _cap_text(cap: Any) -> str:
     return f"{cap.age}+" + (" hide unrated" if cap.unrated == "hide" else "") if cap.age is not None else "set"
 
 
+def _why(found: Any) -> dict[str, Any]:
+    """What was said of a suspension that holds; nothing otherwise."""
+    kept = found.suspension if found.frozen else None
+    if kept is None:
+        return {}
+    said = {"reason": kept.reason, "language": kept.language, "until": kept.until, "messages": kept.messages}
+    return {"suspension": {k: v for k, v in said.items() if v is not None}}
+
+
 def _account_doc(user: Any, devices: int) -> dict[str, Any]:
     from lantern_bridge.admin import presets
 
     return {
         "name": user.name,
-        "state": user.state,
+        "state": "frozen" if user.frozen else "active",
+        **_why(user),
         "preset": presets.preset_of(user.scopes),
         "scopes": list(user.scopes),
         "rating_cap": user.rating_cap.to_json() if user.rating_cap is not None else None,
@@ -269,7 +306,8 @@ def _account(args: argparse.Namespace, accounts: Any, state: Path) -> int:
         return 1
     if args.action in ("freeze", "unfreeze"):
         new = "frozen" if args.action == "freeze" else "active"
-        accounts.update_user(args.name, state=new)
+        said = _suspension(args) if new == "frozen" else None
+        accounts.update_user(args.name, state=new, **({} if said is None else {"suspension": said}))
         _note(state, "account_changed", args.name, new)
         print(f"The account {args.name} is {new}.")
         return 0
@@ -386,7 +424,8 @@ def _device_doc(found: Any) -> dict[str, Any]:
         "last_used": found.last_used,
         "expires": found.expires,
         "bound": found.bound,
-        "suspended": found.suspended,
+        "suspended": found.frozen,
+        **_why(found),
     }
 
 
@@ -425,7 +464,8 @@ def _device(args: argparse.Namespace, accounts: Any, state: Path) -> int:
         print(f"The console {found.device} of {found.user} is revoked.")
         return 0
     suspended = args.action == "suspend"
-    accounts.update_device(found.id, suspended=suspended)
+    said = _suspension(args) if suspended else None
+    accounts.update_device(found.id, suspended=suspended, **({} if said is None else {"suspension": said}))
     _note(state, "device_changed", found.user, f"{found.device[:48]}: {'suspended' if suspended else 'active'}")
     print(f"The console {found.device} of {found.user} is {'suspended' if suspended else 'active again'}.")
     return 0

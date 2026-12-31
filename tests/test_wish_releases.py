@@ -166,3 +166,65 @@ def test_the_wishes_show_the_day_or_what_was_announced(tmp_path: Path) -> None:
     page = browser.get("/account/wishes").text
     assert "Release" in page and _iso(3) in page and f">{year}<" in page
     assert page.count('class="eshop"') == 1
+
+
+def _hear(app: Any) -> list[tuple[str, dict[str, Any]]]:
+    """A webhook that takes `wish.released`, and what it is told of."""
+    hooks = app.state.runtime.webhooks
+    hooks.store.add("Home", "https://example.org/hook", ("wish.released",))
+    heard: list[tuple[str, dict[str, Any]]] = []
+    hooks.tell = lambda kind, *items, count=None: heard.extend((kind, dict(item)) for item in items)
+    return heard
+
+
+def test_the_home_automation_hears_of_a_release_only_with_the_agreement_of_the_account(tmp_path: Path) -> None:
+    app = _app(tmp_path, {GAME: _entry(_ymd(1)), OTHER: _entry(_ymd(1), "Brass Comet")})
+    who, browser = _person(app), _signed(app)
+    heard = _hear(app)
+    _wish(browser, GAME)
+    _look(app)  # first seen wished: not out yet
+    _out(app, {GAME: _entry(_ymd())})
+    _look(app)
+    assert _told(app, who) and heard == []  # off until they say so: they are told, the home is not
+
+    assert 'name="home"' in browser.get("/account/notifications").text
+    assert _post(browser, "/account/notifications", home_asked="1", home="on").status_code == 303
+    assert app.state.notices.store.at_home(who)
+    _look(app)
+    assert heard == []  # what came out before is not sent again
+
+    _wish(browser, OTHER)
+    _out(app, {OTHER: _entry(_ymd(1), "Brass Comet")})
+    _look(app)
+    _out(app, {OTHER: _entry(_ymd(), "Brass Comet")})
+    _look(app)
+    _look(app)
+    assert heard == [
+        (
+            "wish.released",
+            {
+                "account": "lea",
+                "title_id": OTHER,
+                "name": "Brass Comet",
+                "day": _iso(),
+                "url": "https://ec.nintendo.com/US/en/titles/70010000000001",
+            },
+        )
+    ]
+
+
+def test_the_box_is_there_only_while_something_hears_and_a_form_without_it_takes_nothing_back(tmp_path: Path) -> None:
+    app = _app(tmp_path, {})
+    who, browser = _person(app), _signed(app)
+    assert 'name="home"' not in browser.get("/account/notifications").text
+    assert _post(browser, "/account/notifications", home_asked="1", home="on").status_code == 303
+    assert not app.state.notices.store.at_home(who)  # nothing was asked
+    _hear(app)
+    _post(browser, "/account/notifications", home_asked="1", home="on")
+    _post(browser, "/account/notifications")
+    assert app.state.notices.store.at_home(who)
+    _post(browser, "/account/notifications", home_asked="1")
+    assert not app.state.notices.store.at_home(who)
+    app.state.notices.store.set_at_home(who, True)
+    app.state.notices.store.forget(who)
+    assert not app.state.notices.store.at_home(who)

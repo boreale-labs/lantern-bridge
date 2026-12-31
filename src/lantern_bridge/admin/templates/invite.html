@@ -12,7 +12,7 @@
   <input type="hidden" name="user" value="{{ known.name }}">
   <p class="who-row"><span class="avatar" aria-hidden="true">{{ known.name[:1] | upper }}</span><span><strong>{{ known.name }}</strong> <span class="muted">{% include "_account_words.html" %}</span></span></p>
   <p class="muted">{{ _("The console gets the rights of this account.") }}</p>
-  {% if known.state != "active" %}<p class="note" role="status">{{ _("This account is frozen: its consoles can do nothing until you thaw it.") }} <a href="/admin/accounts/{{ known.name }}/access#state">{{ _("Access") }}</a></p>{% endif %}
+  {% if known.frozen %}<p class="note" role="status">{{ _("This account is frozen: its consoles can do nothing until you thaw it.") }} <a href="/admin/accounts/{{ known.name }}/access#state">{{ _("Access") }}</a></p>{% endif %}
   {% else %}
   <label>{{ _("Name") }} <input name="name" value="{{ form.name or '' }}" maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false" required aria-describedby="{% if faults.name %}fault-name {% endif %}name-hint"{% if faults.name %} aria-invalid="true" autofocus{% endif %}> <span class="hint" id="name-hint">{{ _("Letters without accents, digits, and - _ . in place of a space.") | replace("- _ .", "-\u00a0_\u00a0.") }}</span></label>
   {% if faults.name %}<p class="error small" id="fault-name" role="alert">{{ icon("todo", 18) }}<span>{{ _(faults.name) }}{% if taken %} <a href="/admin/invitations/new?user={{ taken }}">{{ _("Add a console for {name}", name=taken) }}</a>{% elif better %} {{ _("For example: {name}", name=better) }}{% endif %}</span></p>{% endif %}

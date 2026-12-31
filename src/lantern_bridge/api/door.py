@@ -248,7 +248,7 @@ class Door:
         user = self.accounts.user(token.account)
         if user is None or user.created != token.account_created:
             raise _refused("The account of this token is gone.")
-        if user.state != "active":
+        if user.frozen:
             raise ProblemError(403, "account_frozen", "This account may do nothing for now.", title="Account frozen")
         if not self.member_rights:
             raise ProblemError(403, "forbidden", "This server takes no token of its members.")

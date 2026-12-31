@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block look %} work folk{% endblock %}
-{% block scripts %}<script src="/admin/static/watch.js" defer></script>{% endblock %}
-{% block styles %}<link rel="stylesheet" href="/admin/static/watch.css"><link rel="stylesheet" href="/admin/static/people.css">{% endblock %}
+{% block scripts %}<script src="/admin/static/watch.js" defer></script><script src="/admin/static/when.js" defer></script><script src="/admin/static/suspension.js" defer></script>{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/admin/static/watch.css"><link rel="stylesheet" href="/admin/static/people.css"><link rel="stylesheet" href="/admin/static/editor.css">{% endblock %}
 {% set parent = ("/admin/devices/" ~ device.id, device.device) %}
 {% block title %}{{ _("Access") }}{% endblock %}
 {% block body %}
@@ -28,11 +28,14 @@
 
 {% set ranks_at = "/admin/devices/" ~ device.id %}{% set one_console = true %}{% include "_queue_rank.html" %}
 
-<form method="post" action="/admin/devices/{{ device.id }}/suspend" class="card">
+<form method="post" action="/admin/devices/{{ device.id }}/suspend" class="card" id="suspend" data-suspension>
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
   <h2>{{ _("Suspend") }}</h2>
-  <p class="muted">{{ _("A suspended console stays paired but can do nothing until you lift the suspension: it is answered as a frozen account. Revoking it, instead, makes it pair again.") }}</p>
-  {% if device.suspended %}<button name="state" value="active">{{ _("Lift the suspension") }}</button>{% else %}<button name="state" value="suspended" class="ghost" data-confirm="{{ _('Suspend this console? It can do nothing until you lift the suspension.') }}">{{ _("Suspend") }}</button>{% endif %}
+  <p class="muted">{{ _("A suspended console stays paired but can do nothing until you lift the suspension, apart from the messages you leave open: it is answered as a frozen account. Revoking it, instead, makes it pair again.") }}</p>
+  {% include "_suspension_fields.html" %}
+  <div class="row">
+  {% if device.frozen %}<button name="state" value="suspended">{{ _("Save") }}</button> <button name="state" value="active" class="ghost" formnovalidate>{{ _("Lift the suspension") }}</button>{% else %}<button name="state" value="suspended" class="ghost" data-confirm="{{ _('Suspend this console? It can do nothing until you lift the suspension.') }}">{{ _("Suspend") }}</button>{% endif %}
+  </div>
 </form>
 
 <form method="post" action="/admin/devices/{{ device.id }}/revoke" class="card">

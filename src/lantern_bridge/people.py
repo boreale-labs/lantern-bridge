@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any, Literal
 
-from lantern.server.accounts import ACCOUNT_NAME, UNSET, AccountError, ordered_scopes, parse_time, utc
+from lantern.server.accounts import ACCOUNT_NAME, UNSET, AccountError, Suspension, ordered_scopes, parse_time, utc
 from lantern.server.pairing import SuspendedKey
 
 from lantern_bridge.actions import Refused
@@ -28,6 +28,7 @@ from lantern_bridge.admin.roles import BEYOND, Granted, covers
 from lantern_bridge.family import MOST
 from lantern_bridge.game_requests import DECLINED, DONE
 from lantern_bridge.line import Kind, LineOff, Rank
+from lantern_bridge.suspending import shown
 
 if TYPE_CHECKING:
     from lantern.models import RatingCap
@@ -94,7 +95,7 @@ def last_owner(runtime: Runtime, accounts: Accounts, user: User) -> bool:
         other = accounts.user(name)
         if "owner" not in held or not opens or other is None or other.created != created:
             continue
-        if other.state == "active" and (name, created) != (user.name, user.created):
+        if not other.frozen and (name, created) != (user.name, user.created):
             return False
     return True
 
@@ -241,19 +242,30 @@ def _named(accounts: Accounts, ids: Collection[str]) -> list[Device]:
 
 
 def suspend_devices(
-    lantern: LanternApp, runtime: Runtime, ids: Collection[str], suspended: bool, *, actor: str = ""
+    lantern: LanternApp,
+    runtime: Runtime,
+    ids: Collection[str],
+    suspended: bool,
+    *,
+    suspension: Suspension | None = None,
+    actor: str = "",
 ) -> list[str]:
     """Suspends these consoles, or lifts their suspension; those that changed. One that is so already, or that is not
-    there any more, is left out."""
+    there any more, is left out. `suspension`: the reason, the end and the messages, replacing those there were; None
+    leaves what a console already suspended has."""
     accounts, state = lantern.accounts, "suspended" if suspended else "active"
     done: list[str] = []
     if accounts is None:
         return done
     for found in _named(accounts, ids):
-        if found.suspended == suspended:
+        said = suspension if suspended else None
+        if found.frozen == suspended and (said is None or said == shown(found)):
             continue
         try:
-            accounts.update_device(found.id, suspended=suspended)
+            if said is None:
+                accounts.update_device(found.id, suspended=suspended)
+            else:
+                accounts.update_device(found.id, suspended=True, suspension=said)
         except AccountError:  # revoked since the list was read
             continue
         runtime.history.event("device_changed", found.user, f"{found.device[:48]}: {state}", actor=actor)
@@ -268,7 +280,7 @@ SUSPENDED_PAIRING = "This console is suspended: lift the suspension before letti
 def holds_of(accounts: Accounts | None) -> list[Hold]:
     """The keys of the suspended consoles that signed out: none of them is paired again (spec § 5.11)."""
     ask = getattr(accounts, "holds", None)
-    return list(ask()) if ask is not None else []
+    return [h for h in ask() if not h.over()] if ask is not None else []
 
 
 @dataclass(frozen=True)
@@ -287,11 +299,11 @@ def suspensions(accounts: Accounts | None) -> list[Suspended]:
         return []
     consoles: dict[str, list[str]] = {}
     for device in accounts.devices():
-        if device.suspended:
+        if device.frozen:
             consoles.setdefault(device.user, []).append(device.device)
     for hold in holds_of(accounts):
         consoles.setdefault(hold.user, []).append(hold.device)
-    frozen = {u.name for u in accounts.users() if u.state != "active"}
+    frozen = {u.name for u in accounts.users() if u.frozen}
     return [
         Suspended(name, name in frozen, tuple(consoles.get(name, ())))
         for name in sorted(frozen | consoles.keys(), key=str.casefold)
@@ -495,10 +507,19 @@ def change_account(
 
 
 def set_accounts_state(
-    lantern: LanternApp, runtime: Runtime, names: Collection[str], state: str, *, actor: str = "", detail: str = ""
+    lantern: LanternApp,
+    runtime: Runtime,
+    names: Collection[str],
+    state: str,
+    *,
+    suspension: Suspension | None = None,
+    actor: str = "",
+    detail: str = "",
 ) -> list[str]:
     """Freezes these accounts (`frozen`) or thaws them (`active`); those that changed. `detail`: what the journal says
-    of it instead of the state. One that comes from the main bridge is left out; Refused `copied` when it is alone."""
+    of it instead of the state. `suspension`: the reason, the end and the messages of a freeze, replacing those there
+    were; None leaves what a frozen account has. One that comes from the main bridge is left out; Refused `copied` when
+    it is alone."""
     accounts, wanted = lantern.accounts, set(names)
     done: list[str] = []
     if accounts is None:
@@ -513,10 +534,15 @@ def set_accounts_state(
                 raise Refused("last_owner", LAST_OWNER)
             continue
         # one its family paused is frozen already: from now on, only an operator thaws it
-        if user.state == state and not (state != "active" and runtime.family.paused_by(user)):
+        said = suspension if state != "active" else None
+        same = user.frozen == (state != "active") and (said is None or said == shown(user))
+        if same and not (state != "active" and runtime.family.paused_by(user)):
             continue
         try:
-            accounts.update_user(user.name, state=state)
+            if said is None:
+                accounts.update_user(user.name, state=state)
+            else:
+                accounts.update_user(user.name, state=state, suspension=said)
         except AccountError:  # deleted since the list was read
             continue
         runtime.history.event("account_changed", user.name, detail or state, actor=actor)

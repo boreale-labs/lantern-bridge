@@ -11,12 +11,12 @@
 {% block tabs %}{{ person.strip() }}{% endblock %}
 {% block body %}
 {{ person.summary() }}
-{% if account.state != "active" %}<p class="note" role="status">{{ _("This account is frozen: its consoles can do nothing until you thaw it.") }} <a href="/admin/accounts/{{ account.name }}/access#state">{{ _("Access") }}</a></p>{% endif %}
+{% if account.frozen %}<p class="note" role="status">{{ _("This account is frozen: its consoles can do nothing until you thaw it.") }} <a href="/admin/accounts/{{ account.name }}/access#state">{{ _("Access") }}</a></p>{% endif %}
 {% if devices %}
 <div class="scroll"><table class="list roster">
   <thead><tr><th scope="col">{{ _("Console") }}</th><th scope="col">{{ _("Rights") }}</th><th scope="col">{{ _("Paired") }}</th><th scope="col">{{ _("Last used") }}</th>{% if says %}<td></td>{% endif %}</tr></thead>
   <tbody>
-  {% for d in devices %}{% set used = last_used(d) %}<tr><td class="lead"><span class="avatar machine" aria-hidden="true">{{ icon("consoles", 20) }}</span><a href="/admin/devices/{{ d.id }}">{{ d.device }}</a>{% if d.suspended %} <span class="pill wait">{{ _("suspended") }}</span>{% endif %}</td><td class="wide" data-k="{{ _('Rights') }}">{{ rights(d.scopes) }}</td><td data-label="{{ _('Paired') }}" data-k="{{ _('Paired') }}">{{ d.created | stamp }}</td><td{% if used %} data-label="{{ _('Last used') }}"{% else %} class="none"{% endif %} data-k="{{ _('Last used') }}">{% if used %}{{ used | when }}{% else %}<span class="dim">{{ _("not yet") }}</span>{% endif %}</td>{% if says %}<td>{% if d.id in says %}<a href="{{ says[d.id] }}" aria-label="{{ _('Telemetry') }}: {{ d.device }}">{{ _("Telemetry") }}</a>{% endif %}</td>{% endif %}</tr>
+  {% for d in devices %}{% set used = last_used(d) %}<tr><td class="lead"><span class="avatar machine" aria-hidden="true">{{ icon("consoles", 20) }}</span><a href="/admin/devices/{{ d.id }}">{{ d.device }}</a>{% if d.frozen %} <span class="pill wait">{{ _("suspended") }}</span>{% endif %}</td><td class="wide" data-k="{{ _('Rights') }}">{{ rights(d.scopes) }}</td><td data-label="{{ _('Paired') }}" data-k="{{ _('Paired') }}">{{ d.created | stamp }}</td><td{% if used %} data-label="{{ _('Last used') }}"{% else %} class="none"{% endif %} data-k="{{ _('Last used') }}">{% if used %}{{ used | when }}{% else %}<span class="dim">{{ _("not yet") }}</span>{% endif %}</td>{% if says %}<td>{% if d.id in says %}<a href="{{ says[d.id] }}" aria-label="{{ _('Telemetry') }}: {{ d.device }}">{{ _("Telemetry") }}</a>{% endif %}</td>{% endif %}</tr>
   {% endfor %}
   </tbody>
 </table></div>

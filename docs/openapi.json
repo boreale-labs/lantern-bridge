@@ -6075,6 +6075,17 @@
             ],
             "title": "State"
           },
+          "suspension": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Suspension"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With `state` `frozen`, what was said of it."
+          },
           "scopes": {
             "items": {
               "type": "string"
@@ -6157,6 +6168,17 @@
               }
             ],
             "title": "State"
+          },
+          "suspension": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AskedSuspension"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only with `state` `frozen`."
           },
           "scopes": {
             "anyOf": [
@@ -6286,6 +6308,17 @@
               "frozen"
             ],
             "title": "State"
+          },
+          "suspension": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Suspension"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With `state` `frozen`, what was said of it."
           },
           "scopes": {
             "items": {
@@ -6990,6 +7023,57 @@
           "age"
         ],
         "title": "AskedLimit"
+      },
+      "AskedSuspension": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Plain text the one suspended reads, 512 bytes of UTF-8 at most."
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 35
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language",
+            "description": "The language of it: `en`."
+          },
+          "until": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until",
+            "description": "A time to come, as `2027-01-07T00:00:00Z`."
+          },
+          "messages": {
+            "type": "boolean",
+            "title": "Messages",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AskedSuspension",
+        "description": "What to say of a suspension. What is absent is not said: it replaces what there was."
       },
       "AtlasSettings": {
         "properties": {
@@ -7920,6 +8004,17 @@
             ],
             "title": "State"
           },
+          "suspension": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Suspension"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With `state` `suspended`, what was said of it."
+          },
           "held": {
             "type": "boolean",
             "title": "Held",
@@ -8035,6 +8130,17 @@
               }
             ],
             "title": "State"
+          },
+          "suspension": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AskedSuspension"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only with `state` `suspended`."
           },
           "scopes": {
             "anyOf": [
@@ -8163,6 +8269,17 @@
               "suspended"
             ],
             "title": "State"
+          },
+          "suspension": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Suspension"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With `state` `suspended`, what was said of it."
           },
           "held": {
             "type": "boolean",
@@ -14457,6 +14574,54 @@
         ],
         "title": "Status",
         "description": "The state of the bridge."
+      },
+      "Suspension": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "What the one suspended reads."
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until",
+            "description": "When it ends by itself; absent: when somebody lifts it."
+          },
+          "messages": {
+            "type": "boolean",
+            "title": "Messages",
+            "description": "Whether their messages stay open meanwhile.",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "Suspension",
+        "description": "Why an access is suspended (spec § 5.11)."
       },
       "Task": {
         "properties": {

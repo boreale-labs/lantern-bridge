@@ -10,7 +10,7 @@
   <label class="grow"><span class="unseen">{{ _("Search") }}</span> <span class="searchbox"><input type="search" name="q" value="{{ q }}" placeholder="{{ _("A game or a series") if atlas else _("A game") }}" maxlength="100" autocomplete="off" enterkeyhint="search"></span></label>
   <button>{{ _("Search") }}</button>
 </form>
-{% elif account.state != "active" %}<p class="note" role="status">{{ _("Your account is frozen: you can do this once the person who runs the server thaws it.") }}</p>
+{% elif account.frozen %}<p class="note" role="status">{{ _("Your account is frozen: you can do this once the person who runs the server thaws it.") }}</p>
 {% endif %}
 {% if found %}
 <section aria-labelledby="found">

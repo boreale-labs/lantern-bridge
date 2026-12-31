@@ -46,6 +46,12 @@ actions:
             data:
               title: "{{ trigger.json.bridge.name }}"
               message: "New files: {{ trigger.json.data['count'] }}. {{ names }}"
+      - conditions: "{{ trigger.json.type == 'wish.released' }}"
+        sequence:
+          - action: persistent_notification.create
+            data:
+              title: "{{ trigger.json.bridge.name }}"
+              message: "Out now: {{ names }}"
       - conditions: "{{ trigger.json.type == 'source.down' }}"
         sequence:
           - action: persistent_notification.create
@@ -101,6 +107,7 @@ n8n lets a Code node use `crypto` only when its environment has `NODE_FUNCTION_A
 | `library` | `library.added`, `library.updated`, `library.removed` | `source`, `title_id`, `app_id`, `type`, `version_code`, `name` |
 | `source` | `source.down`, `source.up`, `source.degraded`, `source.recovered` | `source` |
 | `request` | `request.created`, `request.answered` | `account`, `answer` (`added` or `declined`) |
+| `wish` | `wish.released`, only for the accounts that [agreed](#wished-games) | `account`, `title_id`, `name`, `day`, `url` (the eShop page, when known) |
 | `pairing` | `pairing.waiting` | `device` |
 | `device` | `device.paired`, `device.revoked` | `account`, `device` |
 | `account` | `account.created`, `account.changed`, `account.deleted` | `account` |
@@ -110,10 +117,14 @@ n8n lets a Code node use `crypto` only when its environment has `NODE_FUNCTION_A
 | `mirror` | `mirror.down`, `mirror.up` | `mirror` (its name), and `why` when it is down: `silent`, `unreached` or `wrong` |
 | `backup` | `backup.done`, `backup.failed` | nothing more |
 | `inbox` | `inbox.filed`, `inbox.set_aside`, `inbox.undone` ([the arrival folder](sources.md#the-arrival-folder)) | `title_id` when the game is known, and `why` when set aside: `not_a_package`, `incomplete`, `damaged`, `unknown`, `duplicate`, `same_version` or `name_taken` |
-| `homebrew` | `homebrew.updated`, `homebrew.failing` | `homebrew` (its id), and `version` when it was updated |
+| `homebrew` | `homebrew.updated`, `homebrew.waiting`, `homebrew.failing` | `homebrew` (its id), and `version` when it was updated or waits for an approval |
 | `bridge` | `bridge.started`, `bridge.update_available`, `bridge.health_changed`, `bridge.settings_changed`, `bridge.signin_blocked`, `bridge.token_created`, `bridge.token_revoked`, `bridge.webhook_off` | `version`, `status` and `before`, `token` or `webhook` (its name) |
 
-Never in a call: a path, the address of a source, a secret, a pairing code, the text of a message, what a console says of itself (telemetry), or what a person downloads. The events of `request`, `pairing`, `device`, `account` and `message` name an account or a device. Nothing is written down for an event that no destination chose, unless [the API](api.md#follow-what-happens) is on, and an account that is deleted is taken out of the events still kept.
+Never in a call: a path, the address of a source, a secret, a pairing code, the text of a message, what a console says of itself (telemetry), or what a person downloads. The events of `request`, `wish`, `pairing`, `device`, `account` and `message` name an account or a device. Nothing is written down for an event that no destination chose, unless [the API](api.md#follow-what-happens) is on, and an account that is deleted is taken out of the events still kept.
+
+### Wished games
+
+`wish.released` says that a game somebody wished for came out. A wish list is its owner's, so an account is named only if it ticked *tell the home automation of this server too* in *My notifications*. The box is there once a webhook takes this event, or while the API is on. It is off until then, and a game already out when it was ticked is not sent again.
 
 `library` counts the files a scan found. A file whose name does not carry its id is in `count` and not in `items`, and a new game can be downloaded only once it is hashed.
 
