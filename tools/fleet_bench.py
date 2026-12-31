@@ -146,7 +146,6 @@ OWN_PAGES = (
     "/account/family/user00000",
     "/account/requests",
     "/account/wishes",
-    "/account/upcoming",
     "/account/follows",
     "/account/sent",
     "/account/activity",
