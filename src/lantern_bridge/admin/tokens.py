@@ -63,6 +63,12 @@ WORDS: dict[str, Right] = {
     "files.delete": Right(
         "Delete game files", "Files are erased from the disk.", "It can erase game files from the disk, for good."
     ),
+    "inbox.read": Right(
+        "See the arrival folder", "What waits in it, what was filed or set aside and why, with the names of the files."
+    ),
+    "inbox.undo": Right(
+        "Undo a filing", "Take a filed file out of the library again, into the folder of what is set aside."
+    ),
     "people.read": Right("See the accounts and the consoles", "Their names and rights, the pairings, the invitations."),
     "accounts.write": Right(
         "Manage the accounts",
@@ -120,6 +126,8 @@ GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "sheets.write",
             "sheets.age",
             "files.delete",
+            "inbox.read",
+            "inbox.undo",
         ),
     ),
     (

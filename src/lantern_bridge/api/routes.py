@@ -422,6 +422,7 @@ async def _known(_: Request, error: Exception) -> Response:
 def build(runtime: Runtime, door: Door, live: Live, admin: Admin, accounts: BridgeAccounts) -> FastAPI:
     """The API without its gate."""
     from lantern_bridge.api import (
+        inbox,
         kept,
         line,
         maintenance,
@@ -444,6 +445,7 @@ def build(runtime: Runtime, door: Door, live: Live, admin: Admin, accounts: Brid
     writing.add_routes(routes, reader, admin)
     sheets.add_routes(routes, reader)
     kept.add_routes(routes, reader)
+    inbox.add_routes(routes, reader)
     people.add_routes(routes, reader, admin, accounts)
     settings.add_routes(routes, runtime, admin)
     if runtime.maintenance is not None:  # the application always gives one

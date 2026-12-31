@@ -494,6 +494,20 @@ class _Server(LanternApp):
             self.asked(account.name, request.header("Accept-Language"))
         return answer
 
+    def _library_change(self, change: LibraryChange) -> None:
+        """The SDK marks the requests of a title as done when any of its apps arrives. Here an update or an add-on
+        that came alone (dropped in the arrival folder, say) does not give the game: the request stays open until the
+        base game is there."""
+        if change.family == "apps" and change.title_id is not None and self.requests is not None:
+            title = (change.platform, change.title_id)
+            with self._requests_lock:
+                asked = any(r.status == "open" and (r.platform, r.title_id) == title for r in self.requests.requests())
+            # the requests first: a library of thousands of apps is not read again for each one that comes
+            if asked and not any(a.type == "base" and (a.platform, a.title_id) == title for a in self.library.apps()):
+                self.library_changed([change])
+                return
+        super()._library_change(change)
+
     def answer_requests(self, request_ids: Iterable[str], status: str, reason: str | None = None) -> RequestAnswers:
         """Every answer goes through here: a person's, the AeroFoil's, and the game that comes."""
         said = super().answer_requests(request_ids, status, reason)
