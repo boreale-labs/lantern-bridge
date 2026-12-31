@@ -809,6 +809,12 @@ def _build(
         saves=runtime.saves,
         encrypted_saves=True,  # kept as sent; the AeroFoil is only given the plain ones
         save_limits=limits_of_saves(config.saves),
+        saves_new=config.saves.enabled,
+        # What the owner proposes or requires of a service (page Services); only of one that has somewhere to keep it
+        services={
+            **({"saves": config.saves.level} if runtime.saves is not None else {}),
+            **({"app_backups": config.app_backups.level} if backups is not None else {}),
+        },
         requests=runtime.asks,
         messages=messages,
         sync=accounts.sync,

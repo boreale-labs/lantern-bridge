@@ -819,6 +819,10 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   instalado, estão em `sync.sqlite3`. Eliminar uma conta apaga os seus. A
   cópia de segurança não contém nenhum.
 
+### Serviços
+
+*Definições › Serviços* diz o que as aplicações podem usar além dos jogos: as cópias de apps e os jogos guardados, cada um *Desativado*, *Facultativo* (predefinição), *Proposto* ou *Exigido*. Uma consola que pede um serviço exigido e cujo utilizador o recusa não emparelha; as já emparelhadas nunca são bloqueadas, e a uma aplicação demasiado antiga para o pedir é dito que se atualize. Desativado, não se recebe nada de novo e o que está guardado continua a poder ser recuperado e apagado. A telemetria e as mensagens têm as suas próprias páginas.
+
 ### Cópias de apps
 
 - **O que são.** Uma aplicação da consola (um homebrew que fala Lantern) pode

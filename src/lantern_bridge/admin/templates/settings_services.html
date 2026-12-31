@@ -1,0 +1,33 @@
+{% extends "settings_base.html" %}
+{# What the apps may use beyond the games (SPEC.md § 5.12): the two that have a level are set here, the two that have
+   none are shown with where they are set. #}
+{% macro level(name, field, what, count) %}<div class="askline" role="radiogroup" aria-labelledby="a-{{ name }}">
+  <p class="what"><strong id="a-{{ name }}">{{ _(field.label) }}</strong><small>{{ what }}</small><small>{{ count }} <a href="/admin/config/{{ name | replace("_", "-") }}">{{ _("Limits and settings") }}</a></small></p>
+  <p class="three" id="f-{{ field.name }}">{% for value, label in (("off", _("Off")), ("optional", _("Optional")), ("proposed", _("Proposed")), ("required", _("Required"))) %}<label class="{{ 'refused' if value == 'off' else value }}"><input type="radio" name="{{ field.name }}" value="{{ value }}"{% if said[name] == value %} checked{% endif %}{% if locked %} disabled{% endif %}><span>{{ label }}</span></label>{% endfor %}</p>
+</div>{% endmacro %}
+{% macro on(yes) %}<p class="state"><span class="pill{{ ' ok' if yes }}">{{ _("On") if yes else _("Off") }}</span></p>{% endmacro %}
+{% import "_settings.html" as ui with context %}
+{% block pane %}
+<p class="lede">{{ _("Beyond the games, the apps may use these services, each only once its user agrees. You say which this server offers; each person says which they use.") }}</p>
+{{ ui.open() }}
+  <fieldset class="setting askset">
+    <legend>{{ _("Services") }}</legend>
+    <p class="hint">{{ _("Off: nothing new is taken; what is kept can still be taken back and erased. Optional: each app asks when its user first uses it. Proposed: the app may show it already chosen, saying that this server proposes it. Required: a console that refuses it does not pair; those already paired are never blocked.") }}</p>
+    {% if wrong %}<p class="error small">{{ wrong[1] }}</p>{% endif %}
+    {{ level("app_backups", fields.service_app_backups, _("What the apps keep of their own data, encrypted on the console"), _n("{count} console has a backup here.", "{count} consoles have a backup here.", counts.app_backups)) }}
+    {{ level("saves", fields.service_saves, _("Backups of the saves of the games"), _n("{count} console has sent a save here.", "{count} consoles have sent a save here.", counts.saves)) }}
+  </fieldset>
+  <p class="dim small">{{ _("Requiring a service keeps out an app too old to ask for it: it is told to update.") }}</p>
+{{ ui.close() }}
+<section class="card askset">
+  <h2>{{ _("Set on their own pages") }}</h2>
+  <div class="askline">
+    <p class="what"><strong>{{ _("Sharing with the server") }}</strong><small>{{ _("What a console says of itself, asked for line by line.") }}</small><small>{{ _n("{count} console has sent something.", "{count} consoles have sent something.", counts.telemetry) }} <a href="/admin/config/telemetry">{{ _("Limits and settings") }}</a> · <a href="/admin/config/asks">{{ _("What this server asks for") }}</a></small></p>
+    {{ on(file.telemetry.enabled) }}
+  </div>
+  <div class="askline">
+    <p class="what"><strong>{{ _("Messages") }}</strong><small>{{ _("What you write to the people of this server. Each console turns them off on its side.") }}</small><small>{{ _n("{count} console may receive them.", "{count} consoles may receive them.", counts.messages) }} <a href="/admin/config/messages">{{ _("Limits and settings") }}</a></small></p>
+    {{ on(file.messages.enabled) }}
+  </div>
+</section>
+{% endblock %}

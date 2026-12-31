@@ -273,11 +273,19 @@ def test_what_is_followed_is_forgotten_after_a_codes_life() -> None:
 
     desk: Any = Desk()
     followed = Followed()
-    entry: Any = type("Entry", (), {"id": "pr_1", "poll": "p_1", "device": "Switch", "agreed": (), "until": 1600.0})()
+    entry: Any = type(
+        "Entry",
+        (),
+        {"id": "pr_1", "poll": "p_1", "device": "Switch", "agreed": (), "agreed_services": (), "until": 1600.0},
+    )()
     assert followed.look(desk, entry).state == "ended"  # gone before its time, and nobody said how
     assert followed.stand(desk, "pr_1") is not None and followed.stand(desk, "pr_1", "lea") is None
     desk.clock.now += 1300
-    other: Any = type("Entry", (), {"id": "pr_2", "poll": "p_2", "device": "Switch", "agreed": (), "until": 2900.0})()
+    other: Any = type(
+        "Entry",
+        (),
+        {"id": "pr_2", "poll": "p_2", "device": "Switch", "agreed": (), "agreed_services": (), "until": 2900.0},
+    )()
     followed.look(desk, other)
     assert followed.stand(desk, "pr_1") is None
 

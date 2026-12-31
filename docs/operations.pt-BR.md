@@ -810,6 +810,10 @@ primeira leitura e pelo primeiro pareamento. Depois:
   ficam em `sync.sqlite3`. Excluir uma conta apaga os dela. O backup não
   contém nenhum.
 
+### Serviços
+
+*Configurações › Serviços* diz o que os apps podem usar além dos jogos: os backups de apps e os jogos salvos, cada um *Desativado*, *Opcional* (padrão), *Proposto* ou *Exigido*. Um console que pede um serviço exigido e cujo usuário o recusa não pareia; os já pareados nunca são bloqueados, e um app antigo demais para pedir recebe o aviso para se atualizar. Desativado, nada novo é recebido e o que está salvo ainda pode ser recuperado e apagado. A telemetria e as mensagens têm as próprias páginas.
+
 ### Backups de apps
 
 - **O que são.** Um app do console (um homebrew que fala Lantern) pode guardar

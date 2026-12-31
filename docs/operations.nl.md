@@ -841,6 +841,10 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   geïnstalleerd, staan in `sync.sqlite3`. Een account verwijderen wist die van
   dat account. De back-up bevat er geen.
 
+### Diensten
+
+*Instellingen › Diensten* bepaalt wat de apps naast de games mogen gebruiken: app-back-ups en savegames, elk *Uit*, *Optioneel* (standaard), *Voorgesteld* of *Vereist*. Een console die om een vereiste dienst vraagt en waarvan de gebruiker die weigert, koppelt niet; al gekoppelde consoles worden nooit geblokkeerd, en een app die te oud is om erom te vragen krijgt te horen dat hij moet worden bijgewerkt. Uit: er wordt niets nieuws aangenomen en wat bewaard is, kan nog worden teruggehaald en gewist. Telemetrie en berichten hebben hun eigen pagina's.
+
 ### App-back-ups
 
 - **Wat het is.** Een app op de console (een homebrew die Lantern spreekt) kan

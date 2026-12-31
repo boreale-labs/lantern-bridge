@@ -876,6 +876,10 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   installiert meldet, liegen in `sync.sqlite3`. Wird ein Konto gelöscht,
   werden seine Einträge gelöscht. Die Sicherung enthält nichts davon.
 
+### Dienste
+
+*Einstellungen › Dienste* legt fest, was die Apps über die Spiele hinaus nutzen dürfen: App-Sicherungen und Spielstände, jeweils *Aus*, *Optional* (Vorgabe), *Vorgeschlagen* oder *Erforderlich*. Eine Konsole, die einen erforderlichen Dienst anfragt und deren Benutzer ihn ablehnt, wird nicht gekoppelt; bereits gekoppelte werden nie blockiert, und eine App, die zu alt ist, um zu fragen, soll sich aktualisieren. Bei *Aus* wird nichts Neues angenommen, Gespeichertes kann weiterhin zurückgeholt und gelöscht werden. Telemetrie und Nachrichten haben eigene Seiten.
+
 ### App-Sicherungen
 
 - **Was das ist.** Eine App auf der Konsole (ein Homebrew, das Lantern

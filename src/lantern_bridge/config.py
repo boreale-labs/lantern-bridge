@@ -474,12 +474,22 @@ class GameSaves:
     size_mib: int = 1024  # the largest one
     kept: int = 10  # of one game, per account: the oldest goes, never the latest of a console or of a diverged branch
     account_mib: int = 2048  # what one account keeps, all its games together: beyond, a new one is refused
+    enabled: bool = True  # false: no new one; those kept are still given and erased
+    level: str = "optional"  # whether the apps are asked to send them: one of SERVICE_LEVELS
     # Everything this version does not know, kept to be written back.
     extra: dict[str, Any] = field(default_factory=dict, repr=False)
 
     def table(self) -> dict[str, Any]:
-        return {**self.extra, **{key: getattr(self, key) for key in GAME_SAVE_LIMITS}}
+        limits = {key: getattr(self, key) for key in GAME_SAVE_LIMITS}
+        switches: dict[str, Any] = {} if self.enabled else {"enabled": False}
+        if self.level != "optional":
+            switches["level"] = self.level
+        return {**self.extra, **switches, **limits}
 
+
+#: What a server says of a service its apps may use (spec § 5.12): a proposed one is shown as made, a required one is
+#: agreed to before a console pairs.
+SERVICE_LEVELS = ("optional", "proposed", "required")
 
 #: The most each limit may be; the least is 1.
 GAME_SAVE_LIMITS = {"size_mib": 16_384, "kept": 100, "account_mib": 1_048_576}
@@ -497,12 +507,14 @@ class AppBackups:
     account_mib: int = 256  # what one account keeps, all its consoles together
     account_kept: int = 200  # and how many
     parts: str = "optional"  # whether the apps say what a backup holds: one of APP_BACKUP_ASKS
+    level: str = "optional"  # whether the apps are asked to send them: one of SERVICE_LEVELS
     # Everything this version does not know, kept to be written back.
     extra: dict[str, Any] = field(default_factory=dict, repr=False)
 
     def table(self) -> dict[str, Any]:
         limits = {key: getattr(self, key) for key in APP_BACKUP_LIMITS}
-        return {**self.extra, "enabled": self.enabled, "parts": self.parts, **limits}
+        level = {} if self.level == "optional" else {"level": self.level}
+        return {**self.extra, "enabled": self.enabled, "parts": self.parts, **level, **limits}
 
 
 #: The most each limit may be; the least is 1. 64 MiB for one backup is the specification's (§ 9.5).
@@ -830,7 +842,14 @@ def parse_saves(raw: object) -> GameSaves:
         limits[key] = value
     if limits["size_mib"] > limits["account_mib"]:
         raise ConfigError("`saves`: one save fits in what its account keeps")
-    return GameSaves(**limits, extra={k: v for k, v in raw.items() if k not in GAME_SAVE_LIMITS})
+    enabled = raw.get("enabled", True)
+    if not isinstance(enabled, bool):
+        raise ConfigError("`saves.enabled` must be true or false")
+    level = raw.get("level", "optional")
+    if level not in SERVICE_LEVELS:
+        raise ConfigError(f"`saves.level` must be one of {', '.join(SERVICE_LEVELS)}")
+    extra = {k: v for k, v in raw.items() if k not in ("enabled", "level") and k not in GAME_SAVE_LIMITS}
+    return GameSaves(**limits, enabled=enabled, level=level, extra=extra)
 
 
 def parse_app_backups(raw: object) -> AppBackups:
@@ -852,8 +871,11 @@ def parse_app_backups(raw: object) -> AppBackups:
         raise ConfigError(f"`app_backups.parts` must be one of {', '.join(APP_BACKUP_ASKS)}")
     if not limits["size_mib"] <= limits["device_mib"] <= limits["account_mib"]:
         raise ConfigError("`app_backups`: one backup fits in what a console keeps, and a console in its account")
-    extra = {k: v for k, v in raw.items() if k not in ("enabled", "parts") and k not in APP_BACKUP_LIMITS}
-    return AppBackups(enabled, **limits, parts=parts, extra=extra)
+    level = raw.get("level", "optional")
+    if level not in SERVICE_LEVELS:
+        raise ConfigError(f"`app_backups.level` must be one of {', '.join(SERVICE_LEVELS)}")
+    extra = {k: v for k, v in raw.items() if k not in ("enabled", "parts", "level") and k not in APP_BACKUP_LIMITS}
+    return AppBackups(enabled, **limits, parts=parts, level=level, extra=extra)
 
 
 def parse_requests(raw: object) -> GameRequestsPlan:

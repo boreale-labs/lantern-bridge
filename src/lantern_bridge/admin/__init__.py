@@ -776,6 +776,7 @@ class Admin:
         )
         words.install(self.env)
         self.env.globals["agreed_names"] = pairing_state.names
+        self.env.globals["service_names"] = pairing_state.service_names
         self.env.globals["plain_on"] = lambda: self.config.plain_http
         self.env.globals["came_plain"] = lambda device: device in self.runtime.plain.consoles
         self.env.globals["tone_of"] = lambda name: crc32(name.encode()) % 12  # one of app.css's colours
@@ -4728,6 +4729,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 "unusable": "offline" in admin.runtime.unusable,
                 "mirrored": mirrors is not None and mirrors.any(),
             }
+        elif key == "services":
+            extra = services_of(file, typed)
         elif key == "atlas":
             extra = {
                 "atlas_info": admin.runtime.atlas,
@@ -4767,6 +4770,34 @@ def mount(app: FastAPI, admin: Admin) -> None:
             **extra,
             **more,
         )
+
+    def services_of(file: Config, typed: Mapping[str, str] | None) -> dict[str, Any]:
+        """What the page Services shows of each: what is chosen, and how many consoles use it."""
+        accounts = admin.lantern.accounts
+        kept = admin.space.accounts.app_backups if admin.space is not None else None
+        backed = (
+            {(line.user, entry.device_id) for line in kept.held() for entry in kept.of(line.user)}
+            if kept is not None
+            else set()
+        )
+        store = admin.runtime.own_saves
+        saved: set[str] = set()
+        if store is not None and accounts is not None:
+            saved = {device for user in accounts.users() for device in store.devices(user.name).values()}
+        said = {
+            "app_backups": settings.service_said(file.app_backups.enabled, file.app_backups.level),
+            "saves": settings.service_said(file.saves.enabled, file.saves.level),
+        }
+        said = {name: (typed or {}).get(f"service_{name}", chosen) for name, chosen in said.items()}
+        return {
+            "said": said,
+            "counts": {
+                "app_backups": len(backed),
+                "saves": len(saved),
+                "telemetry": admin.consoles_that_sent(),
+                "messages": sum("messages" in device.scopes for device in admin.consoles()),
+            },
+        }
 
     def arrival_settings(file: Config, typed: Mapping[str, str] | None) -> dict[str, Any]:
         """What the page of the arrival folder needs: the folders it may file in, and what each naming gives."""

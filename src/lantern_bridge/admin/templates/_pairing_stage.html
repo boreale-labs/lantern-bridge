@@ -21,5 +21,6 @@
     <p class="left muted small" data-left-words{% if stage.over or stage.state == "refused" %} hidden{% endif %}>{{ _("Time left to its code:") }} <span data-clock>{{ "%d:%02d" | format(stage.left // 60, stage.left % 60) }}</span>. {{ _("The console counts the same.") }}</p>
     <ol class="steps">{% for step, label in (("waiting", _("Code shown")), ("seen", _("Code typed")), ("approved", _("Approved")), ("taken", _("On the console"))) %}<li data-step="{{ step }}">{{ label }}</li>{% endfor %}</ol>
     {% if stage.agreed %}<p class="agreed small">{{ icon("check", 16) }} {{ _("Its user agreed to share what this server requires:") }} {% for name in agreed_names(stage.agreed) %}{{ _(name) }}{{ ", " if not loop.last }}{% endfor %}</p>{% endif %}
+    {% if stage.agreed_services %}<p class="agreed small">{{ icon("check", 16) }} {{ _("Its user agreed to use what this server requires:") }} {% for name in service_names(stage.agreed_services) %}{{ _(name) }}{{ ", " if not loop.last }}{% endfor %}</p>{% endif %}
   </div>
 </section>
