@@ -878,7 +878,7 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
 
 ### Dienste
 
-*Einstellungen › Dienste* legt fest, was die Apps über die Spiele hinaus nutzen dürfen: App-Sicherungen und Spielstände, jeweils *Aus*, *Optional* (Vorgabe), *Vorgeschlagen* oder *Erforderlich*. Eine Konsole, die einen erforderlichen Dienst anfragt und deren Benutzer ihn ablehnt, wird nicht gekoppelt; bereits gekoppelte werden nie blockiert, und eine App, die zu alt ist, um zu fragen, soll sich aktualisieren. Bei *Aus* wird nichts Neues angenommen, Gespeichertes kann weiterhin zurückgeholt und gelöscht werden. Telemetrie und Nachrichten haben eigene Seiten.
+*Einstellungen › Dienste* zeigt alles, was die Bridge tut: eine Karte je Dienst mit seinen Teilen. Spielanfragen, an eine Konsole gesendete Spiele, behaltene Spiele, Nachrichten, RSS-Feeds, Telemetrie, Verlauf, Ranglisten und Metriken werden dort ein- und ausgeschaltet; App-Sicherungen und Spielstände stehen dort auf *Aus*, *Optional* (Vorgabe), *Vorgeschlagen* oder *Erforderlich*; der Rest sagt, ob er an ist, und führt zur eigenen Seite. Ausgeschaltetes verschwindet aus den Menüs. Was Personen gespeichert haben, bleibt und kann weiterhin zurückgeholt und gelöscht werden. Eine Konsole, die einen erforderlichen Dienst anfragt und deren Benutzer ihn ablehnt, wird nicht gekoppelt; bereits gekoppelte werden nie blockiert, und eine App, die zu alt ist, um zu fragen, soll sich aktualisieren.
 
 ### App-Sicherungen
 

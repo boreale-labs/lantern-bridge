@@ -812,7 +812,7 @@ primeira leitura e pelo primeiro pareamento. Depois:
 
 ### Serviços
 
-*Configurações › Serviços* diz o que os apps podem usar além dos jogos: os backups de apps e os jogos salvos, cada um *Desativado*, *Opcional* (padrão), *Proposto* ou *Exigido*. Um console que pede um serviço exigido e cujo usuário o recusa não pareia; os já pareados nunca são bloqueados, e um app antigo demais para pedir recebe o aviso para se atualizar. Desativado, nada novo é recebido e o que está salvo ainda pode ser recuperado e apagado. A telemetria e as mensagens têm as próprias páginas.
+*Configurações › Serviços* mostra tudo o que o bridge faz: um cartão por serviço com suas partes. Os pedidos de jogos, os jogos enviados a um console, os jogos em cache, as mensagens, os feeds RSS, a telemetria, o histórico, os rankings e as métricas são ligados e desligados ali; os backups de apps e os jogos salvos são definidos como *Desativado*, *Opcional* (padrão), *Proposto* ou *Exigido*; o resto diz se está ativo e leva à própria página. O que está desativado sai dos menus. O que as pessoas salvaram fica e ainda pode ser recuperado e apagado. Um console que pede um serviço exigido e cujo usuário o recusa não pareia; os já pareados nunca são bloqueados, e um app antigo demais para pedir recebe o aviso para se atualizar.
 
 ### Backups de apps
 

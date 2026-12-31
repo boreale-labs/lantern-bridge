@@ -57,6 +57,28 @@ body.deck.wide main>.lede{max-width:46rem}
   .deck .settings .pane:has(>.card~.card)>.card{margin-block:0 1rem}
 }
 
+/* -- the page Services: a card a service, in two columns where the window has room ------------------------------------ */
+.svcs .core{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.6rem 1.2rem;margin:0 0 1rem}
+.svcs .core h2{margin:0;font-size:1.15rem}.svcs .core p{margin:.2rem 0 0;color:var(--mist);font-size:.88rem}
+.svcgrid{columns:23rem 2;column-gap:1rem;max-width:78rem}
+.svcs{max-width:78rem}
+.deck .settings .pane:has(>.svcs){max-width:80rem}.deck .settings .pane>.svcs{max-width:78rem}
+.svcgrid>.card{break-inside:avoid;margin:0 0 1rem;padding:0 1.35rem}
+.svc>summary{display:flex;align-items:center;gap:1rem;padding:1.05rem 0;cursor:pointer;list-style:none;min-height:44px}
+.svc>summary::-webkit-details-marker{display:none}
+.svc>summary .head{flex:1 1 auto;min-width:0;display:grid;gap:.15rem}.svc>summary h2{margin:0;font-size:1.15rem}.svc>summary small{color:var(--mist);font-size:.88rem}
+.svc>summary::after{content:"";flex:none;width:.5rem;height:.5rem;border:solid var(--mist);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .2s}
+.svc[open]>summary::after{transform:rotate(-135deg)}
+.svc>summary:focus-visible{outline:2px solid var(--aurora);outline-offset:2px;border-radius:.6rem}
+.svc.off>summary h2{color:var(--mist)}
+.svc .count{flex:none;white-space:nowrap}
+.svc[open]{padding-bottom:.5rem}
+.svc .askline,.svc .setting{border-top:1px solid var(--line)}
+.svc .what .badge{justify-self:start;margin-block:.15rem}
+.svc .waits{display:block;color:var(--warn)}
+.svc .hint small{display:block}
+@media (prefers-reduced-motion:reduce){.svc>summary::after{transition:none}}
+
 /* -- logs: the whole height of the window ----------------------------------------------------------------------------- */
 .deck #log{max-height:max(24rem,calc(100dvh - 19rem))}
 

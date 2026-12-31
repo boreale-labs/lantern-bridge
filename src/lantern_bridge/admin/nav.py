@@ -11,7 +11,7 @@ page: a `Tab` here, its rule in ``permissions.py``, its key for `active`; nothin
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -140,15 +140,27 @@ def total(badges: Mapping[str, Mapping[str, Any]], marks: str) -> dict[str, Any]
     return {"n": sum(b["n"] for b in held), "level": level}
 
 
-def build(role: str | None, developer: bool, _: Callable[..., str], *, far: bool = True, line: bool = True) -> Menu:
+def build(
+    role: str | None,
+    developer: bool,
+    _: Callable[..., str],
+    *,
+    far: bool = True,
+    line: bool = True,
+    off: Collection[str] = (),
+) -> Menu:
     """The menu for a role; `None` (the sign-in page) has none. `far`: a source is a shop or a slow folder; `line`: the
-    waiting line is of some use here."""
+    waiting line is of some use here; `off`: the pages of the services that are turned off (services.py)."""
     if role is None:
         return Menu(())
 
     def entry(key: str, label: str, icon: str, *tabs: tuple[str, str, str]) -> Entry | None:
         # Each role is offered what the table of permissions lets it open, and nothing else
-        allowed = tuple(Tab(k, name, "/admin/" + path) for k, name, path in tabs if may(role, "GET", "/admin/" + path))
+        allowed = tuple(
+            Tab(k, name, "/admin/" + path)
+            for k, name, path in tabs
+            if k not in off and may(role, "GET", "/admin/" + path)
+        )
         return Entry(key, label, icon, allowed) if allowed else None
 
     accounts, consoles, sources = _("Accounts"), _("Consoles"), _("Sources")
@@ -259,6 +271,6 @@ def build(role: str | None, developer: bool, _: Callable[..., str], *, far: bool
             (_("New message"), "/admin/messages/new"),
             (_("Add a source"), "/admin/sources#add"),
         )
-        if may(role, "GET", href)
+        if may(role, "GET", href) and not ("messages" in off and href == "/admin/messages/new")
     )
     return Menu(tuple(Group(label, entries) for label, entries in drawn if entries), deeds)
