@@ -82,7 +82,7 @@ def test_the_end_is_said_as_a_time_not_as_markup(tmp_path: Path) -> None:
     app = _bridge(tmp_path)
     app.state.accounts.update_user("lea", state="frozen", suspension=Suspension(until=LATER))
     page = _signed(app).get("/account").text
-    assert f'datetime="2999-01-01T12:00:00' in page and "&lt;time" not in page
+    assert 'datetime="2999-01-01T12:00:00' in page and "&lt;time" not in page
 
 
 def test_a_suspension_whose_date_passed_is_over_everywhere(tmp_path: Path) -> None:
