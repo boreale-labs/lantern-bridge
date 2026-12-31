@@ -34,7 +34,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from jinja2 import ChoiceLoader, Environment, PackageLoader, PrefixLoader, select_autoescape
 from lantern import ratings
 from lantern.http import Headers
-from lantern.server.accounts import Device, User, typed_code, utc
+from lantern.server.accounts import Device, User, key_suspended, typed_code, utc
 from lantern.server.http import ProblemError, ServerRequest
 from lantern.server.library import Account
 from lantern.server.pairing import Limiter, Pending
@@ -97,6 +97,7 @@ from lantern_bridge.notice_events import network, reader_of
 from lantern_bridge.notices import Notices
 from lantern_bridge.passkey_pages import card as passkey_card
 from lantern_bridge.passkey_pages import mount as mount_passkeys
+from lantern_bridge.people import holds_of
 from lantern_bridge.pickups import LIMITS as PICKUPS
 from lantern_bridge.rankings import DOWNLOADED, most_downloaded
 from lantern_bridge.second import STEP_SECONDS
@@ -902,10 +903,14 @@ class Space:
     def grantable(self, entry: Pending, user: User) -> tuple[str, ...]:
         return tuple(s for s in entry.scopes if s in user.scopes and s != OPERATORS_ONLY)
 
-    def held_back(self, entry: Pending, user: User) -> bool:
-        """Whether this very device (by its key) is one an operator suspended."""
-        return entry.key is not None and any(
-            d.suspended and d.key == entry.key for d in self.accounts.devices(user.name)
+    def held_back(self, entry: Pending) -> bool:
+        """Whether this very device (by its key) is one an operator suspended, on any account, signed out or not."""
+        return entry.key is not None and key_suspended(self.accounts, entry.key)
+
+    def has_suspended(self, user: User) -> bool:
+        """Whether a console of this account is suspended: it may come back with a new key (spec § 5.11)."""
+        return any(d.suspended for d in self.accounts.devices(user.name)) or any(
+            h.user == user.name for h in holds_of(self.accounts)
         )
 
     async def hashed[T](self, work: Callable[[], T]) -> T:
@@ -3035,7 +3040,8 @@ def mount(app: FastAPI, space: Space) -> None:
             active="pair",
             entry=entry,
             stage=stage,
-            held=entry is not None and space.held_back(entry, who[1]),
+            held=entry is not None and space.held_back(entry),
+            suspended_one=entry is not None and space.has_suspended(who[1]),
             as_admin=as_admin(request, who, entry),
             **(admin.code_field(request) | ({"typed": ""} if status == 429 else {})),
             follow=f"/account/pair/state/{quote(stage.id, safe='')}" if stage is not None else "",
@@ -3090,7 +3096,7 @@ def mount(app: FastAPI, space: Space) -> None:
             return pair_page(request, who, 400, None, entry)
         if user.state != "active":
             return pair_page(request, who, 403, t("Your account is frozen: it cannot add a device."), entry)
-        if space.held_back(entry, user):
+        if space.held_back(entry):
             return pair_page(
                 request, who, 403, t("This device was suspended by the person who runs the server."), entry
             )

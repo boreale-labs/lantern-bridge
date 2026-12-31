@@ -1,11 +1,13 @@
 {% extends "base.html" %}
 {% import "_list.html" as lists with context %}
+{% block styles %}<link rel="stylesheet" href="/admin/static/watch.css">{% endblock %}
+{% block scripts %}<script src="/admin/static/watch.js" defer></script>{% endblock %}
 {% block title %}{{ _("Activity") }}{% endblock %}
 {% block action %}<button type="button" class="ghost" data-tv>{{ _("Full screen") }}</button>{% endblock %}
 {% block body %}
 <div id="now" data-live="/admin/activity?fragment=now">{% include "_now.html" %}</div>
 {% if reads %}
-<section class="notv" aria-labelledby="journal">
+<section class="notv slab journal" aria-labelledby="journal">
   <h2 id="journal">{{ _("Journal") }}</h2>
   <p class="lede">{{ _("What happened, newest first. Kept for 90 days.") }}</p>
   {{ lists.bar(list, _("A name, a source or a word")) }}

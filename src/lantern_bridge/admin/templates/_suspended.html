@@ -1,0 +1,13 @@
+{# A console waiting whose key is suspended: why it cannot be approved, and what lifts it (spec § 5.11). #}
+{% set found = stopped[p.id] %}
+<div class="note" role="alert">
+  <p>{{ _("This console is suspended: it cannot be approved until the suspension is lifted.") }}</p>
+  <div class="row">
+  {% for d in found.live %}{% if can("/admin/devices/" ~ d.id ~ "/suspend", "POST") %}
+  <form method="post" action="/admin/devices/{{ d.id }}/suspend"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="state" value="active"><input type="hidden" name="pair" value="{{ found.code }}"><button class="ghost">{{ _("Lift the suspension of {name} ({account})", name=d.device, account=d.user) }}</button></form>
+  {% endif %}{% endfor %}
+  {% for h in found.held %}{% if can("/admin/holds/" ~ h.id ~ "/release", "POST") %}
+  <form method="post" action="/admin/holds/{{ h.id }}/release"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="pair" value="{{ found.code }}"><button class="ghost">{{ _("Lift the suspension of {name} ({account})", name=h.device, account=h.user) }}</button></form>
+  {% endif %}{% endfor %}
+  </div>
+</div>
