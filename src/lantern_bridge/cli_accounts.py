@@ -390,19 +390,33 @@ def _device_doc(found: Any) -> dict[str, Any]:
     }
 
 
+def _hold_doc(found: Any) -> dict[str, Any]:
+    """A console that signed out while suspended: `device resume` lifts it."""
+    return {"id": found.id, "account": found.user, "name": found.device, "signed_out": found.created}
+
+
 def _device(args: argparse.Namespace, accounts: Any, state: Path) -> int:
     from lantern.server.accounts import AccountError
 
     if args.action == "list":
         docs = [_device_doc(d) for d in accounts.devices(args.account)]
+        holds = [_hold_doc(h) for h in accounts.holds() if args.account in (None, h.user)]
         if args.json:
-            _print_json({"devices": docs})
+            _print_json({"devices": docs, "signed_out_suspended": holds})
         else:
             for doc in docs:
                 state_text = "suspended" if doc["suspended"] else "active"
                 print("\t".join((doc["id"], doc["account"], doc["name"], state_text, doc["last_used"] or "-")))
+            for doc in holds:
+                print("\t".join((doc["id"], doc["account"], doc["name"], "suspended, signed out", "-")))
         return 0
     found = next((d for d in accounts.devices() if d.id == args.id), None)
+    if found is None and args.action == "resume":
+        held = next((h for h in accounts.holds() if h.id == args.id), None)
+        if held is not None and accounts.release_hold(held.id):
+            _note(state, "device_changed", held.user, f"{held.device[:48]}: active")
+            print(f"The console {held.device} of {held.user} can be paired again.")
+            return 0
     if found is None:
         raise AccountError(404, "not_found", "No such console.")
     if args.action == "revoke":

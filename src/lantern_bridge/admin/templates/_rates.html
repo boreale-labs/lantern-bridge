@@ -7,6 +7,7 @@
 </section>
 
 {% set peak = (day | map(attribute=2) | max) if day else 0 %}
+<section class="slab day24">
 <h2>{{ _("The last 24 hours") }}</h2>
 {% if peak %}
 <div class="card daychart">
@@ -19,3 +20,4 @@
 {% else %}
 <p class="quiet"><span class="idle" aria-hidden="true"></span>{{ _("Nothing was sent in the last 24 hours.") }}</p>
 {% endif %}
+</section>
