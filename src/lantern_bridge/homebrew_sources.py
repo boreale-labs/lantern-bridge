@@ -46,7 +46,7 @@ from lantern.server.files import FileRef
 from lantern_bridge import homebrew_packages, open_source
 from lantern_bridge.config import BIVOUAC, HomebrewSource
 from lantern_bridge.homebrew_packages import Unservable
-from lantern_bridge.open_source import CONSOLES, Link, NewerSchema, Row, Sheet, Source, SourceError
+from lantern_bridge.open_source import CONSOLES, Link, NewerSchema, Risk, Row, Sheet, Source, SourceError
 from lantern_bridge.shop_images import TYPES
 from lantern_bridge.sources.sheets import image_kind
 
@@ -222,6 +222,14 @@ class Served:
 
 
 @dataclass(frozen=True, slots=True)
+class Known:
+    """What a source says of the risks of a project of GitHub."""
+
+    risks: tuple[Risk, ...]
+    accepted: frozenset[str]  # the grave ones somebody accepted by choosing it in this source
+
+
+@dataclass(frozen=True, slots=True)
 class App:
     """A homebrew of a source as the pages and the API show it."""
 
@@ -338,11 +346,13 @@ class HomebrewSources:
         event: Callable[..., None] = lambda *a, **k: None,
         fetcher: open_source.Fetcher | None = None,
         clock: Callable[[], float] = time.time,
+        settled: Callable[[], None] = lambda: None,
     ) -> None:
         self.folder = state_dir / "homebrew" / "sources"
         self.library = library
         self.followed = followed  # the repositories of GitHub served by themselves (releases.py): those win
         self.event = event
+        self.settled = settled  # something was read or chosen: what is served beside may have to follow
         self.clock = clock
         self.choices = Choices(state_dir / CHOICES)
         self._stop = threading.Event()
@@ -676,8 +686,64 @@ class HomebrewSources:
 
     def _own_repository(self, sheet: Sheet) -> bool:
         """Whether the settings already follow the project on GitHub, which wins."""
-        found = re.fullmatch(r"https://github\.com/([^/]+/[^/]+?)(?:\.git)?/?", sheet.repository or "", re.IGNORECASE)
-        return found is not None and found[1].lower() in {repo.lower() for repo in self.followed()}
+        return _github(sheet.repository) in {repo.lower() for repo in self.followed()}
+
+    # -- the projects followed on GitHub --
+
+    def risks_of(self, names: set[str], number: int) -> tuple[dict[str, Known], set[str]]:
+        """What the sources say of the risks of one project of GitHub, known by GitHub's number for it or by its
+        `owner/name` (in lower case), by source; and the sources that could not say all of it, whose last word
+        stands. Only the sheets of the homebrew their lists mark with a risk are read, and kept like any other."""
+        found: dict[str, Known] = {}
+        unknown: set[str] = set()
+        for key, shelf in list(self.shelves.items()):
+            if not shelf.config.enabled:
+                continue
+            if shelf.source is None:
+                unknown.add(key)
+                continue
+            risks: dict[tuple[str, str], Risk] = {}
+            graves: set[str] = set()
+            accepted: set[str] = set()
+            answers = True
+            for ident, by_console in list(shelf.rows.items()):
+                if all(row.risk is None for row in by_console.values()):
+                    continue
+                if self._halted():
+                    unknown.add(key)
+                    break
+                sheet, fresh = self._marked_sheet(shelf, ident, fetch=answers)
+                if not fresh:  # nothing more is asked of a source that does not answer
+                    answers = False
+                    unknown.add(key)
+                if sheet is None:
+                    continue
+                repository = _github(sheet.repository)
+                if not (number and sheet.repository_id == number) and repository not in names:
+                    continue
+                risks |= {(risk.kind, risk.what): risk for risk in sheet.risks or ()}
+                graves |= sheet.grave
+                if self._taken(shelf, ident):
+                    accepted |= sheet.grave - set(self._held(shelf, sheet))
+            if risks:
+                ordered = tuple(sorted(risks.values(), key=lambda risk: open_source.weight(risk.kind)))
+                found[key] = Known(ordered, frozenset(accepted & graves))
+        return found, unknown
+
+    def _marked_sheet(self, shelf: Shelf, ident: str, *, fetch: bool) -> tuple[Sheet | None, bool]:
+        """The sheet of a homebrew with a risk, read when its `rev` moved, and whether it is that of its list; else
+        the copy kept, if there is one."""
+        address = shelf.address(shelf.source.sheet(ident)) if shelf.source is not None else ""
+        fetch = fetch and self._failed.get(address, 0) <= self.clock()
+        try:
+            return self.sheet(shelf, ident, fetch=fetch), True
+        except (SourceError, OSError):
+            if fetch:
+                self._failed[address] = self.clock() + PAUSE
+        try:
+            return open_source.sheet((shelf.folder / f"app-{ident}.json").read_bytes(), ident), False
+        except (SourceError, OSError):
+            return None, False
 
     def _settle(self, shelf: Shelf, *, fetch: bool) -> None:
         """Brings what is served in line with what was read and chosen. Without `fetch`, from the disk alone."""
@@ -863,7 +929,7 @@ class HomebrewSources:
             entry.path.startswith("/atmosphere/contents/") for package in made for entry in package.manifest or ()
         )
         kind = _KINDS.get(sheet.category or "", "tool" if sheet.category in _TOOLS else "app")
-        warning = _WARNINGS.get(sheet.risks[0].kind, "Known risk.") + " " if sheet.risks else ""
+        warning = warning_of(sheet.risks)
         raw: dict[str, Any] = {
             "id": one.ident,
             "platform": PLATFORM,
@@ -947,6 +1013,7 @@ class HomebrewSources:
         if worked and not self._halted():
             self.tidy()
             self._save()
+            self.settled()
 
     def wake(self) -> None:
         self._stirred = True
@@ -1131,15 +1198,31 @@ def best_first(row: Row) -> tuple[int, int, str]:
     return (-row.quality, 0 if row.risk is None else 3 - min(open_source.weight(row.risk), 2), row.name.casefold())
 
 
+def warning_of(risks: tuple[Risk, ...] | None) -> str:
+    """What a summary says first: the gravest risk, the risks being given gravest first."""
+    return _WARNINGS.get(risks[0].kind, "Known risk.") + " " if risks else ""
+
+
+def risks_text(risks: Iterable[Risk]) -> str:
+    """The block a description starts with."""
+    lines = [
+        f"{_WARNINGS.get(risk.kind, 'Known risk.')} {risk.what}" + (f" — {risk.protect}" if risk.protect else "")
+        for risk in risks
+    ]
+    return "KNOWN RISKS\n" + "\n".join(f"- {one}" for one in lines)
+
+
+def _github(address: str | None) -> str:
+    """`owner/name` in lower case of the address of a repository of GitHub, or ""."""
+    found = re.fullmatch(r"https://github\.com/([^/]+/[^/]+?)(?:\.git)?/?", address or "", re.IGNORECASE)
+    return found[1].lower() if found else ""
+
+
 def describe(sheet: Sheet, shelf: Shelf) -> str:
     """The description the consoles show, in English: the risks, then what it does, then where it comes from."""
     parts = []
     if sheet.risks:
-        lines = [
-            f"{_WARNINGS.get(risk.kind, 'Known risk.')} {risk.what}" + (f" — {risk.protect}" if risk.protect else "")
-            for risk in sheet.risks
-        ]
-        parts.append("KNOWN RISKS\n" + "\n".join(f"- {one}" for one in lines))
+        parts.append(risks_text(sheet.risks))
     elif sheet.risks is None:
         parts.append("Nobody has looked for its risks.")
     if sheet.upkeep in ("unmaintained", "archived") or sheet.links.get("replacements"):
