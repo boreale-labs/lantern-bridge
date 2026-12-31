@@ -1022,6 +1022,13 @@ class Projection:
                 # not held, or to be taken again
                 if taken < limit and images.due(kind, image_id) and (fresh := images.fetch(kind, image_id)) is not None:
                     stored, taken = fresh, taken + 1
+                if stored is not None and kind == "cover" and stored.width > stored.height:
+                    # A cover stands upright. A wide one of an edition is another picture: the game's takes its place.
+                    other = self._game_cover(title_id, image_id)
+                    if other is not None:
+                        stored = images.get(kind, other)
+                        if images.due(kind, other) and (fresh := images.fetch(kind, other)) is not None:
+                            stored, taken = fresh, taken + 1
                 if stored is None:
                     continue
                 ref = FileRef(str(stored.path), stored.size, stored.sha256, TYPES[stored.extension])
@@ -1094,6 +1101,16 @@ class Projection:
         """Whether a source has this image, held or still to be read; one it failed to give leaves its place."""
         key = (source, picture.address) if picture is not None else None
         return key is not None and (key in self._pictures or key not in self._picture_retry)
+
+    def _game_cover(self, title_id: str, image_id: str) -> str | None:
+        """The cover of the game an edition belongs to, when Atlas names one that is not `image_id`."""
+        if self.atlas is None:
+            return None
+        for game in (self.atlas.canonical(self.sheet_id(title_id)), title_id):
+            entry = self.atlas.get(game) if game is not None else None
+            if entry is not None and entry.cover and entry.cover != image_id:
+                return entry.cover
+        return None
 
     def _forget_evicted(self, images: AtlasImages) -> None:
         """Stop serving the images the folder had to drop (its size limit), so no sheet links a file that is gone."""

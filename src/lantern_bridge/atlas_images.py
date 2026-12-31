@@ -12,7 +12,8 @@ comes back is judged by its first bytes, never by what the server says.
 The folder has a size limit (512 MiB by default): over it, the images least recently used leave first. An image
 that cannot be taken is tried again later (a day; a week when IGDB says it does not exist), never in a loop. An
 administrator can have them all taken again (:meth:`AtlasImages.renew`): each stays until its new copy is here. The
-index of the folder is ``index.json``, with a ``schema``: a newer one is read as absent and not written over.
+index of the folder is ``index.json``, with a ``schema``: a newer one is read as absent and not written over. Its
+``sizes`` says in which IGDB size each image was taken.
 """
 
 from __future__ import annotations
@@ -36,10 +37,11 @@ from lantern_bridge.sources.sheets import image_kind
 log = logging.getLogger("lantern_bridge.atlas_images")
 
 HOST = "https://images.igdb.com/igdb/image/upload"
-#: Which IGDB size each kind of image is taken in, and the size that size has when IGDB sends it (cover_big and
-#: screenshot_big are fixed sizes; the real size is read from the file when it can be).
+#: Which IGDB size each kind of image is taken in, and the most that size is when IGDB sends it (the real size is
+#: read from the file when it can be). A cover takes the retina size: a card on a phone is some 500 pixels wide.
+#: An image held in another size than this one is taken again, and the new copy takes its place.
 KINDS: dict[str, tuple[str, int, int]] = {
-    "cover": ("t_cover_big", 264, 374),
+    "cover": ("t_cover_big_2x", 528, 748),
     "art": ("t_screenshot_big", 889, 500),
 }
 SCHEMA = 1
@@ -109,6 +111,8 @@ class AtlasImages:
         self._later: dict[str, float] = {}
         #: The images held that are to be taken again.
         self._stale: set[str] = set()
+        #: "<kind>/<id>" -> the IGDB size the image held was taken in
+        self._sizes: dict[str, str] = {}
         #: The files taken out since the last call of :meth:`evicted` (named ``<sha256>.<ext>``).
         self._gone: list[str] = []
         self._dirty = False
@@ -143,6 +147,8 @@ class AtlasImages:
             self._writable = False  # another version's folder: read as absent, never written over
             return
         images = data.get("images")
+        sizes = data.get("sizes")
+        sizes = sizes if isinstance(sizes, dict) else {}
         for key, row in (images if isinstance(images, dict) else {}).items():
             if not (isinstance(key, str) and isinstance(row, list) and len(row) == 6):
                 continue
@@ -156,13 +162,22 @@ class AtlasImages:
                 and (self.folder / f"{sha}.{ext}").is_file()
             ):
                 self._have[key] = (sha, ext, size, width, height, float(used))
+                spec = KINDS.get(key.partition("/")[0])
+                if isinstance(taken := sizes.get(key), str):
+                    self._sizes[key] = taken
+                if spec is not None and taken != spec[0]:
+                    self._stale.add(key)
 
     def save(self) -> None:
         """Write the index when it changed. Never raises."""
         if not self._dirty or not self._writable:
             return
         with self._lock:
-            body = {"schema": SCHEMA, "images": {key: list(row) for key, row in self._have.items()}}
+            body = {
+                "schema": SCHEMA,
+                "images": {key: list(row) for key, row in self._have.items()},
+                "sizes": {key: size for key, size in self._sizes.items() if key in self._have},
+            }
         try:
             self.folder.mkdir(parents=True, exist_ok=True)
             tmp = self._index().with_suffix(".tmp")
@@ -275,6 +290,7 @@ class AtlasImages:
             before = self._have.get(key)
             self._have[key] = (sha, extension, len(body), width, height, time.time())
             self._stale.discard(key)
+            self._sizes[key] = size_name
             self._dirty = True
             if before is not None:
                 self._drop_unnamed(before[0], before[1])

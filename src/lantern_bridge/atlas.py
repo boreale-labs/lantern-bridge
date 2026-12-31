@@ -572,6 +572,10 @@ class Atlas:
         entry = built[key] = _entry(raw)
         return entry
 
+    def canonical(self, title_id: str) -> str | None:
+        """The game this id is an edition of, when ``editions.json`` says so."""
+        return self.sides["editions"].data.get(title_id.upper())
+
     def has_own(self, title_id: str) -> bool:
         """Whether the file has an entry under this very id, not one borrowed from the game it is an edition of."""
         return title_id.upper() in self._state[0]
