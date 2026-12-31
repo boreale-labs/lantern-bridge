@@ -6,30 +6,32 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Any
+from weakref import WeakKeyDictionary
 
 import pytest
 
 from lantern_bridge.config import save
+from lantern_bridge.mirroring import BLOBS
 from lantern_bridge.services import hidden_pages, on
+from lantern_bridge.shares import EVERYTHING
 from neighbourhood import Bridge, Net, net, sha
 from test_companions import Pair as Companions_
 from test_companions import told
-from test_mirrors import BLOBS
 from test_mirrors import Pair as Mirrored
 from test_service_switches import _turn
-from test_shares import EVERYTHING, give
+from test_shares import give
 from test_standby import Duo
 
 __all__ = ["net"]
 
 
-_OPERATORS: dict[int, Any] = {}
+_OPERATORS: WeakKeyDictionary[Bridge, Any] = WeakKeyDictionary()
 
 
 def _operator(bridge: Bridge) -> Any:
-    if id(bridge) not in _OPERATORS:  # the first one sets the bridge up
-        _OPERATORS[id(bridge)] = bridge.operator()
-    return _OPERATORS[id(bridge)]
+    if bridge not in _OPERATORS:  # the first one sets the bridge up
+        _OPERATORS[bridge] = bridge.operator()
+    return _OPERATORS[bridge]
 
 
 def _keep(bridge: Bridge) -> None:
@@ -149,7 +151,7 @@ def test_companions_off_tell_nothing(net: Net, tmp_path: Path) -> None:
     pair.turn()
     assert told(console)
     _off(pair.home, "companions")
-    assert not told(console) and not pair.home.runtime.companions.places
+    assert not told(console) and not pair.companions.places
     pair.home.accounts.create_user("mia", ("library",))
     pair.turn()
     assert pair.cabin.accounts.user("mia") is None
@@ -184,4 +186,4 @@ def test_standby_off_leaves_and_takes_no_copy(
     duo.turn(duo.standby)
     assert duo.standby.places["attic"].error
     _off(duo.home, "standby")
-    assert not duo.home.runtime.standby.places
+    assert not duo.standby.places
