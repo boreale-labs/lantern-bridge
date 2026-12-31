@@ -20,6 +20,7 @@ from lantern_bridge.pairing_state import Followed
 from lantern_bridge.telemetry import settings_of
 from test_account_pages import _bridge, _console, _operator, _pair, _post, _signed
 from test_admin import _csrf
+from test_telemetry import HOMEBREW, SYSTEM, _full, _kept, _send
 
 PAIRING = "/api/lantern/v1/pairing"
 REQUIRED = TelemetryPlan(required=("play", "view"), proposed=("statistics",))
@@ -311,3 +312,87 @@ def test_no_console_is_held_where_nothing_is_required(tmp_path: Path) -> None:
     _pair(app, "lea", "Switch", presets.PRESETS["full"])
     listed = boss.get("/admin/devices").text
     assert ">held<" not in listed and "kind=held" not in listed
+
+
+# -- refused ------------------------------------------------------------------------------------------------------
+
+
+def _lines(app: Any, **said: str) -> dict[str, str]:
+    """A whole form of the page as it stands, with some lines changed."""
+    sections, uses = settings.ask_rows(app.state.admin_pages.config)
+    return {f"ask_{row.choice}": said.get(row.choice, row.now) for row in (*sections, *uses)}
+
+
+def _save_asks(boss: TestClient, app: Any, **said: str) -> Any:
+    return _post(boss, "/admin/config/asks", "/admin/config/asks", **_lines(app, **said))
+
+
+def test_a_refused_choice_is_neither_asked_for_nor_offered_and_can_be_taken_back(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    boss = _operator(app)
+    saved = _save_asks(boss, app, homebrew="refused", view="refused", history="refused")
+    assert saved.status_code == 303, saved.text
+    plan = app.state.admin_pages.config.telemetry
+    assert "homebrew" not in plan.sections and plan.refused == ("view",) and not plan.history
+    said = TestClient(app, client=("203.0.113.50", 1)).get("/.well-known/lantern").json()
+    told = app.state.admin_pages.lantern.telemetry.settings
+    assert "homebrew" not in told.sections and not {"view", "history"} & set(told.uses)
+    assert "asks" not in said
+    assert boss.get("/admin/config/asks").text.count('value="refused" checked') == 3
+    # a partial form does not bring a refusal back by itself
+    assert _post(boss, "/admin/config/asks", "/admin/config/asks", ask_play="proposed").status_code == 303
+    assert app.state.admin_pages.config.telemetry.refused == ("view",)
+    assert _save_asks(boss, app, homebrew="optional", view="optional", history="optional", play="optional").status_code
+    assert app.state.admin_pages.config.telemetry == TelemetryPlan()
+
+
+@pytest.mark.parametrize(
+    ("said", "why"),
+    [
+        (dict.fromkeys(("system", "apps", "homebrew", "play", "transfers"), "refused"), "Keep at least one"),
+        (dict.fromkeys(("view", "statistics", "messages", "rankings"), "refused"), "Keep one of these"),
+        ({"apps": "refused", "play": "refused"}, "Rankings read Games or Play time"),
+    ],
+)
+def test_what_would_leave_nothing_is_not_refused(tmp_path: Path, said: dict[str, str], why: str) -> None:
+    app = _bridge(tmp_path)
+    boss = _operator(app)
+    answer = _save_asks(boss, app, **said)
+    assert answer.status_code == 400 and why in answer.text
+    assert app.state.admin_pages.config.telemetry == TelemetryPlan()
+
+
+def test_the_file_refuses_only_what_has_no_switch_of_its_own() -> None:
+    assert parse_telemetry({"refused": ["downloads", "view"]}).refused == ("view", "downloads")
+    with pytest.raises(ConfigError):
+        parse_telemetry({"refused": ["messages"]})
+    none = TelemetryPlan(messages=False, rankings=False, refused=("view", "statistics"))
+    assert settings_of(none, messages=True, activity_days=30).uses == ()
+
+
+def test_refusing_erases_what_was_received_only_once_confirmed_and_takes_no_more(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    boss = _operator(app)
+    console = _full(app)
+    assert _send(console, system=SYSTEM, homebrew=HOMEBREW).status_code in (200, 201)
+    page = boss.get("/admin/config/asks").text
+    assert 'name="erase_refused"' in page and "1 console has sent something." in page
+    unconfirmed = _save_asks(boss, app, homebrew="refused")
+    assert unconfirmed.status_code == 400 and "tick the box to confirm" in unconfirmed.text
+    assert "homebrew" in app.state.admin_pages.config.telemetry.sections
+    assert "homebrew" in _kept(console)[0][1]
+    confirmed = _post(
+        boss, "/admin/config/asks", "/admin/config/asks", erase_refused="on", **_lines(app, homebrew="refused")
+    )
+    assert confirmed.status_code == 303, confirmed.text
+    assert _kept(console)[0][1] == ["system"]
+    # an app that sends it all the same: the rest is taken, this is not kept
+    assert _send(console, system=SYSTEM, homebrew=HOMEBREW).status_code in (200, 201)
+    assert _kept(console)[0][1] == ["system"]
+
+
+def test_a_refusal_that_erases_nothing_needs_no_confirmation(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    boss = _operator(app)
+    assert 'name="erase_refused"' not in boss.get("/admin/config/asks").text
+    assert _save_asks(boss, app, system="refused").status_code == 303

@@ -14577,6 +14577,26 @@
             "title": "Proposed",
             "description": "Those the apps may show already chosen, saying that this server proposes them."
           },
+          "refused": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "view",
+                    "statistics",
+                    "downloads"
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refused",
+            "description": "The uses this server does not make, so never asks for: what the consoles sent for them alone is erased."
+          },
           "held_from": {
             "anyOf": [
               {

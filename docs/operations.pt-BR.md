@@ -836,6 +836,9 @@ primeira leitura e pelo primeiro pareamento. Depois:
   você propõe ou exige é responsabilidade sua. Enquanto um dispositivo pareia,
   a página em que você o aprova mostra o que a pessoa aceitou, em que ponto
   está o pareamento e o tempo que resta ao código.
+  Cada coisa também pode ficar *Recusada*: o app não pergunta, e o bridge não
+  guarda nada dela, mesmo que um app envie. Recusar apaga o que já foi
+  recebido, por isso a página pede confirmação.
 - **Quem baixa o quê.** *Estatísticas* abre em *Downloads*: quanto saiu deste
   servidor, dia a dia; quais consoles baixaram mais; em que horas e em que
   dias; para quais redes e de quais fontes; e o que falta: os jogos pedidos,

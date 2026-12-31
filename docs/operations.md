@@ -809,6 +809,9 @@ and its first pairing. Then:
   what you propose or require is yours to answer for. While a device pairs,
   the page where you approve it shows what its user agreed to, where the
   pairing stands and the time left on its code.
+  Each thing can also be *Refused*: the app does not ask for it, and the
+  bridge keeps nothing of it, even when an app sends it. Refusing erases what
+  was already received of it, so the page asks you to confirm.
 - **Who downloads what.** *Statistics* opens on *Downloads*: how much left
   this server, day by day; which consoles took the most; at what hours and on
   which days; to which networks and from which sources; and what is missing:

@@ -1126,6 +1126,13 @@
     form.addEventListener("change", look);
     look();
   }
+  // What a line newly refused erases, and the box that confirms it, show only then
+  for (const more of document.querySelectorAll("[data-asks-refused]")) {
+    const form = more.closest("form");
+    const look = () => { more.hidden = !form.querySelector('.askline:not([data-refused]) input[value="refused"]:checked'); };
+    form.addEventListener("change", look);
+    look();
+  }
 
   // -- pairings: the tab says how many wait, and the page follows --------------------------------------
   const pairings = document.getElementById("pairings");
