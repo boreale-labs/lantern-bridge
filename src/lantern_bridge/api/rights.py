@@ -80,6 +80,8 @@ _SPLIT: dict[str, tuple[str, ...]] = {
 SOURCES, ACCOUNTS = "sources", "accounts"
 BOTH = (SOURCES, ACCOUNTS)
 _WHOLE = (  # what tells of the whole bridge at once: no limit keeps to it
+    "inbox.read",
+    "inbox.undo",
     "journal.read",
     "statistics.read",
     "mirrors.run",
