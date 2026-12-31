@@ -8,7 +8,7 @@ Open `http://<host>:8080/admin/`. The first time, the server writes a one-time *
 
 1. **Where your games are**: it offers the folders it can see (`/games`, `/mnt`, `/media`, `/srv`…; only names are read), or takes another folder or a server.
 2. **The first read**, followed live.
-3. **A secure address**: consoles only accept `https://`. Opened over `http://`, the guide leads to [how to add it](https://bridge.lantern.boreale.dev/start/?utm_source=github&utm_medium=docs#https) and checks an address you give it: whether it leads to this very bridge, and whether its certificate is your own. Behind a proxy the bridge does not know yet, it gives the `trusted_proxies` line to add.
+3. **A secure address**: consoles only accept `https://`. Opened over `http://`, the guide leads to [how to add it](https://bridge.lantern.boreale.dev/start/?utm_source=github&utm_medium=docs#https) and checks an address you give it: whether it leads to this very bridge, and whether its certificate is your own. Behind a proxy the bridge does not know yet, it gives the `trusted_proxies` line to add. No certificate at all: [without HTTPS](#without-https).
 4. **A console**: the address to type on it, with a QR code, and its request to approve.
 5. **A backup**: one button turns the daily backup on and makes the first one. Accounts and paired consoles are only in a [complete copy](operations.md), which needs a recovery key.
 
@@ -54,6 +54,15 @@ The pages answer the local network only (private and loopback addresses). Three 
 - `admin_allow = ["192.168.1.0/24"]` narrows the allowed addresses to those networks (the machine itself always may).
 - `trusted_proxies = ["172.18.0.0/16"]` names the reverse proxies whose `X-Forwarded-For` and `X-Forwarded-Proto` are believed (read from the right, so a client cannot write its own address); the checks above, the sign-in limits and the cookie's `Secure` flag then follow the real client and HTTPS. Without it those headers are ignored.
 - `admin_hosts = ["bridge.example.org"]` lists the names the pages answer to (the `Host` header); without it they answer to addresses, one-word names and local ones (`bridge.lan`), which a DNS rebinding page cannot be called. Behind a proxy with a real domain, list it.
+
+### Without HTTPS
+
+The bridge answers Lantern over HTTPS, and to the machine it runs on. *Settings › Access › Accept consoles without HTTPS on the local network* (`plain_http = true`, off by default) also answers `http://` to the local network: RFC 1918, `100.64.0.0/10`, `fc00::/7`, `fe80::/10` and loopback (Lantern spec § 2.6). An app uses it only if it offers it, after it has warned its user. Whoever is on that network can read all that passes and change what a console downloads and installs, pairing included: HTTPS is the safer way.
+
+- A plain request from the internet is refused (403 `https_required`), turned on or not.
+- Behind a proxy, the bridge judges the client's scheme and address, which it takes from a proxy of `trusted_proxies` only. A request forwarded by any other is refused, and so is one from a named proxy that sends no `X-Forwarded-For`. A proxy on the bridge's own machine (`127.0.0.1`) is believed without being named, as before. **A bridge behind an HTTPS proxy that `trusted_proxies` does not name refuses it after this update**: the home page and *Health* give the line to add.
+- A console pairs with a device key there, and signs its requests. No password is ever asked by Lantern. The pages for accounts take a password over HTTPS or on the machine itself only; the administration pages keep their own rule (`admin_lan_only`).
+- While it is on, every administration page says so, a console that came this way is marked *no HTTPS*, and the journal and the health check note it. A bridge with no `trusted_proxies` has no HTTPS port to name, and is not announced to the network.
 
 `trusted_proxies` also gives the consoles the right address: without it, a bridge behind a proxy that ends the TLS hands out an `http://` QR code and refuses the signed calls of the devices it paired.
 

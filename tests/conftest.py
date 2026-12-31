@@ -12,7 +12,7 @@ import pytest
 from argon2 import PasswordHasher
 from jinja2.bccache import Bucket, BytecodeCache
 
-from lantern_bridge import open_source, outbox
+from lantern_bridge import open_source, outbox, plain_door
 from lantern_bridge.account import store as people_store
 from lantern_bridge.admin import auth
 
@@ -51,6 +51,11 @@ def _connect_unhurried(*args: Any, **kwargs: Any) -> sqlite3.Connection:
 
 sqlite3.connect = _connect_unhurried  # type: ignore[assignment]
 os.fsync = lambda fd: None
+
+# A test client that names no address speaks in plain HTTP from "testclient": the machine the test runs on, which is
+# answered as any loopback address is (SPEC.md § 2.6; `test_plain_http.py` says who else is).
+_loopback = plain_door.is_loopback
+plain_door.is_loopback = lambda text: text == "testclient" or _loopback(text)
 
 # Argon2id with the smallest settings, instead of 64 MiB and three passes for each password.
 auth._ARGON2 = PasswordHasher(time_cost=1, memory_cost=8, parallelism=1)

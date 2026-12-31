@@ -58,6 +58,17 @@ langues suivront.*
   confiance. Seules les adresses de `trusted_proxies` peuvent poser
   `X-Forwarded-For` ou `X-Forwarded-Proto` ; gardez le pont joignable seulement
   par le proxy, et faites-le retirer ces en-têtes des clients.
+- **Sans certificat, sur votre réseau seulement.** *Réglages › Accès › Accepter les
+  consoles sans HTTPS sur le réseau local* (`plain_http = true` dans
+  `config.toml`, désactivé par défaut) permet à une application qui le propose
+  de joindre le bridge en `http://`, après avoir prévenu la personne. Quiconque
+  est sur ce réseau peut lire ce qui passe et changer ce qu'une console
+  télécharge et installe. Une requête venue d'Internet est refusée (403
+  `https_required`), tout comme une requête transmise par un proxy que
+  `trusted_proxies` ne nomme pas : un proxy doit y figurer et envoyer
+  `X-Forwarded-For` et `X-Forwarded-Proto`. La page d'accueil et la page Santé
+  disent quelle ligne ajouter quand une requête est refusée. Un bridge sans
+  adresse `https://` ne s'annonce pas sur le réseau.
 - **Restreindre les pages d'administration.** `admin_lan_only = true` (défaut) les
   limite aux adresses privées. Ajoutez `admin_allow = ["192.168.1.0/24"]` pour
   nommer les réseaux utilisés. Le proxy utilisateur de Docker peut faire apparaître

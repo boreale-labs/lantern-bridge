@@ -5926,5 +5926,17 @@
   "Space for the game saves of one account (MiB)": "Место для сохранений игр одной учётной записи (МиБ)",
   "Once it is full, a new save is refused until some are erased.": "Когда место заполнено, новое сохранение отклоняется, пока часть не сотрут.",
   "{size} MiB per account": "{size} МиБ на учётную запись",
-  "Write {least} at least: the largest save has to fit.": "Укажите не меньше {least}: самое большое сохранение должно поместиться."
+  "Write {least} at least: the largest save has to fit.": "Укажите не меньше {least}: самое большое сохранение должно поместиться.",
+  "Accept consoles without HTTPS on the local network": "Принимать консоли без HTTPS в локальной сети",
+  "Whoever is on your network can then read what passes, and change what a console downloads and installs. HTTPS stays the safer way. Never from the internet.": "Тогда любой в вашей сети сможет читать передаваемые данные и менять то, что консоль скачивает и устанавливает. HTTPS остаётся более безопасным. Никогда из интернета.",
+  "Consoles are accepted without HTTPS on the local network: whoever is on it can read what passes and change what they install.": "Консоли принимаются без HTTPS в локальной сети: любой в этой сети может читать передаваемые данные и менять то, что они устанавливают.",
+  "no HTTPS": "без HTTPS",
+  "A request was refused: a proxy that the bridge does not know forwards it": "Запрос отклонён: его пересылает прокси, неизвестный шлюзу",
+  "If {ip} is your reverse proxy, add this line to the settings file: {line}": "Если {ip} — ваш обратный прокси, добавьте эту строку в файл настроек: {line}",
+  "A request was refused: your reverse proxy does not say whom it forwards": "Запрос отклонён: ваш обратный прокси не сообщает, от чьего имени он его пересылает",
+  "Have the proxy at {ip} send X-Forwarded-For and X-Forwarded-Proto.": "Настройте прокси по адресу {ip} так, чтобы он передавал X-Forwarded-For и X-Forwarded-Proto.",
+  "A console was refused: it came without HTTPS": "Консоль отклонена: она пришла без HTTPS",
+  "Give it the https:// address of this server, or accept consoles without HTTPS in the settings.": "Укажите на ней https://-адрес этого сервера или разрешите консоли без HTTPS в настройках.",
+  "If your proxy at {ip} ends the HTTPS itself, have it send X-Forwarded-Proto: https.": "Если прокси по адресу {ip} сам завершает HTTPS, настройте его передавать X-Forwarded-Proto: https.",
+  "A console came without HTTPS": "Консоль пришла без HTTPS"
 }

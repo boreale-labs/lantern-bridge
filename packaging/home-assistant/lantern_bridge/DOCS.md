@@ -12,7 +12,7 @@ which files what you drop there, is not available in this app: it sees `media` a
 
 ## HTTPS
 
-Consoles only accept `https://` addresses. Put a reverse proxy in front of the app (for example the
+Consoles use `https://` addresses (*Settings › Access* lets an app that offers it use `http://` on your local network, at a risk the page says). Put a reverse proxy in front of the app (for example the
 NGINX Home Assistant SSL proxy app), and give the bridge the proxy's address in `trusted_proxies` of
 `config.toml`, as the
 [operating guide](https://github.com/boreale-labs/lantern-bridge/blob/main/docs/operations.md) says.

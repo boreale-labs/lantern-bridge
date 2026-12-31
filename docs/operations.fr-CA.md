@@ -62,6 +62,17 @@ changement et peut briser, ou à partir d'un clone du dépôt (voir le README).
   `X-Forwarded-For` ou `X-Forwarded-Proto`; faites en sorte que le pont ne soit
   joignable que par le mandataire, et que celui-ci retire ces en-têtes des
   requêtes des clients.
+- **Sans certificat, sur votre réseau seulement.** *Réglages › Accès › Accepter les
+  consoles sans HTTPS sur le réseau local* (`plain_http = true` dans
+  `config.toml`, désactivé par défaut) permet à une application qui l'offre de
+  joindre le bridge en `http://`, après avoir avisé la personne. Toute personne
+  sur ce réseau peut lire ce qui passe et changer ce qu'une console télécharge
+  et installe. Une requête venue d'Internet est refusée (403 `https_required`),
+  tout comme une requête relayée par un proxy que `trusted_proxies` ne nomme
+  pas : un proxy doit y figurer et envoyer `X-Forwarded-For` et
+  `X-Forwarded-Proto`. La page d'accueil et la page Santé indiquent la ligne à
+  ajouter quand une requête est refusée. Un bridge sans adresse `https://` ne
+  s'annonce pas sur le réseau.
 - **Restreignez les pages d'administration.** `admin_lan_only = true` (la valeur
   par défaut) les limite aux adresses privées. Ajoutez
   `admin_allow = ["192.168.1.0/24"]` pour désigner les réseaux que vous utilisez.

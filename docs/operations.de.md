@@ -59,6 +59,17 @@ fehlerhaft sein kann, oder aus einem Checkout (siehe README).
   ihr vertrauen. Nur Adressen in `trusted_proxies` dürfen `X-Forwarded-For` oder
   `X-Forwarded-Proto` setzen; sorgen Sie dafür, dass die Bridge nur über den
   Proxy erreichbar ist und der Proxy diese Header aus Client-Anfragen entfernt.
+- **Ohne Zertifikat, nur in deinem Netzwerk.** *Einstellungen › Zugriff › Konsolen
+  ohne HTTPS im lokalen Netzwerk zulassen* (`plain_http = true` in
+  `config.toml`, standardmäßig aus) erlaubt einer App, die das anbietet, die
+  Bridge über `http://` zu erreichen, nachdem sie gewarnt hat. Wer in diesem
+  Netzwerk ist, kann mitlesen und ändern, was eine Konsole herunterlädt und
+  installiert. Eine Anfrage aus dem Internet wird abgelehnt (403
+  `https_required`), ebenso eine, die ein nicht in `trusted_proxies`
+  genannter Proxy weiterleitet: Ein Proxy muss dort stehen und
+  `X-Forwarded-For` und `X-Forwarded-Proto` senden. Start- und Zustandsseite
+  sagen, welche Zeile fehlt, wenn eine Anfrage abgelehnt wird. Eine Bridge ohne
+  `https://`-Adresse kündigt sich im Netzwerk nicht an.
 - **Die Verwaltungsseiten eingrenzen.** `admin_lan_only = true` (die
   Voreinstellung) beschränkt sie auf private Adressen. Fügen Sie
   `admin_allow = ["192.168.1.0/24"]` hinzu, um die von Ihnen genutzten Netzwerke

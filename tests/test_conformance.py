@@ -70,16 +70,19 @@ def _source(kind: str, tmp_path: Path) -> Iterator[str]:
     yield f'path = "{games}"'
 
 
-@pytest.fixture(params=["folder", "romm"])
+@pytest.fixture(params=["folder", "romm", "plain"])
 def bridge(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[tuple[str, Path]]:
-    with _source(request.param, tmp_path) as source:
-        yield from _bridge(tmp_path, f'kind = "{request.param}"\n{source}')
+    plain = request.param == "plain"  # the folder again, plain HTTP turned on: a loopback address stands for the house
+    kind = "folder" if plain else request.param
+    with _source(kind, tmp_path) as source:
+        yield from _bridge(tmp_path, f'kind = "{kind}"\n{source}', "plain_http = true\n" if plain else "")
 
 
-def _bridge(tmp_path: Path, source: str) -> Iterator[tuple[str, Path]]:
+def _bridge(tmp_path: Path, source: str, settings: str = "") -> Iterator[tuple[str, Path]]:
     config = tmp_path / "config.toml"
     config.write_text(
-        f'name = "Conformance shelf"\natlas = false\n\n[[sources]]\nid = "games"\n{source}\n', encoding="utf-8"
+        f'name = "Conformance shelf"\natlas = false\n{settings}\n[[sources]]\nid = "games"\n{source}\n',
+        encoding="utf-8",
     )
     key = DeviceKey.generate()
     (tmp_path / "device.key").write_text(key.seed_b64() + "\n", encoding="ascii")
@@ -123,7 +126,7 @@ def _bridge(tmp_path: Path, source: str) -> Iterator[tuple[str, Path]]:
 
 
 @pytest.mark.skipif(not RUNNER.exists(), reason="the SDK's own submodules are not checked out")
-def test_the_bridge_reaches_lantern_core(bridge: tuple[str, Path]) -> None:
+def test_the_bridge_reaches_lantern_core(bridge: tuple[str, Path], request: pytest.FixtureRequest) -> None:
     url, folder = bridge
     result = subprocess.run(
         [
@@ -134,6 +137,7 @@ def test_the_bridge_reaches_lantern_core(bridge: tuple[str, Path]) -> None:
             TOKEN,
             "--key",
             str(folder / "device.key"),
+            *(["--plain-lan"] if "plain" in request.node.callspec.id else []),
         ],
         capture_output=True,
         text=True,

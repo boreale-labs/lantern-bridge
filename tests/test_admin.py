@@ -173,7 +173,7 @@ def test_a_post_without_the_csrf_token_is_refused(tmp_path: Path) -> None:
 def test_the_pages_answer_the_local_network_only(tmp_path: Path) -> None:
     far = _client(tmp_path, host="8.8.8.8")
     assert far.get("/admin/login").status_code == 403
-    assert far.get("/.well-known/lantern").status_code == 200  # the protocol is not behind this rule
+    assert far.get("https://testserver/.well-known/lantern").status_code == 200  # the protocol is not behind this rule
     near = _client(tmp_path / "b", host="192.168.1.20")
     assert near.get("/admin/setup").status_code == 200
     open_ = _client(tmp_path / "c", host="8.8.8.8", lan_only=False)

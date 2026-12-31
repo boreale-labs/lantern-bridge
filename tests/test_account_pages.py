@@ -91,7 +91,9 @@ def _pair(app: Any, user: str, name: str, scopes: tuple[str, ...]) -> str:
 
 
 def _console(app: Any, token: str) -> TestClient:
-    return TestClient(app, client=("203.0.113.50", 1), headers={"authorization": f"Bearer {token}"})
+    return TestClient(
+        app, base_url="https://testserver", client=("203.0.113.50", 1), headers={"authorization": f"Bearer {token}"}
+    )
 
 
 def _lines(app: Any, name: str = "lea") -> Any:
@@ -446,7 +448,9 @@ def test_the_activity_has_what_the_accounts_devices_did_and_nobody_elses(tmp_pat
     accounts = app.state.accounts
     token = _pair(app, "lea", "Switch", presets.PRESETS["full"])
     _pair(app, "zoe", "Hers", ("library",))
-    console = TestClient(app, client=("203.0.113.50", 1), headers={"authorization": f"Bearer {token}"})
+    console = TestClient(
+        app, base_url="https://testserver", client=("203.0.113.50", 1), headers={"authorization": f"Bearer {token}"}
+    )
     file = console.get("/api/lantern/v1/apps?platform=switch").json()["items"][0]["file"]
     for part in ("bytes=0-99", "bytes=100-399"):
         assert console.get(file, headers={"range": part}).status_code == 206

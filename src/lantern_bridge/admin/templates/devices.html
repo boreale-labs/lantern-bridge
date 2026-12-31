@@ -18,7 +18,7 @@
   {% for d in list.rows %}{% set last, said, here, kind = used(d), sheets.get(d.id), d.id in online, machines.get(d.id) %}
   <tr>
     {{ lists.tick(d.id, d.device) }}
-    <td class="lead"><span class="who-row"><span class="lit{{ '' if here else ' no' }}"{% if here %} title="{{ _('Online') }}"{% endif %}>{% if here %}<span class="unseen">{{ _("Online") }}</span>{% endif %}</span><span class="avatar machine" aria-hidden="true">{{ icon("consoles", 20) }}</span><a href="/admin/devices/{{ d.id }}">{{ d.device }}</a>{% if kind %} {{ machine.badge(kind) }}{% endif %}{% if d.frozen %} <span class="pill wait">{{ _("suspended") }}</span>{% endif %}{% if d.id in held %} <span class="pill wait" title="{{ _('It no longer shares what this server requires: its app is refused until its user agrees again.') }}">{{ _("held") }}</span>{% endif %}</span></td>
+    <td class="lead"><span class="who-row"><span class="lit{{ '' if here else ' no' }}"{% if here %} title="{{ _('Online') }}"{% endif %}>{% if here %}<span class="unseen">{{ _("Online") }}</span>{% endif %}</span><span class="avatar machine" aria-hidden="true">{{ icon("consoles", 20) }}</span><a href="/admin/devices/{{ d.id }}">{{ d.device }}</a>{% if kind %} {{ machine.badge(kind) }}{% endif %}{% if d.frozen %} <span class="pill wait">{{ _("suspended") }}</span>{% endif %}{% if d.id in held %} <span class="pill wait" title="{{ _('It no longer shares what this server requires: its app is refused until its user agrees again.') }}">{{ _("held") }}</span>{% endif %}{% if came_plain(d.id) %} <span class="pill wait">{{ _("no HTTPS") }}</span>{% endif %}</span></td>
     <td data-k="{{ _('Account') }}">{{ d.user }}</td>
     {% if kind %}<td class="none">–</td>
     <td class="none">–</td>

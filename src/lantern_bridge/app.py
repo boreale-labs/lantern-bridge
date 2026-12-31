@@ -42,7 +42,19 @@ from lantern.server.title_requests import RequestAnswers, StoredRequest
 from lantern.server.views import View
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from lantern_bridge import channel, closing, health, links, passes, rankings, reaging, speeds, takeover, twins
+from lantern_bridge import (
+    channel,
+    closing,
+    health,
+    links,
+    passes,
+    plain_door,
+    rankings,
+    reaging,
+    speeds,
+    takeover,
+    twins,
+)
 from lantern_bridge.about import server_about
 from lantern_bridge.account import pages as own_pages
 from lantern_bridge.account.store import PeopleStore
@@ -530,9 +542,23 @@ class _Server(LanternApp):
             self.moved(over)
         return recorded
 
-    def handshake(self, account: Account, languages: Sequence[str] = (), address: str | None = None) -> JSONObject:
+    def is_plain_lan(self, request: ServerRequest) -> bool:
+        """What `plain_http.Door` let through in plain HTTP takes tokens bound to a device key alone (spec § 2.6). Off,
+        only the machine itself comes so, and nothing changes for it."""
+        return request.scheme == "http" and self.runtime.config.plain_http
+
+    def check_signature(self, request: ServerRequest, account: Account) -> None:
+        super().check_signature(request, account)
+        if account.device is None:
+            return
+        if self.runtime.plain.came(account.device, self.is_plain_lan(request)):
+            self.history.event("plain_console", account.name or "", (account.device_name or "")[:64])
+
+    def handshake(
+        self, account: Account, languages: Sequence[str] = (), address: str | None = None, bound: bool = False
+    ) -> JSONObject:
         """`pages`: what a web site may link to (spec § 24), the same for every caller."""
-        doc = super().handshake(account, languages, address)
+        doc = super().handshake(account, languages, address, bound)
         if self.runtime.config.account_pages.enabled and not self.pages_locked:
             doc["pages"] = [*links.pages(self.runtime.config)]
         return doc
@@ -841,7 +867,8 @@ def _build(
         runtime.asks.hides, runtime.asks.outside = partial(_hidden, runtime, accounts), runtime.atlas_name
         runtime.asks.asked = lambda user: runtime.history.event("requested", user)
     runtime.twins = lookout
-    if config.announce:
+    # Discovery names an HTTPS port (spec § 4.1): with plain HTTP on and no proxy to hold one, there is none (L-2.6-24)
+    if config.announce and not (config.plain_http and not proxies_of(config)):
         runtime.announcer = Announcer(lantern, config.announce_port)
     if lantern.desk is not None:
         _tell_of_pairings(lantern.desk, webhooks)
@@ -905,6 +932,13 @@ def _build(
             delivery.written,
             lambda kind, subject, detail, who: runtime.history.event(kind, subject, detail, actor=who),
         )
+    app.add_middleware(
+        plain_door.Door,
+        base=lantern.base,
+        trusted=netguard.parse_networks(proxies_of(config)),
+        allowed=config.plain_http,
+        watch=runtime.plain,
+    )
     app.add_middleware(TrafficMiddleware, traffic=runtime.traffic)
     app.add_middleware(netguard.ForwardedScheme, trusted=netguard.parse_networks(proxies_of(config)))
     app.state.admin = store

@@ -165,7 +165,7 @@
   "start_open_t": "Ouvrir l'administration",
   "start_open_x": "Allez à http://VOTRE-SERVEUR:8080/admin/, ou au port que vous avez choisi. La première fois, elle demande le code d'installation écrit dans le journal, puis le nom et le mot de passe que vous choisissez. Vous voilà connecté, et un guide en cinq étapes s'ouvre.",
   "start_https_t": "Lui donner une adresse en https://",
-  "start_https_x": "Les apps d'une console ne parlent à un serveur qu'en HTTPS. Sans nom de domaine, un certificat fait par vous suffit : la console demande une fois si vous reconnaissez sa clé. Vous avez déjà un proxy inverse ? Servez-vous-en : le guide d'exploitation dit comment.",
+  "start_https_x": "Les apps d'une console ne parlent à un serveur qu'en HTTPS. Sans nom de domaine, un certificat fait par vous suffit : la console demande une fois si vous reconnaissez sa clé. Vous avez déjà un proxy inverse ? Servez-vous-en : le guide d'exploitation dit comment. Sans certificat, un réglage permet aussi à une application qui le propose de joindre le bridge en http:// sur votre réseau, après un avertissement : quiconque s'y trouve peut lire et changer ce qui passe.",
   "start_https_ip": "Adresse de votre serveur sur votre réseau",
   "start_https_make": "Le certificat, valable dix ans",
   "start_https_compose": "À la fin de docker-compose.yml",

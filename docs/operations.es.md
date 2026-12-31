@@ -59,6 +59,16 @@ y puede fallar, o desde una copia del repositorio (véase el README).
   `X-Forwarded-For` o `X-Forwarded-Proto`; mantenga el puente accesible
   únicamente a través del proxy y haga que este elimine esas cabeceras de las
   peticiones de los clientes.
+- **Sin certificado, solo en su red.** *Ajustes › Acceso › Aceptar consolas sin
+  HTTPS en la red local* (`plain_http = true` en `config.toml`, desactivado por
+  defecto) permite que una aplicación que lo ofrezca llegue al bridge por
+  `http://`, después de avisar a la persona. Quien esté en esa red puede leer lo
+  que pasa y cambiar lo que una consola descarga e instala. Una petición desde
+  Internet se rechaza (403 `https_required`), igual que una reenviada por un
+  proxy que `trusted_proxies` no nombra: el proxy debe figurar ahí y enviar
+  `X-Forwarded-For` y `X-Forwarded-Proto`. La página de inicio y la de Estado
+  indican qué línea añadir cuando se rechaza una petición. Un bridge sin
+  dirección `https://` no se anuncia en la red.
 - **Restrinja las páginas de administración.** `admin_lan_only = true` (el valor
   por defecto) las limita a direcciones privadas. Añada
   `admin_allow = ["192.168.1.0/24"]` para indicar las redes que usa. El proxy en

@@ -33,6 +33,7 @@ from lantern_bridge import (
     inbox,
     keeping,
     package_facts,
+    plain_http,
     remote,
     sheet_edits,
     sheet_images,
@@ -433,6 +434,7 @@ class Runtime:
         self.tidy: list[Callable[[], None]] = []
         self.listed = False  # whether the library was filled once: until then, it says nothing of what is here
         self.unread = False  # served before its library is filled: its lists would be empty, and are to be asked again
+        self.plain = plain_http.Watch()  # who came in plain HTTP, and who was refused
         self.stats = Stats(sources={source.id: SourceState() for source in config.sources})
         #: Set by the application: a service that is on and whose file cannot be used -> that file.
         self.unusable: dict[str, str] = {}

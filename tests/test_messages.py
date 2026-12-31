@@ -35,7 +35,9 @@ OLD_FULL = tuple(s for s in presets.PRESETS["full"] if s != "messages")  # an ac
 
 def _console(app: Any, name: str = "lea", scopes: tuple[str, ...] = presets.PRESETS["full"]) -> TestClient:
     token, _ = app.state.accounts.issue(name, "Kitchen Switch", scopes)
-    return TestClient(app, client=("203.0.113.50", 1), headers={"authorization": f"Bearer {token}"})
+    return TestClient(
+        app, base_url="https://testserver", client=("203.0.113.50", 1), headers={"authorization": f"Bearer {token}"}
+    )
 
 
 def _say(client: TestClient, body: str) -> Any:

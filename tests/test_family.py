@@ -196,7 +196,9 @@ def test_a_parent_pauses_and_resumes_but_never_lifts_an_operators_freeze(tmp_pat
     app = _family(tmp_path)
     lea, runtime = _signed(app), app.state.runtime
     token = _pair(app, "kid", "Kids' room", ("library",))
-    console = TestClient(app, client=("203.0.113.50", 1), headers={"authorization": f"Bearer {token}"})
+    console = TestClient(
+        app, base_url="https://testserver", client=("203.0.113.50", 1), headers={"authorization": f"Bearer {token}"}
+    )
     assert _does(lea, "pause", pause="on").status_code == 303
     assert _kid(app).state == "frozen" and runtime.family.paused_by(_kid(app)) == "lea"
     assert console.get("/api/lantern/v1/titles").status_code in (401, 403)
