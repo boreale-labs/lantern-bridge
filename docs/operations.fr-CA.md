@@ -761,6 +761,7 @@ source, sa première lecture et son premier jumelage. Ensuite :
 - **Les souhaits.** Chaque personne a une liste de jeux à garder en tête, *Mes
   souhaits* sur `/account`. Une console qui synchronise ses souhaits avec ce
   serveur montre la même liste. Vous ne la voyez pas dans l'administration.
+- **Quand un jeu souhaité sort.** *Mes souhaits* montre le jour de sortie de chaque jeu, ou le mois, le trimestre ou l'année annoncés, avec un lien vers sa page dans l'eShop. Qui a choisi *Un jeu souhaité est sorti* dans *Mes notifications* est prévenu une fois, le jour de l'eShop de sa langue (Europe, Amérique ou Japon), sinon le plus proche connu : sur la page, sur ses appareils, par courriel ou dans le résumé. Le premier souhait l'active, sur la page et sur les appareils. Seul un jour précis est annoncé, une date qui bouge n'est pas redite, et un jeu déjà sorti quand on l'a souhaité n'est jamais annoncé. Un courriel nomme le jeu : le service qui le transporte lit ce nom ; une notification d'appareil ne nomme rien. Les dates sont celles d'Atlas (`platforms/switch/dates.json`), lues une fois par jour et comparées sur le pont : rien d'un souhait n'en sort. Avec `atlas = false`, rien de cela n'apparaît.
 - **Suivre un jeu ou une série.** *Mes suivis*, sur `/account`, prévient
   une personne des mises à jour et des DLC d'un jeu, ou des nouveaux jeux d'une
   série ; un jeu de ses souhaits annonce son arrivée. Chacun choisit où, dans

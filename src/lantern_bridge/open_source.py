@@ -436,6 +436,7 @@ class Sheet:
     closed: bool = False
     license: str | None = None
     repository: str | None = None  # its address
+    repository_id: int | None = None  # GitHub's number for it, when it is there
     docs: str | None = None
     needs: tuple[str, ...] = ()
     know: tuple[str, ...] = ()
@@ -572,6 +573,7 @@ def sheet(raw: bytes, ident: str) -> Sheet:
         closed=said.get("closed") is True,
         license=line(repository.get("license"), 60),
         repository=secure(repository.get("url")),
+        repository_id=_count(repository.get("id")) if repository.get("host") in (None, "github.com") else None,
         docs=secure(said.get("docs")),
         needs=_lines(said.get("needs"), 10),
         know=_lines(said.get("know"), 20),

@@ -23,6 +23,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import Response
 from lantern.server.pairing import Limiter
 
+from lantern_bridge import wish_releases
 from lantern_bridge.admin.i18n import counter
 from lantern_bridge.alerts import Alerts
 from lantern_bridge.follows import named
@@ -95,6 +96,8 @@ class Side:
     secure: Callable[[Request], bool]
     game: Callable[[Any, str], str | None]  # the name of a game this person may see
     headers: Mapping[str, str]
+    #: And of a wished game that came out, which the library may not have; no operator is told of one.
+    wished: Callable[[Any, str, str], str | None] = lambda _signed, _title, _name: None
     address: Callable[[Any], Mailbox | None] = lambda _signed: None  # where their e-mail goes, once confirmed
     mail_page: str = "/account/security#mail"  # where that address is given
     alerts: Alerts | None = None  # what goes wrong on the bridge, in words
@@ -148,9 +151,15 @@ def add(router: APIRouter, side: Side) -> None:
         names = named(line.facts, lambda i: side.game(person.signed, i), side.tr(request))
         names += [n for n in line.facts.get("name", "").split("\n") if n]
         why = [side.tr(request)(REASONS[code]) for code in line.facts.get("why", "").split("\n") if code in REASONS]
+        out = [
+            (name, day, url)
+            for title_id, day, url, held in wish_releases.lines(line.facts)
+            if (name := side.wished(person.signed, title_id, held))
+        ]
         wrong = side.alerts.said(person.who, line.facts, side.tr(request)) if side.alerts is not None else []
         return {
             "said": said,
+            "out": out[:_NAMED],
             "wrong": [(one.text, iso(one.began)) for one in wrong[:_NAMED]],
             "names": names[:_NAMED],
             "more": max(line.count, len(names)) > min(len(names), _NAMED) if names else False,
