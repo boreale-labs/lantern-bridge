@@ -5505,7 +5505,6 @@
  "The camera could not start. Type the code.": "Die Kamera konnte nicht starten. Gib den Code ein.",
  "The bridge does not know it: the HTTPS certificate is held in front of it. If your device asks you to compare a key, ask the person who runs the server for it.": "Die Bridge kennt ihn nicht: Das HTTPS-Zertifikat liegt vor ihr. Fragt dein Gerät nach einem Schlüsselvergleich, frage die Person, die den Server betreibt.",
  "Approve only a device you have in front of you, whose screen shows this very code.": "Genehmige nur ein Gerät, das du vor dir hast und dessen Bildschirm genau diesen Code zeigt.",
- "This console is suspended. Lift the suspension, or what you approve here is a second way in for it.": "Diese Konsole ist gesperrt. Hebe die Sperre auf, sonst ist das, was du hier genehmigst, ein zweiter Zugang für sie.",
  "Lift the suspension of {name} ({account})": "Sperre von {name} ({account}) aufheben",
  "This console is suspended: your account cannot let it back in.": "Diese Konsole ist gesperrt: Dein Konto kann sie nicht wieder hereinlassen.",
  "It asks for rights your account does not have:": "Sie verlangt Rechte, die dein Konto nicht hat:",
@@ -5592,5 +5591,13 @@
  "API token narrowed": "API-Token eingeschränkt",
  "API token refused": "API-Token abgewiesen",
  "without the right {name}": "ohne das Recht {name}",
- "from the address {name}": "von der Adresse {name}"
+ "from the address {name}": "von der Adresse {name}",
+ "This console is suspended: it cannot be approved until the suspension is lifted.": "Diese Konsole ist gesperrt: Sie kann erst zugelassen werden, wenn die Sperre aufgehoben ist.",
+ "Something is suspended on these accounts. An app whose data was erased comes back with a new key: before approving for one of them, check that this is not the suspended console.": "Auf diesen Konten ist etwas gesperrt. Eine App, deren Daten gelöscht wurden, meldet sich mit einem neuen Schlüssel zurück: Prüfen Sie vor dem Zulassen für eines davon, dass dies nicht die gesperrte Konsole ist.",
+ "frozen account": "eingefrorenes Konto",
+ "suspended: {names}": "gesperrt: {names}",
+ "Signed out while suspended": "Während der Sperre abgemeldet",
+ "These consoles cannot be paired again until you lift the suspension.": "Diese Konsolen können erst wieder gekoppelt werden, wenn Sie die Sperre aufheben.",
+ "One of your consoles is suspended. If this is that console, refuse it.": "Eine Ihrer Konsolen ist gesperrt. Wenn es diese ist, lehnen Sie sie ab.",
+ "This console is suspended: lift the suspension before letting it in.": "Diese Konsole ist gesperrt: Heben Sie die Sperre auf, bevor Sie sie zulassen."
 }

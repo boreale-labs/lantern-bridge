@@ -155,7 +155,7 @@ _RULES: tuple[tuple[re.Pattern[str], str, bool], ...] = tuple(
         (r"/admin/requests/(ask|unask|share)", "bridges.manage", False),
         (r"/admin/requests(/.*)?", "requests.manage", False),
         (r"/admin/accounts(/.*)?", "accounts.manage", False),
-        (r"/admin/(pair|pairings|devices|invitations)(/.*)?", "devices.manage", False),
+        (r"/admin/(pair|pairings|devices|holds|invitations)(/.*)?", "devices.manage", False),
         (r"/admin/app-backups(/.*)?", "app_backups.manage", False),
         (r"/admin/news(/.*)?", "news.publish", False),
         (r"/admin/activity/export", "journal.export", False),
