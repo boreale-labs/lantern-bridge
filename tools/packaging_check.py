@@ -87,7 +87,9 @@ def serves(container: str, port: int, uid: int, config: str) -> None:
         container,
         "sh",
         "-c",
-        "for p in /proc/[0-9]*; do tr '\\0' ' ' <$p/cmdline | grep -q 'lantern-bridge serve' && grep ^Uid: $p/status && break; done",
+        # Not this shell, whose own words name it too: by the order of the names it can come first
+        "for p in /proc/[0-9]*; do [ $p != /proc/$$ ] && tr '\\0' ' ' <$p/cmdline | grep -q 'lantern-bridge serve'"
+        " && grep ^Uid: $p/status && break; done",
     )
     assert status.split()[1] == str(uid), f"runs as {status.split()[1]}, not {uid}"
     assert run("docker", "exec", container, "stat", "-c", "%u", config).strip() == str(uid), "the settings' owner"
