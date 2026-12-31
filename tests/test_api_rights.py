@@ -138,7 +138,8 @@ def test_the_tokens_of_before_are_taken_over_once(tmp_path: Path) -> None:
     with sqlite3.connect(path) as db:  # as a bridge of before left it
         db.execute("UPDATE tokens SET rights = 'status.run settings.write requests.write' WHERE name = 'Script'")
         db.execute("UPDATE tokens SET rights = 'library.read' WHERE name = 'Narrow'")
-        db.execute("ALTER TABLE tokens DROP COLUMN networks")
+        for column in ("networks", "sources", "accounts"):
+            db.execute(f"ALTER TABLE tokens DROP COLUMN {column}")
         db.execute("PRAGMA user_version = 1")
 
     def rights() -> dict[str, tuple[str, ...]]:

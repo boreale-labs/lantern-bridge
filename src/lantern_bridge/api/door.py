@@ -27,7 +27,7 @@ from lantern.server.pairing import slow_down
 from lantern_bridge.admin import netguard
 from lantern_bridge.api import addresses
 from lantern_bridge.api.limits import Counted, Limits
-from lantern_bridge.api.rights import MEMBER_RIGHTS, RIGHTS, for_member
+from lantern_bridge.api.rights import ACCOUNTS, MEMBER_RIGHTS, RIGHTS, SOURCES, for_member
 from lantern_bridge.api.tokens import Token, TokensOff, TokenStore
 
 if TYPE_CHECKING:
@@ -106,6 +106,13 @@ class Caller:
     rights: tuple[str, ...]
     counted: Counted = field(default_factory=lambda: Counted(()))
     address: str = ""  # where it came from
+    #: What the token is limited to, for the routes to keep to. None: no limit of that kind. Empty: nothing is left.
+    sources: frozenset[str] | None = None
+    accounts: frozenset[str] | None = None
+
+    def sees(self, account: str | None) -> bool:
+        """Whether an account is one its token may know of."""
+        return self.accounts is None or account in self.accounts
 
     @property
     def actor(self) -> str:
@@ -135,10 +142,13 @@ class Door:
         self.tokens, self.accounts, self.member_rights, self.address = tokens, accounts, member_rights, address
         self.limits, self.blocked, self.refused = limits or Limits(), blocked, refused
 
-    def needs(self, right: str | None, *, members: bool = False, heavy: bool = False) -> Callable[[Request], Caller]:
+    def needs(
+        self, right: str | None, *, members: bool = False, heavy: bool = False, keeps: Collection[str] = ()
+    ) -> Callable[[Request], Caller]:
         """The check of a route: the right it asks for (None: any token that is good). `members`: whether a member's
         token is let in too; the route then keeps to what is that member's (`Caller.account`). `heavy`: whether it is
-        counted among the few of these a token may make."""
+        counted among the few of these a token may make. `keeps`: the limits (`rights.BOTH`) the route keeps to, or has
+        nothing to do with: a token with any other is not let in, so that a new route is closed until it says."""
         if right is not None and right not in RIGHTS:
             raise ValueError(f"no such right: {right}")
         if members and right is not None and right not in MEMBER_RIGHTS:
@@ -154,6 +164,14 @@ class Door:
                     f"This token lacks the right {right}.",
                     right,
                     headers={"WWW-Authenticate": f'{REALM}, error="insufficient_scope", scope="{right}"'},
+                )
+            limits = ((SOURCES, caller.sources), (ACCOUNTS, caller.accounts))
+            if closed := [kind for kind, limit in limits if limit is not None and kind not in keeps]:
+                self.tell(caller.token, "limit", request.scope["route"].path)
+                raise ProblemError(
+                    403,
+                    "forbidden",
+                    f"This token is limited to some {' and '.join(closed)}: this address tells of more than them.",
                 )
             return caller
 
@@ -187,7 +205,7 @@ class Door:
         counted = self.limits.count(token.id, token.account, netguard.counted_by(address), heavy=heavy)
         if token.expired():
             raise _refused("This token has expired.")
-        caller = self._member(token) if token.member else Caller(token, None, token.rights)
+        caller = self._member(token) if token.member else self._bridge(token)
         self.tokens.note(token, address)
         return replace(caller, counted=counted, address=address)
 
@@ -202,10 +220,28 @@ class Door:
             token = self.tokens.get(caller.token.id)
             if token is None or token.expired() or not addresses.allows(token.networks, caller.address):
                 return None
-            now = self._member(token) if token.member else Caller(token, None, token.rights)
+            if token.limited:  # nothing that lasts keeps to a limit
+                return None
+            now = self._member(token) if token.member else self._bridge(token)
             return replace(now, address=caller.address)
         except (TokensOff, sqlite3.Error, ProblemError):
             return None
+
+    def _bridge(self, token: Token) -> Caller:
+        """A token of the bridge, with what it is limited to as things are now."""
+        accounts = None
+        if token.accounts:  # one deleted since, or another of its name, is not it
+            found = {name: self.accounts.user(name) for name in token.account_names}
+            accounts = frozenset(
+                name for name, made in token.accounts if (user := found[name]) is not None and user.created == made
+            )
+        return Caller(
+            token,
+            None,
+            token.rights,
+            sources=frozenset(token.sources) if token.sources else None,
+            accounts=accounts,
+        )
 
     def _member(self, token: Token) -> Caller:
         """A member's token, at what the account and the settings allow right now."""

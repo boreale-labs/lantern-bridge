@@ -76,6 +76,24 @@ _SPLIT: dict[str, tuple[str, ...]] = {
 }
 
 
+#: What a token may be limited to: some sources of games, some accounts.
+SOURCES, ACCOUNTS = "sources", "accounts"
+BOTH = (SOURCES, ACCOUNTS)
+_WHOLE = (  # what tells of the whole bridge at once: no limit keeps to it
+    "journal.read",
+    "statistics.read",
+    "mirrors.run",
+    "maintenance.write",
+    "queue.write",
+    "settings.read",
+    "settings.write",
+    "backup.run",
+    "webhooks.run",
+)
+#: The rights that open nothing to a token with such a limit; a test compares them with the routes.
+CLOSED = {SOURCES: frozenset((*_WHOLE, "homebrew.write")), ACCOUNTS: frozenset((*_WHOLE, "pairings.approve"))}
+
+
 def taken_over(rights: Collection[str], *, member: bool) -> tuple[str, ...]:
     """The rights of today that open what `rights`, of schema 1, opened. `member`: they are a member's token's, which
     could only ask for games with ``requests.write``; the bridge's own could only answer."""
