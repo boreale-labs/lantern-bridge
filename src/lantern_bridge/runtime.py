@@ -69,7 +69,7 @@ from lantern_bridge.game_cache import GameCache, Pieces
 from lantern_bridge.game_requests import GameRequests, open_requests
 from lantern_bridge.hashing import IGNORED_LIMIT, hash_many, scan_packages, workers
 from lantern_bridge.history import History
-from lantern_bridge.homebrew_sources import HomebrewSources
+from lantern_bridge.homebrew_sources import HomebrewSources, Known
 from lantern_bridge.identify import identify, name_parts
 from lantern_bridge.index_check import EVERY, open_sound, problems
 from lantern_bridge.library import Projection
@@ -369,7 +369,13 @@ class Runtime:
         if config.homebrew:
             token = os.environ.get(config.github_token_env or "") if config.github_token_env else None
             self.releases = Releases(
-                state_dir, library, list(config.homebrew), token=token or None, foreign=self._source_id
+                state_dir,
+                library,
+                list(config.homebrew),
+                token=token or None,
+                foreign=self._source_id,
+                risks_of=self._source_risks,
+                event=self.history.event,
             )
         self._releases_thread: threading.Thread | None = None
         self.homebrew_sources: HomebrewSources | None = None  # Bivouac, and those the administrators added
@@ -382,6 +388,7 @@ class Runtime:
                     [one.repo for one in config.homebrew] + (self.releases.renamed() if self.releases else [])
                 ),
                 event=self.history.event,
+                settled=lambda: self.releases.wake() if self.releases is not None else None,
             )
         self._sources_thread: threading.Thread | None = None
         self.projection.slow = {s.id for s in config.sources if isinstance(s, FolderSource) and s.slow}
@@ -1486,6 +1493,11 @@ class Runtime:
     def wake(self) -> None:
         """Run the next pass now rather than after the idle wait."""
         self._wake.set()
+
+    def _source_risks(self, names: set[str], number: int) -> tuple[dict[str, Known], set[str]]:
+        """What the homebrew sources know of a project followed on its own."""
+        sources = getattr(self, "homebrew_sources", None)  # not yet made when the repositories are first loaded
+        return sources.risks_of(names, number) if sources is not None else ({}, set())
 
     def _source_id(self, ident: str) -> bool:
         """Whether an id is in the names of a homebrew source: a repository followed on its own may not take it."""
