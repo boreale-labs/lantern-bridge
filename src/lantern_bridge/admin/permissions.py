@@ -143,7 +143,8 @@ _RULES: tuple[tuple[re.Pattern[str], str, bool], ...] = tuple(
         (r"/admin/config/(access|two-factor)", "access.manage", False),
         # The tokens of the API: reading the page, ending one that leaked, making one
         (r"/admin/config/api", "api_tokens.view", True),
-        (r"/admin/config/api/revoke", "api_tokens.revoke", False),
+        (r"/admin/config/api/(revoke|limit)", "api_tokens.revoke", False),
+        (r"/admin/config/api/token/[^/]+", "api_tokens.view", True),
         (r"/admin/config/api(/.*)?", "api_tokens.create", False),
         (r"/admin/config/(sources(/.*)?)", "sources.manage", False),
         (r"/admin/(sources|connections(/.*)?)", "sources.manage", False),

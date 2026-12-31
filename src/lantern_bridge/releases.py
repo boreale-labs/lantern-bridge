@@ -45,7 +45,7 @@ from lantern.models import Homebrew
 from lantern.server.files import FileRef
 from lantern.server.library import MemoryLibrary, make_package
 
-from lantern_bridge.homebrew_sources import Known, risks_text, warning_of
+from lantern_bridge.homebrew_sources import LASTING, Known, risks_text, warning_of
 from lantern_bridge.open_source import GRAVE, Risk, weight
 
 log = logging.getLogger("lantern_bridge.releases")
@@ -237,6 +237,8 @@ class Watch:
     redo: bool = False  # read the release again even if nothing moved
     known: dict[str, Any] = field(default_factory=dict)  # source -> {"risks": [...], "accepted": [...]}
     accepted_risks: list[str] = field(default_factory=list)  # the grave risks a person accepted here
+    since: float = 0.0  # since when it cannot be read or served; 0: it can
+    told: bool = False  # whether that was said
 
     @property
     def risks(self) -> tuple[Risk, ...]:
@@ -269,6 +271,7 @@ class Watch:
             "moved": self.moved,
             "archived": self.archived,
             "pending": self.pending,
+            "lasting": self.told,
         }
 
 
@@ -290,6 +293,7 @@ class Releases:
     _lock: threading.RLock = field(default_factory=threading.RLock)
     _wake: threading.Event = field(default_factory=threading.Event)
     _newer_schema: bool = False
+    _came: list[tuple[str, str]] = field(default_factory=list)  # new versions, said together at the end of a turn
     _extra: dict[str, Any] = field(default_factory=dict)  # what the file holds beside what is known: kept when written
     _extra_rows: dict[str, dict[str, Any]] = field(default_factory=dict)
     folder: Path = field(init=False)
@@ -470,9 +474,26 @@ class Releases:
             watch.error = "GitHub could not be read or the answer was not understood."
             watch.next = now + RETRY
         watch.checked = now
+        self._note_failure(watch, now)
         with self._lock:
             self._save()
         return watch
+
+    def _note_failure(self, watch: Watch, now: float) -> None:
+        """Says once that a repository could not be read or served for `LASTING`."""
+        if not watch.error:
+            watch.since, watch.told = 0.0, False
+            return
+        watch.since = watch.since or now
+        if not watch.told and now - watch.since >= LASTING:
+            watch.told = True
+            self.event("homebrew_failing", str((watch.entry or {}).get("id") or homebrew_id(watch.repo)))
+
+    def announce(self) -> None:
+        """Says the new versions taken since the last time, together so that they make one notice."""
+        came, self._came = self._came, []
+        for ident, version in came:
+            self.event("homebrew_version", ident, version)
 
     def _read(self, repo: Any, watch: Watch, force: bool) -> None:
         about = self._about(repo.repo)
@@ -524,6 +545,9 @@ class Releases:
                 raise ReleaseError(f"The library refuses it: {error}") from error
         if old_id and old_id != entry.id:
             self._withdraw(old_id)
+        # the first release read of a repository is no news; a held one is said by what holds it
+        if watch.entry is not None and ref.sha256 != watch.sha256 and not watch.held:
+            self._came.append((entry.id, entry.version or tag))
         old = watch.file
         watch.etag, watch.tag, watch.asset = etag, tag, asset["name"]
         watch.mark, watch.manifest_mark = mark_of(asset), mark_of(listed)
@@ -707,6 +731,7 @@ class Releases:
                 watch = self.watches.get(repo.repo)
                 if watch is None or watch.next <= now:
                     self.check(repo)
+            self.announce()
             if not stop.is_set():
                 self.weigh()
             self._wake.wait(60)

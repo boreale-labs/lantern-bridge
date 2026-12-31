@@ -1,0 +1,47 @@
+{% extends "settings_base.html" %}
+{% import "_tokens.html" as keys with context %}
+{% set why, rights = now %}
+{% block title %}{{ _("Token {name}", name=token.name) }}{% endblock %}
+{% block pane %}
+<section class="card" aria-label="{{ _('Token {name}', name=token.name) }}">
+  {% if why or words.soon(token) %}<p>{{ keys.state(token, why) }}</p>{% endif %}
+  <dl class="spec">
+    {% if token.member %}<div><dt>{{ _("Account") }}</dt><dd>{% if can("/admin/accounts/" ~ token.account) %}<a href="/admin/accounts/{{ token.account }}">{{ token.account }}</a>{% else %}{{ token.account }}{% endif %}</dd></div>
+    {% else %}<div><dt>{{ _("Made by") }}</dt><dd>{{ token.made_by }}</dd></div>{% endif %}
+    <div><dt>{{ _("Created") }}</dt><dd>{{ words.on(token.created) | date }}</dd></div>
+    <div><dt>{{ _("Ends") }}</dt><dd>{% if token.expires is not none %}{{ words.on(token.expires) | date }}{% else %}{{ _("Never") }}{% endif %}</dd></div>
+    <div><dt>{{ _("Last used") }}</dt><dd>{% if token.used %}{{ words.on(token.used) | date }}{% if token.address %} <span class="under">{{ token.address }}</span>{% endif %}{% else %}{{ _("Never") }}{% endif %}</dd></div>
+    <div><dt>{{ _("Allowed addresses") }}</dt><dd>{% if token.networks %}{% for one in token.networks %}<code>{{ one }}</code>{% if not loop.last %} {% endif %}{% endfor %}{% else %}{{ _("Any address") }}{% endif %}</dd></div>
+  </dl>
+  <h3>{{ _("What it opens") }}</h3>
+  {{ keys.opens(rights) }}
+</section>
+{% if can("/admin/config/api/limit", "POST") %}
+<form method="post" action="/admin/config/api/limit" class="card" autocomplete="off" aria-labelledby="narrow-title">
+  <h2 id="narrow-title">{{ _("Narrow it") }}</h2>
+  <p class="muted">{{ _("Untick a right or shorten the list of addresses: it applies at once. To give it more, make another token.") }}</p>
+  <input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="id" value="{{ token.id }}">
+  {% if wrong == "rights" %}<p class="error small" role="alert">{{ said }}</p>{% endif %}
+  <fieldset class="setting"><legend>{{ _("Rights") }}</legend><div class="ticks wide">{% for right in token.rights %}<label class="check"><input type="checkbox" name="right.{{ right }}"{% if right in kept %} checked{% endif %}><span>{{ _(words.WORDS[right].label if right in words.WORDS else words.OWN[right].label) }}</span></label>{% endfor %}</div></fieldset>
+  {{ keys.addresses(listed, wrong, said, _("Empty: from anywhere the API answers.") if not token.networks else _("Only addresses inside those it has now.")) }}
+  <p class="row"><button data-confirm="{{ _('Narrow the token {name}? What it loses stops at once.', name=token.name) }}">{{ _("Narrow the token") }}</button></p>
+</form>
+{% endif %}
+{% if reads %}
+<section class="card" aria-labelledby="lines-title">
+  <h2 id="lines-title">{{ _("Its latest lines in the journal") }}</h2>
+  {% if lines %}
+  <ul class="timeline">
+    {% for e in lines %}
+    {% if loop.first or (e.ts | day | striptags) != (lines[loop.index0 - 1].ts | day | striptags) %}<li class="day"><h3>{{ e.ts | day }}</h3></li>{% endif %}
+    <li class="ev {{ e.kind }}">{{ e.ts | hour }} <div class="what"><span class="head"><strong>{{ labels.get(e.kind, e.kind) }}</strong>{% if e.subject and e.subject != token.name %} <span class="whom">{{ e.subject }}</span>{% endif %}</span>{% if e.detail and e.detail != token.account %} <span class="dim small">{{ happened(e) }}</span>{% endif %}</div></li>
+    {% endfor %}
+  </ul>
+  <p class="small"><a href="/admin/activity?q={{ token.name | urlencode }}#journal">{{ _("Search the journal") }}</a></p>
+  {% else %}<p class="muted">{{ _("Nothing yet.") }}</p>{% endif %}
+</section>
+{% endif %}
+{% if can("/admin/config/api/revoke", "POST") %}
+<form method="post" action="/admin/config/api/revoke"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="id" value="{{ token.id }}"><button class="danger" data-confirm="{{ _('Revoke the token {name}? What uses it stops at once.', name=token.name) }}">{{ _("Revoke") }}</button></form>
+{% endif %}
+{% endblock %}

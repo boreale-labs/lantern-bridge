@@ -110,6 +110,7 @@ class Limits:
         self.account, self.address = Quota("account", *ACCOUNT), Quota("address", *ADDRESS)
         self.wrong, self.description = Limiter(*WRONG), Quota("description", *DESCRIPTION)
         self._told = Limiter(1, 86400.0)
+        self._refusals = Limiter(1, 86400.0)
         self._lock = threading.Lock()
         self.turns = Turns()
 
@@ -121,6 +122,14 @@ class Limits:
         if heavy:
             counts.insert(0, (self.heavy, token))
         return self._pass(counts)
+
+    def turned_away(self, address: str) -> None:
+        """Counts a request refused for where it comes from, against that address only (429 past its share)."""
+        self._pass([(self.address, address)])
+
+    def first_refusal(self, token: str, kind: str) -> bool:
+        """Whether this is the first refusal of this kind for this token in a day: one line of the journal."""
+        return not self._refusals.hit(f"{token} {kind}")
 
     def describe(self, address: str) -> Counted:
         return self._pass([(self.description, address)])

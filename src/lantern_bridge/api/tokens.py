@@ -6,6 +6,8 @@ A token is ``lbr_`` and 256 random bits. It is shown once, when it is made; only
 for a secret nobody chose. It belongs to the bridge, or to a member: the holder of an account, named with the moment
 that account was made, so that another account of the same name later takes nothing over.
 
+It may be limited to some addresses (`addresses.py`). Once made, it can only be narrowed.
+
 The file is not in the bridge's backup. One of a newer schema is left alone, and the API then opens to nobody.
 """
 
@@ -21,17 +23,20 @@ import sqlite3
 import threading
 import time
 from collections.abc import Collection, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from lantern.server.accounts import User
 
+from lantern_bridge.api import addresses
 from lantern_bridge.api.rights import MEMBERS_ONLY, RIGHTS, for_member, ordered, taken_over
 
 log = logging.getLogger("lantern_bridge.api")
 
 FILE = "api-tokens.sqlite3"
-SCHEMA = 2  # 2: one right for each action (see `rights.taken_over`)
+#: 2: one right for each action (see `rights.taken_over`). 3: the addresses a token is limited to; an older bridge
+#: would take it from anywhere, so it opens to nobody instead.
+SCHEMA = 3
 PREFIX = "lbr_"
 #: Days a token may live; None: without an end, for a token of the bridge only.
 LIFETIMES = (30, 90, 365, None)
@@ -45,7 +50,7 @@ KEEP_EXPIRED = 30 * 86400
 NOTE_EVERY = 60.0
 
 _FORM = re.compile(r"lbr_[A-Za-z0-9_-]{43}")
-_COLUMNS = "id, name, account, account_created, rights, made_by, created, expires, used, address"
+_COLUMNS = "id, name, account, account_created, rights, made_by, created, expires, used, address, networks"
 
 
 class TokenError(ValueError):
@@ -75,6 +80,7 @@ class Token:
     expires: int | None
     used: int | None
     address: str
+    networks: tuple[str, ...] = ()  # empty: from anywhere the API answers
 
     @property
     def member(self) -> bool:
@@ -84,8 +90,18 @@ class Token:
         return self.expires is not None and self.expires <= (time.time() if now is None else now)
 
 
-def _token(row: tuple[str, str, str, str, str, str, int, int | None, int | None, str]) -> Token:
-    return Token(row[0], row[1], row[2], row[3], ordered(row[4].split()), *row[5:])
+def _token(row: tuple[str, str, str, str, str, str, int, int | None, int | None, str, str]) -> Token:
+    return Token(row[0], row[1], row[2], row[3], ordered(row[4].split()), *row[5:10], tuple(row[10].split()))
+
+
+def _listed(networks: str | Collection[str]) -> tuple[str, ...]:
+    try:
+        found = addresses.parse(networks)
+    except ValueError as error:
+        raise TokenError("Not an address or a network: {given}.", "networks", given=str(error)[:64]) from None
+    if len(found) > addresses.MOST:
+        raise TokenError("A token takes {most} addresses at most.", "networks", most=addresses.MOST)
+    return found
 
 
 def _digest(secret: str) -> str:
@@ -118,16 +134,18 @@ class TokenStore:
                     "CREATE TABLE tokens (id TEXT PRIMARY KEY, hash TEXT NOT NULL UNIQUE, name TEXT NOT NULL, "
                     "account TEXT NOT NULL, account_created TEXT NOT NULL, rights TEXT NOT NULL, "
                     "made_by TEXT NOT NULL, created INTEGER NOT NULL, expires INTEGER, used INTEGER, "
-                    "address TEXT NOT NULL DEFAULT '')"
+                    "address TEXT NOT NULL DEFAULT '', networks TEXT NOT NULL DEFAULT '')"
                 )
                 db.execute("CREATE UNIQUE INDEX tokens_name ON tokens (account, name COLLATE NOCASE)")
                 db.execute("CREATE TABLE secrets (name TEXT PRIMARY KEY, value BLOB NOT NULL)")
                 db.execute("INSERT INTO secrets VALUES ('cursor', ?)", (secrets.token_bytes(32),))
                 db.execute(f"PRAGMA user_version = {SCHEMA}")
-            elif version == 1:  # to remove after the first release
-                for ident, account, rights in db.execute("SELECT id, account, rights FROM tokens").fetchall():
-                    new = " ".join(taken_over(rights.split(), member=bool(account)))
-                    db.execute("UPDATE tokens SET rights = ? WHERE id = ?", (new, ident))
+            elif version < SCHEMA:  # to remove after the first release
+                if version == 1:
+                    for ident, account, rights in db.execute("SELECT id, account, rights FROM tokens").fetchall():
+                        new = " ".join(taken_over(rights.split(), member=bool(account)))
+                        db.execute("UPDATE tokens SET rights = ? WHERE id = ?", (new, ident))
+                db.execute("ALTER TABLE tokens ADD COLUMN networks TEXT NOT NULL DEFAULT ''")
                 db.execute(f"PRAGMA user_version = {SCHEMA}")
             db.execute("COMMIT")
         except BaseException:
@@ -161,7 +179,9 @@ class TokenStore:
 
     # -- making and ending them ------------------------------------------------------------------
 
-    def check(self, name: str, rights: Collection[str], *, days: int | None) -> None:
+    def check(
+        self, name: str, rights: Collection[str], *, days: int | None, networks: str | Collection[str] = ()
+    ) -> None:
         """Whether a token may be made so, but for what the store holds already and whose it is; TokenError if not."""
         if not name or len(name) > NAME_LENGTH or not name.isprintable():  # it goes in the journal
             raise TokenError("A name has 1 to {most} characters.", "name", most=NAME_LENGTH)
@@ -171,6 +191,7 @@ class TokenStore:
             raise TokenError("A token needs at least one right.", "rights")
         if days not in LIFETIMES:
             raise TokenError("A token lives 30, 90 or 365 days, or has no end.", "days")
+        _listed(networks)
 
     def create(
         self,
@@ -181,11 +202,12 @@ class TokenStore:
         days: int | None = DEFAULT_DAYS,
         owner: User | None = None,
         member_rights: Collection[str] = (),
+        networks: str | Collection[str] = (),
     ) -> tuple[str, Token]:
         """A new token: its secret, which is not kept, and what is. With `owner`, it is that member's, and
         `member_rights` are those the settings let members have."""
         name = name.strip()
-        self.check(name, rights, days=days)
+        self.check(name, rights, days=days, networks=networks)
         if owner is None and (theirs := sorted(set(rights) & MEMBERS_ONLY)):
             raise TokenError("Only a member's token may have: {rights}.", "rights", rights=", ".join(theirs))
         if owner is not None:
@@ -207,6 +229,7 @@ class TokenStore:
             expires=None if days is None else now + days * 86400,
             used=None,
             address="",
+            networks=_listed(networks),
         )
         limit = MAX_BRIDGE if owner is None else MAX_MEMBER
         with self._write() as db:
@@ -221,7 +244,7 @@ class TokenStore:
             ).fetchone():
                 raise TokenError("A token has that name already.", "name")
             db.execute(
-                f"INSERT INTO tokens (hash, {_COLUMNS}) VALUES (?,?,?,?,?,?,?,?,?,?,?)",  # noqa: S608  (our own names)
+                f"INSERT INTO tokens (hash, {_COLUMNS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",  # noqa: S608  (our own names)
                 (
                     _digest(secret),
                     made.id,
@@ -234,6 +257,7 @@ class TokenStore:
                     made.expires,
                     None,
                     "",
+                    " ".join(made.networks),
                 ),
             )
         return secret, made
@@ -245,6 +269,29 @@ class TokenStore:
             db.execute("DELETE FROM tokens WHERE id = ?", (ident,))
             self._noted.pop(ident, None)
         return found
+
+    def narrow(
+        self, ident: str, *, rights: Collection[str] | None = None, networks: str | Collection[str] | None = None
+    ) -> tuple[Token, Token] | None:
+        """Takes rights from a token, or limits it to fewer addresses, at once: what it was and what it is, or None
+        when there is none. Nothing is ever added: that takes another token. None for one of the two keeps it."""
+        new_networks = None if networks is None else _listed(networks)
+        with self._write() as db:
+            old = self._one("id", ident)
+            if old is None:
+                return None
+            kept = old.rights if rights is None else ordered(rights)
+            listed = old.networks if new_networks is None else new_networks
+            if added := sorted(set(kept) - set(old.rights)):
+                raise TokenError("A token takes no new right: {rights}.", "rights", rights=", ".join(added))
+            if not kept:
+                raise TokenError("A token needs at least one right.", "rights")
+            if not addresses.narrows(listed, old.networks):
+                raise TokenError("A token is only narrowed: make another one for a wider list.", "networks")
+            db.execute(
+                "UPDATE tokens SET rights = ?, networks = ? WHERE id = ?", (" ".join(kept), " ".join(listed), ident)
+            )
+        return old, replace(old, rights=kept, networks=listed)
 
     def forget(self, account: str) -> None:
         """Ends every token of a deleted account."""

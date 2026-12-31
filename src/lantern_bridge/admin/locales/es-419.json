@@ -1,4 +1,7 @@
 {
+ "A new version of a homebrew is here.": "Ya hay una versión nueva de un homebrew.",
+ "New versions of {count} homebrew are here.": "Ya hay versiones nuevas de {count} homebrew.",
+ "New version of a homebrew": "Versión nueva de un homebrew",
  "Read {share} more this week": "Esta semana se leyó un {share} más",
  "All the consoles together, by the clock of this machine: the lowest limit wins. Empty the speed to take a line away.": "Todas las consolas juntas, según el reloj de esta máquina: gana el límite más bajo. Vacía la velocidad para quitar una línea.",
  "Add its address in a Lantern-compatible app on your console to browse and download the library.": "Agrega su dirección en una aplicación compatible con Lantern en su consola para explorar y descargar la biblioteca.",

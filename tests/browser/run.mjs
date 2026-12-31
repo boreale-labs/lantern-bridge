@@ -146,6 +146,10 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
     assert.deepEqual((await (await ask()).json()).rights, ["files.delete"]);
     await page.getByRole("link", { name: "See the tokens" }).click();
     assert.ok(!(await page.content()).includes(secret), "the token is shown again");
+    await page.locator("table.tokens").getByRole("link", { name }).click();
+    await page.getByRole("heading", { name: "Narrow it" }).waitFor();
+    assert.ok(await noSideScroll(page), "the card of the token scrolls sideways");
+    await page.goto(`${BASE}/config/api`);
     await page.getByRole("button", { name: `Revoke ${name}` }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Revoke" }).click();
     await landed(page, /m=token_revoked$/);
@@ -598,6 +602,22 @@ await test("the journal follows the server: a new line slides in by itself", { w
   await page.waitForFunction((n) => document.querySelectorAll(".timeline .ev").length > n, lines, { timeout: 8000 });
   assert.ok(await page.locator(".timeline details[open] li").first().isVisible(), "the files are still read");
   await other.close();
+});
+
+// after the journal's: each step here is a line of it
+await test("a token is narrowed on its card, once confirmed", { width: 1200, height: 800 }, async (page) => {
+  await page.goto(`${BASE}/config/api/new`);
+  await page.getByLabel("Name", { exact: true }).fill("Narrowed");
+  await page.getByRole("button", { name: "Create the token" }).click();
+  const secret = await page.locator("code.secret").innerText();
+  const ask = () => fetch(`${new URL(BASE).origin}/api/bridge/v1/token`, { headers: { Authorization: `Bearer ${secret}` } });
+  await page.getByRole("link", { name: "See the tokens" }).click();
+  await page.locator("table.tokens").getByRole("link", { name: "Narrowed" }).click();
+  await page.getByLabel("Allowed addresses").fill("192.0.2.7");
+  await page.getByRole("button", { name: "Narrow the token" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Narrow the token" }).click();
+  await landed(page, /m=token_narrowed$/);
+  assert.equal((await ask()).status, 403, "the token is taken from another address");
 });
 
 await test("settings: a box finds a setting on any page, and leads to it", { width: 1280, height: 800 }, async (page) => {
@@ -2541,7 +2561,7 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
       await page.getByLabel("Name", { exact: true }).fill(name);
       await page.getByLabel("Address to call").fill(`http://127.0.0.1:${receiver.address().port}/hook/very-secret`);
       const events = page.getByRole("group", { name: "Events" });
-      assert.equal(await events.getByRole("checkbox").count(), 39, "every event can be chosen");
+      assert.equal(await events.getByRole("checkbox").count(), 41, "every event can be chosen");
       assert.ok(await events.getByRole("group", { name: "Library" }).getByLabel("Files added").isChecked());
       await fits("the form");
       await page.getByRole("button", { name: "Add", exact: true }).click();
