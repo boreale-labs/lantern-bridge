@@ -104,6 +104,8 @@ tick it: give it what its script does, and no more.
 | `sheets.write` | writing the sheets of games |
 | `sheets.age` | with `sheets.write`, [opening a game to younger people](#change-the-sheets) |
 | `files.delete` | erasing game files |
+| `inbox.read` | [the arrival folder](#the-arrival-folder): what waits, what was filed or set aside |
+| `inbox.undo` | undoing a filing |
 | `people.read` | the accounts, consoles, pairings and invitations |
 | `accounts.write` | creating and changing accounts |
 | `people.delete` | deleting accounts |
@@ -647,6 +649,15 @@ console has heard of its own by then, and another request waits 80 ms at most
 (`tools/bench_answers.py`, 2026-12-24). A webhook gets them as one event, whose
 `count` is right and whose `items` are the first 50.
 
+## The arrival folder
+
+With an [`[inbox]` table](sources.md#the-arrival-folder) in the settings; else both answer `409 turned_off`. Files are told by their names, never by where they are.
+
+| Address | Right | What it does |
+| --- | --- | --- |
+| `GET /library/inbox` | `inbox.read` | `waiting` and `waiting_files`, `problem` when nothing moves, and the moves, the last first (1000 at most): `number`, `kind` (`filed`, `aside`), `state`, `why`, `checked`, `title_id`, `files` |
+| `POST /library/inbox/{number}/undo` | `inbox.undo` | puts a filed file aside again (`_a-voir`); `409` when that cannot be done safely |
+
 ## Follow what happens
 
 ```sh
@@ -687,6 +698,7 @@ data: {"schema":1,"type":"source.down","timestamp":"2026-12-24T12:00:00Z","bridg
 | `library.read` | `library`, `homebrew` |
 | `requests.read` | `request` |
 | `people.read` | `pairing`, `device`, `account` |
+| `inbox.read` | `inbox` |
 | `messages.read` | `message` (that there is one, never its text) |
 | `settings.read` | `bridge.settings_changed`, `bridge.webhook_off` |
 | `journal.read` | `bridge.signin_blocked`, `bridge.token_created`, `bridge.token_revoked` |

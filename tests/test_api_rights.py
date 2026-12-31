@@ -124,7 +124,8 @@ def test_a_right_of_before_opens_the_same_addresses_and_no_other(tmp_path: Path,
 def test_the_rights_that_did_not_change_stay() -> None:
     for right in set(OLD) - set(ASKED):
         assert taken_over([right], member=False) == ((right, "sheets.age") if right == "sheets.write" else (right,))
-    assert set(taken_over(OLD, member=False)) == set(BRIDGE_RIGHTS)
+    # the arrival folder came after: a token made before gets nothing of it
+    assert set(taken_over(OLD, member=False)) == set(BRIDGE_RIGHTS) - {"inbox.read", "inbox.undo"}
     assert set(taken_over(("library.read", "requests.read", "requests.write"), member=True)) == set(MEMBER_RIGHTS)
 
 

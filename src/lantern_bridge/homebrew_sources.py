@@ -219,6 +219,9 @@ class Served:
     build: int = 0
     hashes: dict[str, str] = field(default_factory=dict)  # console -> the SHA-256 of the author's file
     packages: list[dict[str, Any]] = field(default_factory=list)  # {"console", "file", "package"}
+    #: console -> SHA-256 of every file the sheet listed when the packages were made, whatever the settings serve:
+    #: their `consoles` come from it. Absent (a state written before it): they are made again.
+    listed: dict[str, str] = field(default_factory=dict)
     held: list[str] = field(default_factory=list)  # the grave risks that take it off the offer
     error: str = ""
     path: str = ""  # the file in the way, when it is one
@@ -226,7 +229,7 @@ class Served:
     since: float = 0.0  # since when it cannot be fetched; 0: it can
     told: bool = False  # whether that was said
     said: dict[str, Any] = field(default_factory=dict)  # of the version served: "version", "date", "firmware"
-    previous: dict[str, Any] = field(default_factory=dict)  # the other version kept: "said", "hashes", "packages"
+    previous: dict[str, Any] = field(default_factory=dict)  # the other version kept (the `_VERSION` fields)
     frozen: bool = False  # an operator went back: nothing new is taken, and `previous` is the newer version
     pulled: bool = False  # a grave risk nobody accepted took the version served off the offer
 
@@ -234,6 +237,10 @@ class Served:
     def blocked(self) -> bool:
         """Whether nothing is offered: a risk holds it, or the version held onto was taken off by one."""
         return bool(self.held) or (self.frozen and self.pulled)
+
+
+#: What makes one version of a homebrew: what changes place when an operator goes back.
+_VERSION = ("said", "hashes", "listed", "packages")
 
 
 def token(packages: Iterable[Mapping[str, Any]]) -> str:
@@ -834,20 +841,21 @@ class HomebrewSources:
         one.held = []
         files = {f.console: f for f in sheet.files if f.console in shelf.consoles}
         hashes = {console: f.sha256 or "" for console, f in files.items()}
+        listed = {f.console: f.sha256 or "" for f in sheet.files if f.console in CONSOLES}
         there = one.packages and self._there(one.packages)
         if one.frozen:
             if there:
                 one.rev = row.rev
                 return
             one.frozen, one.previous = False, {}  # nothing left to hold on to
-        if there and hashes == one.hashes and not one.error:
+        if there and hashes == one.hashes and listed == one.listed and not one.error:
             one.rev, one.pulled = row.rev, False
             one.said = _said(f for c, f in files.items() if c in {p["console"] for p in one.packages})
             return
         if not fetch:
             return
         try:
-            packages = self._packages(shelf, one.ident, files)
+            packages = self._packages(shelf, one.ident, sheet, files)
         except Unservable as error:
             one.error, one.path, one.next = str(error), error.path, self.clock() + UNTIL_IT_MOVES
         except SourceError as error:
@@ -859,26 +867,31 @@ class HomebrewSources:
             one.error, one.path = "The bridge could not write it on its disk.", ""
             one.next = self.clock() + RETRY
         else:
-            published = max((_stamp(f.date) for f in files.values()), default=0)
             with self._lock:
                 if one.frozen:
                     return  # somebody went back while the file was coming
-                if any(one.hashes[c] != hashes[c] for c in hashes.keys() & one.hashes.keys()):
-                    self._came.append((one.ident, row.version))  # not the first file taken: another one than before
-                if one.packages and token(packages) != token(one.packages):
-                    before = {"said": one.said, "hashes": one.hashes, "packages": one.packages}
+                moved = any(one.hashes[c] != hashes[c] for c in hashes.keys() & one.hashes.keys())
+                if moved:  # not the first file taken: another one than before
+                    self._came.append((one.ident, row.version))
+                    before = {key: getattr(one, key) for key in _VERSION}
                     one.previous = {} if one.pulled else before
-                one.build = max(published, one.build + 1)
-                one.hashes, one.packages, one.error, one.path, one.next = hashes, packages, "", "", 0.0
+                # The same content with other `consoles` is not a new version: its build stays.
+                if not (hashes == one.hashes and _content(packages) == _content(one.packages)):
+                    published = max((_stamp(f.date) for f in files.values()), default=0)
+                    one.build = max(published, one.build + 1)
+                    log.info("homebrew %s: version %s is here", one.ident, row.version)
+                one.hashes, one.listed, one.packages = hashes, listed, packages
+                one.error, one.path, one.next = "", "", 0.0
                 one.said = _said(f for c, f in files.items() if c in {p["console"] for p in packages})
                 one.pulled = False
-            log.info("homebrew %s: version %s is here", one.ident, row.version)
         one.rev = row.rev
 
     def _there(self, packages: Iterable[Mapping[str, Any]]) -> bool:
         return all((self.folder / "files" / str(p.get("file"))).is_file() for p in packages)
 
-    def _packages(self, shelf: Shelf, ident: str, files: Mapping[str, open_source.File]) -> list[dict[str, Any]]:
+    def _packages(
+        self, shelf: Shelf, ident: str, sheet: Sheet, files: Mapping[str, open_source.File]
+    ) -> list[dict[str, Any]]:
         """The packages of the consoles that can have one: at least one of them, or `Unservable` says why not."""
         out: list[dict[str, Any]] = []
         refused: Unservable | None = None
@@ -893,8 +906,14 @@ class HomebrewSources:
                 refused = refused or error
                 continue
             package = made.package
-            if any(one["package"]["manifest_sha256"] == package.manifest_sha256 for one in out):
-                continue  # the same thing for both consoles
+            if homebrew_packages.states_no_console(made) and (published := _listed_for(sheet, file)):
+                package = replace(package, consoles=published)
+            twin = next((o for o in out if o["package"]["manifest_sha256"] == package.manifest_sha256), None)
+            if twin is not None:  # the same thing for both consoles
+                said = twin["package"].get("consoles")
+                if said and package.consoles:
+                    twin["package"]["consoles"] = sorted({*said, *package.consoles})
+                continue
             said = {c for one in out for c in one["package"].get("consoles") or ()}
             if out and (not package.consoles or said & set(package.consoles)):
                 continue  # two packages must say which console each is for
@@ -1201,10 +1220,9 @@ class HomebrewSources:
     @staticmethod
     def _swap(one: Served) -> None:
         """The version served and the one kept change places; the one now served gets a later build."""
-        current = {"said": one.said, "hashes": one.hashes, "packages": one.packages}
-        one.said = dict(one.previous.get("said", {}))
-        one.hashes = dict(one.previous.get("hashes", {}))
-        one.packages = list(one.previous.get("packages", []))
+        current = {key: getattr(one, key) for key in _VERSION}
+        for key in _VERSION:
+            setattr(one, key, type(current[key])(one.previous.get(key, ())))
         one.previous = current
         one.build += 1
         one.error, one.path, one.next = "", "", 0.0
@@ -1316,6 +1334,20 @@ def _alike(value: object, like: object) -> bool:
 
 def _rev(raw: bytes) -> str:
     return hashlib.sha256(raw).hexdigest()[:16]
+
+
+def _listed_for(sheet: Sheet, file: open_source.File) -> list[str] | None:
+    """The consoles the publisher lists this same file for (L-8.2-14), by Lantern's names. None when it lists it to be
+    installed in another way for one of them: each way is a package of its own, and neither could name them all."""
+    same = [one for one in sheet.files if one.console in CONSOLES and one.sha256 == file.sha256]
+    if any(one.install is not None and one.install != file.install for one in same):
+        return None
+    return sorted(CONSOLES[one.console] for one in same) or None
+
+
+def _content(packages: list[dict[str, Any]]) -> list[tuple[str, str]]:
+    """What the packages hold, whatever they say of it."""
+    return sorted((str(p.get("file")), str(p.get("package", {}).get("manifest_sha256"))) for p in packages)
 
 
 def _stamp(day: str | None) -> int:

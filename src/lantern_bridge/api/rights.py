@@ -27,6 +27,8 @@ RIGHTS = (
     "sheets.write",
     "sheets.age",
     "files.delete",
+    "inbox.read",
+    "inbox.undo",
     "people.read",
     "accounts.write",
     "people.delete",

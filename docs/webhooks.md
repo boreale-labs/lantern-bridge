@@ -109,6 +109,7 @@ n8n lets a Code node use `crypto` only when its environment has `NODE_FUNCTION_A
 | `task` | `task.finished`, `task.failed` | `task`, `source`, `title_id`, `to` |
 | `mirror` | `mirror.down`, `mirror.up` | `mirror` (its name), and `why` when it is down: `silent`, `unreached` or `wrong` |
 | `backup` | `backup.done`, `backup.failed` | nothing more |
+| `inbox` | `inbox.filed`, `inbox.set_aside`, `inbox.undone` ([the arrival folder](sources.md#the-arrival-folder)) | `title_id` when the game is known, and `why` when set aside: `not_a_package`, `incomplete`, `damaged`, `unknown`, `duplicate`, `same_version` or `name_taken` |
 | `homebrew` | `homebrew.updated`, `homebrew.failing` | `homebrew` (its id), and `version` when it was updated |
 | `bridge` | `bridge.started`, `bridge.update_available`, `bridge.health_changed`, `bridge.settings_changed`, `bridge.signin_blocked`, `bridge.token_created`, `bridge.token_revoked`, `bridge.webhook_off` | `version`, `status` and `before`, `token` or `webhook` (its name) |
 
