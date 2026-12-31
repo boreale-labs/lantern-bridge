@@ -2620,5 +2620,13 @@
  "Neither the file nor its name says which game it is": "Nem o arquivo nem o nome dele dizem de qual jogo se trata",
  "The same file is already in the library": "O mesmo arquivo já está na biblioteca",
  "Another file of the same version is already in the library": "Já há na biblioteca outro arquivo da mesma versão",
- "A file of that name is already there": "Já existe um arquivo com esse nome"
+ "A file of that name is already there": "Já existe um arquivo com esse nome",
+ "The version before is kept: {version}.": "A versão anterior é mantida: {version}.",
+ "Go back to {version}": "Voltar para {version}",
+ "Go back to {version}? The consoles are offered it as an update, and newer versions are not taken until you follow them again.": "Voltar para {version}? Os consoles a recebem como uma atualização, e as versões mais novas não são baixadas até você voltar a segui-las.",
+ "Held on {version}: newer versions are not taken.": "Fixado em {version}: versões mais novas não são baixadas.",
+ "Follow new versions again": "Voltar a seguir as versões novas",
+ "The version you went back to was withdrawn for a serious risk. Follow new versions again to offer the latest.": "A versão para a qual você voltou foi retirada por um risco grave. Volte a seguir as versões novas para oferecer a mais recente.",
+ "The consoles are offered the version before.": "A versão anterior é oferecida aos consoles.",
+ "New versions are followed again.": "As versões novas voltam a ser seguidas."
 }

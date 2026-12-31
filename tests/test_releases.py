@@ -18,6 +18,8 @@ from lantern.server.library import MemoryLibrary
 
 from homebrew_host import Host, only, served
 from lantern_bridge.config import HomebrewRepo
+from lantern_bridge.homebrew_sources import Known
+from lantern_bridge.open_source import Risk
 from lantern_bridge.releases import (
     HELD_ID,
     HELD_REPOSITORY,
@@ -202,7 +204,10 @@ def test_a_new_release_replaces_the_old_one_and_its_file(tmp_path: Path) -> None
     fake.tag, fake.etag, fake.assets = "v1.1.0", '"two"', {"tool.nro": NRO + b"more"}
     watch = releases.check(repo)
     assert watch.tag == "v1.1.0" and library.homebrew([])[0].version == "1.1.0"
-    assert not Path(first).exists() and Path(watch.file).read_bytes() == NRO + b"more"
+    assert Path(first).exists() and Path(watch.file).read_bytes() == NRO + b"more"  # the one before is kept
+    fake.tag, fake.etag, fake.assets = "v1.2.0", '"three"', {"tool.nro": NRO + b"again"}
+    watch = releases.check(repo)
+    assert not Path(first).exists() and watch.previous["tag"] == "v1.1.0"  # only one
 
 
 def test_what_was_served_is_served_again_after_a_restart_without_a_download(tmp_path: Path) -> None:
@@ -531,3 +536,83 @@ def test_a_source_that_does_not_answer_keeps_what_it_said(tmp_path: Path) -> Non
     host.answer = lambda request, address: httpx.Response(503)
     releases.weigh()
     assert releases.status()[0]["held"] == "brick"
+
+
+# -- going back ---------------------------------------------------------------------------------------------
+
+
+def _two_versions(tmp_path: Path, library: MemoryLibrary) -> tuple[Releases, HomebrewRepo, Fake]:
+    fake = Fake()
+    releases, repo = _followed(tmp_path, fake, library)
+    fake.tag, fake.etag, fake.assets = "v1.1.0", '"two"', {"tool.nro": OTHER}
+    assert releases.check(repo).error == ""
+    return releases, repo, fake
+
+
+def _served(library: MemoryLibrary) -> tuple[str, int]:
+    (entry,) = library.homebrew(())
+    return entry.version or "", entry.build or 0
+
+
+def test_going_back_serves_the_version_before_with_a_later_build_and_holds_it_there(tmp_path: Path) -> None:
+    library = MemoryLibrary()
+    releases, repo, fake = _two_versions(tmp_path, library)
+    _, newest = _served(library)
+    row = releases.status()[0]
+    assert (row["previous"], row["frozen"]) == ("v1.0.0", False)
+    assert not releases.go_back("someone/tool", "0" * 64)  # not what was shown
+    assert releases.go_back("someone/tool", row["previous_sha256"])
+    version, build = _served(library)
+    assert version == "1.0.0" and build > newest
+    assert not releases.go_back("someone/tool", releases.status()[0]["previous_sha256"])
+    fake.tag, fake.etag, fake.assets = "v1.2.0", '"three"', {"tool.nro": NRO + b"again"}
+    before = len(fake.calls)
+    releases.recheck()
+    assert releases.check(repo).tag == "v1.0.0"
+    assert fake.calls[before:] == ["https://api.github.com/repos/someone/tool"]  # nothing of its releases
+    library = MemoryLibrary()
+    restarted = _releases(tmp_path, fake, library=library)  # a restart does not forget
+    assert _served(library) == ("1.0.0", build) and restarted.status()[0]["frozen"] is True
+    assert restarted.follow("someone/tool") and not restarted.follow("someone/tool")
+    version, followed = _served(library)
+    assert version == "1.1.0" and followed > build
+    watch = restarted.check(repo)
+    version, latest = _served(library)
+    assert (watch.tag, version, watch.previous["tag"]) == ("v1.2.0", "1.2.0", "v1.1.0") and latest > followed
+
+
+@pytest.mark.parametrize("risk_stays", [True, False])
+def test_a_version_a_grave_risk_took_off_is_never_gone_back_to(tmp_path: Path, risk_stays: bool) -> None:
+    library = BridgeLibrary(base="/api/lantern")
+    _, sources, _ = _known(tmp_path, CRASH)
+    releases, _ = _weighing(tmp_path, Fake(), sources, library)
+    fake = Fake()
+    releases = _releases(tmp_path, fake, library=library)
+    found: dict[str, Any] = {}
+    releases.risks_of = lambda names, number: (dict(found), set())
+    repo = HomebrewRepo("someone/tool")
+    releases.check(repo)
+    found["s"] = Known((Risk("brick", "Writes to the internal memory"),), frozenset())
+    releases.check(repo)
+    assert releases.status()[0]["held"] == "brick"
+    if not risk_stays:
+        found.clear()  # the source drops it as the fixed release comes
+    fake.tag, fake.etag, fake.assets = "v1.1.0", '"two"', {"tool.nro": OTHER}
+    watch = releases.check(repo)
+    assert watch.tag == "v1.1.0" and watch.previous == {} and releases.status()[0]["previous"] == ""
+
+
+def test_a_version_held_onto_that_a_risk_takes_off_does_not_come_back_by_itself(tmp_path: Path) -> None:
+    library = BridgeLibrary(base="/api/lantern")
+    releases, repo, _ = _two_versions(tmp_path, library)
+    found: dict[str, Any] = {}
+    releases.risks_of = lambda names, number: (dict(found), set())
+    assert releases.go_back("someone/tool", releases.status()[0]["previous_sha256"])
+    found["s"] = Known((Risk("brick", "Writes to the internal memory"),), frozenset())
+    releases.check(repo)
+    assert not library.homebrew(())
+    found.clear()
+    releases.check(repo)
+    assert not library.homebrew(()) and releases.status()[0]["served"] is False
+    assert releases.follow("someone/tool")
+    assert _served(library)[0] == "1.1.0" and releases.status()[0]["previous"] == ""

@@ -85,6 +85,16 @@ url = "https://homebrew.example.org/source.json"
 - **What is not served**, with the reason on its page: a homebrew whose source does not say where it goes, a `.7z`, more than 256 MiB, and a zip that writes elsewhere than in `/switch/<id>/`, `/config/<id>/`, `/atmosphere/` or `/switch/.overlays/`, as the specification asks.
 - **Two of the same.** A repository followed on its own wins over the same project in a source, and keeps what the sources say of its risks (the project is known by GitHub's number for it, or by its name): its texts start with them, and a grave one takes it off the offer until somebody accepts it, on the repository's line or by having chosen it in the source with that risk. To know them, the bridge reads the sheet of each homebrew a list marks with a risk, once, then when it moves. A source moves only when you agree to its new address.
 
+#### Going back to the version before
+
+The bridge keeps one version before the one it serves, for a repository and for a homebrew of a source, so a release that breaks something can be undone: *Go back to* on the repository's line, or on the page of the homebrew.
+
+- The consoles are offered the older version **as an update** (its `build` is later than the one they have).
+- The homebrew is then **held there**: newer versions are not taken until you press *Follow new versions again*, which serves the newer one at once and reads for a later one.
+- Only one version is kept. A third one takes the place of the oldest, and its file leaves the disk.
+- A version that a `brick` or `security` risk withdrew is never offered this way: it is not kept, and one you are held on stays withdrawn until you follow the new versions again, or accept the risk.
+- What is kept is in the state folder with the files, not in the backups: after a restore, the latest version is served.
+
 #### Homebrew news
 
 - **A new version.** When a homebrew that was already offered is taken again in a newer version, from a source or a repository, the journal has a line for it, the [webhooks](webhooks.md) get `homebrew.updated`, and the operators who chose *New versions of the homebrew* in [*My notifications*](#notifications-on-a-device) are told: those that come in one turn make one notification. Nothing is said of the first version taken, after you add a repository or choose a homebrew.

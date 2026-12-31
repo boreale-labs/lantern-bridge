@@ -41,7 +41,11 @@
 
 {% if sheet %}
 <section class="card offer" id="offer">
-  {% if app.state == "held" %}{% set new = [] %}{% for kind in app.held %}{% set _x = new.append(names.risk(kind)) %}{% endfor %}<h2>{{ _("Withdrawn from the consoles") }}</h2>
+  {% set gone = served and served.frozen and served.pulled and not served.held %}
+  {% set before = served.previous.get("said", {}).get("version", "") if served else "" %}
+  {% if gone %}<h2>{{ _("Withdrawn from the consoles") }}</h2>
+  <p>{{ _("The version you went back to was withdrawn for a serious risk. Follow new versions again to offer the latest.") }}</p>
+  {% elif app.state == "held" %}{% set new = [] %}{% for kind in app.held %}{% set _x = new.append(names.risk(kind)) %}{% endfor %}<h2>{{ _("Withdrawn from the consoles") }}</h2>
   <p>{{ _("A risk became known after it was chosen: {risks}. Offer it again only if you accept it.", risks=new | join(", ")) }}</p>
   {% elif app.state == "offered" %}<h2>{{ _("Offered to the consoles") }}</h2>
   <p class="muted">{{ _("Its file is here, checked: every console takes it from this bridge.") }}{% if app.why %} {{ names.why(app.why) }}{% endif %}</p>
@@ -50,8 +54,15 @@
   {% elif app.state == "followed" %}<h2>{{ _("Offered from GitHub") }}</h2><p class="muted">{{ _("The settings already follow its repository: that one is served.") }}</p>
   {% elif not app.installs %}<h2>{{ _("It is installed by hand") }}</h2><p class="muted">{{ names.why(app.why) }}</p>
   {% else %}<h2>{{ _("Offer it to the consoles") }}</h2>{% endif %}
+  {% if served and served.frozen and not gone %}<p class="lined">{{ icon("info", 18) }}<span>{{ _("Held on {version}: newer versions are not taken.", version=served.said.get("version", "")) }}</span></p>
+  {% elif served and before and app.state == "offered" %}<p class="muted">{{ _("The version before is kept: {version}.", version=before) }}</p>{% endif %}
   <div class="deeds">
-  {% if app.state in ("none", "held") and app.installs or (app.state == "held") %}
+  {% if served and served.frozen %}
+    <form method="post" action="/admin/homebrew/source/{{ shelf.key }}/{{ app.row.id }}/follow"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button>{{ _("Follow new versions again") }}</button></form>
+  {% elif served and before and app.state == "offered" %}
+    <form method="post" action="/admin/homebrew/source/{{ shelf.key }}/{{ app.row.id }}/back"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="version" value="{{ previous }}"><button class="ghost" data-confirm="{{ _('Go back to {version}? The consoles are offered it as an update, and newer versions are not taken until you follow them again.', version=before) }}">{{ _("Go back to {version}", version=before) }}</button></form>
+  {% endif %}
+  {% if not gone and (app.state in ("none", "held") and app.installs or app.state == "held") %}
     <form method="post" action="/admin/homebrew/source/{{ shelf.key }}/{{ app.row.id }}">
       <input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="offer" value="1">
       {% if grave %}<p><label class="check"><input type="checkbox" name="read" value="{{ grave | join(' ') }}" required> {{ _("I have read these risks, and accept them for everyone who uses this server") }}</label></p>{% endif %}

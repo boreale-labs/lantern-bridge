@@ -5651,5 +5651,13 @@
   "September": "settembre",
   "October": "ottobre",
   "November": "novembre",
-  "December": "dicembre"
+  "December": "dicembre",
+  "The version before is kept: {version}.": "La versione precedente è conservata: {version}.",
+  "Go back to {version}": "Torna a {version}",
+  "Go back to {version}? The consoles are offered it as an update, and newer versions are not taken until you follow them again.": "Tornare a {version}? Le console la ricevono come aggiornamento, e le versioni più recenti non vengono prese finché non torni a seguirle.",
+  "Held on {version}: newer versions are not taken.": "Fermo alla {version}: le versioni più recenti non vengono prese.",
+  "Follow new versions again": "Torna a seguire le nuove versioni",
+  "The version you went back to was withdrawn for a serious risk. Follow new versions again to offer the latest.": "La versione a cui sei tornato è stata ritirata per un rischio grave. Torna a seguire le nuove versioni per offrire l'ultima.",
+  "The consoles are offered the version before.": "Alle console viene offerta la versione precedente.",
+  "New versions are followed again.": "Le nuove versioni sono di nuovo seguite."
 }

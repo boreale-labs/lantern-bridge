@@ -5651,5 +5651,13 @@
   "September": "9월",
   "October": "10월",
   "November": "11월",
-  "December": "12월"
+  "December": "12월",
+  "The version before is kept: {version}.": "이전 버전을 보관하고 있습니다: {version}.",
+  "Go back to {version}": "{version}(으)로 되돌리기",
+  "Go back to {version}? The consoles are offered it as an update, and newer versions are not taken until you follow them again.": "{version}(으)로 되돌릴까요? 콘솔에는 업데이트로 제공되며, 다시 따라가기 전까지 새 버전은 가져오지 않습니다.",
+  "Held on {version}: newer versions are not taken.": "{version}에 고정됨: 새 버전을 가져오지 않습니다.",
+  "Follow new versions again": "새 버전 다시 따라가기",
+  "The version you went back to was withdrawn for a serious risk. Follow new versions again to offer the latest.": "되돌린 버전은 심각한 위험 때문에 철회되었습니다. 최신 버전을 제공하려면 새 버전을 다시 따라가세요.",
+  "The consoles are offered the version before.": "콘솔에 이전 버전을 제공합니다.",
+  "New versions are followed again.": "새 버전을 다시 따라갑니다."
 }
