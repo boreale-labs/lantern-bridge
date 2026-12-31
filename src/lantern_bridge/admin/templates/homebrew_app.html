@@ -56,6 +56,12 @@
   {% else %}<h2>{{ _("Offer it to the consoles") }}</h2>{% endif %}
   {% if served and served.frozen and not gone %}<p class="lined">{{ icon("info", 18) }}<span>{{ _("Held on {version}: newer versions are not taken.", version=served.said.get("version", "")) }}</span></p>
   {% elif served and before and app.state == "offered" %}<p class="muted">{{ _("The version before is kept: {version}.", version=before) }}</p>{% endif %}
+  {% if app.waiting %}<p class="lined">{{ icon("info", 18) }}<span>{{ _("{version} waits for your approval.", version=app.waiting) }} {{ _("The consoles keep the version they have until you approve the new one.") }}</span></p>
+  <form method="post" action="/admin/homebrew/source/{{ shelf.key }}/{{ app.row.id }}/approve"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="version" value="{{ pending }}"><button>{{ _("Approve {version}", version=app.waiting) }}</button></form>{% endif %}
+  {% if app.state in ("offered", "coming", "failed", "held") %}<div class="deeds">
+    <p class="muted">{{ _("New versions wait for your approval.") if app.asks else _("New versions reach the consoles by themselves.") }}</p>
+    <form method="post" action="/admin/homebrew/source/{{ shelf.key }}/{{ app.row.id }}/ask"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="on" value="{{ '0' if app.asks else '1' }}"><button class="ghost small"{% if app.waiting %} data-confirm="{{ _('Update by itself? The version that waits is offered to the consoles at once.') }}"{% endif %}>{{ _("Update by itself") if app.asks else _("Ask me first") }}</button></form>
+  </div>{% endif %}
   <div class="deeds">
   {% if served and served.frozen %}
     <form method="post" action="/admin/homebrew/source/{{ shelf.key }}/{{ app.row.id }}/follow"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button>{{ _("Follow new versions again") }}</button></form>

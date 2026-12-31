@@ -49,7 +49,7 @@ FAMILIES: Mapping[str, tuple[str, ...]] = {
     "task": ("task.finished", "task.failed"),
     "backup": ("backup.done", "backup.failed"),
     "inbox": ("inbox.filed", "inbox.set_aside", "inbox.undone"),
-    "homebrew": ("homebrew.updated", "homebrew.failing"),
+    "homebrew": ("homebrew.updated", "homebrew.waiting", "homebrew.failing"),
     "bridge": (
         "bridge.started",
         "bridge.update_available",
@@ -95,6 +95,7 @@ _LINES: Mapping[str, tuple[str, Callable[[Line], Item]]] = {
     "backup_done": ("backup.done", lambda _line: {}),
     "backup_failed": ("backup.failed", lambda _line: {}),
     "homebrew_version": ("homebrew.updated", lambda line: {"homebrew": line.subject, "version": line.detail}),
+    "homebrew_waiting": ("homebrew.waiting", lambda line: {"homebrew": line.subject, "version": line.detail}),
     "homebrew_failing": ("homebrew.failing", lambda line: {"homebrew": line.subject}),
     "update": ("bridge.update_available", lambda line: {"version": line.detail}),
     "settings": ("bridge.settings_changed", lambda _line: {}),

@@ -938,3 +938,57 @@ def test_a_source_that_is_off_is_neither_read_nor_served(tmp_path: Path) -> None
     assert not host.asked and not _entries(library)
     with pytest.raises(SourceError):
         service.choose(KEY, "paper-lamp")
+
+
+# -- waiting for a person -----------------------------------------------------------------------------------
+
+
+def _asking(tmp_path: Path) -> tuple[Host, Clock, Any, Any, list[tuple[Any, ...]]]:
+    host, clock = _host("paper-lamp"), Clock()
+    service, library = served(tmp_path, host, clock=clock)
+    said: list[tuple[Any, ...]] = []
+    service.event = lambda *line: said.append(line)
+    service.pass_()
+    service.choose(KEY, "paper-lamp")
+    service.pass_()
+    service.set_asks(KEY, "paper-lamp", True)
+    _release(host, clock, service, "2.0", "brighter")
+    return host, clock, service, library, said
+
+
+def _shown(service: Any) -> str:
+    return token(service.served[KEY]["paper-lamp"].waiting.get("packages", []))
+
+
+def test_a_new_version_waits_for_a_person_and_the_consoles_keep_theirs(tmp_path: Path) -> None:
+    host, clock, service, library, said = _asking(tmp_path)
+    old = _entries(library)[PAPER]
+    assert old.version == "1.0" and _data(library, old) == nro("paper-lamp")
+    assert [app.waiting for _, app in service.waiting()] == ["2.0"]
+    assert said == [("homebrew_waiting", PAPER, "2.0")]
+    clock.now += 25 * 3600
+    service.pass_()
+    assert len(said) == 1  # said once
+
+    service, library = served(tmp_path, host, clock=clock)  # a restart does not forget, and keeps the file
+    service.pass_()
+    assert _entries(library)[PAPER].build == old.build and [app.waiting for _, app in service.waiting()] == ["2.0"]
+    assert not service.approve(KEY, "paper-lamp", "sha256")  # not what was shown
+    shown = _shown(service)
+    assert service.approve(KEY, "paper-lamp", shown) and not service.approve(KEY, "paper-lamp", shown)
+    new = _entries(library)[PAPER]
+    assert new.version == "2.0" and new.build > old.build and _data(library, new) == nro("brighter")
+    assert service.go_back(KEY, "paper-lamp", _kept(service))
+    assert _entries(library)[PAPER].version == "1.0"
+
+
+def test_a_homebrew_that_no_longer_asks_serves_what_waited(tmp_path: Path) -> None:
+    _, _, service, library, _ = _asking(tmp_path)
+    service.set_asks(KEY, "paper-lamp", False)
+    assert _entries(library)[PAPER].version == "2.0" and not service.waiting()
+
+
+def test_a_version_taken_back_by_its_author_waits_no_longer(tmp_path: Path) -> None:
+    host, clock, service, library, _ = _asking(tmp_path)
+    _release(host, clock, service, "1.0", "paper-lamp")
+    assert not service.waiting() and _entries(library)[PAPER].version == "1.0"

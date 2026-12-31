@@ -171,6 +171,7 @@ def context(admin: Admin, configs: list[HomebrewSource], t: Callable[..., str]) 
     return {
         "sources": standings(service, configs),
         "held": service.held() if service is not None else [],
+        "waiting": service.waiting() if service is not None else [],
         "names": Names(t),
         "levels": LEVELS,
         "tone": tone,
@@ -441,6 +442,7 @@ def mount(
             sheet=sheet,
             served=served,
             previous=homebrew_sources.token(served.previous.get("packages", [])) if served is not None else "",
+            pending=homebrew_sources.token(served.waiting.get("packages", [])) if served is not None else "",
             problem=problem,
             said=lambda text: texts.get(text, text),
             needs=linked("needs"),
@@ -508,7 +510,9 @@ def mount(
             return redirect("/homebrew", request)
         service, shelf = found
         try:
-            if go == "back":
+            if go == "approve":
+                done_ = await asyncio.to_thread(service.approve, key, ident, fields.get("version", ""))
+            elif go == "back":
                 done_ = await asyncio.to_thread(service.go_back, key, ident, fields.get("version", ""))
             else:
                 done_ = await asyncio.to_thread(service.follow, key, ident)
@@ -523,6 +527,28 @@ def mount(
     @router.post("/homebrew/source/{key}/{ident}/back")
     async def go_back(key: str, ident: str, request: Request) -> Response:
         return await move(key, ident, request, "back")
+
+    @router.post("/homebrew/source/{key}/{ident}/approve")
+    async def approve(key: str, ident: str, request: Request) -> Response:
+        return await move(key, ident, request, "approve")
+
+    @router.post("/homebrew/source/{key}/{ident}/ask")
+    async def ask(key: str, ident: str, request: Request) -> Response:
+        """Whether a new version waits for a person."""
+        session, fields, refused = await signed(request)
+        if session is None:
+            return refused
+        if (found := shelf_of(key)) is None:
+            return redirect("/homebrew", request)
+        service, shelf = found
+        try:
+            await asyncio.to_thread(service.set_asks, key, ident, fields.get("on") == "1")
+        except OSError as error:
+            log.warning("a choice about a homebrew could not be written: %s", error)
+            text = admin.tr(request)("The bridge could not write it on its disk.")
+            return await asyncio.to_thread(one_page, request, session, service, shelf, ident, error=text)
+        admin.runtime.history.event("settings_saved", "homebrew", service.identity(shelf, ident), actor=session.name)
+        return redirect(f"/homebrew/source/{key}/{ident}?m=homebrew_asks_set", request)
 
     @router.post("/homebrew/source/{key}/{ident}/follow")
     async def follow(key: str, ident: str, request: Request) -> Response:

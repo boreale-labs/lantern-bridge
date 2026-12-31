@@ -1283,6 +1283,7 @@ class HomebrewRepo:
     asset: str | None = None  # a pattern naming the asset to serve, when the release has several
     kind: str | None = None  # app, game, port, emulator, tool, overlay, sysmodule or theme
     prerelease: bool = False  # True: the latest release counts even when it is marked as a pre-release
+    approve: bool = False  # True: a new version waits for a person before the consoles get it
 
 
 #: The homebrew source every bridge starts with (https://github.com/boreale-labs/Bivouac).
@@ -1581,6 +1582,7 @@ class Config:
                     **({"asset": r.asset} if r.asset else {}),
                     **({"kind": r.kind} if r.kind else {}),
                     **({"prerelease": True} if r.prerelease else {}),
+                    **({"approve": True} if r.approve else {}),
                 }
                 for r in self.homebrew
             ]
@@ -2338,7 +2340,10 @@ def _homebrew(raw: object) -> list[HomebrewRepo]:
             raise ConfigError(f"homebrew {name}: `kind` must be one of {', '.join(KINDS)}")
         if not isinstance(pre, bool):
             raise ConfigError(f"homebrew {name}: `prerelease` must be true or false")
-        repos.append(HomebrewRepo(name, asset.strip() if asset else None, kind, pre))
+        approve = row.get("approve", False)
+        if not isinstance(approve, bool):
+            raise ConfigError(f"homebrew {name}: `approve` must be true or false")
+        repos.append(HomebrewRepo(name, asset.strip() if asset else None, kind, pre, approve))
     return repos
 
 

@@ -5674,5 +5674,21 @@
   "Wishes": "愿望",
   "Wished game out (of those who agree)": "愿望游戏发售（仅限同意者）",
   "When a wished game comes out, tell the home automation of this server too": "愿望游戏发售时，同时通知本服务器的家庭自动化",
-  "The webhooks and the API of the administrator then receive your account name, the game, the day and its eShop page.": "管理员的 Webhook 和 API 将收到你的账户名、游戏、发售日期及其 eShop 页面。"
+  "The webhooks and the API of the administrator then receive your account name, the game, the day and its eShop page.": "管理员的 Webhook 和 API 将收到你的账户名、游戏、发售日期及其 eShop 页面。",
+  "Accept this change? A new version then waits for your approval.": "接受此更改？之后的新版本将等待你批准。",
+  "Waiting for your approval": "等待你批准",
+  "The consoles keep the version they have until you approve the new one.": "在你批准新版本之前，主机保留现有版本。",
+  "{version} waits for your approval.": "{version} 等待你批准。",
+  "New versions wait for your approval.": "新版本需等待你批准。",
+  "Approve {version}": "批准 {version}",
+  "Update by itself? The version that waits is offered to the consoles at once.": "改为自动更新？等待中的版本会立即提供给主机。",
+  "Update by itself": "自动更新",
+  "Ask me first": "先询问我",
+  "New versions reach the consoles by themselves.": "新版本会自动送到主机。",
+  "The consoles are offered the new version.": "已向主机提供新版本。",
+  "Homebrew to approve": "待批准的自制软件",
+  "A new version of a homebrew waits for your approval.": "某个自制软件的新版本等待你批准。",
+  "New versions of {count} homebrew wait for your approval.": "{count} 个自制软件的新版本等待你批准。",
+  "Homebrew update to approve": "待批准的自制软件更新",
+  "Homebrew update waiting for approval": "等待批准的自制软件更新"
 }

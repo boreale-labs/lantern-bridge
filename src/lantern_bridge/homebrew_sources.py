@@ -20,6 +20,9 @@ choices are elsewhere, in `homebrew-choices.json`: they are the operator's, and 
 
 **The version before is kept**, only one, so that an operator can go back to it; the homebrew is then held there until
 it is followed again. A version a grave risk took off the offer is never kept to be gone back to.
+
+**A homebrew can wait for an approval**, chosen for each one: a new version is taken and checked, then kept beside the
+one served, which stays, until an administrator accepts it. The first version, when nothing is served, does not wait.
 """
 
 from __future__ import annotations
@@ -162,6 +165,22 @@ class Choices:
             given = self._sources.get(url, {}).get("refused")
             return frozenset(one for one in given if isinstance(one, str)) if isinstance(given, list) else frozenset()
 
+    def asks(self, url: str, ident: str) -> bool:
+        """Whether a new version of this homebrew waits for a person. Yes when the file cannot be used: what a person
+        wanted to look at first is not taken on the quiet."""
+        with self._lock:
+            if self.locked is not None:
+                return True
+            given = self._sources.get(url, {}).get("approve")
+            return isinstance(given, list) and ident in given
+
+    def set_asks(self, url: str, ident: str, on: bool) -> None:
+        """Raises `OSError` when it cannot be written."""
+        with self._lock:
+            one = dict(self._sources.get(url, {}))
+            kept = [a for a in one["approve"] if a != ident] if isinstance(one.get("approve"), list) else []
+            self._put({**self._sources, url: {**one, "approve": [*kept, ident] if on else kept}})
+
     def set(self, url: str, ident: str, risks: Iterable[str] | None) -> None:
         """Chooses a homebrew, with the risks accepted, or with None leaves it out. Raises `OSError` when it cannot be
         written: nothing is changed then."""
@@ -231,6 +250,7 @@ class Served:
     said: dict[str, Any] = field(default_factory=dict)  # of the version served: "version", "date", "firmware"
     previous: dict[str, Any] = field(default_factory=dict)  # the other version kept (the `_VERSION` fields)
     frozen: bool = False  # an operator went back: nothing new is taken, and `previous` is the newer version
+    waiting: dict[str, Any] = field(default_factory=dict)  # a new version (`_VERSION`) a person has not accepted
     pulled: bool = False  # a grave risk nobody accepted took the version served off the offer
 
     @property
@@ -281,6 +301,8 @@ class App:
     why: str  # why it is not served although chosen, or cannot be
     summary: str  # in the reader's language
     held: tuple[str, ...] = ()
+    asks: bool = False  # a new version waits for a person
+    waiting: str = ""  # the version that does
 
 
 class Shelf:
@@ -411,6 +433,7 @@ class HomebrewSources:
         self._wake = threading.Event()
         self._stirred = True  # somebody chose something, or nothing was looked at yet
         self._came: list[tuple[str, str]] = []  # the new versions of this turn, said together at its end
+        self._new_waiting: list[tuple[str, str]] = []  # those that wait for a person, said likewise
         self._locked = False  # the state file is a newer version's
         self._extra: dict[str, Any] = {}
         self._load()
@@ -843,15 +866,23 @@ class HomebrewSources:
         hashes = {console: f.sha256 or "" for console, f in files.items()}
         listed = {f.console: f.sha256 or "" for f in sheet.files if f.console in CONSOLES}
         there = one.packages and self._there(one.packages)
+        asks = self.choices.asks(shelf.config.url, sheet.id)
         if one.frozen:
             if there:
                 one.rev = row.rev
                 return
             one.frozen, one.previous = False, {}  # nothing left to hold on to
         if there and hashes == one.hashes and listed == one.listed and not one.error:
-            one.rev, one.pulled = row.rev, False
+            one.rev, one.pulled, one.waiting = row.rev, False, {}
             one.said = _said(f for c, f in files.items() if c in {p["console"] for p in one.packages})
             return
+        # A file the consoles were never offered: not one of those served, nor one the sheet already listed.
+        unseen = set(hashes.values()) - set(one.hashes.values()) - set(one.listed.values())
+        wait = asks and there and bool(unseen)
+        waited = one.waiting
+        if wait and waited.get("hashes") == hashes and self._there(waited.get("packages", [])):
+            one.rev, one.pulled, one.error, one.path = row.rev, False, "", ""
+            return  # taken already: it waits
         if not fetch:
             return
         try:
@@ -870,6 +901,11 @@ class HomebrewSources:
             with self._lock:
                 if one.frozen:
                     return  # somebody went back while the file was coming
+                if wait:
+                    self._keep_waiting(one, row.version, files=files, hashes=hashes, listed=listed, packages=packages)
+                    one.rev, one.pulled = row.rev, False
+                    return
+                one.waiting = {}
                 moved = any(one.hashes[c] != hashes[c] for c in hashes.keys() & one.hashes.keys())
                 if moved:  # not the first file taken: another one than before
                     self._came.append((one.ident, row.version))
@@ -885,6 +921,71 @@ class HomebrewSources:
                 one.said = _said(f for c, f in files.items() if c in {p["console"] for p in packages})
                 one.pulled = False
         one.rev = row.rev
+
+    def _keep_waiting(
+        self,
+        one: Served,
+        version: str,
+        *,
+        files: Mapping[str, open_source.File],
+        hashes: dict[str, str],
+        listed: dict[str, str],
+        packages: list[dict[str, Any]],
+    ) -> None:
+        """Keeps a new version aside until a person accepts it: what is served does not move."""
+        if not one.said:  # a state written before this was kept: the entry served says which version it is
+            served = next((h for h in self.library.homebrew(()) if h.id == one.ident), None)
+            one.said = {"version": served.version} if served is not None else {}
+        new = hashes != one.waiting.get("hashes")
+        consoles = {p["console"] for p in packages}
+        said = _said(f for c, f in files.items() if c in consoles)
+        one.waiting = {"said": said, "hashes": hashes, "listed": listed, "packages": packages}
+        one.error, one.path, one.next = "", "", 0.0
+        if new:
+            log.info("homebrew %s: version %s waits for an approval", one.ident, version)
+            self._new_waiting.append((one.ident, version))
+
+    def approve(self, key: str, ident: str, shown: str) -> bool:
+        """Serves the version that waits, as the page showed it: False when that can no longer be done. SourceError
+        when its sheet cannot be read."""
+        shelf = self.shelf(key)
+        self.sheet(shelf, ident)  # what is served is written from it
+        with self._lock:
+            one = self.served[key].get(ident)
+            if one is None or one.frozen or one.held or not one.waiting:
+                return False
+            packages = one.waiting.get("packages", [])
+            if not packages or token(packages) != shown or not self._there(packages):
+                return False
+            current = {name: getattr(one, name) for name in _VERSION}
+            one.previous = {} if one.pulled else current
+            for name in _VERSION:
+                setattr(one, name, type(current[name])(one.waiting.get(name, ())))
+            one.waiting, one.pulled = {}, False
+            one.build = max(_stamp(one.said.get("date")), one.build + 1)
+        self._publish(shelf, fetch=False)
+        self._save()
+        return True
+
+    def set_asks(self, key: str, ident: str, on: bool) -> None:
+        """Whether a new version of a homebrew waits for a person. Turned off, the one waiting is served at once."""
+        shelf = self.shelf(key)
+        self.choices.set_asks(shelf.config.url, ident, on)
+        one = self.served[key].get(ident)
+        if not on and one is not None and one.waiting:
+            with contextlib.suppress(SourceError, OSError):
+                self.approve(key, ident, token(one.waiting.get("packages", [])))
+        self.wake()
+
+    def waiting(self) -> list[tuple[Shelf, App]]:
+        """The homebrew with a new version that waits for a person."""
+        return [
+            (shelf, app)
+            for shelf in self.shelves.values()
+            if shelf.config.enabled
+            for ident, one in [*self.served[shelf.key].items()]
+            if one.waiting and not one.frozen and not one.held and (app := self.app(shelf, ident)) is not None
+        ]
 
     def _there(self, packages: Iterable[Mapping[str, Any]]) -> bool:
         return all((self.folder / "files" / str(p.get("file"))).is_file() for p in packages)
@@ -1045,7 +1146,7 @@ class HomebrewSources:
                 str(p.get("file"))
                 for apps in self.served.values()
                 for one in apps.values()
-                for p in [*one.packages, *one.previous.get("packages", [])]
+                for p in [*one.packages, *one.previous.get("packages", []), *one.waiting.get("packages", [])]
             }
             pictures = {str(kept[0]) for shelf in self.shelves.values() for kept in shelf.pictures.values()}
         gone = 0
@@ -1103,6 +1204,9 @@ class HomebrewSources:
         came, self._came = self._came, []
         for ident, version in came:
             self.event("homebrew_version", ident, version)
+        waiting, self._new_waiting = self._new_waiting, []
+        for ident, version in waiting:
+            self.event("homebrew_waiting", ident, version)
         now, moved = self.clock(), False
         for key, shelf in self.shelves.items():
             if not shelf.config.enabled:
@@ -1262,6 +1366,10 @@ class HomebrewSources:
             why,
             (summaries or {}).get(ident, row.summary),
             tuple(one.held) if one is not None else (),
+            self.choices.asks(shelf.config.url, ident),
+            str(one.waiting.get("said", {}).get("version", ""))
+            if one is not None and not one.frozen and not one.held
+            else "",
         )
 
     def apps(self, shelf: Shelf, language: str = "en") -> list[App]:
