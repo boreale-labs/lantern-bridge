@@ -5663,10 +5663,11 @@
   "The clocks go back that day and show this time twice: it ends the first time.": "Ese día se atrasan los relojes y esta hora aparece dos veces: termina la primera.",
   "End, if it ends by itself": "Fin, si termina sola",
   "Keep their messages open: they read and answer meanwhile": "Dejar sus mensajes abiertos: puede leer y responder mientras tanto",
-  "Until {when}.": "Hasta {when}.",
   "This reason is too long: a sentence or two is enough.": "Este motivo es demasiado largo: basta con una o dos frases.",
   "This reason or this time cannot be kept.": "No se puede guardar este motivo o esta hora.",
   "This account is frozen: it can still read and answer its messages.": "Esta cuenta está congelada: aún puede leer y responder sus mensajes.",
   "A frozen account can do nothing for now, apart from the messages you leave open: its devices stay paired and are answered as frozen until you thaw it.": "Una cuenta congelada no puede hacer nada por ahora, salvo con los mensajes que dejes abiertos: sus dispositivos siguen emparejados y reciben la respuesta de una cuenta congelada hasta que la descongeles.",
-  "A suspended console stays paired but can do nothing until you lift the suspension, apart from the messages you leave open: it is answered as a frozen account. Revoking it, instead, makes it pair again.": "Una consola suspendida sigue emparejada pero no puede hacer nada hasta que levantes la suspensión, salvo con los mensajes que dejes abiertos: recibe la respuesta de una cuenta congelada. Revocarla, en cambio, la obliga a emparejarse de nuevo."
+  "A suspended console stays paired but can do nothing until you lift the suspension, apart from the messages you leave open: it is answered as a frozen account. Revoking it, instead, makes it pair again.": "Una consola suspendida sigue emparejada pero no puede hacer nada hasta que levantes la suspensión, salvo con los mensajes que dejes abiertos: recibe la respuesta de una cuenta congelada. Revocarla, en cambio, la obliga a emparejarse de nuevo.",
+  "It ends: {when}.": "Fin: {when}.",
+  "Your account is frozen: your devices stay paired and work again once it is thawed.": "Tu cuenta está congelada: tus dispositivos siguen emparejados y volverán a funcionar cuando se descongele."
 }

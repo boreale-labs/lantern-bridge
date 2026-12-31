@@ -7,4 +7,4 @@
   <div class="setting wide"><label for="until">{{ _("End, if it ends by itself") }}</label><input id="until" type="datetime-local" name="when" value="{{ suspension.when }}"></div>
   <p class="under" data-said></p>
 </div>
-<label class="check"><input type="checkbox" name="messages" value="1"{% if suspension.messages %} checked{% endif %}> <span>{{ _("Keep their messages open: they read and answer meanwhile") }}</span></label>
+<p><label class="check"><input type="checkbox" name="messages" value="1"{% if suspension.messages %} checked{% endif %}> <span>{{ _("Keep their messages open: they read and answer meanwhile") }}</span></label></p>

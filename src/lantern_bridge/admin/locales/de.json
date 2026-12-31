@@ -5663,10 +5663,11 @@
   "The clocks go back that day and show this time twice: it ends the first time.": "An diesem Tag werden die Uhren zurückgestellt und zeigen diese Zeit zweimal: Sie endet beim ersten Mal.",
   "End, if it ends by itself": "Ende, falls sie von selbst endet",
   "Keep their messages open: they read and answer meanwhile": "Nachrichten offen lassen: währenddessen lesen und antworten",
-  "Until {when}.": "Bis {when}.",
   "This reason is too long: a sentence or two is enough.": "Dieser Grund ist zu lang: Ein oder zwei Sätze genügen.",
   "This reason or this time cannot be kept.": "Dieser Grund oder diese Zeit kann nicht gespeichert werden.",
   "This account is frozen: it can still read and answer its messages.": "Dieses Konto ist gesperrt: Es kann seine Nachrichten weiterhin lesen und beantworten.",
   "A frozen account can do nothing for now, apart from the messages you leave open: its devices stay paired and are answered as frozen until you thaw it.": "Ein gesperrtes Konto kann vorerst nichts tun, außer mit den Nachrichten, die du offen lässt: Seine Geräte bleiben gekoppelt und erhalten die Antwort eines gesperrten Kontos, bis du es entsperrst.",
-  "A suspended console stays paired but can do nothing until you lift the suspension, apart from the messages you leave open: it is answered as a frozen account. Revoking it, instead, makes it pair again.": "Eine ausgesetzte Konsole bleibt gekoppelt, kann aber nichts tun, bis du die Sperre aufhebst, außer mit den Nachrichten, die du offen lässt: Sie erhält die Antwort eines gesperrten Kontos. Widerrufst du sie dagegen, muss sie neu gekoppelt werden."
+  "A suspended console stays paired but can do nothing until you lift the suspension, apart from the messages you leave open: it is answered as a frozen account. Revoking it, instead, makes it pair again.": "Eine ausgesetzte Konsole bleibt gekoppelt, kann aber nichts tun, bis du die Sperre aufhebst, außer mit den Nachrichten, die du offen lässt: Sie erhält die Antwort eines gesperrten Kontos. Widerrufst du sie dagegen, muss sie neu gekoppelt werden.",
+  "It ends: {when}.": "Ende: {when}.",
+  "Your account is frozen: your devices stay paired and work again once it is thawed.": "Dein Konto ist gesperrt: Deine Geräte bleiben gekoppelt und funktionieren wieder, sobald es entsperrt ist."
 }

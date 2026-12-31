@@ -5663,10 +5663,11 @@
   "The clocks go back that day and show this time twice: it ends the first time.": "이날은 시계가 뒤로 가서 이 시각이 두 번 나타납니다. 첫 번째에 끝납니다.",
   "End, if it ends by itself": "자동 종료 시각(해당하는 경우)",
   "Keep their messages open: they read and answer meanwhile": "메시지는 열어 두기: 그동안 읽고 답장할 수 있음",
-  "Until {when}.": "{when}까지.",
   "This reason is too long: a sentence or two is enough.": "사유가 너무 깁니다. 한두 문장이면 충분합니다.",
   "This reason or this time cannot be kept.": "이 사유 또는 시각은 저장할 수 없습니다.",
   "This account is frozen: it can still read and answer its messages.": "이 계정은 동결되었습니다. 메시지는 계속 읽고 답장할 수 있습니다.",
   "A frozen account can do nothing for now, apart from the messages you leave open: its devices stay paired and are answered as frozen until you thaw it.": "동결된 계정은 열어 둔 메시지를 제외하고 당분간 아무것도 할 수 없습니다. 기기는 페어링된 상태로 유지되며 동결을 해제할 때까지 동결된 것으로 응답합니다.",
-  "A suspended console stays paired but can do nothing until you lift the suspension, apart from the messages you leave open: it is answered as a frozen account. Revoking it, instead, makes it pair again.": "정지된 콘솔은 페어링된 상태로 남지만, 열어 둔 메시지를 제외하고 정지를 해제할 때까지 아무것도 할 수 없습니다. 동결된 계정으로 응답합니다. 반면 해지하면 다시 페어링해야 합니다."
+  "A suspended console stays paired but can do nothing until you lift the suspension, apart from the messages you leave open: it is answered as a frozen account. Revoking it, instead, makes it pair again.": "정지된 콘솔은 페어링된 상태로 남지만, 열어 둔 메시지를 제외하고 정지를 해제할 때까지 아무것도 할 수 없습니다. 동결된 계정으로 응답합니다. 반면 해지하면 다시 페어링해야 합니다.",
+  "It ends: {when}.": "종료: {when}.",
+  "Your account is frozen: your devices stay paired and work again once it is thawed.": "계정이 동결되었습니다. 기기는 페어링된 상태로 유지되며 동결이 해제되면 다시 작동합니다."
 }

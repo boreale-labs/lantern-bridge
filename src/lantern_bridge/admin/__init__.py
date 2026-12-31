@@ -360,6 +360,7 @@ _STATIC = {
     "watch.css": "text/css",
     "watch.js": "text/javascript",
     "theme.js": "text/javascript",
+    "suspension.js": "text/javascript",
     "when.js": "text/javascript",
     "bridge.svg": "image/svg+xml",
     "still.svg": "image/svg+xml",

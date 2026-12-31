@@ -39,6 +39,7 @@ def test_an_account_is_frozen_with_a_reason_and_an_end_from_its_page(tmp_path: P
     kept = accounts.user("lea").suspension
     assert (kept.reason, kept.until, kept.messages, kept.language) == ("Back on Monday.", LATER, True, "en")
     page = boss.get("/admin/accounts/lea/access").text
+    assert boss.get("/admin/static/suspension.js").status_code == 200
     assert "Back on Monday.</textarea>" in page and f'data-at="{LATER}"' in page
     # saved again with the box unticked: the same account, its messages closed
     _post_state(boss, "/admin/accounts/lea/state", state="frozen", reason="Back on Monday.", at=LATER)
@@ -75,6 +76,13 @@ def test_a_console_is_suspended_with_a_reason_and_its_owner_reads_it(tmp_path: P
     assert sent.status_code == 303
     assert accounts.devices("lea")[0].suspension.reason == "Lent to a friend."
     assert "Lent to a friend." in _signed(app).get("/account").text
+
+
+def test_the_end_is_said_as_a_time_not_as_markup(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    app.state.accounts.update_user("lea", state="frozen", suspension=Suspension(until=LATER))
+    page = _signed(app).get("/account").text
+    assert f'datetime="2999-01-01T12:00:00' in page and "&lt;time" not in page
 
 
 def test_a_suspension_whose_date_passed_is_over_everywhere(tmp_path: Path) -> None:

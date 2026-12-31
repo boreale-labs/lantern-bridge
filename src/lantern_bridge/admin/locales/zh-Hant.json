@@ -5663,10 +5663,11 @@
   "The clocks go back that day and show this time twice: it ends the first time.": "當天時鐘回撥，該時間會出現兩次：以第一次為準結束。",
   "End, if it ends by itself": "結束時間（如會自動結束）",
   "Keep their messages open: they read and answer meanwhile": "保持訊息開放：期間仍可閱讀和回覆",
-  "Until {when}.": "直到 {when}。",
   "This reason is too long: a sentence or two is enough.": "原因過長：一兩句話即可。",
   "This reason or this time cannot be kept.": "無法儲存該原因或時間。",
   "This account is frozen: it can still read and answer its messages.": "此帳戶已凍結：仍可閱讀和回覆訊息。",
   "A frozen account can do nothing for now, apart from the messages you leave open: its devices stay paired and are answered as frozen until you thaw it.": "凍結的帳戶暫時無法進行任何操作（你保持開放的訊息除外）：其裝置保持配對，並在解凍前按凍結帳戶回應。",
-  "A suspended console stays paired but can do nothing until you lift the suspension, apart from the messages you leave open: it is answered as a frozen account. Revoking it, instead, makes it pair again.": "暫停的主機保持配對，但在解除暫停前無法進行任何操作（你保持開放的訊息除外）：它會按凍結帳戶回應。若改為撤銷，則需要重新配對。"
+  "A suspended console stays paired but can do nothing until you lift the suspension, apart from the messages you leave open: it is answered as a frozen account. Revoking it, instead, makes it pair again.": "暫停的主機保持配對，但在解除暫停前無法進行任何操作（你保持開放的訊息除外）：它會按凍結帳戶回應。若改為撤銷，則需要重新配對。",
+  "It ends: {when}.": "結束時間：{when}。",
+  "Your account is frozen: your devices stay paired and work again once it is thawed.": "你的帳戶已凍結：裝置保持配對，解凍後即可恢復使用。"
 }

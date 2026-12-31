@@ -5663,10 +5663,11 @@
   "The clocks go back that day and show this time twice: it ends the first time.": "Ce jour-là, les horloges reculent et affichent cette heure deux fois : elle se termine à la première.",
   "End, if it ends by itself": "Fin, si elle s’arrête d’elle-même",
   "Keep their messages open: they read and answer meanwhile": "Laisser ses messages ouverts : lecture et réponse pendant ce temps",
-  "Until {when}.": "Jusqu’au {when}.",
   "This reason is too long: a sentence or two is enough.": "Ce motif est trop long : une phrase ou deux suffisent.",
   "This reason or this time cannot be kept.": "Ce motif ou cette heure ne peut pas être gardé.",
   "This account is frozen: it can still read and answer its messages.": "Ce compte est gelé : il peut encore lire ses messages et y répondre.",
   "A frozen account can do nothing for now, apart from the messages you leave open: its devices stay paired and are answered as frozen until you thaw it.": "Un compte gelé ne peut plus rien faire pour le moment, hormis les messages que vous laissez ouverts : ses appareils restent appairés et reçoivent la réponse d’un compte gelé jusqu’à ce que vous le dégeliez.",
-  "A suspended console stays paired but can do nothing until you lift the suspension, apart from the messages you leave open: it is answered as a frozen account. Revoking it, instead, makes it pair again.": "Une console suspendue reste appairée mais ne peut plus rien faire jusqu’à ce que vous leviez la suspension, hormis les messages que vous laissez ouverts : elle reçoit la réponse d’un compte gelé. La révoquer, au contraire, l’oblige à s’appairer de nouveau."
+  "A suspended console stays paired but can do nothing until you lift the suspension, apart from the messages you leave open: it is answered as a frozen account. Revoking it, instead, makes it pair again.": "Une console suspendue reste appairée mais ne peut plus rien faire jusqu’à ce que vous leviez la suspension, hormis les messages que vous laissez ouverts : elle reçoit la réponse d’un compte gelé. La révoquer, au contraire, l’oblige à s’appairer de nouveau.",
+  "It ends: {when}.": "Fin : {when}.",
+  "Your account is frozen: your devices stay paired and work again once it is thawed.": "Votre compte est gelé : vos appareils restent appairés et marcheront de nouveau dès qu’il sera dégelé."
 }

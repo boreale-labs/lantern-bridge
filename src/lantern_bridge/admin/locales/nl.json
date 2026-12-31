@@ -5663,10 +5663,11 @@
   "The clocks go back that day and show this time twice: it ends the first time.": "Die dag gaat de klok terug en komt dit tijdstip twee keer voor: het eindigt de eerste keer.",
   "End, if it ends by itself": "Einde, als het vanzelf stopt",
   "Keep their messages open: they read and answer meanwhile": "Berichten open laten: intussen lezen en antwoorden",
-  "Until {when}.": "Tot {when}.",
   "This reason is too long: a sentence or two is enough.": "Deze reden is te lang: een of twee zinnen volstaan.",
   "This reason or this time cannot be kept.": "Deze reden of dit tijdstip kan niet worden bewaard.",
   "This account is frozen: it can still read and answer its messages.": "Dit account is geblokkeerd: het kan zijn berichten nog lezen en beantwoorden.",
   "A frozen account can do nothing for now, apart from the messages you leave open: its devices stay paired and are answered as frozen until you thaw it.": "Een geblokkeerd account kan voorlopig niets doen, behalve met de berichten die je open laat: de apparaten blijven gekoppeld en krijgen het antwoord van een geblokkeerd account tot je het deblokkeert.",
-  "A suspended console stays paired but can do nothing until you lift the suspension, apart from the messages you leave open: it is answered as a frozen account. Revoking it, instead, makes it pair again.": "Een geschorste console blijft gekoppeld maar kan niets doen tot je de schorsing opheft, behalve met de berichten die je open laat: ze krijgt het antwoord van een geblokkeerd account. Intrekken betekent daarentegen opnieuw koppelen."
+  "A suspended console stays paired but can do nothing until you lift the suspension, apart from the messages you leave open: it is answered as a frozen account. Revoking it, instead, makes it pair again.": "Een geschorste console blijft gekoppeld maar kan niets doen tot je de schorsing opheft, behalve met de berichten die je open laat: ze krijgt het antwoord van een geblokkeerd account. Intrekken betekent daarentegen opnieuw koppelen.",
+  "It ends: {when}.": "Einde: {when}.",
+  "Your account is frozen: your devices stay paired and work again once it is thawed.": "Je account is geblokkeerd: je apparaten blijven gekoppeld en werken weer zodra het is gedeblokkeerd."
 }
