@@ -145,6 +145,9 @@ markers = [
 [tool.coverage.run]
 source = ["lantern_bridge"]
 branch = true
+# Not sys.monitoring, the default from Python 3.14: it keeps every code object it has seen alive, and each bridge a
+# test makes compiles its own, so the suite's memory doubled
+core = "ctrace"
 
 [tool.coverage.report]
 # Today's 92 %, rounded down: a drop fails the run instead of going unnoticed

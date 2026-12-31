@@ -24,6 +24,9 @@ env:
   UV_LOCKED: "1"
   # The version of uv, as setup-uv's step installs it
   UV_VERSION: 0.13.6
+  # A Python that uv downloads, never the runner's own: Ubuntu 26.04's is 3.14.4, whose incremental garbage
+  # collector let the tests' memory grow until the runner was shut down (CPython reverted it in 3.14.5)
+  UV_PYTHON_PREFERENCE: only-managed
 
 jobs:
   lint:
