@@ -1,4 +1,7 @@
 {% extends "base.html" %}
+{% block look %} work folk wide deck{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/admin/static/watch.css"><link rel="stylesheet" href="/admin/static/people.css"><link rel="stylesheet" href="/admin/static/deck.css">{% endblock %}
+{% block scripts %}<script src="/admin/static/watch.js" defer></script>{% endblock %}
 {% set to = back_of or out_of %}
 {% set parent = ("/admin" ~ to.path, to.name) if to else ("/admin/bridges", _("Linked bridges")) %}
 {% block title %}{{ _("Receive the games of {name}", name=back_of.name) if back_of else _("Share with {name}", name=out_of.name) if out_of else _("Link a bridge") }}{% endblock %}

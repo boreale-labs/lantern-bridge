@@ -1,0 +1,61 @@
+/* SPDX-FileCopyrightText: 2026 JigSawFr
+   SPDX-License-Identifier: MIT */
+/* The pages of the content and of the bridge itself (body.deck): sources, linked bridges, mirrors, standby, settings,
+   health and logs. They take the width the window has and add columns rather than stretch: what repeats lies side by
+   side, a long form runs in two columns, and watch.js brings the panes in. No frosted glass, as in watch.css. */
+.deck main :is(.card,.scroll,.topics,.people),.deck main .report,.deck #log{border-radius:1.5rem}
+.deck main .card .scroll{border-radius:0}
+.deck main h2{letter-spacing:-.025em}
+@media (min-width:75em){body.deck.wide main{max-width:140rem;padding-inline:clamp(1rem,3vw,4.5rem)}}
+body.deck.wide main>.lede{max-width:46rem}
+@media (prefers-reduced-motion:no-preference){.deck main :is(.sources>.card,#live>.card){transition:border-color .2s,box-shadow .2s}}
+
+/* -- the sources, the places a copy goes and those it comes from: a card each, side by side --------------------------- */
+.deck main ol.sources{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,27rem),1fr));gap:1rem;align-items:start}
+.deck main ol.sources>.card{margin:0;min-width:0}
+@media (hover:hover) and (pointer:fine){.deck main ol.sources>.card:hover{border-color:rgb(var(--aurora-rgb) / .45);box-shadow:0 1.6rem 2.6rem -1.8rem #000}}
+
+/* -- mirrors and standby: what is followed live, in as many columns as fit -------------------------------------------- */
+.deck #live:has(>.card){display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,34rem),1fr));gap:1rem;align-items:start;margin-block:1rem}
+.deck #live:has(>.card)>*{min-width:0;margin:0}
+.deck #live:has(>.card)>:not(.card),.deck #live>.card:is(.down,:has(ol.sources)){grid-column:1 / -1}
+.deck #live .card>ol.sources>.card{background:var(--hover)}
+/* one's own bridges beside those of others */
+@media (min-width:100em){
+  .deck #live:has(>.linkset~.linkset){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 1.5rem;align-items:start}
+  .deck #live:has(>.linkset~.linkset)>:not(.linkset){grid-column:1 / -1}
+}
+
+/* -- health: what needs someone on a pane, then the services side by side --------------------------------------------- */
+.deck .troubles,.deck .services>section,.deck section.services{background:var(--surface);border:1px solid var(--line);border-radius:1.5rem;padding:1.3rem 1.5rem;min-width:0}
+.deck div.services{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,27rem),1fr));gap:1rem;align-items:start;max-width:none;margin-block:1rem}
+.deck div.services>section{margin:0}
+.deck section.services{max-width:none;margin-top:1rem}
+.deck .services h2{margin-top:0}
+
+/* -- the settings: the subjects in as many columns as fit ------------------------------------------------------------- */
+.deck .subjects{columns:19rem 4}
+.deck .subjects section{background:var(--surface);border:1px solid var(--line);border-radius:1.5rem;padding:1.15rem 1.35rem;margin-bottom:1rem}
+.deck .links>li,.deck .recipes details{min-width:0}
+/* one subject: a long form runs in two columns where the window has room, and several cards lie side by side */
+@media (min-width:100em){
+  .deck .settings{grid-template-columns:14rem minmax(0,1fr)}
+  .deck .settings .pane{max-width:100rem}
+  .deck .settings .pane>:not(.card){max-width:52rem}
+  .deck .settings .pane:not(:has(>.card~.card))>.card:not(:has(>:nth-child(7),>.by-way)){max-width:52rem}
+  .deck .settings .pane:not(:has(>.card~.card))>form.card:has(>:nth-child(7)){columns:2 30rem;column-gap:3rem}
+  .deck .settings .pane:not(:has(>.card~.card))>form.card:has(>:nth-child(7))>*{break-inside:avoid}
+  .deck .settings .pane:not(:has(>.card~.card))>form.card:has(>:nth-child(7))>:is(h2,h3,.setting.toggle){break-after:avoid}
+  .deck .settings .pane:not(:has(>.card~.card))>form.card>:is(.savebar,.ends){column-span:all}
+  .deck .settings .pane>.card>.by-way{columns:2 30rem;column-gap:3rem}
+  .deck .settings .pane>.card>.by-way>:not(.only-resend,.only-smtp){break-inside:avoid}
+  .deck .settings .pane>.card>.by-way>:is(.only-resend,.only-smtp)>*{break-inside:avoid}
+  .deck .settings .pane>.card>.by-way>:is(h2,h3){break-after:avoid;margin-top:0}
+  .deck .settings .pane:has(>.card~.card){columns:2 34rem;column-gap:1rem}
+  .deck .settings .pane:has(>.card~.card)>*{break-inside:avoid}
+  .deck .settings .pane:has(>.card~.card)>:not(.card){column-span:all}
+  .deck .settings .pane:has(>.card~.card)>.card{margin-block:0 1rem}
+}
+
+/* -- logs: the whole height of the window ----------------------------------------------------------------------------- */
+.deck #log{max-height:max(24rem,calc(100dvh - 19rem))}

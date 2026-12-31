@@ -1,4 +1,7 @@
 {% extends "base.html" %}
+{% block look %} work folk wide deck{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/admin/static/watch.css"><link rel="stylesheet" href="/admin/static/people.css"><link rel="stylesheet" href="/admin/static/deck.css">{% endblock %}
+{% block scripts %}<script src="/admin/static/watch.js" defer></script>{% endblock %}
 {% block title %}{{ _("Linked bridges") }}{% endblock %}
 {% block action %}{% if links or guests %}<a class="button" href="/admin/bridges/new">{{ icon("plus", 18) }}{{ _("Link a bridge") }}</a>{% endif %}{% endblock %}
 {% block body %}
