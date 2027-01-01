@@ -805,7 +805,7 @@ and its first pairing. Then:
 
 ### Services
 
-*Settings › Services* shows everything the bridge does, one card a service with its parts. Game requests, games sent to a console, kept games, messages, RSS feeds, telemetry, history, rankings and metrics are turned on and off there; app backups and game saves are set there to *Off*, *Optional* (the default), *Proposed* or *Required*; the rest says whether it is on and links to its own page. What is off leaves the menus. What people saved stays, and can still be taken back and erased. A console that asks for a required service and whose person refuses it does not pair; those already paired are never blocked, and an app too old to ask is told to update.
+*Settings › Services* shows everything the bridge does, one card a service with its parts. Game requests, games sent to a console, kept games, messages, RSS feeds, telemetry, history, rankings and metrics are turned on and off there; app backups and game saves are set there to *Off*, *Optional* (the default), *Proposed* or *Required*; the rest says whether it is on and links to its own page. What is off leaves the menus. What people saved stays, and can still be taken back and erased. A console that asks for a required service and whose person refuses it does not pair; those already paired are never blocked, and an app too old to ask is told to update. *Shared play time*, under *Household*, is new and off: turned on (*Optional* or *Proposed*), the consoles of one account tell one another the time played, sealed, so the bridge cannot read it. Turning it off erases what they shared.
 
 ### App backups
 
