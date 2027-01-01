@@ -715,6 +715,7 @@
     if ([...form.querySelectorAll("fieldset[data-some]")].some((set) => set.offsetParent && !set.querySelector(":checked"))) return []; // it will be refused
     const span = (one, value) => (one.options && Number(value) === 0 ? Infinity : Number(value)); // of the choices, 0 has no end
     const texts = new Map(); // what is said -> of which (`data-name`)
+    const after = new Set(); // what follows from several of them: said once, at the end
     for (const one of form.querySelectorAll("[data-loses], [data-opens], [data-moves]")) {
       const { loses, opens, moves, name } = one.dataset;
       let text = "";
@@ -727,8 +728,11 @@
         if (was && span(one, one.value) < span(one, was.value)) text = loses;
       }
       if (text) texts.set(text, [...(texts.get(text) || []), ...(name ? [name] : [])]);
+      // the last of two switches something else needs (`data-last`) takes that with it (`data-then`)
+      const { last, then } = one.dataset;
+      if (last && one.defaultChecked && !one.checked && !document.getElementById(last).checked) after.add(then);
     }
-    return [...texts].map(([text, names]) => (names.length ? `${text} ${names.join(", ")}.` : text));
+    return [...texts].map(([text, names]) => (names.length ? `${text} ${names.join(", ")}.` : text)).concat([...after]);
   };
   if (cards.length) {
     document.addEventListener("click", (e) => {

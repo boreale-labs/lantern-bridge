@@ -11,6 +11,7 @@
 {%- elif key == "telemetry" %}<small>{{ _n("{count} console has sent something.", "{count} consoles have sent something.", counts.telemetry) }} <a href="/admin/config/asks">{{ _("What this server asks for") }}</a></small>
 {%- elif key == "messages" %}<small>{{ _n("{count} console may receive them.", "{count} consoles may receive them.", counts.messages) }}</small>
 {%- endif %}{% if row.needs %}<small class="waits">{{ _("Needs: {service}", service=_(row.needs)) }}</small>{% endif %}{% endmacro %}
+{% macro last(row) %}{% if row.last_of %} data-last="f-on_{{ row.last_of }}" data-then="{% if row.kept or row.copies %}{{ _n("With Games and Homebrew both off, Downloads goes off too: {count} game kept here is deleted. The shops still have it.", "With Games and Homebrew both off, Downloads goes off too: {count} games kept here are deleted. The shops still have them.", row.kept) }}{% if row.copies %} {{ ui.mirrored(row.copies) }}{% endif %}{% else %}{{ _("With Games and Homebrew both off, Downloads goes off too.") }}{% endif %}"{% endif %}{% endmacro %}
 {% macro link(row) %}{% if row.service.set_at and can("/admin/" ~ row.service.set_at) %}<a class="set" href="/admin/{{ row.service.set_at }}" aria-label="{{ _('Settings of {name}', name=_(row.service.label)) }}">{{ _("Settings") }}</a>{% endif %}{% endmacro %}
 {% block pane %}
 <p class="lede">{{ _("Choose what this bridge does. What people saved here stays, and they can always take it back or erase it.") }}</p>
@@ -30,7 +31,7 @@
         {% if row.kind == "level" and key == "play_time" %}{{ level(row, _n("{count} console shares its play time here.", "{count} consoles share their play time here.", counts.play_time), _("What the consoles shared is erased. They send it again if you turn it back on.") if counts.play_time else "") }}
         {% elif row.kind == "level" %}{{ level(row, _n("{count} console has a backup here.", "{count} consoles have a backup here.", counts.app_backups) if key == "app_backups" else _n("{count} console has sent a save here.", "{count} consoles have sent a save here.", counts.saves)) }}
         {% elif row.kind == "switch" %}<div class="setting toggle">
-          <input type="checkbox" role="switch" id="f-on_{{ key }}" name="on_{{ key }}"{% if ((("on_" ~ key) in typed) if typed is not none else row.own) %} checked{% endif %}{% if locked or row.needs %} disabled{% endif %}{% if row.loses %} data-loses="{{ _(row.loses) }}{% if row.copies %} {{ ui.mirrored(row.copies) }}{% endif %}"{% endif %}>
+          <input type="checkbox" role="switch" id="f-on_{{ key }}" name="on_{{ key }}"{% if ((("on_" ~ key) in typed) if typed is not none else row.own) %} checked{% endif %}{% if locked or row.needs %} disabled{% endif %}{% if row.loses %} data-loses="{{ _(row.loses) }}{% if row.copies %} {{ ui.mirrored(row.copies) }}{% endif %}"{% endif %}{{ last(row) }}>
           <label for="f-on_{{ key }}">{{ _(row.service.label) }}{% if row.service.console == "consent" %} <span class="badge">{{ _("on the console") }}</span>{% endif %}</label>
           {% if not (locked or row.needs) %}<input type="hidden" name="has_{{ key }}" value="1">{% endif %}
           <p class="hint">{{ _(row.service.about) }} {{ link(row) }}{{ note(row) }}</p>
@@ -43,7 +44,7 @@
       {% endfor %}
     </details>
     {% if head %}{% set key = top.key %}<div class="svchead">
-      <input type="checkbox" role="switch" id="f-on_{{ key }}" name="on_{{ key }}" aria-label="{{ _(top.label) }}"{% if ((("on_" ~ key) in typed) if typed is not none else head.own) %} checked{% endif %}{% if locked %} disabled{% endif %}{% if head.loses %} data-loses="{{ _(head.loses) }}{% if head.copies %} {{ ui.mirrored(head.copies) }}{% endif %}"{% endif %}>
+      <input type="checkbox" role="switch" id="f-on_{{ key }}" name="on_{{ key }}" aria-label="{{ _(top.label) }}"{% if ((("on_" ~ key) in typed) if typed is not none else head.own) %} checked{% endif %}{% if locked %} disabled{% endif %}{% if head.loses %} data-loses="{{ _(head.loses) }}{% if head.copies %} {{ ui.mirrored(head.copies) }}{% endif %}"{% endif %}{{ last(head) }}>
       {% if not locked %}<input type="hidden" name="has_{{ key }}" value="1">{% endif %}
     </div>{% endif %}
     </div>

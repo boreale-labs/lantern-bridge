@@ -25,6 +25,8 @@ from lantern.links import (
 from lantern.profiles import title_id_ok
 from lantern.vocabulary import PLATFORM
 
+from lantern_bridge import services as registry
+
 if TYPE_CHECKING:
     from lantern_bridge.config import Config
 
@@ -65,12 +67,12 @@ NOT_KEPT = "This server keeps no list for that site."
 
 def pages(config: Config) -> tuple[str, ...]:
     """What the handshake says of these pages (`pages`)."""
-    return ("title", "share") if config.shares_lists else ("title",)
+    return ("title", "share") if registry.on(config, "site-lists") else ("title",)
 
 
 def shares(config: Config, origin: str) -> bool:
     """Whether the person who runs the server lets people send their list to that site (L-24.2-1)."""
-    return config.shares_lists and origin in config.sites.origins
+    return registry.on(config, "site-lists") and origin in config.sites.origins
 
 
 def read_title(query: str) -> tuple[str, tuple[str, ...]] | None:

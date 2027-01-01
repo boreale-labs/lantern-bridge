@@ -1265,6 +1265,11 @@ _SWITCHES: dict[str, Callable[[Config, bool], None]] = {
 
 #: What turning off each of these stops, said before it is saved. None of them erases anything.
 STOPS = {
+    "games": (
+        "Consoles are no longer offered any game, and no source is read. Game requests, games sent to consoles, "
+        "wishes, cheats, arrivals, linked bridges and mirrors stop with it. Your game files are not touched, and "
+        "your choices are kept."
+    ),
     "wishes": (
         "Wish lists, upcoming games and follows leave the pages, and their notices stop. Consoles stop syncing "
         "wishes and the list of installed games. Nothing is erased."
@@ -1324,6 +1329,8 @@ class ServiceRow:
     loses: str = ""  # what turning it off erases at once
     needs: str = ""  # the label of what it waits for, while that is off
     copies: int = 0  # the files held for another bridge that turning it off deletes too
+    last_of: str = ""  # the other service Downloads needs: both off, Downloads goes too
+    kept: int = 0  # the games kept here that go with Downloads then
 
 
 @dataclass(frozen=True, slots=True)
@@ -1337,9 +1344,10 @@ class ServiceCard:
         return sum(row.on for row in self.rows)
 
 
-def service_cards(config: Config, *, far: bool, histories: int, copies: int = 0) -> list[ServiceCard]:
+def service_cards(config: Config, *, far: bool, histories: int, copies: int = 0, kept: int = 0) -> list[ServiceCard]:
     """The services with their parts, as the page Services draws them. `far`: a source is a shop or a slow folder;
-    `histories`: how many histories of consoles are kept; `copies`: the files held for another bridge."""
+    `histories`: how many histories of consoles are kept; `copies`: the files held for another bridge; `kept`: the
+    games kept here, those copies apart."""
 
     def row(one: registry.Service) -> ServiceRow:
         own = one.switched is None or one.switched(config)
@@ -1359,7 +1367,12 @@ def service_cards(config: Config, *, far: bool, histories: int, copies: int = 0)
         }.get(one.key, "")
         needs = registry.BY_KEY[waits].label if waits else ""
         gone = copies if one.key in ("cache", "downloads") else 0
-        return ServiceRow(one, kind, registry.on(config, one.key), own, loses, needs, gone)
+        # Downloads needs one of Games and Homebrew: turning off the last of them turns it off, and empties it
+        other = {"games": "homebrew", "homebrew": "games"}.get(one.key, "")
+        if not registry.on(config, "downloads"):
+            other = ""
+        shown = registry.on(config, one.key)
+        return ServiceRow(one, kind, shown, own, loses, needs, gone, other, kept)
 
     return [
         ServiceCard(
@@ -2023,7 +2036,7 @@ def states(
         }.get(config.queue.mode, switch(False)),
         "cache": (room, "") if config.cache.enabled else switch(False),
         "atlas": switch(config.atlas),
-        "inbox": switch(config.inbox is not None),
+        "inbox": switch(registry.on(config, "inbox")),
         "notifications": switch(bool(config.notify)),
         "mail": switch(config.mail.enabled),
         "webhooks": (n("{count} webhook", "{count} webhooks", webhooks), "") if webhooks else switch(False),
@@ -2037,8 +2050,8 @@ def states(
         else (t("The four built-in ones"), ""),
         "sessions": (n("{count} open", "{count} open", sessions), ""),
         "messages": switch(config.messages.enabled),
-        "requests": switch(config.requests.enabled),
-        "pickups": switch(config.pickups.enabled),
+        "requests": switch(registry.on(config, "requests")),
+        "pickups": switch(registry.on(config, "pickups")),
         "saves": (t("{size} MiB per account", size=config.saves.account_mib), "")
         if config.saves.enabled
         else switch(False),

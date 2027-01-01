@@ -356,7 +356,8 @@ class _Server(LanternApp):
 
     def route(self, request: ServerRequest) -> ServerResponse:
         """An empty list, said before the first reading ends, would empty the shelf of who reads it: later, instead."""
-        early = self.runtime.unread and not self.runtime.listed  # looked at first: it may be filled meanwhile
+        # looked at first: it may be filled meanwhile. With Games off there is no list to wait for
+        early = self.runtime.games_on and self.runtime.unread and not self.runtime.listed
         if not early or request.path.removeprefix(f"{self.base}/v1/").split("/")[0] not in (
             "apps",
             "titles",
@@ -721,7 +722,9 @@ def _build(
         marks,
     ) = shared
     # A service that is off takes its family with it: none of it is offered, and its routes answer 404
-    families = [f for f in LIBRARY_FAMILIES if f not in ("cheats", "homebrew") or registry.on(config, f)]
+    # With Games off, the server has no library (spec § 6): only homebrew's files are served then
+    kinds = {"library": "games", "titles": "games", "sections": "games", "cheats": "cheats", "homebrew": "homebrew"}
+    families = [f for f in LIBRARY_FAMILIES if registry.on(config, kinds[f])]
     library = BridgeLibrary(base="/api/lantern", cache=cache, addresses=addresses, families=families)
     runtime = Runtime(
         config,
@@ -781,10 +784,10 @@ def _build(
         key: file
         for key, on, store, file in (
             ("messages", kept.enabled, accounts.messages, MESSAGES_FILE),
-            ("requests", config.requests.enabled, runtime.requests, REQUESTS_FILE),
+            ("requests", registry.on(config, "requests"), runtime.requests, REQUESTS_FILE),
             ("wishes", registry.on(config, "wishes"), accounts.sync, SYNC_FILE),
-            ("pickups", config.pickups.enabled, accounts.pickups, PICKUPS_FILE),
-            ("site-lists", config.shares_lists, accounts.lists, LISTS_FILE),
+            ("pickups", registry.on(config, "pickups"), accounts.pickups, PICKUPS_FILE),
+            ("site-lists", registry.on(config, "site-lists"), accounts.lists, LISTS_FILE),
             ("offline", offline.days > 0 and seed is not None, accounts.offline, passes.FILE),
             ("app-backups", config.app_backups.enabled, backups, BACKUPS_FOLDER),
             ("saves", True, runtime.saves, SAVES_FOLDER),
@@ -873,7 +876,7 @@ def _build(
         offline_away=lambda: () if runtime.listed else None,  # a source that does not answer keeps its games
         companions=companions,
     )
-    lantern.pickups_on = config.pickups.enabled
+    lantern.pickups_on = registry.on(config, "pickups")
     _wire_sights(runtime, lantern, accounts, accounts.sights)
     app.state.mirrors, app.state.mirroring = mirrors, mirroring
     _wire_mirrors(runtime, lantern, accounts, mirrors=mirrors, mirroring=mirroring)

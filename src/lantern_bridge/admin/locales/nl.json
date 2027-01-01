@@ -5930,5 +5930,11 @@
   "Accounts without shared play time": "Accounts zonder gedeelde speeltijd",
   "These accounts do not have the right to share their play time here. Tick those you want to give it to. A device already paired never gains a right by itself, so it has to pair again.": "Deze accounts mogen hier hun speeltijd niet delen. Vink aan wie je het recht wilt geven. Een al gekoppeld apparaat krijgt nooit vanzelf een recht, dus het moet opnieuw worden gekoppeld.",
   "Share the time played between your consoles": "De gespeelde tijd tussen je consoles delen",
-  "Family pages leave the accounts. Age limits and pauses already set stay: only you can lift a pause then. The play time the consoles share is erased.": "De gezinspagina’s verdwijnen uit de accounts. Ingestelde leeftijdsgrenzen en pauzes blijven: alleen jij kunt een pauze dan opheffen. De speeltijd die de consoles delen wordt gewist."
+  "Family pages leave the accounts. Age limits and pauses already set stay: only you can lift a pause then. The play time the consoles share is erased.": "De gezinspagina’s verdwijnen uit de accounts. Ingestelde leeftijdsgrenzen en pauzes blijven: alleen jij kunt een pauze dan opheffen. De speeltijd die de consoles delen wordt gewist.",
+  "Consoles are no longer offered any game, and no source is read. Game requests, games sent to consoles, wishes, cheats, arrivals, linked bridges and mirrors stop with it. Your game files are not touched, and your choices are kept.": "Consoles krijgen geen games meer aangeboden en er wordt geen bron gelezen. Gameverzoeken, naar consoles gestuurde games, wensen, cheats, aanvoer, gekoppelde bridges en mirrors stoppen mee. Uw gamebestanden blijven onaangeroerd en uw keuzes blijven bewaard.",
+  "With Games and Homebrew both off, Downloads goes off too: {count} game kept here is deleted. The shops still have it.": "Staan Games en Homebrew allebei uit, dan gaat Downloads ook uit: {count} hier bewaarde game wordt verwijderd. De winkels hebben hem nog.",
+  "With Games and Homebrew both off, Downloads goes off too: {count} games kept here are deleted. The shops still have them.": "Staan Games en Homebrew allebei uit, dan gaat Downloads ook uit: {count} hier bewaarde games worden verwijderd. De winkels hebben ze nog.",
+  "not read while Games is off": "niet gelezen zolang Games uit staat",
+  "Games are off: no source is read.": "Games staat uit: er wordt geen bron gelezen.",
+  "With Games and Homebrew both off, Downloads goes off too.": "Staan Games en Homebrew allebei uit, dan gaat Downloads ook uit."
 }

@@ -505,7 +505,7 @@ class Space:
 
     def browses(self, user: User) -> bool:
         """Whether the account sees the library on its pages, as its consoles do."""
-        return "library" in user.scopes and not user.frozen
+        return self.runtime.games_on and "library" in user.scopes and not user.frozen
 
     def on(self, user: User) -> dict[str, list[On]]:
         """Where the person has each game, as far as their consoles say it here."""

@@ -176,7 +176,7 @@ def _chosen(runtime: Runtime) -> bool:
 
 def _library(runtime: Runtime, checks: Checks) -> list[Service]:
     # A friend's bridge is no part of what this one promises: what it does is on the page of the linked bridges
-    sources = [s for s in runtime.config.sources if s.id not in runtime.friends]
+    sources = [s for s in runtime.config.sources if s.id not in runtime.friends and runtime.games_on]
     states = {s.id: _source_state(runtime, checks, s.id) for s in sources}
     index = checks.get("index", health.OK)
     # A RomM read for its sheets alone has no file to give
@@ -184,7 +184,7 @@ def _library(runtime: Runtime, checks: Checks) -> list[Service]:
     href = "/admin/library"
     if index == health.FAIL:
         library = Service("library", _GAMES, "Library", DOWN, "The list of games cannot be read.", href=href)
-    elif not sources and not runtime.config.homebrew and not _chosen(runtime):
+    elif not runtime.games_on or (not sources and not runtime.config.homebrew and not _chosen(runtime)):
         library = Service("library", _GAMES, "Library", OFF, href=href)
     elif not runtime.listed:
         library = Service("library", _GAMES, "Library", WAIT, "The games are being read.", href=href)

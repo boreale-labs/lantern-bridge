@@ -5930,5 +5930,11 @@
   "Accounts without shared play time": "プレイ時間を共有できないアカウント",
   "These accounts do not have the right to share their play time here. Tick those you want to give it to. A device already paired never gains a right by itself, so it has to pair again.": "これらのアカウントには、ここでプレイ時間を共有する権限がありません。権限を与えるものにチェックを入れてください。ペアリング済みの機器に権限が自動で加わることはないため、ペアリングし直す必要があります。",
   "Share the time played between your consoles": "自分の本体どうしでプレイ時間を共有する",
-  "Family pages leave the accounts. Age limits and pauses already set stay: only you can lift a pause then. The play time the consoles share is erased.": "ファミリーのページがアカウントから消えます。設定済みの年齢制限と一時停止は残り、一時停止を解除できるのはあなただけになります。本体が共有しているプレイ時間は消去されます。"
+  "Family pages leave the accounts. Age limits and pauses already set stay: only you can lift a pause then. The play time the consoles share is erased.": "ファミリーのページがアカウントから消えます。設定済みの年齢制限と一時停止は残り、一時停止を解除できるのはあなただけになります。本体が共有しているプレイ時間は消去されます。",
+  "Consoles are no longer offered any game, and no source is read. Game requests, games sent to consoles, wishes, cheats, arrivals, linked bridges and mirrors stop with it. Your game files are not touched, and your choices are kept.": "コンソールにはゲームが提供されなくなり、ソースは読み込まれません。ゲームのリクエスト、コンソールへの送信、ウィッシュ、チート、取り込み、リンクしたブリッジ、ミラーも停止します。ゲームのファイルはそのまま残り、設定も保持されます。",
+  "With Games and Homebrew both off, Downloads goes off too: {count} game kept here is deleted. The shops still have it.": "ゲームと Homebrew の両方がオフになると、ダウンロードもオフになります。ここに保存した {count} 本のゲームが削除されます。ショップには残ります。",
+  "With Games and Homebrew both off, Downloads goes off too: {count} games kept here are deleted. The shops still have them.": "ゲームと Homebrew の両方がオフになると、ダウンロードもオフになります。ここに保存した {count} 本のゲームが削除されます。ショップには残ります。",
+  "not read while Games is off": "ゲームがオフの間は読み込みません",
+  "Games are off: no source is read.": "ゲームはオフです。ソースは読み込まれません。",
+  "With Games and Homebrew both off, Downloads goes off too.": "ゲームと Homebrew の両方がオフになると、ダウンロードもオフになります。"
 }

@@ -63,6 +63,8 @@ class Pick:
 
 def _sources(runtime: Runtime, checks: Mapping[str, str]) -> Line:
     name, href = "Sources", "/admin/sources"
+    if not runtime.games_on:
+        return Line(name, OFF, "not read while Games is off", href=href)
     seen = {s.id: runtime.stats.sources.get(s.id) for s in runtime.config.sources}
     if not seen:
         return Line(name, OFF, "none yet", href="/admin/start")
@@ -84,6 +86,8 @@ def _sources(runtime: Runtime, checks: Mapping[str, str]) -> Line:
 
 def _games(state: Mapping[str, Any], size: Callable[[float], str], duration: Callable[[float], str]) -> Line:
     href = "/admin/library"
+    if not state.get("games_on", True):
+        return Line("Games", OFF, "off", href="/admin/config/services#service-games")
     if state["pending"]:
         fields = {
             "done": state["hashed"],

@@ -48,7 +48,7 @@ class Check:
 def run(runtime: Runtime, now: float | None = None) -> list[Check]:
     now = time.time() if now is None else now
     checks: list[Check] = []
-    for source in runtime.config.sources:
+    for source in runtime.config.sources if runtime.games_on else ():
         seen = runtime.stats.sources.get(source.id)
         if source.id in runtime.friends and seen is not None and seen.error is not None and seen.error not in SAID:
             # A friend's bridge may be off at night, and nobody here can do anything about it: only its page says so
