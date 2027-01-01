@@ -1,6 +1,8 @@
 // The admin pages in a real browser, at a desktop and a phone width: what the HTML tests cannot see.
 // Usage: node tests/browser/run.mjs   (needs `playwright`; starts tests/browser/serve.py itself)
 // ONLY="menu|tabs" runs the tests whose name matches; PORT lets two runs share a machine (each takes the ten that follow).
+// SHARD="2/3" runs every third test from the second: the CI splits the run between machines. RESULTS=<file> writes
+// what each test did and how long it took, as JSON, for the run's summary (tools/ci_summary.py).
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createHmac } from "node:crypto";
@@ -52,13 +54,20 @@ const leaving = /^EventSource cannot load .* due to access control checks|downlo
 const fault = (error) => !leaving.test(String(error).replace(/^\[?(JavaScript )?Error: "?/, ""));
 let failed = 0;
 const only = new RegExp(process.env.ONLY || "");
+const [shard, shards] = (process.env.SHARD || "1/1").split("/").map(Number);
+assert.ok(shard >= 1 && shard <= shards, `SHARD=${process.env.SHARD} names no shard`);
+const results = [];
+let seen = 0;
 const test = async (name, size, body, chromiumOnly = false) => {
   if (!only.test(name)) return;
+  if (seen++ % shards !== shard - 1) return;
   if (chromiumOnly && ENGINE !== "chromium") return console.log(`skip ${name}: it is driven by Chromium's own protocol`);
   const context = await browser.newContext({ viewport: size });
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (error) => fault(error) && errors.push(String(error)));
+  const started = Date.now();
+  const done = (failure) => results.push({ name, seconds: (Date.now() - started) / 1000, ...(failure && { failure }) });
   try {
     await page.goto(`${BASE}/login`);
     await page.fill("input[name=name]", "boss");
@@ -68,8 +77,10 @@ const test = async (name, size, body, chromiumOnly = false) => {
     await body(page);
     assert.deepEqual(errors, [], "no script error");
     console.log(`ok   ${name}`);
+    done();
   } catch (error) {
     failed++;
+    done(error.message);
     console.log(`FAIL ${name}\n     ${error.message}`);
   } finally {
     await context.close();
@@ -2707,4 +2718,5 @@ for (const [width, side, bar] of [[390, 0, true], [900, 70, false], [1440, 248, 
 
 await browser.close();
 server.kill();
+if (process.env.RESULTS) writeFileSync(process.env.RESULTS, JSON.stringify(results));
 process.exit(failed ? 1 : 0);

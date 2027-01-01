@@ -15,7 +15,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-import httpx
+import httpx2
 import pytest
 from lantern.models import Rating, RatingCap, Title
 from lantern.server.http import ProblemError
@@ -70,8 +70,8 @@ def player(bridge: Bridge, name: str, cap: RatingCap | None = None) -> dict[str,
     return {"Authorization": f"Bearer {name}-token"}
 
 
-def ask(bridge: Bridge, path: str, who: dict[str, str]) -> httpx.Response:
-    answer: httpx.Response = bridge.client.get(f"/api/lantern/v1{path}", headers=who)
+def ask(bridge: Bridge, path: str, who: dict[str, str]) -> httpx2.Response:
+    answer: httpx2.Response = bridge.client.get(f"/api/lantern/v1{path}", headers=who)
     return answer
 
 

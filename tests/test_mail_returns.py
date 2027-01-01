@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import httpx2
 import pytest
 from fastapi import Request
 from fastapi.testclient import TestClient
@@ -60,7 +61,7 @@ def _call(app: Any, event: object, ident: str = "msg_1", *, late: float = 0.0, *
     at = str(int(time.time() - late))
     signed = {"svix-id": ident, "svix-timestamp": at, "svix-signature": _signature(ident, at, body)}
     head = signed | {k.replace("_", "-"): v for k, v in headers.items()}
-    reply: httpx.Response = _browser(app).post(returns.PATH, content=body, headers=head)
+    reply: httpx2.Response = _browser(app).post(returns.PATH, content=body, headers=head)
     assert not reply.content and "set-cookie" not in reply.headers
     return reply.status_code
 

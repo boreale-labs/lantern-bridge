@@ -164,8 +164,15 @@ def umbrel(work: Path, image: str, catalog: Path | None) -> None:
             text=True,
             check=False,
         )
-        print(done.stdout, done.stderr)
-        errors = [line for line in done.stdout.splitlines() if line.startswith("::error") and "digest" not in line]
+        # What waits for that day, and the security options the catalog asks to justify in its own pull request,
+        # are said as plain lines: as the linter prints them, they are an error and a warning on a green run
+        waiting = ("must include both a tag and", "justify this in the PR")
+        lines = done.stdout.splitlines()
+        for line in lines:
+            known = line.startswith("::") and any(words in line for words in waiting)
+            print(f"for the day of submission: {line.rsplit('::', 1)[-1]}" if known else line)
+        print(done.stderr)
+        errors = [line for line in lines if line.startswith("::error") and "digest" not in line]
         assert not errors, "\n".join(errors)
         assert done.returncode == 0 or "::error" in done.stdout, "the linter did not run"
     app = work / "app-data"

@@ -209,8 +209,8 @@ def test_the_overview_shows_the_hashing_progress(tmp_path: Path) -> None:
     client.app.state.runtime.cycle()  # type: ignore[attr-defined]
     state = client.get("/admin/api/state").json()
     assert (state["hashed"], state["pending"], state["apps"], state["titles"]) == (1, 0, 1, 1)
-    page = client.get("/admin/")
-    assert "1, all verified" in page.text and "<progress" not in page.text
+    answered = client.get("/admin/")
+    assert "1, all verified" in answered.text and "<progress" not in answered.text
 
 
 def test_a_pairing_is_approved_from_the_page(tmp_path: Path) -> None:

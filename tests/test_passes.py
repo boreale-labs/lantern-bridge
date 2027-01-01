@@ -13,7 +13,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
-import httpx
+import httpx2
 import pytest
 from fastapi.testclient import TestClient
 from lantern.client import LanternClient
@@ -67,12 +67,12 @@ class Console:
         assert self.kept is not None
         return self.kept.headers(how.pop("key", self.key), sha(data), how.pop("method", "GET"), uri, "0" * 64, **how)
 
-    def ask(self, data: bytes, *, path: str = BLOBS, proof_of: bytes | None = None, **how: Any) -> httpx.Response:
+    def ask(self, data: bytes, *, path: str = BLOBS, proof_of: bytes | None = None, **how: Any) -> httpx2.Response:
         """A request to the mirror on the pass alone."""
         target = path + sha(data)
         more = how.pop("headers", {})
         headers = self.headers(proof_of or data, how.pop("uri", AT + target), **how) | more
-        answer: httpx.Response = self.pair.far.client.get(target, headers=headers)
+        answer: httpx2.Response = self.pair.far.client.get(target, headers=headers)
         return answer
 
 

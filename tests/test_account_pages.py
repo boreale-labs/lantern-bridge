@@ -129,7 +129,7 @@ def test_the_operator_gives_a_link_which_opens_the_account_once(tmp_path: Path) 
 def test_on_https_the_operator_gets_the_whole_link_with_its_code_after_the_hash(tmp_path: Path) -> None:
     app = _bridge(tmp_path)
     boss = _operator(app)
-    boss.base_url = httpx.URL("https://bridge.lan")
+    boss.base_url = "https://bridge.lan"
     csrf = _csrf(boss.get("/admin/accounts/lea").text)
     made = boss.post("/admin/accounts/lea/access", data={"csrf": csrf, "do": "link"})
     assert re.search(r"<code>https://bridge\.lan/account/first#[0-9A-Z-]{29}</code>", made.text), made.text
@@ -226,7 +226,7 @@ def test_one_session_opens_the_administration_and_the_accounts_own_pages(tmp_pat
     app = _bridge(tmp_path)
     boss = _operator(app)
     assert boss.cookies.get("lb_signed") and boss.cookies.get("lb_session") is None
-    boss.base_url = httpx.URL("https://bridge.lan")
+    boss.base_url = "https://bridge.lan"
     mine = boss.get("/account")  # the same browser: no second sign-in
     assert mine.status_code == 200 and "boss" in mine.text and 'href="/admin/"' in mine.text
     assert 'href="/account"' in boss.get("/admin/").text  # and the way back
@@ -243,7 +243,7 @@ def test_one_session_opens_the_administration_and_the_accounts_own_pages(tmp_pat
 def test_an_account_with_no_right_is_told_so_and_who_can_give_one_is_offered_to(tmp_path: Path) -> None:
     app = _bridge(tmp_path)
     boss = _operator(app)
-    boss.base_url = httpx.URL("https://bridge.lan")
+    boss.base_url = "https://bridge.lan"
     mine = boss.get("/account/me").text
     assert "This account has no rights yet." in mine and 'href="/admin/accounts/boss/access"' in mine
     messages = boss.get("/account/messages").text
@@ -264,7 +264,7 @@ def test_an_account_with_no_role_opens_no_page_of_the_administration(tmp_path: P
     browser = _signed(app, host="192.168.1.8")
     assert browser.get("/account").status_code == 200 and 'href="/admin/"' not in browser.get("/account").text
     browser.cookies.set("lb_signed", browser.cookies["lb_signed"], domain="bridge.lan", path="/")
-    browser.base_url = httpx.URL("https://bridge.lan")
+    browser.base_url = "https://bridge.lan"
     assert browser.get("/account").status_code == 200
     for path in ("/admin/", "/admin/accounts", "/admin/roles", "/admin/me"):
         reply = browser.get(path)

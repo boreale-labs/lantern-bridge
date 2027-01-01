@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 
 import pytest
-from httpx import Response
+from httpx2 import Response
 
 from lantern_bridge.admin import _FOLLOWED, bridges
 from lantern_bridge.config import LanternSource

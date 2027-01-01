@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-import httpx
+import httpx2
 import pytest
 
 from lantern_bridge import actions
@@ -101,8 +101,8 @@ def test_each_asks_for_its_right_and_is_closed_to_members(tmp_path: Path, call: 
     lines = app.state.runtime.history.count_events()
     client, (method, path) = _client(app), call
 
-    def ask(headers: dict[str, str]) -> httpx.Response:
-        answer: httpx.Response = client.request(method, BASE + path, headers=headers, json=body)
+    def ask(headers: dict[str, str]) -> httpx2.Response:
+        answer: httpx2.Response = client.request(method, BASE + path, headers=headers, json=body)
         return answer
 
     assert ask({}).status_code == 401

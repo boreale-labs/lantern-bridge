@@ -16,10 +16,15 @@ env:
   PLAYWRIGHT_VERSION: 1.55.0
 
 jobs:
+  # The tests of the pages on three machines, each with a bridge of its own (SHARD, tests/browser/run.mjs)
   browser:
-    name: admin pages in Chromium
+    name: admin pages in Chromium (${{ matrix.shard }}/3)
     runs-on: ubuntu-26.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -29,6 +34,7 @@ jobs:
         with:
           version: ${{ env.UV_VERSION }}
           python-version: "3.15"
+          save-cache: false
       - name: Install
         run: uv sync
       # Playwright's own installer does not know this runner image, so the browser is the one the image carries
@@ -43,4 +49,30 @@ jobs:
           NODE_PATH: ${{ runner.temp }}/pw/node_modules
           PYTHON: .venv/bin/python
           PLAYWRIGHT_MODULE: playwright-core
+          SHARD: ${{ matrix.shard }}/3
+          RESULTS: browser-${{ matrix.shard }}.json
         run: node tests/browser/run.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: browser-${{ matrix.shard }}
+          path: browser-${{ matrix.shard }}.json
+          retention-days: 3
+          overwrite: true
+
+  results:
+    name: admin pages, results
+    needs: browser
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: browser-*
+          path: shards
+      - name: Summary
+        run: python3 tools/ci_summary.py browser shards --shards 3

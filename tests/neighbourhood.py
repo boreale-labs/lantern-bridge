@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import httpx2
 import pytest
 from fastapi.testclient import TestClient
 from lantern.uid import new_uid
@@ -146,7 +147,7 @@ class Bridge:
         assert link is not None
         return link
 
-    def take(self, name: str, *, first: int | None = None, headers: dict[str, str] | None = None) -> httpx.Response:
+    def take(self, name: str, *, first: int | None = None, headers: dict[str, str] | None = None) -> httpx2.Response:
         """What a console of this bridge gets when it downloads a game."""
         if self.accounts.user("console") is None:
             self.accounts.create_user("console", ["library"])
@@ -154,7 +155,7 @@ class Bridge:
         app = next(a for a in self.runtime.projection.library.apps() if a.name == name)
         ranged = {"Range": f"bytes={first}-"} if first is not None else {}
         sent = {"Authorization": "Bearer console-token", **ranged, **(headers or {})}
-        answer: httpx.Response = self.client.get(f"{app.file}", headers=sent)
+        answer: httpx2.Response = self.client.get(f"{app.file}", headers=sent)
         return answer
 
     def look(self) -> None:

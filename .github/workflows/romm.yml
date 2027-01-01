@@ -54,6 +54,7 @@ jobs:
         with:
           version: ${{ env.UV_VERSION }}
           python-version: "3.15"
+          save-cache: false
       - name: Install
         run: uv sync
       # A registry that hiccups is not a RomM that changed
