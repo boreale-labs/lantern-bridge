@@ -634,7 +634,8 @@ def _past(
     now = datetime.now(UTC)
     for ago, parts in sent:
         _records(app).now = lambda ago=ago: now - timedelta(days=ago)
-        _send(console, uses=list(uses), **({"history_days": 365} | parts | more))
+        said: dict[str, Any] = {"history_days": 365} | parts | more
+        _send(console, uses=list(uses), **said)
     _records(app).now = lambda: datetime.now(UTC)
 
 

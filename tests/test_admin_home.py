@@ -83,7 +83,7 @@ def _unit(*took: tuple[str, float]) -> Any:
 def test_the_most_taken_games_come_from_the_consoles_that_share_and_from_this_week() -> None:
     names = {"A": "Alder", "B": "Birch", "C": "Cedar", "D": "Dune"}
     shelf: Any = SimpleNamespace(homebrew={"hb": SimpleNamespace(name="Lamp")}, title=names.get)
-    units = [
+    units: list[Any] = [
         _unit(("B", 1), ("B", 2), ("A", 9), ("gone", 1)),
         _unit(("B", 1), ("hb", 3), ("D", 1)),
         _unit(("C", 1)),

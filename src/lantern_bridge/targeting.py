@@ -21,7 +21,7 @@ import hashlib
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from typing import ClassVar
+from typing import Any, ClassVar
 
 from lantern.server import LanternApp
 from lantern.server.accounts import Accounts, parse_time, utc
@@ -68,10 +68,11 @@ def read_aim(asked: Mapping[str, str], today: date) -> Aim:
         view = dataclasses.replace(view, rule=None, odd=True)
     age = asked.get("age", str(_AGE))
     known = age in map(str, AGES)
-    fields = {f.name: getattr(view, f.name) for f in dataclasses.fields(View)}
+    fields: dict[str, Any] = {f.name: getattr(view, f.name) for f in dataclasses.fields(View)}
+    fields["odd"] = view.odd or not known
     draft = asked.get("draft", "")
     return Aim(
-        **fields | {"odd": view.odd or not known},
+        **fields,
         age=int(age) if known else _AGE,
         draft=draft if IDENT.fullmatch(draft) else "",
     )
@@ -242,7 +243,7 @@ def follow_up(
             if store.find("server", "", mark) is None:  # else it was written, and a cut kept it from being noted
                 if any(_same_text(m, one) for m in (*store.every(user), *store.view(user))):
                     continue
-                draft = dict(one.draft) | {"expires": until(one.shown, now)}
+                draft: dict[str, Any] = dict(one.draft) | {"expires": until(one.shown, now)}
                 try:
                     if (image := sendings.image(one.id)) is not None:  # erased meanwhile, when no message showed it
                         lantern.keep_message_image(image)

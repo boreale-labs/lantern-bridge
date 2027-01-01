@@ -438,7 +438,9 @@ class Traffic:
         """The last `count` seconds, oldest first: (second, requests, bytes), to start a curve that is drawn live."""
         now = int(time.time())
         with self._lock:
-            return [(s, *self._buckets.get(s, (0, 0))) for s in range(now - count + 1, now + 1)]
+            return [
+                (s, got[0], got[1]) for s in range(now - count + 1, now + 1) for got in [self._buckets.get(s, (0, 0))]
+            ]
 
     def snapshot(self) -> tuple[list[Transfer], list[Client], list[Done]]:
         with self._lock:

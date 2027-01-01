@@ -52,7 +52,8 @@ def _target(kind: str, fake: Any, **more: Any) -> remote.Target:
     }[kind]
     if kind == "sftp":
         given["host_key"] = fake.fingerprint
-    return remote.Target(kind, **({"agreed": LOCAL} | given | more))
+    wanted: dict[str, Any] = {"agreed": LOCAL} | given | more
+    return remote.Target(kind, **wanted)
 
 
 def test_the_signature_is_the_one_of_amazons_own_example() -> None:
