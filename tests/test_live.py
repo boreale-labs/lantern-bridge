@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import asyncio
+import inspect
 import json
 from pathlib import Path
 
@@ -61,4 +61,4 @@ def test_a_followed_address_answers_as_the_session_that_asks(tmp_path: Path, tar
     assert mine and anonymous is None  # without the cookie the page is a redirect, not a 200
     if target.endswith("state"):
         assert "hashed" in json.loads(mine)
-    assert asyncio.iscoroutinefunction(_ask)
+    assert inspect.iscoroutinefunction(_ask)

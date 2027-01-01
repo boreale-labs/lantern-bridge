@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-import httpx
+import httpx2
 import pytest
 from lantern.models import RatingCap
 from lantern.server.accounts import utc
@@ -93,8 +93,8 @@ def _member(app: Any, name: str = "lea") -> dict[str, str]:
     return _bearer(app, *MEMBER_RIGHTS, owner=owner, member_rights=tuple(MEMBER_RIGHTS))
 
 
-def _as(app: Any, who: dict[str, str], method: str, path: str, body: Any = None) -> httpx.Response:
-    answer: httpx.Response = _client(app).request(method, BASE + path, headers=who, json=body)
+def _as(app: Any, who: dict[str, str], method: str, path: str, body: Any = None) -> httpx2.Response:
+    answer: httpx2.Response = _client(app).request(method, BASE + path, headers=who, json=body)
     return answer
 
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import os
 import sqlite3
+import zlib
 from collections.abc import Iterator
 from typing import Any
 
@@ -26,6 +27,20 @@ PORTABLE = """
     languages lists md_page opening play_time pwa qr rankings refusals reminders since targeting ux views
 """
 collect_ignore = [f"test_{name}.py" for name in PORTABLE.split()] if os.environ.get("SKIP_PORTABLE") == "1" else []
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """PYTEST_SHARD="2/4" keeps one test in four, chosen by its name: the CI splits the suite between machines
+    (python.yml). By the name and not by the place, so that no test is lost if two machines collect in another order."""
+    shard = os.environ.get("PYTEST_SHARD")
+    if not shard:
+        return
+    index, count = (int(part) for part in shard.split("/"))
+    assert 1 <= index <= count, f"PYTEST_SHARD={shard} names no shard"
+    mine = {item: zlib.crc32(item.nodeid.encode()) % count == index - 1 for item in items}
+    config.hook.pytest_deselected(items=[item for item in items if not mine[item]])
+    items[:] = [item for item in items if mine[item]]
+
 
 # What costs time in every test and proves nothing there, most of all on Windows. Installed once per process, before
 # the tests make their bridges; a bridge that a test starts as a program of its own keeps the real ones.

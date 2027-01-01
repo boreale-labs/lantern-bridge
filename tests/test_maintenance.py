@@ -16,7 +16,9 @@ from types import SimpleNamespace
 from typing import Any
 
 import httpx
+import httpx2
 import pytest
+from fastapi.testclient import TestClient
 
 from lantern_bridge import maintenance, service_status
 from lantern_bridge.__main__ import main
@@ -255,7 +257,7 @@ def test_the_file_is_for_the_bridge_alone(tmp_path: Path) -> None:
 # -- what waits, and what does not ---------------------------------------------------------------------------
 
 
-def _hall(tmp_path: Path) -> tuple[Any, httpx.Client, httpx.Client]:
+def _hall(tmp_path: Path) -> tuple[Any, TestClient, TestClient]:
     """A bridge, a console and one of the scope admin."""
     app = _bridge(tmp_path, api=ApiPlan(True, True, tuple(MEMBER_RIGHTS)))
     app.state.runtime.cycle(batch=5)
@@ -457,8 +459,8 @@ def test_the_api_asks_for_its_right_and_is_closed_to_members(tmp_path: Path, met
     client = _client(app)
     body: dict[str, Any] | None = {} if method == "PUT" else None
 
-    def ask(headers: dict[str, str]) -> httpx.Response:
-        answer: httpx.Response = client.request(method, f"{BASE}/maintenance", headers=headers, json=body)
+    def ask(headers: dict[str, str]) -> httpx2.Response:
+        answer: httpx2.Response = client.request(method, f"{BASE}/maintenance", headers=headers, json=body)
         return answer
 
     assert ask({}).status_code == 401

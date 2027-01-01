@@ -126,7 +126,7 @@ def test_each_reading_asks_for_its_right(shelf: Shelf, path: str) -> None:
 def test_each_gesture_asks_for_its_right(shelf: Shelf, call: tuple[str, str]) -> None:
     (method, path), (right, body) = call, WRITES[call]
     client = _script(shelf.app)
-    sent = {} if body is None else {"json": body}
+    sent: dict[str, Any] = {} if body is None else {"json": body}
     refused = client.request(method, BASE + path, headers=_bearer(shelf.app, "people.read"), **sent)
     assert refused.status_code == 403 and right in refused.json()["detail"]
     assert client.request(method, BASE + path, headers=_bearer(shelf.app, right), **sent).status_code == 404

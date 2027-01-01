@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
-import httpx
+import httpx2
 import pytest
 from fastapi.testclient import TestClient
 from lantern.models import RatingCap
@@ -427,10 +427,10 @@ def test_an_age_limit_holds_for_new_games(tmp_path: Path) -> None:
 # -- the pages -------------------------------------------------------------------------------------------------------
 
 
-def _device(browser: TestClient, base: str = "/account", endpoint: str = ENDPOINT, **more: str) -> httpx.Response:
+def _device(browser: TestClient, base: str = "/account", endpoint: str = ENDPOINT, **more: str) -> httpx2.Response:
     _, public, auth = _keys()
     form = {"csrf": _csrf(browser.get(f"{base}/notifications").text), "endpoint": endpoint}
-    reply: httpx.Response = browser.post(
+    reply: httpx2.Response = browser.post(
         f"{base}/notifications/devices", data={**form, "p256dh": b64e(public), "auth": b64e(auth), **more}
     )
     return reply
@@ -439,9 +439,11 @@ def _device(browser: TestClient, base: str = "/account", endpoint: str = ENDPOIN
 def test_a_person_turns_them_on_chooses_renames_and_removes(tmp_path: Path) -> None:
     app = _bridge(tmp_path)
     browser, lea = _signed(app), _person(app)
-    page = browser.get("/account/notifications")
+    first = browser.get("/account/notifications")
     assert (
-        page.status_code == 200 and "data-push-on" in page.text and "checked" not in page.text.split("Quiet hours")[0]
+        first.status_code == 200
+        and "data-push-on" in first.text
+        and "checked" not in first.text.split("Quiet hours")[0]
     )
     assert browser.get("/account/notifications/key").json() == {"key": app.state.push.public_key()}
     made = _device(browser)

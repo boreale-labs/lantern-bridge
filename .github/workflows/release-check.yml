@@ -49,6 +49,7 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: ${{ env.UV_VERSION }}
+          save-cache: false
       # As release.yml: build, hatchling and cyclonedx-bom, by hash
       - name: The release's tools
         run: |

@@ -11,7 +11,7 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
-import httpx
+import httpx2
 import pytest
 from lantern.server.title_requests import StoredRequest
 
@@ -70,8 +70,8 @@ def _token(app: Any, *rights: str, **limit: Any) -> dict[str, str]:
     return {"Authorization": f"Bearer {secret}"}
 
 
-def _call(app: Any, who: dict[str, str], method: str, path: str, body: Any = None) -> httpx.Response:
-    answer: httpx.Response = _client(app).request(method, BASE + path, headers=who, json=body)
+def _call(app: Any, who: dict[str, str], method: str, path: str, body: Any = None) -> httpx2.Response:
+    answer: httpx2.Response = _client(app).request(method, BASE + path, headers=who, json=body)
     return answer
 
 

@@ -10,7 +10,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from httpx import Response
+from httpx2 import Response
 
 from lantern_bridge.admin import attention, words
 from lantern_bridge.admin.permissions import confirmed, may

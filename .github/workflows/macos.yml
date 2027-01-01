@@ -36,6 +36,7 @@ jobs:
         with:
           version: ${{ env.UV_VERSION }}
           python-version: "3.15"
+          save-cache: ${{ github.ref == 'refs/heads/main' }}
       - name: Install
         run: uv sync
       - name: pytest, with coverage

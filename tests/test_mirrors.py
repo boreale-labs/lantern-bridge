@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import httpx2
 import pytest
 from lantern import ed25519
 from lantern.grants import make_grant
@@ -97,9 +98,9 @@ class Pair:
         found: dict[str, Any] = answer.json()
         return found
 
-    def ask(self, data: bytes, grant: str | None, **how: Any) -> httpx.Response:
+    def ask(self, data: bytes, grant: str | None, **how: Any) -> httpx2.Response:
         headers = {**({"Lantern-Grant": grant} if grant else {}), **how.pop("headers", {})}
-        answer: httpx.Response = self.far.client.request(
+        answer: httpx2.Response = self.far.client.request(
             how.pop("method", "GET"), BLOBS + sha(data), headers=headers, **how
         )
         return answer

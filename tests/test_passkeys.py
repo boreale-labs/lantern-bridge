@@ -132,8 +132,8 @@ def test_a_passkey_is_added_and_signs_in_alone(tmp_path: Path, base: str, root: 
     again = client.get(f"{root}/login/passkey")
     assert again.json()["challenge"] != asked["challenge"] and again.headers["cache-control"] == "no-store"
     assert _enter(client, root, manager).status_code in (200, 303)
-    page = client.get(HOMES[base])
-    assert page.status_code == 200 and "last used on" in page.text
+    home = client.get(HOMES[base])
+    assert home.status_code == 200 and "last used on" in home.text
     assert "passkey_added" in _events(app)
 
 

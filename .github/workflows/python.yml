@@ -1,5 +1,5 @@
 # The bridge (src/, tests/): ruff, mypy --strict, and the tests on
-# Linux (3.12 to 3.15, with coverage) and Windows (macOS: macos.yml), and the
+# Linux (3.12 to 3.15, with coverage) and Windows, each on four machines, (macOS: macos.yml), and the
 # specification's conformance suite against the running bridge. The fake upstreams join the
 # suite with the sources that need them.
 name: python
@@ -43,6 +43,7 @@ jobs:
         with:
           version: ${{ env.UV_VERSION }}
           python-version: "3.15"
+          save-cache: false
       - name: Install
         run: uv sync
       - name: ruff
@@ -52,15 +53,18 @@ jobs:
       - name: mypy --strict
         run: uv run mypy
 
+  # The suite on four machines for each system and Python: each runs its quarter (PYTEST_SHARD, tests/conftest.py)
+  # and leaves what it did and what it covered to `results`, which judges the whole
   test:
-    name: tests (${{ matrix.os }}, ${{ matrix.python }})
-    runs-on: ${{ matrix.os }}
+    name: tests (${{ matrix.target.os }}, ${{ matrix.target.python }}, ${{ matrix.shard }}/4)
+    runs-on: ${{ matrix.target.os }}
     # Windows takes several times as long as Linux, and two to three times more on a slow day
-    timeout-minutes: 45
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(inputs.full && '[{"os":"ubuntu-26.04","python":"3.12"},{"os":"ubuntu-26.04","python":"3.13"},{"os":"ubuntu-26.04","python":"3.14"},{"os":"ubuntu-26.04","python":"3.15"},{"os":"windows-2025","python":"3.15"}]' || '[{"os":"ubuntu-26.04","python":"3.12"},{"os":"ubuntu-26.04","python":"3.15"}]') }}
+        target: ${{ fromJSON(inputs.full && '[{"os":"ubuntu-26.04","python":"3.12"},{"os":"ubuntu-26.04","python":"3.13"},{"os":"ubuntu-26.04","python":"3.14"},{"os":"ubuntu-26.04","python":"3.15"},{"os":"windows-2025","python":"3.15"}]' || '[{"os":"ubuntu-26.04","python":"3.12"},{"os":"ubuntu-26.04","python":"3.15"}]') }}
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -70,7 +74,9 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: ${{ env.UV_VERSION }}
-          python-version: ${{ matrix.python }}
+          python-version: ${{ matrix.target.python }}
+          # One writer, and only from main: a pull request's copies are read by it alone and push the others out
+          save-cache: ${{ github.ref == 'refs/heads/main' && matrix.shard == 1 }}
       - name: Install
         run: uv sync
       # Linux measures the coverage: on Windows it would only cost time. The tests that no system changes (PORTABLE in
@@ -80,8 +86,62 @@ jobs:
           # On Windows the system's disk is the slow one, and every test writes its databases
           TMPDIR: ${{ runner.os == 'Windows' && runner.temp || '/tmp' }}
           SKIP_PORTABLE: ${{ runner.os == 'Windows' && github.event_name == 'pull_request' && '1' || '' }}
-          PYTEST_ADDOPTS: ${{ runner.os != 'Windows' && '--cov --cov-report=term' || '' }}
-        run: uv run pytest -n auto --durations=15
+          # No report and no threshold here: a quarter of the suite covers a part of the code
+          PYTEST_ADDOPTS: ${{ runner.os != 'Windows' && '--cov --cov-report= --cov-fail-under=0' || '' }}
+          PYTEST_SHARD: ${{ matrix.shard }}/4
+          COVERAGE_FILE: coverage.${{ matrix.shard }}
+        run: uv run pytest -n auto --durations=15 --junit-xml="junit-${{ matrix.shard }}.xml"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: tests-${{ matrix.target.os }}-${{ matrix.target.python }}-${{ matrix.shard }}
+          path: |
+            junit-${{ matrix.shard }}.xml
+            coverage.${{ matrix.shard }}
+          retention-days: 3
+          overwrite: true
+
+  # One verdict per system and Python: every shard's tests, and on Linux the coverage of the four together, which
+  # must reach the threshold of pyproject.toml
+  results:
+    name: results (${{ matrix.target.os }}, ${{ matrix.target.python }})
+    needs: test
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(inputs.full && '[{"os":"ubuntu-26.04","python":"3.12"},{"os":"ubuntu-26.04","python":"3.13"},{"os":"ubuntu-26.04","python":"3.14"},{"os":"ubuntu-26.04","python":"3.15"},{"os":"windows-2025","python":"3.15"}]' || '[{"os":"ubuntu-26.04","python":"3.12"},{"os":"ubuntu-26.04","python":"3.15"}]') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ matrix.target.python }}
+          save-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: tests-${{ matrix.target.os }}-${{ matrix.target.python }}-*
+          path: shards
+      - name: The coverage of the four shards
+        if: matrix.target.os != 'windows-2025'
+        run: |
+          uv sync
+          uv run coverage combine shards/*/coverage.*
+          uv run coverage json --fail-under=0 -o coverage.json
+          uv run coverage report --skip-covered
+      - name: Summary
+        if: ${{ !cancelled() }}
+        env:
+          TITLE: Python ${{ matrix.target.python }} on ${{ matrix.target.os == 'windows-2025' && 'Windows' || 'Linux' }}
+          COVERAGE: ${{ matrix.target.os != 'windows-2025' && '--coverage coverage.json --minimum 90' || '' }}
+        run: |
+          read -ra coverage <<< "$COVERAGE"
+          python3 tools/ci_summary.py tests shards --title "$TITLE" --shards 4 "${coverage[@]}"
 
   conformance:
     name: the conformance suite against the bridge
@@ -97,10 +157,13 @@ jobs:
         with:
           version: ${{ env.UV_VERSION }}
           python-version: "3.15"
+          save-cache: false
       - name: Install
         run: uv sync
       - name: The bridge, on a folder of fictional packages, with a paired device
         run: |
           set -o pipefail
           uv run pytest -m conformance -s -v | tee "$RUNNER_TEMP/conformance.txt"
-          grep '^Levels reached' "$RUNNER_TEMP/conformance.txt" >> "$GITHUB_STEP_SUMMARY"
+      - name: Summary
+        if: ${{ !cancelled() }}
+        run: python3 tools/ci_summary.py conformance "$RUNNER_TEMP/conformance.txt"
