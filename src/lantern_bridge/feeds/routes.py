@@ -67,7 +67,9 @@ def available(space: Space, user: User) -> list[str]:
     return [
         kind
         for kind, scope in SCOPES.items()
-        if scope in user.scopes and (kind != REQUESTS or space.runtime.asks is not None)
+        if scope in user.scopes
+        and (kind != REQUESTS or space.runtime.asks is not None)
+        and (kind != LIBRARY or space.runtime.games_on)
     ]
 
 

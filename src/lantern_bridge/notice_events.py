@@ -185,7 +185,7 @@ class Events:
             return there and "sync.write" in user.scopes
         if key == "followed" and not self.runtime.wishes_on:
             return False
-        return key not in ("games", "followed") or "library" in user.scopes
+        return key not in ("games", "followed") or (self.runtime.games_on and "library" in user.scopes)
 
     def sees(self, who: Reader, problem: Problem) -> bool:
         """Whether an operator may know of a problem, as the home page and their feed tell it."""

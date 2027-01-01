@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
 from lantern_bridge import health
+from lantern_bridge import services as registry
 from lantern_bridge.admin import health_page
 from lantern_bridge.api.tokens import TokensOff
 from lantern_bridge.connections import MAIL, METRICS, MQTT, NTFY, SIGNIN
@@ -138,7 +139,7 @@ def rows(admin: Admin, t: Callable[..., str], n: Callable[..., str]) -> list[Row
                 about=n("{count} site", "{count} sites", len(config.sites.origins)),
             ),
             "",
-            on=config.shares_lists and bool(config.sites.origins),
+            on=registry.on(config, "site-lists") and bool(config.sites.origins),
         ),
         judged(
             Row(

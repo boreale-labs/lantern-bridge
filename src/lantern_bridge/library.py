@@ -169,6 +169,9 @@ class Projection:
     configuration, then the path. A file of a shop, or of a slow folder, is relayed.
     """
 
+    #: Whether the server has no library (*Games* off): the index is left alone and nothing is listed.
+    off = False
+
     def __init__(
         self,
         library: MemoryLibrary,
@@ -545,7 +548,7 @@ class Projection:
         answered = dict(self._answered)
         groups: dict[str, list[tuple[Row, Identity, FileRef]]] = {}
         offered: dict[str, set[str]] = {}
-        for row in self.index.hashed():
+        for row in () if self.off else self.index.hashed():
             identity = identify_row(self.roots.get(row.source), row.path, row.size, row.mtime_ns, shop=row.source)
             if identity is not None:
                 identity = self._named(identity)
@@ -631,7 +634,8 @@ class Projection:
             self._reage()  # the new ones first, while their age is not known
         changed, unaged = self._refresh_titles(), self._unaged
         with self._titling:  # not while a sheet changed by hand is made again
-            self._settle(answered, offered)
+            if not self.off:  # with nothing listed, no age is settled or forgotten
+                self._settle(answered, offered)
             self._reage()
         if changed or added or removed or self._unaged != unaged:
             self.edition += 1

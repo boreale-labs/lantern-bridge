@@ -306,6 +306,9 @@ class Runtime:
         self.friends = frozenset(s.id for s in config.sources if isinstance(s, LanternSource) and s.friend)
         #: What is shared with other bridges, and who sees what they share; the application's own, likewise.
         self.shares = shares or Shares(state_dir)
+        #: Whether this server has a library. Off, no source is read and no game is listed; what the index holds
+        #: stays, for when it is turned back on.
+        self.games_on = registry.on(config, "games")
         #: Whether linked bridges are a service of this server: off, no game goes to them or comes from them. The
         #: access they gave stays, for the mirrors, the standby and the companions that go by it.
         self.bridges_on = registry.on(config, "bridges")
@@ -327,11 +330,14 @@ class Runtime:
         self.sheet_images = sheet_images.Folder(state_dir / sheet_images.FOLDER)
         self.projection.own_images = self.sheet_images
         self.projection.shop_images = ShopImages(state_dir / "shop-images")
-        for source in self.muted:  # their games leave the library at once; they come back with the next reading
+        # their games leave the library at once; they come back with the next reading. With no library there is
+        # nothing to take out, and the index and the copies kept stay whole
+        for source in self.muted if self.games_on else ():
             if self.index.rows(source):
                 self.index.sync(source, ())
+        self.projection.off = not self.games_on
         self.browser = Browser(self.index, self.projection)
-        self.atlas = Atlas(state_dir / "atlas.json") if config.atlas else None
+        self.atlas = Atlas(state_dir / "atlas.json") if config.atlas and self.games_on else None
         self.projection.atlas = self.atlas
         self.atlas_images = (
             AtlasImages(state_dir / "atlas-images", cap_mib=config.atlas_images_mib)
@@ -339,8 +345,10 @@ class Runtime:
             else None
         )
         self.projection.atlas_images = self.atlas_images
-        self.nlib = nlib_store.Nlib(state_dir / "nlib", cap_mib=config.nlib_mib) if config.nlib else None
-        if self.nlib is None:
+        self.nlib = (
+            nlib_store.Nlib(state_dir / "nlib", cap_mib=config.nlib_mib) if config.nlib and self.games_on else None
+        )
+        if not config.nlib:  # turned off itself: Games off keeps what was taken
             nlib_store.discard(state_dir / "nlib")
         self.projection.nlib = self.nlib
         self.history = History(state_dir / "activity.sqlite3")
@@ -418,7 +426,7 @@ class Runtime:
         self.hashing = False  # files of the folders are being hashed now
         self.chunk_reader = ChunkReader(self)  # reads again the files hashed before their pieces were
         self._chunk_thread: threading.Thread | None = None
-        self.inbox = self._arrivals(config) if config.inbox is not None else None
+        self.inbox = self._arrivals(config) if registry.on(config, "inbox") else None
         self._inbox_thread: threading.Thread | None = None
         #: Called after each pass of the arrival folder: the notices tell then what it did (notice_events.py).
         self.inbox_said: Callable[[], None] | None = None
@@ -492,7 +500,7 @@ class Runtime:
     @property
     def asks(self) -> GameRequests | None:
         """The requests for games, when they are on."""
-        return self.requests if self.config.requests.enabled else None
+        return self.requests if registry.on(self.config, "requests") else None
 
     def _arrived(self, versions: list[tuple[str, int]], quiet: set[tuple[str, int]]) -> None:
         new = self.history.arrived(versions, quiet)
@@ -1316,6 +1324,13 @@ class Runtime:
             except sqlite3.Error as error:
                 log.warning("old messages or telemetry could not be erased: %s", type(error).__name__)
         self._start_dates()
+        if not self.games_on:
+            self.projection.refresh()  # lists nothing; the sources are not read and nothing kept is let go
+            if not self.listed:
+                self.listed = True
+                self.services.wake()
+            self.pulse.bump()
+            return 0
         self._scan_shops()
         for source, root in self.roots.items() if scan else ():
             state = self.stats.sources.setdefault(source, SourceState())
@@ -1395,10 +1410,12 @@ class Runtime:
     def fill(self, before: Runtime | None = None) -> None:
         """Fill the library from the index, before anything is served and any source is read: a slow source would leave
         the consoles with no game until it answers. `before`: the runtime this one replaces, on a change of settings."""
+        if not self.games_on:
+            self.listed = True  # there is nothing to read: a file that is not known is not one to ask again for
         try:
-            if before is not None and before.listed:
+            if before is not None and before.listed and before.games_on:
                 self._take_over(before)
-            elif any(isinstance(shop, SheetShop) for shop in self.shops.values()):
+            elif self.games_on and any(isinstance(shop, SheetShop) for shop in self.shops.values()):
                 self.unread = True
                 return  # the age ratings are in the sheets of these sources: no game is shown before they are asked
             began = time.monotonic()
@@ -1606,16 +1623,17 @@ class Runtime:
             self.postman.start()
         self._thread = threading.Thread(target=self._loop, name="lantern-bridge-index", daemon=True)
         self._thread.start()
-        self._chunk_thread = threading.Thread(
-            target=self.chunk_reader.run, args=(self._stop,), name="lantern-bridge-chunks", daemon=True
-        )
-        self._chunk_thread.start()
+        if self.games_on:
+            self._chunk_thread = threading.Thread(
+                target=self.chunk_reader.run, args=(self._stop,), name="lantern-bridge-chunks", daemon=True
+            )
+            self._chunk_thread.start()
         if self.inbox is not None:
             self._inbox_thread = threading.Thread(
                 target=self._inbox_loop, args=(self.inbox,), name="lantern-bridge-inbox", daemon=True
             )
             self._inbox_thread.start()
-        for source in self.shops:
+        for source in self.shops if self.games_on else ():
             hasher = threading.Thread(
                 target=self._remote_loop, args=(source,), name=f"lantern-bridge-remote-{source}", daemon=True
             )

@@ -5930,5 +5930,11 @@
   "Accounts without shared play time": "没有共享游戏时间的账户",
   "These accounts do not have the right to share their play time here. Tick those you want to give it to. A device already paired never gains a right by itself, so it has to pair again.": "这些账户无权在此共享游戏时间。请勾选要授予权限的账户。已配对的设备不会自行获得权限，因此需要重新配对。",
   "Share the time played between your consoles": "在你的主机之间共享已玩时间",
-  "Family pages leave the accounts. Age limits and pauses already set stay: only you can lift a pause then. The play time the consoles share is erased.": "家庭页面将从账户中移除。已设置的年龄限制和暂停保持不变：届时只有你能解除暂停。主机共享的游戏时间会被删除。"
+  "Family pages leave the accounts. Age limits and pauses already set stay: only you can lift a pause then. The play time the consoles share is erased.": "家庭页面将从账户中移除。已设置的年龄限制和暂停保持不变：届时只有你能解除暂停。主机共享的游戏时间会被删除。",
+  "Consoles are no longer offered any game, and no source is read. Game requests, games sent to consoles, wishes, cheats, arrivals, linked bridges and mirrors stop with it. Your game files are not touched, and your choices are kept.": "主机不再获得任何游戏，也不再读取任何来源。游戏请求、发送到主机的游戏、愿望单、金手指、新到文件、已关联的 bridge 和镜像随之停止。您的游戏文件不会被改动，您的选择会保留。",
+  "With Games and Homebrew both off, Downloads goes off too: {count} game kept here is deleted. The shops still have it.": "游戏和 Homebrew 都关闭时，下载也会关闭：此处保留的 {count} 个游戏将被删除。商店里仍然有。",
+  "With Games and Homebrew both off, Downloads goes off too: {count} games kept here are deleted. The shops still have them.": "游戏和 Homebrew 都关闭时，下载也会关闭：此处保留的 {count} 个游戏将被删除。商店里仍然有。",
+  "not read while Games is off": "游戏关闭期间不读取",
+  "Games are off: no source is read.": "游戏已关闭：不读取任何来源。",
+  "With Games and Homebrew both off, Downloads goes off too.": "游戏和 Homebrew 都关闭时，下载也会关闭。"
 }

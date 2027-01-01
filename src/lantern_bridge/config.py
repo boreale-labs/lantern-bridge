@@ -1290,7 +1290,7 @@ def parse_feeds(raw: object) -> FeedsPlan:
 
 #: The services whose switch is kept in `[services]`.
 SWITCHED = (
-    *("wishes", "cheats", "homebrew", "homebrew-lists", "github"),
+    *("games", "wishes", "cheats", "homebrew", "homebrew-lists", "github"),
     *("downloads", "mirrors"),
     *("household", "family"),
     *("between", "bridges", "companions", "standby"),

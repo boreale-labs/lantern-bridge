@@ -781,6 +781,7 @@ class Admin:
         self.env.globals["agreed_names"] = pairing_state.names
         self.env.globals["service_names"] = pairing_state.service_names
         self.env.globals["plain_on"] = lambda: self.config.plain_http
+        self.env.globals["games_on"] = lambda: self.runtime.games_on
         self.env.globals["came_plain"] = lambda device: device in self.runtime.plain.consoles
         self.env.globals["tone_of"] = lambda name: crc32(name.encode()) % 12  # one of app.css's colours
         self.env.globals["still"] = {"top": opening.STILL, "looks": opening.looks()}
@@ -820,6 +821,7 @@ class Admin:
             "pending_bytes": pending_bytes,
             "rate": rate,
             "eta": (pending_bytes / rate) if rate > 0 and counts["pending"] else None,
+            "games_on": runtime.games_on,
             "apps": apps,
             "titles": titles,
             "sources": sources,
@@ -4806,9 +4808,11 @@ def mount(app: FastAPI, admin: Admin) -> None:
             "without": without("groups", session) if shared and session is not None else [],
             "cards": settings.service_cards(
                 file,
-                far=bool(admin.runtime.far),
+                # with no library nothing is listed as far: the games still kept can be let go all the same
+                far=bool(admin.runtime.far) or not admin.runtime.games_on,
                 histories=len(kept_histories),
-                copies=admin.runtime.keeper.mirrored_here(),
+                copies=(copies := admin.runtime.keeper.mirrored_here()),
+                kept=len(admin.runtime.cache.kept()) - copies if admin.runtime.cache is not None else 0,
             ),
             "open_requests": sum(r.status == "open" for r in asked.requests()) if asked is not None else 0,
             "erases": settings,

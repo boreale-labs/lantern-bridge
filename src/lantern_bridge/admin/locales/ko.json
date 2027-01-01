@@ -5930,5 +5930,11 @@
   "Accounts without shared play time": "플레이 시간 공유가 없는 계정",
   "These accounts do not have the right to share their play time here. Tick those you want to give it to. A device already paired never gains a right by itself, so it has to pair again.": "이 계정들은 여기에서 플레이 시간을 공유할 권한이 없습니다. 권한을 줄 계정을 선택하세요. 이미 페어링한 기기에는 권한이 저절로 생기지 않으므로 다시 페어링해야 합니다.",
   "Share the time played between your consoles": "내 본체끼리 플레이 시간 공유",
-  "Family pages leave the accounts. Age limits and pauses already set stay: only you can lift a pause then. The play time the consoles share is erased.": "가족 페이지가 계정에서 사라집니다. 이미 설정한 연령 제한과 일시 중지는 남으며, 일시 중지는 관리자만 해제할 수 있습니다. 본체가 공유하는 플레이 시간은 지워집니다."
+  "Family pages leave the accounts. Age limits and pauses already set stay: only you can lift a pause then. The play time the consoles share is erased.": "가족 페이지가 계정에서 사라집니다. 이미 설정한 연령 제한과 일시 중지는 남으며, 일시 중지는 관리자만 해제할 수 있습니다. 본체가 공유하는 플레이 시간은 지워집니다.",
+  "Consoles are no longer offered any game, and no source is read. Game requests, games sent to consoles, wishes, cheats, arrivals, linked bridges and mirrors stop with it. Your game files are not touched, and your choices are kept.": "콘솔에 더 이상 게임이 제공되지 않으며 어떤 소스도 읽지 않습니다. 게임 요청, 콘솔로 보낸 게임, 위시, 치트, 반입, 연결된 브리지, 미러도 함께 중단됩니다. 게임 파일은 건드리지 않으며 설정은 유지됩니다.",
+  "With Games and Homebrew both off, Downloads goes off too: {count} game kept here is deleted. The shops still have it.": "게임과 Homebrew가 모두 꺼지면 다운로드도 꺼집니다. 여기에 보관한 게임 {count}개가 삭제됩니다. 상점에는 그대로 있습니다.",
+  "With Games and Homebrew both off, Downloads goes off too: {count} games kept here are deleted. The shops still have them.": "게임과 Homebrew가 모두 꺼지면 다운로드도 꺼집니다. 여기에 보관한 게임 {count}개가 삭제됩니다. 상점에는 그대로 있습니다.",
+  "not read while Games is off": "게임이 꺼져 있는 동안 읽지 않음",
+  "Games are off: no source is read.": "게임이 꺼져 있어 어떤 소스도 읽지 않습니다.",
+  "With Games and Homebrew both off, Downloads goes off too.": "게임과 Homebrew가 모두 꺼지면 다운로드도 꺼집니다."
 }

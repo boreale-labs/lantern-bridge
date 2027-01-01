@@ -318,7 +318,7 @@ def _held(identity: Identity) -> int:
 def build(index: SqliteIndex, projection: Projection) -> Catalog:
     titles: dict[str, TitleInfo] = {}
     bases: dict[str, str] = {}
-    for row in index.rows():
+    for row in () if projection.off else index.rows():  # no library: nothing of it is shown
         identity = identify_row(projection.roots.get(row.source), row.path, row.size, row.mtime_ns, shop=row.source)
         if identity is None:  # the scan keeps only what the names identify; a leftover row is ignored
             continue
