@@ -2939,7 +2939,6 @@
  "Change the source": "Изменить источник",
  "Choose where your games are": "Указать, где лежат ваши игры",
  "Connect a console": "Подключить консоль",
- "Consoles need an https:// address.": "Консолям нужен адрес https://.",
  "Create and continue": "Создать и продолжить",
  "Files read": "Прочитанные файлы",
  "Games are files that end in .nsp, .nsz, .xci, .xcz or .nup. Add some, or choose another place.": "Игры — это файлы с расширением .nsp, .nsz, .xci, .xcz или .nup. Добавьте их или выберите другое место.",
@@ -2968,7 +2967,6 @@
  "Waiting for the console. Its request shows up here, for you to approve.": "Ожидание консоли. Её запрос появится здесь, чтобы вы его подтвердили.",
  "You can say it yourself, file by file.": "Можно указать это самостоятельно, файл за файлом.",
  "You opened this page at an address that only this computer understands. Open it at the one your consoles use: it then shows what to type on them.": "Вы открыли эту страницу по адресу, понятному только этому компьютеру. Откройте её по адресу, который используют консоли: тогда она покажет, что на них ввести.",
- "You opened this page over http://: it works for you, but the apps of a console refuse it.": "Вы открыли эту страницу по http://: у вас это работает, но приложения консоли такое отклоняют.",
  "You sign in with it.": "С ним вы входите.",
  "Your consoles can see your games.": "Консоли видят ваши игры.",
  "Your name": "Ваше имя",
@@ -5582,7 +5580,6 @@
  "Something answers there, but it is not this bridge. Check the port, and where the proxy sends the requests.": "По этому адресу что-то отвечает, но это не этот мост. Проверьте порт и то, куда прокси направляет запросы.",
  "Nothing answers there from the bridge. Check that the proxy runs and the address is right. From inside a container the bridge may not reach it: try it in your browser too.": "Мост не получает ответа по этому адресу. Проверьте, что прокси работает и адрес верен. Из контейнера мост может не достучаться: попробуйте и в браузере.",
  "Nothing to do here.": "Здесь ничего делать не нужно.",
- "Consoles only accept an https:// address.": "Консоли принимают только адрес https://.",
  "Keep a backup": "Сохраняйте резервную копию",
  "The first backup is being made…": "Создаётся первая резервная копия…",
  "Every day, the bridge can write a copy of its settings and of what it has learned, check it, and keep the last ones.": "Каждый день мост может записывать копию настроек и накопленных данных, проверять её и хранить последние.",
@@ -6072,5 +6069,11 @@
   "A few steps to get your bridge ready. You can leave this page and come back.": "Несколько шагов, чтобы подготовить мост. Можно уйти с этой страницы и вернуться.",
   "Tell it what to do.": "Скажите ему, что делать.",
   "Nothing is offered to the consoles until you pick the apps.": "Консолям ничего не предлагается, пока вы не выберете приложения.",
-  "Choose your homebrew": "Выбрать homebrew"
+  "Choose your homebrew": "Выбрать homebrew",
+  "HTTPS is the safer way.": "HTTPS остаётся более безопасным способом.",
+  "You opened this page over http://: it works for you, but a console refuses it unless you allow it.": "Вы открыли страницу по http://: у вас она работает, но консоль откажется, пока вы это не разрешите.",
+  "Without a certificate, consoles can also come over http:// on your local network, never from the internet. Their apps warn first.": "Без сертификата консоли могут подключаться и по http:// в вашей локальной сети, но никогда из интернета. Их приложения сначала предупреждают.",
+  "Allow consoles without HTTPS": "Разрешить консоли без HTTPS",
+  "Consoles on your network may come over http://.": "Консоли в вашей сети могут подключаться по http://.",
+  "An https:// address, or your permission to do without on your network.": "Адрес https:// или ваше разрешение обойтись без него в своей сети."
 }

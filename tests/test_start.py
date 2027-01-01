@@ -184,8 +184,9 @@ def _ready(tmp_path: Path, **server: Any) -> Any:
 def test_a_console_needs_https_and_the_guide_says_it(tmp_path: Path) -> None:
     client = _ready(tmp_path)
     page = client.get("/admin/start").text
-    assert _open(page) == "Give it a secure address" and "Consoles need an https:// address." in page
+    assert _open(page) == "Give it a secure address" and "HTTPS is the safer way." in page
     assert 'start/#https" rel="noreferrer"' in page and '<svg class="qr"' not in page
+    assert "Allow consoles without HTTPS" in page and 'href="/admin/config/access"' in page
     client.base_url = "https://bridge.lan"
     assert client.get("/admin/start").headers["location"] == "/admin/login?to=start"  # another address: a sign-in
     signed = client.post("/admin/login?to=start", data={"name": "boss", "password": PASSWORD})
@@ -378,3 +379,12 @@ def test_the_choice_can_be_taken_back_until_a_console_is_paired(tmp_path: Path) 
     refused = client.post("/admin/start/services", data={"csrf": _csrf(page), "on_saves": "on"})
     assert refused.headers["location"].startswith("/admin/config/services")
     assert _config(client).offers("games")  # nothing was turned off
+
+
+def test_a_bridge_that_takes_consoles_without_https_asks_for_none(tmp_path: Path) -> None:
+    client = _ready(tmp_path, plain=True)
+    client.base_url = "http://bridge.lan"
+    client.post("/admin/login?to=start", data={"name": "boss", "password": PASSWORD})
+    page = client.get("/admin/start").text
+    assert _open(page) == "Connect a console" and 'data-copy-text="http://bridge.lan"' in page
+    assert "Consoles on your network may come over http://." in page

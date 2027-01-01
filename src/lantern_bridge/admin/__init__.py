@@ -5388,7 +5388,10 @@ def mount(app: FastAPI, admin: Admin) -> None:
             public=admin.config.public,
             ignored=sum(map(len, stats.ignored.values())) + sum(map(len, stats.left_out.values())),
             # a console that asks to connect came over https, whatever address this page was opened at
-            https=address.startswith("https://") or bool(desk is not None and desk.waiting()),
+            # where the owner lets consoles come without HTTPS, the address of this page will do
+            https=address.startswith("https://")
+            or (file.plain_http and bool(address))
+            or bool(desk is not None and desk.waiting()),
             backed=last_copy is not None,
             chosen=not (asking or reopened),
             games=registry.on(file, "games"),
@@ -5430,7 +5433,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             backup_on=file.backup.enabled,
             backup_last=last_copy,
             backup_error=archiver.error,
-            code=qr.draw(f"{address}/") if address.startswith("https://") else None,
+            code=qr.draw(f"{address}/") if address.startswith("https://") or (file.plain_http and address) else None,
+            plain=file.plain_http,
             help=https_help(request),
             message=t(done) if done else None,
             error=broken,

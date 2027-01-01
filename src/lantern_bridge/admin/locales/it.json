@@ -2904,7 +2904,6 @@
  "Change the source": "Cambia la sorgente",
  "Choose where your games are": "Scegliere dove sono i giochi",
  "Connect a console": "Collegare una console",
- "Consoles need an https:// address.": "Le console richiedono un indirizzo https://.",
  "Create and continue": "Crea e continua",
  "Files read": "File letti",
  "Games are files that end in .nsp, .nsz, .xci, .xcz or .nup. Add some, or choose another place.": "I giochi sono file che finiscono in .nsp, .nsz, .xci, .xcz o .nup. Aggiungerne, o scegliere un altro posto.",
@@ -2933,7 +2932,6 @@
  "Waiting for the console. Its request shows up here, for you to approve.": "In attesa della console. La sua richiesta compare qui, da approvare.",
  "You can say it yourself, file by file.": "Lo si può indicare a mano, file per file.",
  "You opened this page at an address that only this computer understands. Open it at the one your consoles use: it then shows what to type on them.": "Questa pagina è aperta a un indirizzo che solo questo computer capisce. Aprirla a quello usato dalle console: mostra allora che cosa digitarvi.",
- "You opened this page over http://: it works for you, but the apps of a console refuse it.": "Questa pagina è aperta in http://: qui funziona, ma le app di una console lo rifiutano.",
  "You sign in with it.": "Serve per accedere.",
  "Your consoles can see your games.": "Le console vedono i giochi.",
  "Your name": "Il proprio nome",
@@ -5468,7 +5466,6 @@
  "Something answers there, but it is not this bridge. Check the port, and where the proxy sends the requests.": "Lì risponde qualcosa, ma non è questo ponte. Controlla la porta e dove il proxy manda le richieste.",
  "Nothing answers there from the bridge. Check that the proxy runs and the address is right. From inside a container the bridge may not reach it: try it in your browser too.": "Dal ponte, lì non risponde nulla. Controlla che il proxy sia attivo e che l'indirizzo sia giusto. Da un contenitore il ponte potrebbe non raggiungerlo: provalo anche nel browser.",
  "Nothing to do here.": "Niente da fare qui.",
- "Consoles only accept an https:// address.": "Le console accettano solo un indirizzo https://.",
  "Keep a backup": "Conserva un backup",
  "The first backup is being made…": "Il primo backup è in corso…",
  "Every day, the bridge can write a copy of its settings and of what it has learned, check it, and keep the last ones.": "Ogni giorno il ponte può scrivere una copia delle sue impostazioni e di ciò che ha imparato, verificarla e conservare le ultime.",
@@ -5948,5 +5945,11 @@
   "A few steps to get your bridge ready. You can leave this page and come back.": "Pochi passi per preparare il tuo bridge. Puoi lasciare questa pagina e tornare.",
   "Tell it what to do.": "Digli cosa fare.",
   "Nothing is offered to the consoles until you pick the apps.": "Alle console non viene offerto nulla finché non scegli le app.",
-  "Choose your homebrew": "Scegli i tuoi homebrew"
+  "Choose your homebrew": "Scegli i tuoi homebrew",
+  "HTTPS is the safer way.": "HTTPS è la via più sicura.",
+  "You opened this page over http://: it works for you, but a console refuses it unless you allow it.": "Hai aperto questa pagina con http://: per te funziona, ma una console la rifiuta finché non lo permetti.",
+  "Without a certificate, consoles can also come over http:// on your local network, never from the internet. Their apps warn first.": "Senza certificato, le console possono anche arrivare in http:// sulla tua rete locale, mai da Internet. Le loro app avvisano prima.",
+  "Allow consoles without HTTPS": "Accetta le console senza HTTPS",
+  "Consoles on your network may come over http://.": "Le console della tua rete possono arrivare in http://.",
+  "An https:// address, or your permission to do without on your network.": "Un indirizzo https://, o il tuo permesso di farne a meno sulla tua rete."
 }

@@ -100,9 +100,10 @@
   {% elif secure %}
   <p class="note">{{ icon("wait") }}<span>{{ _("You opened this page at an address that only this computer understands. Open it at the one your consoles use: it then shows what to type on them.") }}</span></p>
   {% else %}
-  <p class="note">{{ icon("wait") }}<span><strong>{{ _("Consoles need an https:// address.") }}</strong> {{ _("You opened this page over http://: it works for you, but the apps of a console refuse it.") }}</span></p>
+  <p class="note">{{ icon("wait") }}<span><strong>{{ _("HTTPS is the safer way.") }}</strong> {{ _("You opened this page over http://: it works for you, but a console refuses it unless you allow it.") }}</span></p>
   <p>{{ _("Put a reverse proxy in front of the bridge. A certificate you make yourself is enough, without a domain name. The site shows how, step by step.") }}</p>
   <p><a class="button" href="{{ help }}" rel="noreferrer">{{ _("How to add HTTPS") }}</a></p>
+  {% if not plain %}<p class="dim">{{ _("Without a certificate, consoles can also come over http:// on your local network, never from the internet. Their apps warn first.") }}{% if can("/admin/config/access", "POST") %} <a href="/admin/config/access">{{ _("Allow consoles without HTTPS") }}</a>{% endif %}</p>{% endif %}
   {% endif %}
   <form method="post" action="/admin/start/address" class="check">
     <input type="hidden" name="csrf" value="{{ session.csrf }}">
@@ -119,9 +120,9 @@
     {% endif %}
   {% endif %}
 {% elif now > 4 %}
-  <p>{% if address.startswith("https://") %}<code>{{ address }}</code>{% else %}{{ _("Nothing to do here.") }}{% endif %}</p>
+  <p>{% if address.startswith("https://") %}<code>{{ address }}</code>{% elif plain %}{{ _("Consoles on your network may come over http://.") }}{% else %}{{ _("Nothing to do here.") }}{% endif %}</p>
 {% else %}
-  <p>{{ _("Consoles only accept an https:// address.") }}</p>
+  <p>{{ _("Consoles on your network may come over http://.") if plain else _("An https:// address, or your permission to do without on your network.") }}</p>
 {% endif %}
 {% endcall %}
 {% call step(5, _("Connect a console")) %}

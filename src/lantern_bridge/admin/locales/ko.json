@@ -2904,7 +2904,6 @@
  "Change the source": "소스 변경",
  "Choose where your games are": "게임이 있는 곳 선택",
  "Connect a console": "콘솔 연결",
- "Consoles need an https:// address.": "콘솔에는 https:// 주소가 필요합니다.",
  "Create and continue": "만들고 계속",
  "Files read": "읽은 파일",
  "Games are files that end in .nsp, .nsz, .xci, .xcz or .nup. Add some, or choose another place.": "게임은 .nsp, .nsz, .xci, .xcz, .nup로 끝나는 파일입니다. 파일을 추가하거나 다른 곳을 선택하세요.",
@@ -2933,7 +2932,6 @@
  "Waiting for the console. Its request shows up here, for you to approve.": "콘솔을 기다리는 중입니다. 요청이 여기에 나타나면 승인하세요.",
  "You can say it yourself, file by file.": "파일별로 직접 지정할 수 있습니다.",
  "You opened this page at an address that only this computer understands. Open it at the one your consoles use: it then shows what to type on them.": "이 컴퓨터만 이해하는 주소로 이 페이지를 열었습니다. 콘솔이 사용하는 주소로 열면 콘솔에 입력할 내용이 표시됩니다.",
- "You opened this page over http://: it works for you, but the apps of a console refuse it.": "이 페이지를 http://로 열었습니다. 여기서는 작동하지만 콘솔의 앱은 거부합니다.",
  "You sign in with it.": "로그인할 때 사용합니다.",
  "Your consoles can see your games.": "콘솔에서 게임을 볼 수 있습니다.",
  "Your name": "이름",
@@ -5468,7 +5466,6 @@
  "Something answers there, but it is not this bridge. Check the port, and where the proxy sends the requests.": "그 주소에서 응답은 있지만 이 브리지가 아닙니다. 포트와 프록시가 요청을 보내는 곳을 확인하세요.",
  "Nothing answers there from the bridge. Check that the proxy runs and the address is right. From inside a container the bridge may not reach it: try it in your browser too.": "브리지에서는 그 주소가 응답하지 않습니다. 프록시가 실행 중인지, 주소가 맞는지 확인하세요. 컨테이너 안에서는 닿지 않을 수 있으니 브라우저에서도 열어 보세요.",
  "Nothing to do here.": "여기서 할 일은 없습니다.",
- "Consoles only accept an https:// address.": "본체는 https:// 주소만 받습니다.",
  "Keep a backup": "백업 보관하기",
  "The first backup is being made…": "첫 번째 백업을 만드는 중…",
  "Every day, the bridge can write a copy of its settings and of what it has learned, check it, and keep the last ones.": "브리지는 매일 설정과 알게 된 내용의 사본을 만들어 확인하고 최근 것들을 보관할 수 있습니다.",
@@ -5948,5 +5945,11 @@
   "A few steps to get your bridge ready. You can leave this page and come back.": "브리지를 준비하기까지 몇 단계입니다. 이 페이지를 떠났다가 다시 올 수 있습니다.",
   "Tell it what to do.": "무엇을 할지 알려 주세요.",
   "Nothing is offered to the consoles until you pick the apps.": "앱을 고르기 전에는 본체에 아무것도 제공되지 않습니다.",
-  "Choose your homebrew": "homebrew 고르기"
+  "Choose your homebrew": "homebrew 고르기",
+  "HTTPS is the safer way.": "HTTPS가 더 안전합니다.",
+  "You opened this page over http://: it works for you, but a console refuses it unless you allow it.": "이 페이지를 http://로 열었습니다. 여기서는 되지만, 허용하기 전에는 콘솔이 거부합니다.",
+  "Without a certificate, consoles can also come over http:// on your local network, never from the internet. Their apps warn first.": "인증서가 없어도 로컬 네트워크에서는 콘솔이 http://로 접속할 수 있습니다(인터넷에서는 불가). 앱이 먼저 경고합니다.",
+  "Allow consoles without HTTPS": "HTTPS 없는 콘솔 허용",
+  "Consoles on your network may come over http://.": "네트워크의 콘솔은 http://로 접속할 수 있습니다.",
+  "An https:// address, or your permission to do without on your network.": "https:// 주소, 또는 내 네트워크에서 이를 생략하도록 허용."
 }

@@ -21,7 +21,13 @@ PASSWORD = "correct horse battery"
 
 
 def _client(
-    tmp_path: Path, *, lan_only: bool = True, host: str = "127.0.0.1", sources: bool = False, key: str = ""
+    tmp_path: Path,
+    *,
+    lan_only: bool = True,
+    host: str = "127.0.0.1",
+    sources: bool = False,
+    key: str = "",
+    plain: bool = False,
 ) -> TestClient:
     state = tmp_path / "state"
     games = tmp_path / "games"
@@ -32,6 +38,7 @@ def _client(
         admin_lan_only=lan_only,
         sources=[FolderSource("games", games)] if sources else [],
         backup=BackupPlan(key=key) if key else BackupPlan(),
+        plain_http=plain,
     )
     return TestClient(make_app(config, state, run=False), client=(host, 50000), follow_redirects=False)
 
