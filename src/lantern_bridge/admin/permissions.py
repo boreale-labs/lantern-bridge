@@ -150,6 +150,7 @@ _RULES: tuple[tuple[re.Pattern[str], str, bool], ...] = tuple(
         (r"/admin/config/api(/.*)?", "api_tokens.create", False),
         (r"/admin/config/(sources(/.*)?)", "sources.manage", False),
         (r"/admin/(sources|connections(/.*)?)", "sources.manage", False),
+        (r"/admin/config/services/rights", "accounts.manage", False),
         (r"/admin/config(/.*)?", "settings.manage", False),
         (r"/admin/accounts/[^/]+/login(/remove)?", "accounts.logins", False),
         (r"/admin/statistics/messages", "statistics.curate", False),

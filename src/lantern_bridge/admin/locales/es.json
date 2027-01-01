@@ -5794,7 +5794,7 @@
   "Erase all my game saves": "Borrar todas mis partidas",
   "Nothing yet. A save starts from the app, on the console.": "Todavía nada. Una partida se envía desde la aplicación, en la consola.",
   "Each person sees, downloads and erases their own on their page. When two consoles went separate ways, both saves are kept: this server never picks one.": "Cada persona ve, descarga y borra las suyas en su página. Cuando dos consolas han seguido caminos distintos, se conservan las dos: este servidor nunca elige una.",
-  "This is what the pages show. The person who runs the server also holds the machine, and could open the files kept there: only the app backups, and the game saves a console sends encrypted, are closed to them.": "Esto es lo que muestran las páginas. Quien gestiona el servidor tiene además la máquina y podría abrir los archivos guardados en ella: solo las copias de las aplicaciones, y las partidas que una consola envía cifradas, le están cerradas.",
+  "This is what the pages show. The person who runs the server also holds the machine, and could open the files kept there: only the app backups, the game saves a console sends encrypted, and the play time the consoles share are closed to them.": "Esto es lo que muestran las páginas. Quien gestiona el servidor también tiene la máquina y podría abrir los archivos guardados en ella: solo las copias de las aplicaciones, las partidas que una consola envía cifradas y el tiempo de juego que comparten las consolas le están cerrados.",
   "What your consoles saved here": "Lo que tus consolas han guardado aquí",
   "The save was erased.": "La partida se ha borrado.",
   "Your game saves were erased.": "Tus partidas guardadas se han borrado.",
@@ -5911,5 +5911,15 @@
   "Consoles are no longer offered any homebrew, and no list or repository is read. Your choices are kept.": "Ya no se ofrece homebrew a las consolas, y no se lee ninguna lista ni repositorio. Tus elecciones se conservan.",
   "The homebrew of the lists leaves the consoles, and no list is read. Your choices are kept.": "El homebrew de las listas sale de las consolas, y no se lee ninguna lista. Tus elecciones se conservan.",
   "The apps taken from GitHub leave the consoles, and no repository is read. Your settings are kept.": "Las aplicaciones tomadas de GitHub salen de las consolas, y no se lee ningún repositorio. Tus ajustes se conservan.",
-  "Family pages leave the accounts. Age limits and pauses already set stay: only you can lift a pause then.": "Las páginas de familia salen de las cuentas. Los límites de edad y las pausas ya puestos se mantienen: entonces solo tú puedes quitar una pausa."
+  "Family pages leave the accounts. Age limits and pauses already set stay: only you can lift a pause then.": "Las páginas de familia salen de las cuentas. Los límites de edad y las pausas ya puestos se mantienen: entonces solo tú puedes quitar una pausa.",
+  "Shared play time": "Tiempo de juego compartido",
+  "Shared play time on": "Tiempo de juego compartido activado",
+  "The consoles of one account share the time played, sealed: this bridge cannot read it": "Las consolas de una misma cuenta comparten el tiempo jugado, sellado: este bridge no puede leerlo",
+  "{count} console shares its play time here.": "{count} consola comparte aquí su tiempo de juego.",
+  "{count} consoles share their play time here.": "{count} consolas comparten aquí su tiempo de juego.",
+  "What the consoles shared is erased. They send it again if you turn it back on.": "Se borra lo que las consolas compartieron. Lo vuelven a enviar si activas el servicio de nuevo.",
+  "Accounts without shared play time": "Cuentas sin tiempo de juego compartido",
+  "These accounts do not have the right to share their play time here. Tick those you want to give it to. A device already paired never gains a right by itself, so it has to pair again.": "Estas cuentas no tienen permiso para compartir aquí su tiempo de juego. Marca aquellas a las que quieras dárselo. Un dispositivo ya emparejado nunca gana un permiso por sí solo, así que tiene que volver a emparejarse.",
+  "Share the time played between your consoles": "Compartir el tiempo jugado entre tus consolas",
+  "Family pages leave the accounts. Age limits and pauses already set stay: only you can lift a pause then. The play time the consoles share is erased.": "Las páginas de familia salen de las cuentas. Los límites de edad y las pausas ya puestas se mantienen: entonces solo tú puedes levantar una pausa. Se borra el tiempo de juego que comparten las consolas."
 }

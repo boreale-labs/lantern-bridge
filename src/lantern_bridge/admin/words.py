@@ -667,6 +667,7 @@ RIGHTS = {
     "messages": "Messages",
     "app_backups": "App backups",
     "pickups": "Sending games to their consoles",
+    "groups": "Shared play time",
     "cheats.write": "Writing cheats",
     "admin": "Administration from an app",
 }

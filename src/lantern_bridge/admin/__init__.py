@@ -94,6 +94,7 @@ from lantern_bridge import (
     sealing,
     secure_address,
     selfcheck,
+    shared_time,
     sheet_edits,
     sheet_images,
     speeds,
@@ -501,6 +502,7 @@ _DONE = {
     "templates_restored": "The first templates are back.",
     "message_settled": "Settled: this conversation no longer waits for an answer.",
     "app_backup_rights": "Right given. The devices already paired have to pair again to get it.",
+    "play_time_rights": "Right given. The devices already paired have to pair again to get it.",
     "app_backups_erased": "The app backups of this account were erased.",
     "telemetry_erased": "What the consoles sent was erased.",
     "ranking_removed": "Removed: no list shows this game any more.",
@@ -4737,7 +4739,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 "mirrored": mirrors is not None and mirrors.any(),
             }
         elif key == "services":
-            extra = services_of(file, typed)
+            extra = services_of(file, typed, session)
         elif key == "atlas":
             extra = {
                 "atlas_info": admin.runtime.atlas,
@@ -4778,7 +4780,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             **more,
         )
 
-    def services_of(file: Config, typed: Mapping[str, str] | None) -> dict[str, Any]:
+    def services_of(file: Config, typed: Mapping[str, str] | None, session: Session | None) -> dict[str, Any]:
         """What the page Services shows of each: what is chosen, and how many consoles use it."""
         accounts = admin.lantern.accounts
         kept = admin.space.accounts.app_backups if admin.space is not None else None
@@ -4796,8 +4798,11 @@ def mount(app: FastAPI, admin: Admin) -> None:
         }
         kept_histories = admin.kept_histories()
         asked = admin.runtime.asks
+        shared = session is not None and admin.lantern.groups is not None and registry.on(file, "play_time")
         return {
             "said": said,
+            # Who does not have the right to share play time, offered once the service is on
+            "without": without("groups", session) if shared and session is not None else [],
             "cards": settings.service_cards(file, far=bool(admin.runtime.far), histories=len(kept_histories)),
             "open_requests": sum(r.status == "open" for r in asked.requests()) if asked is not None else 0,
             "erases": settings,
@@ -4806,6 +4811,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 "saves": len(saved),
                 "telemetry": admin.consoles_that_sent(),
                 "messages": sum("messages" in device.scopes for device in admin.consoles()),
+                "play_time": shared_time.consoles(admin.lantern.groups),
             },
         }
 
@@ -8013,6 +8019,15 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 )
         log.info("%d accounts were given the right %s", len(given), scope)
         return len(given)
+
+    @router.post("/config/services/rights")
+    async def play_time_rights(request: Request) -> Response:
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        if not give(session, fields, "groups"):
+            return redirect("/config/services#rights", request)
+        return redirect("/config/services?m=play_time_rights", request)
 
     @router.post("/messages/rights")
     async def messages_rights(request: Request) -> Response:

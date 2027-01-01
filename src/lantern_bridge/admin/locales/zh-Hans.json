@@ -5794,7 +5794,7 @@
   "Erase all my game saves": "清除我的全部游戏存档",
   "Nothing yet. A save starts from the app, on the console.": "暂无内容。存档由主机上的应用发送。",
   "Each person sees, downloads and erases their own on their page. When two consoles went separate ways, both saves are kept: this server never picks one.": "每个人在自己的页面查看、下载和清除自己的存档。两台主机各自前进时，两个存档都会保留：本服务器从不替你选择。",
-  "This is what the pages show. The person who runs the server also holds the machine, and could open the files kept there: only the app backups, and the game saves a console sends encrypted, are closed to them.": "页面显示的就是这些。服务器管理者同时掌握机器，可以打开上面的文件：只有应用备份，以及主机加密后发送的游戏存档，对其保密。",
+  "This is what the pages show. The person who runs the server also holds the machine, and could open the files kept there: only the app backups, the game saves a console sends encrypted, and the play time the consoles share are closed to them.": "页面显示的就是这些内容。服务器的运营者也掌握这台机器，可以打开其中保存的文件：只有应用备份、主机加密发送的游戏存档以及主机之间共享的游戏时间对其不可读。",
   "What your consoles saved here": "你的主机保存在这里的内容",
   "The save was erased.": "存档已清除。",
   "Your game saves were erased.": "你的游戏存档已清除。",
@@ -5911,5 +5911,15 @@
   "Consoles are no longer offered any homebrew, and no list or repository is read. Your choices are kept.": "不再向主机提供任何自制软件，也不读取任何列表或仓库。你的选择会保留。",
   "The homebrew of the lists leaves the consoles, and no list is read. Your choices are kept.": "列表中的自制软件将从主机移除，且不读取任何列表。你的选择会保留。",
   "The apps taken from GitHub leave the consoles, and no repository is read. Your settings are kept.": "从 GitHub 获取的应用将从主机移除，且不读取任何仓库。你的设置会保留。",
-  "Family pages leave the accounts. Age limits and pauses already set stay: only you can lift a pause then.": "家庭页面将从账户中移除。已设置的年龄限制和暂停仍然有效：届时只有你能解除暂停。"
+  "Family pages leave the accounts. Age limits and pauses already set stay: only you can lift a pause then.": "家庭页面将从账户中移除。已设置的年龄限制和暂停仍然有效：届时只有你能解除暂停。",
+  "Shared play time": "共享游戏时间",
+  "Shared play time on": "共享游戏时间已开启",
+  "The consoles of one account share the time played, sealed: this bridge cannot read it": "同一账户的主机以密封方式共享已玩时间：此桥接器无法读取",
+  "{count} console shares its play time here.": "{count} 台主机在此共享游戏时间。",
+  "{count} consoles share their play time here.": "{count} 台主机在此共享游戏时间。",
+  "What the consoles shared is erased. They send it again if you turn it back on.": "主机共享的内容会被删除。重新开启后，主机会再次发送。",
+  "Accounts without shared play time": "没有共享游戏时间的账户",
+  "These accounts do not have the right to share their play time here. Tick those you want to give it to. A device already paired never gains a right by itself, so it has to pair again.": "这些账户无权在此共享游戏时间。请勾选要授予权限的账户。已配对的设备不会自行获得权限，因此需要重新配对。",
+  "Share the time played between your consoles": "在你的主机之间共享已玩时间",
+  "Family pages leave the accounts. Age limits and pauses already set stay: only you can lift a pause then. The play time the consoles share is erased.": "家庭页面将从账户中移除。已设置的年龄限制和暂停保持不变：届时只有你能解除暂停。主机共享的游戏时间会被删除。"
 }

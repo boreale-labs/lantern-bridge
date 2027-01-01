@@ -460,6 +460,8 @@ KEYS = {
     "app_backups.level": "app_backups.level",
     "saves.enabled": "saves.enabled",
     "saves.level": "saves.level",
+    "play_time.enabled": "play_time.enabled",
+    "play_time.level": "play_time.level",
     "telemetry.enabled": "telemetry.enabled",
     "telemetry.sections": "telemetry.sections",
     "telemetry.days": "telemetry.days",

@@ -146,6 +146,7 @@ RIGHTS = {
     "messages": "Write to the people who run the server, and read their messages",
     "app_backups": "Keep encrypted backups of what the console's apps hold",
     "pickups": "Send games to your consoles, and take those sent to this one",
+    "groups": "Share the time played between your consoles",
     "admin": "Administer the server from an app",
 }
 KINDS = {

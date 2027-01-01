@@ -140,6 +140,7 @@ ACCESS_DATABASES, ACCESS_DOCUMENTS = (ACCOUNTS, TOKENS, FEEDS), (PEOPLE, ADMIN, 
 
 #: Left out on purpose. The first part is found or fetched again, the second is the operator's to keep.
 LEFT_OUT = (
+    "groups.sqlite3",  # the play time the consoles share: they send again what the server lost
     "cache", "cache.sqlite3", "atlas.json", "atlas-*.json", "atlas-images", "nlib", "shop-images", "homebrew",
     "ages.json", "network.sqlite3", "status.sqlite3", "compress-ratios.json", "backups", "copies.json",
     "config.toml.previous",

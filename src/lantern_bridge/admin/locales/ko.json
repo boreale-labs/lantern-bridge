@@ -5794,7 +5794,7 @@
   "Erase all my game saves": "내 게임 세이브 모두 지우기",
   "Nothing yet. A save starts from the app, on the console.": "아직 없습니다. 세이브는 콘솔의 앱에서 보냅니다.",
   "Each person sees, downloads and erases their own on their page. When two consoles went separate ways, both saves are kept: this server never picks one.": "각자 자기 페이지에서 자기 세이브를 보고, 내려받고, 지웁니다. 두 콘솔이 갈라졌으면 두 세이브를 모두 보관하며, 이 서버는 하나를 고르지 않습니다.",
-  "This is what the pages show. The person who runs the server also holds the machine, and could open the files kept there: only the app backups, and the game saves a console sends encrypted, are closed to them.": "페이지에 보이는 것은 여기까지입니다. 서버 운영자는 기기도 가지고 있어 보관된 파일을 열 수 있습니다. 앱 백업과 콘솔이 암호화해 보낸 게임 세이브만 열 수 없습니다.",
+  "This is what the pages show. The person who runs the server also holds the machine, and could open the files kept there: only the app backups, the game saves a console sends encrypted, and the play time the consoles share are closed to them.": "페이지에 보이는 내용은 이것입니다. 서버를 운영하는 사람은 기기도 가지고 있어 거기에 보관된 파일을 열 수 있습니다. 앱 백업, 본체가 암호화해 보낸 게임 세이브, 본체가 공유하는 플레이 시간만은 열 수 없습니다.",
   "What your consoles saved here": "콘솔이 여기에 저장한 것",
   "The save was erased.": "세이브를 지웠습니다.",
   "Your game saves were erased.": "게임 세이브를 지웠습니다.",
@@ -5911,5 +5911,15 @@
   "Consoles are no longer offered any homebrew, and no list or repository is read. Your choices are kept.": "콘솔에 홈브루를 더 이상 제공하지 않으며 어떤 목록이나 저장소도 읽지 않습니다. 선택한 내용은 유지됩니다.",
   "The homebrew of the lists leaves the consoles, and no list is read. Your choices are kept.": "목록의 홈브루가 콘솔에서 사라지고 목록을 읽지 않습니다. 선택한 내용은 유지됩니다.",
   "The apps taken from GitHub leave the consoles, and no repository is read. Your settings are kept.": "GitHub에서 가져온 앱이 콘솔에서 사라지고 저장소를 읽지 않습니다. 설정은 유지됩니다.",
-  "Family pages leave the accounts. Age limits and pauses already set stay: only you can lift a pause then.": "가족 페이지가 계정에서 사라집니다. 이미 설정한 연령 제한과 일시 중지는 유지되며, 일시 중지는 관리자만 해제할 수 있습니다."
+  "Family pages leave the accounts. Age limits and pauses already set stay: only you can lift a pause then.": "가족 페이지가 계정에서 사라집니다. 이미 설정한 연령 제한과 일시 중지는 유지되며, 일시 중지는 관리자만 해제할 수 있습니다.",
+  "Shared play time": "플레이 시간 공유",
+  "Shared play time on": "플레이 시간 공유 켜짐",
+  "The consoles of one account share the time played, sealed: this bridge cannot read it": "같은 계정의 본체끼리 플레이 시간을 봉인해 공유합니다. 이 브리지는 읽을 수 없습니다",
+  "{count} console shares its play time here.": "본체 {count}대가 여기에서 플레이 시간을 공유합니다.",
+  "{count} consoles share their play time here.": "본체 {count}대가 여기에서 플레이 시간을 공유합니다.",
+  "What the consoles shared is erased. They send it again if you turn it back on.": "본체가 공유한 내용은 지워집니다. 다시 켜면 본체가 다시 보냅니다.",
+  "Accounts without shared play time": "플레이 시간 공유가 없는 계정",
+  "These accounts do not have the right to share their play time here. Tick those you want to give it to. A device already paired never gains a right by itself, so it has to pair again.": "이 계정들은 여기에서 플레이 시간을 공유할 권한이 없습니다. 권한을 줄 계정을 선택하세요. 이미 페어링한 기기에는 권한이 저절로 생기지 않으므로 다시 페어링해야 합니다.",
+  "Share the time played between your consoles": "내 본체끼리 플레이 시간 공유",
+  "Family pages leave the accounts. Age limits and pauses already set stay: only you can lift a pause then. The play time the consoles share is erased.": "가족 페이지가 계정에서 사라집니다. 이미 설정한 연령 제한과 일시 중지는 남으며, 일시 중지는 관리자만 해제할 수 있습니다. 본체가 공유하는 플레이 시간은 지워집니다."
 }

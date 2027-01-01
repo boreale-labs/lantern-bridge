@@ -1,9 +1,9 @@
 {% extends "settings_base.html" %}
 {# The page Services: a card a service, its parts inside (services.py). What has a plain switch or a level is changed
    here; the rest is said, with the way to where it is set. #}
-{% macro level(row, count) %}{% set name = row.service.key %}{% set field = fields["service_" ~ name] %}<div class="askline" role="radiogroup" aria-labelledby="a-{{ name }}">
-  <p class="what"><strong id="a-{{ name }}">{{ _(row.service.label) }}</strong><span class="badge">{{ _("on the console") }}</span><small>{{ _(row.service.about) }}</small><small>{{ count }} <a href="/admin/{{ row.service.set_at }}">{{ _("Limits and settings") }}</a></small></p>
-  <p class="three" id="f-{{ field.name }}">{% for value, label in (("off", _("Off")), ("optional", _("Optional")), ("proposed", _("Proposed")), ("required", _("Required"))) %}<label class="{{ 'refused' if value == 'off' else value }}"><input type="radio" name="{{ field.name }}" value="{{ value }}"{% if said[name] == value %} checked{% endif %}{% if locked %} disabled{% endif %}><span>{{ label }}</span></label>{% endfor %}</p>
+{% macro level(row, count, loses="") %}{% set name = row.service.key %}{% set field = fields["service_" ~ name] %}<div class="askline" role="radiogroup" aria-labelledby="a-{{ name }}">
+  <p class="what"><strong id="a-{{ name }}">{{ _(row.service.label) }}</strong><span class="badge">{{ _("on the console") }}</span><small>{{ _(row.service.about) }}</small><small>{{ count }}{% if row.service.set_at %} <a href="/admin/{{ row.service.set_at }}">{{ _("Limits and settings") }}</a>{% endif %}</small>{% if row.needs %}<small class="waits">{{ _("Needs: {service}", service=_(row.needs)) }}</small>{% endif %}</p>
+  <p class="three" id="f-{{ field.name }}">{% for value, label in (("off", _("Off")), ("optional", _("Optional")), ("proposed", _("Proposed")), ("required", _("Required"))) if value != "required" or row.service.required %}<label class="{{ 'refused' if value == 'off' else value }}"><input type="radio" name="{{ field.name }}" value="{{ value }}"{% if said[name] == value %} checked{% endif %}{% if locked or row.needs %} disabled{% endif %}{% if loses and value == "off" %} data-loses="{{ loses }}"{% endif %}><span>{{ label }}</span></label>{% endfor %}</p>
 </div>{% endmacro %}
 {% macro note(row) %}{% set key = row.service.key %}
 {%- if key == "requests" and open_requests %}<small>{{ _n("{count} request waits for an answer", "{count} requests wait for an answer", open_requests) }}</small>
@@ -26,7 +26,8 @@
     <details class="card svc{{ '' if card.on and (not head or head.on) else ' off' }}" id="service-{{ top.key }}"{% if top.key == "backups" or wrong %} open{% elif top.key in ("games", "household") %} data-wide-open{% endif %}>
       <summary><span class="head"><h2>{{ _(top.label) }}</h2><small>{{ _(top.about) }}</small></span><span class="pill count{{ ' ok' if card.on }}">{{ _("{on} of {total}", on=card.on, total=card.rows | length) }}</span></summary>
       {% for row in card.rows %}{% set key = row.service.key %}
-        {% if row.kind == "level" %}{{ level(row, _n("{count} console has a backup here.", "{count} consoles have a backup here.", counts.app_backups) if key == "app_backups" else _n("{count} console has sent a save here.", "{count} consoles have sent a save here.", counts.saves)) }}
+        {% if row.kind == "level" and key == "play_time" %}{{ level(row, _n("{count} console shares its play time here.", "{count} consoles share their play time here.", counts.play_time), _("What the consoles shared is erased. They send it again if you turn it back on.") if counts.play_time else "") }}
+        {% elif row.kind == "level" %}{{ level(row, _n("{count} console has a backup here.", "{count} consoles have a backup here.", counts.app_backups) if key == "app_backups" else _n("{count} console has sent a save here.", "{count} consoles have sent a save here.", counts.saves)) }}
         {% elif row.kind == "switch" %}<div class="setting toggle">
           <input type="checkbox" role="switch" id="f-on_{{ key }}" name="on_{{ key }}"{% if ((("on_" ~ key) in typed) if typed is not none else row.own) %} checked{% endif %}{% if locked or row.needs %} disabled{% endif %}{% if row.loses %} data-loses="{{ _(row.loses) }}"{% endif %}>
           <label for="f-on_{{ key }}">{{ _(row.service.label) }}{% if row.service.console == "consent" %} <span class="badge">{{ _("on the console") }}</span>{% endif %}</label>
@@ -50,4 +51,13 @@
   <p class="dim small">{{ _("Requiring a service keeps out an app too old to ask for it: it is told to update.") }}</p>
   {% if not locked %}<div class="savebar"><p class="dim small" data-dirty-note role="status" hidden>{{ _("Unsaved changes.") }}</p><a class="button ghost" href="/admin/config/services" data-discard hidden>{{ _("Discard") }}</a><button>{{ _("Save") }}</button></div>{% endif %}
 </form>
+{% if without and not locked %}
+<form method="post" action="/admin/config/services/rights" class="card" id="rights">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <h2>{{ _("Accounts without shared play time") }}</h2>
+  <p class="muted">{{ _("These accounts do not have the right to share their play time here. Tick those you want to give it to. A device already paired never gains a right by itself, so it has to pair again.") }}</p>
+  <p>{% for a in without %}<label class="check"><input type="checkbox" name="give.{{ a.name }}"{% if a.ticked %} checked{% endif %}> {{ a.name }}</label> {% endfor %}</p>
+  <button class="ghost">{{ _("Give the right") }}</button>
+</form>
+{% endif %}
 {% endblock %}

@@ -38,6 +38,7 @@ from lantern_bridge.config import (
     NETWORK_NAME,
     NETWORK_RANGES,
     PASS_MOST,
+    PLAY_TIME_LEVELS,
     QUEUE_BOUNDS,
     QUEUE_MODES,
     RANKING_ACCOUNTS,
@@ -174,6 +175,7 @@ _ALL: tuple[Topic, ...] = (
         (
             Field("service_app_backups", "App backups", "app_backups.level"),
             Field("service_saves", "Game saves", "saves.level"),
+            Field("service_play_time", "Shared play time", "play_time.level"),
         ),
     ),
     Topic(
@@ -1196,6 +1198,8 @@ _BY_KEY[_PROPOSED.key] = (TOPICS["asks"], _PROPOSED)
 #: Set by the same control as the level of the game saves.
 _SAVES_ON = Field("", "Game saves taken", "saves.enabled")
 _BY_KEY[_SAVES_ON.key] = (TOPICS["services"], _SAVES_ON)
+_PLAY_TIME_ON = Field("", "Shared play time on", "play_time.enabled")
+_BY_KEY[_PLAY_TIME_ON.key] = (TOPICS["services"], _PLAY_TIME_ON)
 
 
 # -- what the forms change ------------------------------------------------------------------------------------
@@ -1228,7 +1232,12 @@ def service_said(on: bool, level: str) -> str:
 
 def services_said(config: Config) -> dict[str, str]:
     """What the page Services shows as chosen for each service that has levels."""
-    return {name: service_said(registry.on(config, name), level) for name, level in registry.levels(config).items()}
+    # Its own switch, not `registry.on`: what waits for a parent that is off is kept as it is when the page is saved
+    said = {}
+    for name, level in registry.levels(config).items():
+        switched = registry.BY_KEY[name].switched
+        said[name] = service_said(switched is None or switched(config), level)
+    return said
 
 
 def _kept(key: str) -> Callable[[Config, bool], None]:
@@ -1267,7 +1276,8 @@ STOPS = {
     "homebrew-lists": "The homebrew of the lists leaves the consoles, and no list is read. Your choices are kept.",
     "github": "The apps taken from GitHub leave the consoles, and no repository is read. Your settings are kept.",
     "household": (
-        "Family pages leave the accounts. Age limits and pauses already set stay: only you can lift a pause then."
+        "Family pages leave the accounts. Age limits and pauses already set stay: only you can lift a pause then. "
+        "The play time the consoles share is erased."
     ),
     "family": (
         "Family pages leave the accounts. Age limits and pauses already set stay: only you can lift a pause then."
@@ -1348,6 +1358,9 @@ def _services(config: Config, f: Mapping[str, str]) -> None:
     level = {name: choice if on[name] else "optional" for name, choice in said.items()}
     config.app_backups = replace(config.app_backups, enabled=on["app_backups"], level=level["app_backups"])
     config.saves = replace(config.saves, enabled=on["saves"], level=level["saves"])
+    if level["play_time"] not in PLAY_TIME_LEVELS:
+        raise Refused("service_play_time", "Choose one of the four.")
+    config.play_time = replace(config.play_time, enabled=on["play_time"], level=level["play_time"])
 
 
 def _general(config: Config, f: Mapping[str, str]) -> None:

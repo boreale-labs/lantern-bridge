@@ -38,6 +38,8 @@ class Service:
     pages: tuple[str, ...] = ()  # the keys of its pages: the tabs of admin/nav.py and of account/places.py
     about: str = ""  # a line under its name on the page Services, in English like the label
     set_at: str = ""  # where the administration sets it, after /admin/; empty when it has no page of its own
+    wire: str = ""  # its name in the protocol, when it is not its key
+    required: bool = True  # whether the owner may require it, for one that has levels
     plain: bool = False  # its switch is a yes or a no, which the page Services changes itself
 
 
@@ -226,6 +228,17 @@ SERVICES: tuple[Service, ...] = (
         switched=lambda c: c.offers("family"),
         plain=True,
     ),
+    Service(
+        "play_time",
+        "Shared play time",
+        "household",
+        console="consent",
+        switched=lambda c: c.play_time.enabled,
+        level=lambda c: c.play_time.level,
+        wire="groups",
+        required=False,
+        about="The consoles of one account share the time played, sealed: this bridge cannot read it",
+    ),
     Service("talk", "Messages and alerts", about="What the bridge tells people, and you"),
     Service(
         "messages",
@@ -359,6 +372,8 @@ SERVICES: tuple[Service, ...] = (
 )
 
 BY_KEY: Mapping[str, Service] = {service.key: service for service in SERVICES}
+#: By the name the protocol gives it (`asks.services`, `agreed_services`).
+BY_WIRE: Mapping[str, Service] = {service.wire or service.key: service for service in SERVICES}
 
 #: Those the owner may propose or require of a console before it pairs, in the order of the page Services.
 LEVELLED = tuple(service for service in SERVICES if service.level is not None)
