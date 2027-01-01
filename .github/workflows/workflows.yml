@@ -69,5 +69,5 @@ jobs:
       - name: hadolint
         run: |
           docker run --rm --interactive \
-            ghcr.io/hadolint/hadolint@sha256:a1d49ae1a4e83c1dbad26b8c1ad7588c8bd1e04f4866b34ad3cac50335198552 \
+            ghcr.io/hadolint/hadolint@sha256:7e7f666cce0dbb21a0e4b0fea3de46ad2bb721202c45ec6653412292fce94d42 \
             < Dockerfile

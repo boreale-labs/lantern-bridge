@@ -71,11 +71,11 @@ jobs:
       - name: Trivy, the image
         run: |
           docker run --rm --volume "$RUNNER_TEMP/image.tar:/image.tar:ro" \
-            ghcr.io/aquasecurity/trivy@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb \
+            ghcr.io/aquasecurity/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
             image --input /image.tar --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1
       # The Dockerfile's own mistakes (root user, no health check, a secret in an ENV...)
       - name: Trivy, the Dockerfile
         run: |
           docker run --rm --volume "$PWD/Dockerfile:/work/Dockerfile:ro" \
-            ghcr.io/aquasecurity/trivy@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb \
+            ghcr.io/aquasecurity/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
             config --severity HIGH,CRITICAL --exit-code 1 /work
