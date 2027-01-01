@@ -6,11 +6,12 @@ Back to the [README](../README.md). What each page does, and the setting behind 
 
 Open `http://<host>:8080/admin/`. The first time, the server writes a one-time **setup code** in its log (look for `setup code`); enter it with the name and password you want for the owner. You are then signed in, and the **setup guide** opens (`/admin/start`), one step at a time, each ticked from what the bridge really sees:
 
-1. **Where your games are**: it offers the folders it can see (`/games`, `/mnt`, `/media`, `/srv`…; only names are read), or takes another folder or a server.
-2. **The first read**, followed live.
-3. **A secure address**: consoles only accept `https://`. Opened over `http://`, the guide leads to [how to add it](https://bridge.lantern.boreale.dev/start/?utm_source=github&utm_medium=docs#https) and checks an address you give it: whether it leads to this very bridge, and whether its certificate is your own. Behind a proxy the bridge does not know yet, it gives the `trusted_proxies` line to add. No certificate at all: [without HTTPS](#without-https).
-4. **A console**: the address to type on it, with a QR code, and its request to approve.
-5. **A backup**: one button turns the daily backup on and makes the first one. Accounts and paired consoles are only in a [complete copy](operations.md), which needs a recovery key.
+1. **What this bridge does**: games, homebrew, game saves, app backups, shared play time, families, messages, sharing and statistics, ticked as the bridge stands. Only a bridge with no source and no console is asked, and the choice can be changed from the guide until a console is paired; afterwards it is on [*Settings › Services*](#services). Without games, the next two steps are left out.
+2. **Where your games are**: it offers the folders it can see (`/games`, `/mnt`, `/media`, `/srv`…; only names are read), or takes another folder or a server.
+3. **The first read**, followed live.
+4. **A secure address**: `https://`, or, if you allow it, [plain `http://` on your local network](#without-https), after a warning in the app. Opened over `http://`, the guide leads to [how to add it](https://bridge.lantern.boreale.dev/start/?utm_source=github&utm_medium=docs#https) and checks an address you give it: whether it leads to this very bridge, and whether its certificate is your own. Behind a proxy the bridge does not know yet, it gives the `trusted_proxies` line to add. No certificate at all: [without HTTPS](#without-https).
+5. **A console**: the address to type on it, with a QR code, and its request to approve.
+6. **A backup**: one button turns the daily backup on and makes the first one. Accounts and paired consoles are only in a [complete copy](operations.md), which needs a recovery key.
 
 Leave it whenever you like and come back: from the home page until a console is paired, or from the foot of *Settings*. A bridge already in service is never sent to it. The pages then let you see the hashing progress and the sources, approve or refuse the devices that ask to pair, revoke a device, follow the logs live, and:
 
@@ -330,7 +331,7 @@ The index (`index.sqlite3`, the SHA-256 of every file served) is checked when th
 
 ## Changing the settings safely
 
-Each save keeps the file it replaces beside it (`config.toml.previous`, one level, same permissions); *Undo*, beside the word that says it was saved or under *Last change* on the first page of *Settings*, brings it back, and pressing it again brings the change back. What a change erased does not come back. *Try it first*, under *Add a source*, reads a folder or asks a shop for its listing without saving anything, and a refused form keeps what was typed. *Setup guide* (`/admin/start`) walks an empty bridge through its first source, its first read, its HTTPS address, its first pairing and its backups.
+Each save keeps the file it replaces beside it (`config.toml.previous`, one level, same permissions); *Undo*, beside the word that says it was saved or under *Last change* on the first page of *Settings*, brings it back, and pressing it again brings the change back. What a change erased does not come back. *Try it first*, under *Add a source*, reads a folder or asks a shop for its listing without saving anything, and a refused form keeps what was typed. *Setup guide* (`/admin/start`) asks a new bridge what it is for, then walks it through its first source, its first read, its HTTPS address, its first pairing and its backups.
 
 ## Journal
 

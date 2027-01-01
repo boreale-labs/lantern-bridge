@@ -24,6 +24,13 @@ def _add(client: Any, where: str, kind: str = "folder", **more: str) -> Any:
     )
 
 
+def _choose(client: Any, *picked: str) -> Any:
+    """Answers the first step of the guide, with everything it ticks by itself unless told otherwise."""
+    page = client.get("/admin/start").text
+    ticked = picked or re.findall(r'name="on_(\w+)" checked', page)
+    return client.post("/admin/start/services", data={"csrf": _csrf(page), **{f"on_{k}": "on" for k in ticked}})
+
+
 def _open(text: str) -> str:
     """The step to do."""
     found = re.findall(r'<li aria-current="step"[^>]*>.*?<h2[^>]*>([^<]+)', text, re.DOTALL)
@@ -40,6 +47,8 @@ def test_a_folder_the_bridge_sees_is_one_gesture_away(tmp_path: Path, monkeypatc
     games = tmp_path / "games"
     client = _admin(_client(tmp_path))
     assert "Start the setup" in client.get("/admin/").text
+    assert _open(client.get("/admin/start").text) == "What should this bridge do?"
+    assert _choose(client).headers["location"].startswith("/admin/start")
     monkeypatch.setattr(folders, "look", lambda *_: [Found(str(games), 2), Found("/mnt/locked", readable=False)])
     page = client.get("/admin/start").text
     assert _open(page) == "Choose where your games are"
@@ -56,13 +65,15 @@ def test_a_container_is_told_to_mount_its_folder(tmp_path: Path, monkeypatch: py
     assert "docker compose logs" not in client.get("/admin/setup").text
     monkeypatch.setattr(folders, "in_container", lambda: True)
     assert "docker compose logs" in client.get("/admin/setup").text
-    page = _admin(client).get("/admin/start").text
+    _choose(_admin(client))
+    page = client.get("/admin/start").text
     assert "volumes" in page and '<details class="more"' not in page  # nothing to offer: the form is open
     assert "the path it has inside" in _add(client, "/nope").text
 
 
 def test_what_cannot_be_read_is_not_saved_and_is_said_in_the_step(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path))
+    _choose(client)
     missing = _add(client, "/nope")
     assert missing.status_code == 400 and _open(missing.text) == "Choose where your games are"
     assert f"cannot find {Path('/nope')}" in missing.text and 'value="/nope"' in missing.text
@@ -112,18 +123,38 @@ def _source(**seen: Any) -> dict[str, Any]:
 @pytest.mark.parametrize(
     ("state", "more", "step", "reading"),
     [
-        ({"sources": []}, {"saved": False}, 1, "empty"),
-        ({"sources": [_source(reachable=None, scanned=None)]}, {}, 2, "waiting"),
-        ({"sources": [_source(reachable=None, scanned=None, error="no answer")]}, {}, 2, "down"),  # at the first try
-        ({"sources": [_source(reachable=False, error="no answer")]}, {}, 2, "down"),
-        ({"sources": [_source()], "pending": 3, "total": 3}, {}, 2, "reading"),
-        ({"sources": [_source()]}, {}, 2, "empty"),
-        ({"sources": [_source()]}, {"ignored": 2}, 2, "unknown"),
-        ({"sources": [_source()], "titles": 1, "pending": 900, "total": 901}, {}, 3, "ok"),  # the first game is enough
-        ({"sources": [_source()], "titles": 1}, {"held": True}, 2, "held"),
-        ({"sources": [_source()], "titles": 1}, {"https": True}, 4, "ok"),
-        ({"sources": [_source()], "titles": 1}, {"paired": 1}, 5, "ok"),  # no console is asked for https again
-        ({"sources": [_source()], "titles": 1}, {"public": True}, 5, "ok"),
+        ({"sources": []}, {"saved": False}, attention.SOURCE, "empty"),
+        ({"sources": []}, {"saved": False, "chosen": False}, attention.CHOOSE, "empty"),
+        ({"sources": []}, {"saved": False, "games": False}, attention.ADDRESS, "empty"),  # no source is asked
+        ({"sources": []}, {"saved": False, "games": False, "https": True}, attention.CONSOLE, "empty"),
+        ({"sources": []}, {"saved": False, "games": False, "paired": 1}, attention.BACKUP, "empty"),
+        ({"sources": []}, {"saved": False, "games": False, "paired": 1, "backed": True}, 0, "empty"),
+        ({"sources": [_source(reachable=None, scanned=None)]}, {}, attention.READ, "waiting"),
+        (
+            {"sources": [_source(reachable=None, scanned=None, error="no answer")]},
+            {},
+            attention.READ,
+            "down",
+        ),  # at the first try
+        ({"sources": [_source(reachable=False, error="no answer")]}, {}, attention.READ, "down"),
+        ({"sources": [_source()], "pending": 3, "total": 3}, {}, attention.READ, "reading"),
+        ({"sources": [_source()]}, {}, attention.READ, "empty"),
+        ({"sources": [_source()]}, {"ignored": 2}, attention.READ, "unknown"),
+        (
+            {"sources": [_source()], "titles": 1, "pending": 900, "total": 901},
+            {},
+            attention.ADDRESS,
+            "ok",
+        ),  # the first game is enough
+        ({"sources": [_source()], "titles": 1}, {"held": True}, attention.READ, "held"),
+        ({"sources": [_source()], "titles": 1}, {"https": True}, attention.CONSOLE, "ok"),
+        (
+            {"sources": [_source()], "titles": 1},
+            {"paired": 1},
+            attention.BACKUP,
+            "ok",
+        ),  # no console is asked for https again
+        ({"sources": [_source()], "titles": 1}, {"public": True}, attention.BACKUP, "ok"),
         ({"sources": [_source()], "titles": 1}, {"paired": 1, "backed": True}, 0, "ok"),
     ],
 )
@@ -153,8 +184,9 @@ def _ready(tmp_path: Path, **server: Any) -> Any:
 def test_a_console_needs_https_and_the_guide_says_it(tmp_path: Path) -> None:
     client = _ready(tmp_path)
     page = client.get("/admin/start").text
-    assert _open(page) == "Give it a secure address" and "Consoles need an https:// address." in page
+    assert _open(page) == "Give it a secure address" and "HTTPS is the safer way." in page
     assert 'start/#https" rel="noreferrer"' in page and '<svg class="qr"' not in page
+    assert "Allow consoles without HTTPS" in page and 'href="/admin/config/access"' in page
     client.base_url = "https://bridge.lan"
     assert client.get("/admin/start").headers["location"] == "/admin/login?to=start"  # another address: a sign-in
     signed = client.post("/admin/login?to=start", data={"name": "boss", "password": PASSWORD})
@@ -281,3 +313,78 @@ def test_the_last_step_turns_the_backups_on(tmp_path: Path) -> None:
     client.app.state.runtime.cycle(batch=100)
     page = client.get("/admin/start").text
     assert _open(page) == "" and "Backups are on." in page
+
+
+def _config(client: Any) -> Any:
+    return client.app.state.runtime.config
+
+
+def test_a_new_bridge_is_asked_what_it_is_for(tmp_path: Path) -> None:
+    client = _admin(_client(tmp_path))
+    page = client.get("/admin/start").text
+    assert _open(page) == "What should this bridge do?"
+    ticked = set(re.findall(r'name="on_(\w+)" checked', page))
+    assert ticked == {"games", "homebrew", "saves", "app_backups", "family", "messages", "telemetry"}
+    assert "play_time" not in ticked  # off until somebody turns it on
+    empty = client.post("/admin/start/services", data={"csrf": _csrf(page)})
+    assert empty.status_code == 400 and "Tick at least one." in empty.text and not _config(client).chosen
+    # what was ticked already changes nothing but the note that it was answered
+    _choose(client)
+    config = _config(client)
+    assert config.chosen and config.switches == {"chosen": True}
+    assert config.saves.enabled and config.app_backups.enabled and not config.play_time.enabled
+
+
+def test_a_bridge_without_games_is_set_up_to_the_end(tmp_path: Path) -> None:
+    client = _admin(_client(tmp_path))
+    _choose(client, "saves", "play_time")
+    config = _config(client)
+    assert not config.offers("games") and not config.offers("homebrew")
+    assert config.offers("household") and not config.offers("family")
+    assert config.saves.enabled and config.play_time.enabled
+    assert not config.app_backups.enabled and not config.messages.enabled and not config.telemetry.enabled
+    page = client.get("/admin/start").text
+    assert _open(page) == "Give it a secure address"
+    assert "Choose where your games are" not in page and "Let the bridge read them" not in page
+    assert '<span class="mark" aria-hidden="true">2</span>' in page  # the numbers have no hole
+    home = client.get("/admin/").text
+    assert "Tell it where your games are." not in home and "Start the setup" not in home
+    client.base_url = "https://bridge.lan"
+    client.post("/admin/login?to=start", data={"name": "boss", "password": PASSWORD})
+    client.post("/api/lantern/v1/pairing", json={"schema": 1, "device": "Kitchen Switch", "scopes": ["saves"]})
+    block = client.get("/admin/start?fragment=1").text
+    where = re.search(r'action="(/admin/pairings/pr_[^"]+)"', block)
+    assert where
+    fields = {"csrf": _csrf(block), "back": "start", "decision": "approve", "user": "sam", "preset": "full"}
+    client.post(where.group(1), data=fields)
+    page = client.get("/admin/start").text
+    assert _open(page) == "Keep a backup" and "Your bridge is ready for your consoles." in page
+    assert "Open the library" not in page
+
+
+def test_the_choice_can_be_taken_back_until_a_console_is_paired(tmp_path: Path) -> None:
+    client = _ready(tmp_path)
+    assert _open(client.get("/admin/start").text) != "What should this bridge do?"  # it has a source: not asked
+    assert _open(client.get("/admin/start?choose=1").text) == "What should this bridge do?"
+    client.post("/api/lantern/v1/pairing", json={"schema": 1, "device": "Kitchen Switch", "scopes": ["library"]})
+    block = client.get("/admin/start?fragment=1").text
+    where = re.search(r'action="(/admin/pairings/pr_[^"]+)"', block) or re.search(
+        r'action="(/admin/pairings/pr_[^"]+)"', client.get("/admin/pairings").text
+    )
+    assert where
+    csrf = _csrf(client.get("/admin/pairings").text)
+    client.post(where.group(1), data={"csrf": csrf, "decision": "approve", "user": "sam", "preset": "full"})
+    page = client.get("/admin/start?choose=1").text
+    assert _open(page) != "What should this bridge do?" and 'href="/admin/config/services"' in page
+    refused = client.post("/admin/start/services", data={"csrf": _csrf(page), "on_saves": "on"})
+    assert refused.headers["location"].startswith("/admin/config/services")
+    assert _config(client).offers("games")  # nothing was turned off
+
+
+def test_a_bridge_that_takes_consoles_without_https_asks_for_none(tmp_path: Path) -> None:
+    client = _ready(tmp_path, plain=True)
+    client.base_url = "http://bridge.lan"
+    client.post("/admin/login?to=start", data={"name": "boss", "password": PASSWORD})
+    page = client.get("/admin/start").text
+    assert _open(page) == "Connect a console" and 'data-copy-text="http://bridge.lan"' in page
+    assert "Consoles on your network may come over http://." in page

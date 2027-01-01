@@ -1248,6 +1248,11 @@ html:not(.js) [data-copy-text]{display:none}
 .offers .i-box{color:var(--mist);display:grid}.offers code{background:none;padding:0;font-size:1rem;overflow-wrap:anywhere}
 .offers small{display:block;color:var(--mist);font-size:.88rem}
 .guide .check{display:flex;flex-wrap:wrap;gap:.6rem;align-items:flex-end;margin:1.2rem 0 .7rem}.guide .check .field{flex:1 1 18rem}.guide .good{display:flex;gap:.6rem;align-items:flex-start}
+.purposes{list-style:none;margin:1rem 0 1.2rem;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,18rem),1fr));gap:.7rem}
+.purposes li{display:grid}@media (min-width:1900px){.guide:has(.purposes){max-width:84rem}}.purposes .pick{background:var(--surface);align-items:flex-start;border-radius:var(--radius);padding:1rem 1.05rem;column-gap:.85rem}
+.purposes .pick.choice:has(:checked){background:linear-gradient(var(--tint) 0 0) var(--surface)}.purposes .i-box{color:var(--mist);display:grid}.purposes .pick:has(:checked) .i-box{color:var(--aurora)}
+@media (prefers-reduced-motion:no-preference){.purposes li{animation:purpose-in .35s cubic-bezier(.2,.7,.3,1) backwards}.purposes li:nth-child(2){animation-delay:30ms}.purposes li:nth-child(3){animation-delay:60ms}.purposes li:nth-child(4){animation-delay:90ms}.purposes li:nth-child(5){animation-delay:120ms}.purposes li:nth-child(6){animation-delay:150ms}.purposes li:nth-child(7){animation-delay:180ms}.purposes li:nth-child(8){animation-delay:210ms}.purposes .pick{transition:border-color .15s,box-shadow .15s}.purposes .i-box{transition:color .15s}}
+@keyframes purpose-in{from{opacity:0;transform:translateY(8px)}}
 .guide .bare{margin:.6rem 0 0}.guide .bare .row{margin-top:1rem}.guide h2:focus{outline:none}
 .reading{display:flex;gap:.6rem;align-items:flex-start}.reading.wait .i{color:var(--warn)}.reading.bad .i{color:var(--danger)}
 .reading.ok .i{color:var(--aurora)}

@@ -568,7 +568,7 @@ docker exec bridge lantern-bridge maintenance off
 Beim ersten Start wird ein einmaliger **Einrichtungscode** ins Log geschrieben
 (suchen Sie nach `setup code`). Geben Sie ihn zusammen mit dem Namen und einem
 starken Passwort für den Eigentümer ein. `/admin/start` führt eine leere Bridge
-durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
+durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Zuerst fragt sie, wozu die Bridge da ist; eine Bridge ohne Spiele wird nach keiner Quelle gefragt. Danach:
 
 - **Rollen.** Schreibgeschützt sieht *Start*, die Bibliothek und die Aktivität;
   Manager kommen das Journal, die Geräte und die Konten hinzu; Administrator die

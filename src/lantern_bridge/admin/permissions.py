@@ -139,6 +139,7 @@ _RULES: tuple[tuple[re.Pattern[str], str, bool], ...] = tuple(
         (r"/admin/accounts/[^/]+/roles", "roles.manage", False),  # which roles an account holds
         (r"/admin/(config/(export|import|transfer|backup(/.*)?)|start/backup)", "backups.manage", False),
         # Whose copies are here, and which machine gives the games
+        (r"/admin/start/services", "settings.manage", False),
         (r"/admin/standby", "standby.view", True),
         (r"/admin/standby(/.+)?", "standby.manage", False),
         (r"/admin/config/(access|two-factor)", "access.view", True),

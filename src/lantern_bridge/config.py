@@ -1305,6 +1305,8 @@ def parse_switches(raw: object) -> dict[str, Any]:
     for key in SWITCHED:
         if not isinstance(raw.get(key, True), bool):
             raise ConfigError(f"`services.{key}` must be true or false")
+    if not isinstance(raw.get("chosen", False), bool):
+        raise ConfigError("`services.chosen` must be true or false")
     return dict(raw)
 
 
@@ -1643,6 +1645,14 @@ class Config:
     def offers(self, key: str) -> bool:
         """Whether the switch of `[services]` leaves a service on."""
         return self.switches.get(key, True) is not False
+
+    @property
+    def chosen(self) -> bool:
+        """Whether somebody said what this bridge is for, in the setup guide (`services.chosen`)."""
+        return self.switches.get("chosen") is True
+
+    def note_chosen(self) -> None:
+        self.switches = {**self.switches, "chosen": True}
 
     def switch(self, key: str, on: bool) -> None:
         self.switches = {k: v for k, v in self.switches.items() if k != key} | ({} if on else {key: False})

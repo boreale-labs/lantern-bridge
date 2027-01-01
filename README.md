@@ -34,6 +34,24 @@ docker run --name lantern-bridge -p 8080:8080 -v ./config:/config -v /srv/games:
 
 `/srv/games` is the folder of games, mounted read-only. Open `http://<host>:8080/admin/` and enter the one-time setup code printed in the log. Consoles only accept `https://`: [how to add it](https://bridge.lantern.boreale.dev/start/?utm_source=github&utm_medium=readme#https). Without a certificate, a setting lets an app that offers it use `http://` on your network only, after a warning: [what it costs](docs/administration.md#without-https). [Image tags and a locked-down compose file](docs/container.md)
 
+## Services
+
+The bridge does only what you turn on. The first start asks what it is for, and *Settings › Services* changes it later; what is off leaves the pages and the consoles. A bridge can live without games, for saves or shared play time only.
+
+| Service | What is in it |
+|---|---|
+| Games | library, sheets and images, requests, games sent to a console, wishes, arrivals, cheats |
+| Homebrew | Bivouac and other lists, GitHub releases |
+| Downloads | kept games, waiting line, mirrors, passes while the bridge is down |
+| Backups | game saves, app backups |
+| Household | families, shared play time |
+| Messages and alerts | messages, browser notifications, e-mail, alerts, RSS |
+| Sharing and statistics | what consoles share, history, rankings |
+| Between bridges | linked bridges, companion consoles, standby |
+| Connections | Home Assistant (MQTT), webhooks, API, metrics |
+
+[Each switch in detail](docs/administration.md#services)
+
 ## Sources
 
 Several at once, merged by SHA-256. Every file is hashed before it is served.

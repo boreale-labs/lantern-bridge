@@ -2335,6 +2335,10 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
       await page.getByLabel("Password").fill(PASSWORD);
       await page.keyboard.press("Enter");
       await page.waitForURL(/\/admin\/start$/); // signed in: no second password
+      assert.equal(await step(), "What should this bridge do?");
+      assert.ok(await noSideScroll(page), "the choice scrolls sideways");
+      await page.getByRole("button", { name: "Continue" }).click(); // as it is ticked
+      await page.getByRole("heading", { name: "Choose where your games are" }).and(page.locator("[aria-current] h2")).waitFor();
       const more = page.locator("details.more:not([open]) summary"); // closed when this machine shows folders of its own
       if (await more.count()) await more.click();
       const where = page.getByLabel("Folder, or address of the server");

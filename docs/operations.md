@@ -509,7 +509,7 @@ docker exec bridge lantern-bridge maintenance off
 The first start writes a one-time **setup code** to the log (look for
 `setup code`). Enter it with the name and a strong password for the owner.
 `/admin/start` walks an empty bridge through its first source, its first read
-and its first pairing. Then:
+and its first pairing. It first asks what the bridge is for, and a bridge without games is asked for no source. Then:
 
 - **Roles.** Read-only sees *Home*, the library and the activity; manager adds
   the journal, the devices and the accounts; administrator adds the sources, the

@@ -542,7 +542,7 @@ docker exec bridge lantern-bridge maintenance off
 Il primo avvio scrive nel log un **codice di configurazione** monouso (cerca
 `setup code`). Inseriscilo insieme al nome e a una password robusta per il
 proprietario. `/admin/start` accompagna un bridge vuoto attraverso la sua prima
-sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
+sorgente, la sua prima lettura e il suo primo abbinamento. Prima chiede a cosa serve il bridge, e a un bridge senza giochi non viene chiesta alcuna sorgente. Poi:
 
 - **Ruoli.** Sola lettura vede *Home*, la libreria e le attività; gestore
   aggiunge la cronologia, i dispositivi e gli account; amministratore aggiunge

@@ -2,9 +2,9 @@
 {% block look %}{% endblock %}
 {% block title %}{{ _("Setup guide") }}{% endblock %}
 {% block body %}
-{% if guide.step in (1, 2, 3, 4) %}<p class="lede">{{ _("A few steps to see your games on your console. You can leave this page and come back.") }}</p>{% endif %}
+{% if guide.step in (1, 2, 3, 4, 5) %}<p class="lede">{{ _("A few steps to see your games on your console. You can leave this page and come back.") if guide.games else _("A few steps to get your bridge ready. You can leave this page and come back.") }}</p>{% endif %}
 {# a step with something to type is not renewed under the hands #}
-{% if guide.step in (1, 3) %}{% include "_start.html" %}
+{% if guide.step in (1, 2, 4) %}{% include "_start.html" %}
 {% else %}<div data-live="/admin/start?fragment=1" data-tells="pairings">{% include "_start.html" %}</div>
 <p class="unseen" role="status" data-says></p>{% endif %}
 {% endblock %}
