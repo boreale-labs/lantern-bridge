@@ -155,7 +155,7 @@ jobs:
       # The SBOM, linked to the files it describes:
       #   gh attestation verify FILE -R boreale-labs/lantern-bridge --predicate-type https://cyclonedx.org/bom
       - name: SBOM of the Python package
-        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        uses: actions/attest@508db95dd578ae2727ebd6217d5ba78e4fbda05d # v4.2.1
         with:
           subject-path: |
             dist/lantern_bridge-${{ env.VERSION }}-py3-none-any.whl
