@@ -5936,5 +5936,17 @@
   "With Games and Homebrew both off, Downloads goes off too: {count} games kept here are deleted. The shops still have them.": "遊戲和 Homebrew 都關閉時，下載也會關閉：此處保留的 {count} 個遊戲將被刪除。商店裡仍然有。",
   "not read while Games is off": "遊戲關閉期間不讀取",
   "Games are off: no source is read.": "遊戲已關閉：不讀取任何來源。",
-  "With Games and Homebrew both off, Downloads goes off too.": "遊戲和 Homebrew 都關閉時，下載也會關閉。"
+  "With Games and Homebrew both off, Downloads goes off too.": "遊戲和 Homebrew 都關閉時，下載也會關閉。",
+  "Your library, read from folders or a server you have": "你的遊戲庫，從資料夾或你已有的伺服器讀取",
+  "The consoles of one account share the time they played": "同一帳戶的主機共享遊玩時間",
+  "What should this bridge do?": "這個橋接器要做什麼？",
+  "Tick what you need. Everything can be turned on or off later, on the Services page.": "勾選你需要的項目。之後都可以在「服務」頁面開啟或關閉。",
+  "Tick at least one.": "請至少勾選一項。",
+  "The owner or an administrator of the bridge chooses it.": "由橋接器的擁有者或管理員選擇。",
+  "Change the choice": "變更選擇",
+  "Your bridge is ready for your consoles.": "你的橋接器已可供主機使用。",
+  "A few steps to get your bridge ready. You can leave this page and come back.": "只要幾個步驟就能讓橋接器就緒。你可以離開此頁面，稍後再回來。",
+  "Tell it what to do.": "告訴它要做什麼。",
+  "Nothing is offered to the consoles until you pick the apps.": "選擇應用程式之前，不會向主機提供任何內容。",
+  "Choose your homebrew": "選擇 homebrew"
 }

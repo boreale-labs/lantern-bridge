@@ -5936,5 +5936,17 @@
   "With Games and Homebrew both off, Downloads goes off too: {count} games kept here are deleted. The shops still have them.": "游戏和 Homebrew 都关闭时，下载也会关闭：此处保留的 {count} 个游戏将被删除。商店里仍然有。",
   "not read while Games is off": "游戏关闭期间不读取",
   "Games are off: no source is read.": "游戏已关闭：不读取任何来源。",
-  "With Games and Homebrew both off, Downloads goes off too.": "游戏和 Homebrew 都关闭时，下载也会关闭。"
+  "With Games and Homebrew both off, Downloads goes off too.": "游戏和 Homebrew 都关闭时，下载也会关闭。",
+  "Your library, read from folders or a server you have": "你的游戏库，从文件夹或你已有的服务器读取",
+  "The consoles of one account share the time they played": "同一账户的主机共享游玩时间",
+  "What should this bridge do?": "这个网桥要做什么？",
+  "Tick what you need. Everything can be turned on or off later, on the Services page.": "勾选你需要的项目。之后都可以在“服务”页面开启或关闭。",
+  "Tick at least one.": "请至少勾选一项。",
+  "The owner or an administrator of the bridge chooses it.": "由网桥的所有者或管理员选择。",
+  "Change the choice": "更改选择",
+  "Your bridge is ready for your consoles.": "你的网桥已可供主机使用。",
+  "A few steps to get your bridge ready. You can leave this page and come back.": "只需几步即可让网桥就绪。你可以离开此页面，稍后再回来。",
+  "Tell it what to do.": "告诉它要做什么。",
+  "Nothing is offered to the consoles until you pick the apps.": "选择应用之前，不会向主机提供任何内容。",
+  "Choose your homebrew": "选择 homebrew"
 }

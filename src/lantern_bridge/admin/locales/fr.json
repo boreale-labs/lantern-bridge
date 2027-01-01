@@ -5936,5 +5936,17 @@
   "With Games and Homebrew both off, Downloads goes off too: {count} games kept here are deleted. The shops still have them.": "Jeux et Homebrew coupés tous les deux, Téléchargements l’est aussi : {count} jeux gardés ici sont supprimés. Les boutiques les ont toujours.",
   "not read while Games is off": "non lues tant que Jeux est coupé",
   "Games are off: no source is read.": "Jeux est coupé : aucune source n’est lue.",
-  "With Games and Homebrew both off, Downloads goes off too.": "Jeux et Homebrew coupés tous les deux, Téléchargements l’est aussi."
+  "With Games and Homebrew both off, Downloads goes off too.": "Jeux et Homebrew coupés tous les deux, Téléchargements l’est aussi.",
+  "Your library, read from folders or a server you have": "Votre bibliothèque, lue dans des dossiers ou sur un serveur que vous avez",
+  "The consoles of one account share the time they played": "Les consoles d’un même compte partagent le temps passé à jouer",
+  "What should this bridge do?": "Que doit faire ce bridge ?",
+  "Tick what you need. Everything can be turned on or off later, on the Services page.": "Cochez ce qu’il vous faut. Tout s’allume et se coupe ensuite, sur la page Services.",
+  "Tick at least one.": "Cochez au moins une case.",
+  "The owner or an administrator of the bridge chooses it.": "Le propriétaire ou un administrateur du bridge le choisit.",
+  "Change the choice": "Modifier le choix",
+  "Your bridge is ready for your consoles.": "Votre bridge est prêt pour vos consoles.",
+  "A few steps to get your bridge ready. You can leave this page and come back.": "Quelques étapes pour préparer votre bridge. Vous pouvez quitter cette page et y revenir.",
+  "Tell it what to do.": "Dites-lui quoi faire.",
+  "Nothing is offered to the consoles until you pick the apps.": "Rien n’est proposé aux consoles tant que vous n’avez pas choisi les applications.",
+  "Choose your homebrew": "Choisir vos homebrews"
 }

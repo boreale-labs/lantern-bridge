@@ -177,9 +177,12 @@ def reachable(titles: Mapping[str, TitleInfo], down: Iterable[str]) -> tuple[int
     return sum(1 for sources in served if sources - gone), len(served)
 
 
-def mood(items: Sequence[Item], sources: Sequence[str], down: Sequence[str]) -> tuple[str, Item | None]:
-    """What the title says, and the line of the list it is about."""
-    if not sources:
+def mood(
+    items: Sequence[Item], sources: Sequence[str], down: Sequence[str], *, games: bool = True
+) -> tuple[str, Item | None]:
+    """What the title says, and the line of the list it is about. `games`: a bridge without them has no source to
+    give."""
+    if games and not sources:
         return "new", None
     worst = next((i for i in items if i.level == BAD), None)
     if worst is not None:

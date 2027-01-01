@@ -1,22 +1,42 @@
 {# The setup guide's steps: the one to do is open, the others are a line. It comes alone too, for a page that follows the bridge. #}
 {% from "_icons.html" import icon %}
-{% set now = guide.step or 6 %}
+{# a step is known by a number of its own (attention.py); what a person reads is its place among those this bridge has #}
+{% set now = guide.step or 99 %}
 {% macro step(n, title) %}<li{% if n == now %} aria-current="step"{% endif %} class="{{ 'done' if n < now else 'now' if n == now else 'later' }}">
-  <span class="mark" aria-hidden="true">{% if n < now %}{{ icon("ok", 18) }}{% else %}{{ n }}{% endif %}</span>
+  <span class="mark" aria-hidden="true">{% if n < now %}{{ icon("ok", 18) }}{% else %}{{ guide.steps.index(n) + 1 }}{% endif %}</span>
   <div class="what"><h2{% if n == now %} tabindex="-1"{% if moved %} autofocus{% endif %}{% endif %}>{{ title }}{% if n < now %}<span class="unseen"> ({{ _("done") }})</span>{% endif %}</h2>
   {{ caller() }}</div>
 </li>{% endmacro %}
 {% macro again(ghost=false) %}<form method="post" action="/admin/scan"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="back" value="start"><button name="action" value="scan"{% if ghost %} class="ghost"{% endif %}>{{ _("Read again") }}</button></form>{% endmacro %}
-{% if guide.step in (0, 5) %}
+{% if guide.step in (0, 6) %}
 <section class="allset">
-  <p class="good" data-said>{{ icon("ok") }}<span><strong>{{ _("All set.") }}</strong> {{ _("Your consoles can see your games.") }}</span></p>
-  <p class="row"><a class="button" href="/admin/library">{{ _("Open the library") }}</a><a class="button ghost" href="/admin/invitations/new">{{ _("Invite someone") }}</a><a class="button ghost" href="/admin/">{{ _("Home") }}</a></p>
+  <p class="good" data-said>{{ icon("ok") }}<span><strong>{{ _("All set.") }}</strong> {{ _("Your consoles can see your games.") if guide.games else _("Your bridge is ready for your consoles.") }}</span></p>
+  <p class="row">{% if guide.games %}<a class="button" href="/admin/library">{{ _("Open the library") }}</a>{% endif %}<a class="button ghost" href="/admin/invitations/new">{{ _("Invite someone") }}</a><a class="button ghost" href="/admin/">{{ _("Home") }}</a></p>
   {% if waiting %}<p><a href="/admin/pairings">{{ _("Another console asks to connect.") }}</a></p>{% endif %}
 </section>
 {% endif %}
 <ol class="guide">
-{% call step(1, _("Choose where your games are")) %}
+{% call step(1, _("What should this bridge do?")) %}
 {% if now == 1 %}
+  <p>{{ _("Tick what you need. Everything can be turned on or off later, on the Services page.") }}</p>
+  {% if wrong %}<p class="note" role="alert">{{ icon("wait") }}<span>{{ wrong }}</span></p>{% endif %}
+  {% if can("/admin/start/services", "POST") %}<form method="post" action="/admin/start/services" autocomplete="off">
+    <input type="hidden" name="csrf" value="{{ session.csrf }}">
+    <ul class="purposes">
+      {% set on = picked | map(attribute="key") | list %}
+      {% for one in purposes %}<li><label class="pick choice"><input type="checkbox" name="on_{{ one.key }}"{% if one.key in on %} checked{% endif %}><span><strong>{{ _(one.label) }}</strong><small>{{ _(one.about) }}</small></span><span class="i-box" aria-hidden="true">{{ icon(one.icon) }}</span></label></li>
+      {% endfor %}
+    </ul>
+    <button>{{ _("Continue") }}</button>
+  </form>{% else %}<p>{{ _("The owner or an administrator of the bridge chooses it.") }}</p>{% endif %}
+{% else %}
+  <p>{% for one in picked %}{{ _(one.label) }}{% if not loop.last %} · {% endif %}{% endfor %}
+    {% if fresh and can("/admin/start/services", "POST") %} · <a href="/admin/start?choose=1">{{ _("Change the choice") }}</a>{% elif can("/admin/config/services") %} · <a href="/admin/config/services">{{ _("Services") }}</a>{% endif %}</p>
+{% endif %}
+{% endcall %}
+{% if guide.games %}
+{% call step(2, _("Choose where your games are")) %}
+{% if now == 2 %}
   {% set good = offered | selectattr("readable") | list %}
   {% if good %}
   <p>{{ _("The bridge can already see this:") }}</p>
@@ -41,12 +61,14 @@
   {% if offered %}<details class="more"{% if prefill or tested or wrong %} open{% endif %}><summary>{{ _("Another folder, or a Tinfoil, Ownfoil, AeroFoil, RomM or Lantern server") }}</summary>
     {{ form }}
   </details>{% else %}{{ form }}{% endif %}
+{% elif now < 2 %}
+  <p>{{ _("Say where it is, or use a server you already have.") }}</p>
 {% else %}
   <p>{{ saved | join(", ") }} · <a href="/admin/sources">{{ _("Sources") }}</a></p>
 {% endif %}
 {% endcall %}
-{% call step(2, _("Let the bridge read them")) %}
-{% if now == 2 %}
+{% call step(3, _("Let the bridge read them")) %}
+{% if now == 3 %}
   <p class="reading {{ said[1] }}" data-said>{% if said[1] == "info" %}<span class="turn" aria-hidden="true"></span>{% else %}{{ icon(said[1]) }}{% endif %}<span>{{ _(said[0]) }}</span></p>
   {% if guide.trouble and "cannot be reached" not in guide.trouble %}<p class="dim">{{ guide.trouble }}</p>{% endif %}
   {% if guide.reading == "reading" %}
@@ -61,7 +83,7 @@
   {% elif guide.reading in ("down", "held") %}
   <div class="row"><a class="button" href="/admin/sources">{{ _("Look at the source") }}</a>{% if guide.reading == "down" %}{{ again(true) }}<a class="button ghost" href="/admin/start?change=1">{{ _("Change the source") }}</a>{% endif %}</div>
   {% endif %}
-{% elif now > 2 %}
+{% elif now > 3 %}
   <p>{{ _n("{count} title in the library", "{count} titles in the library", state.titles) }} · <a href="/admin/library">{{ _("Open the library") }}</a></p>
   {% if state.pending %}<progress class="working" max="{{ state.total }}" value="{{ state.hashed }}" aria-label="{{ _('Files read') }}"></progress>
   <p class="dim small">{{ _n("{done} of {count} file", "{done} of {count} files", state.total, done=state.hashed | number) }}. {{ _("The rest appears as it is read: you can go on.") }}</p>{% endif %}
@@ -69,8 +91,9 @@
   <p>{{ _("It starts by itself.") }}</p>
 {% endif %}
 {% endcall %}
-{% call step(3, _("Give it a secure address")) %}
-{% if now == 3 %}
+{% endif %}
+{% call step(4, _("Give it a secure address")) %}
+{% if now == 4 %}
   {% if proxy %}
   <p class="note">{{ icon("wait") }}<span>{{ _("A proxy says this page came over https://, but the bridge does not know it. Add this line to config.toml, under schema = 1, then reload this page.") }}</span></p>
   <p class="given"><code>trusted_proxies = ["{{ proxy }}"]</code></p>
@@ -95,14 +118,14 @@
   <p class="note" role="alert">{{ icon("wait") }}<span>{% if checked.result == "not_https" %}{{ _("This is not an https:// address.") }}{% elif checked.result == "other" %}{{ _("Something answers there, but it is not this bridge. Check the port, and where the proxy sends the requests.") }}{% else %}{{ _("Nothing answers there from the bridge. Check that the proxy runs and the address is right. From inside a container the bridge may not reach it: try it in your browser too.") }}{% endif %}</span></p>
     {% endif %}
   {% endif %}
-{% elif now > 3 %}
+{% elif now > 4 %}
   <p>{% if address.startswith("https://") %}<code>{{ address }}</code>{% else %}{{ _("Nothing to do here.") }}{% endif %}</p>
 {% else %}
   <p>{{ _("Consoles only accept an https:// address.") }}</p>
 {% endif %}
 {% endcall %}
-{% call step(4, _("Connect a console")) %}
-{% if now == 4 %}
+{% call step(5, _("Connect a console")) %}
+{% if now == 5 %}
   {% if waiting %}
   <p data-said>{{ _("A console asks to connect. Compare the code with the one on its screen.") }}</p>
   <datalist id="users">{% for u in users %}<option value="{{ u }}">{% endfor %}</datalist>
@@ -118,14 +141,14 @@
     <p>{{ _("Scan it with a phone to keep the address at hand while you type it on the console.") }}</p></div>{% endif %}
   </div>
   {% endif %}
-{% elif now > 4 %}
+{% elif now > 5 %}
   <p><a href="/admin/devices">{{ _("See the consoles") }}</a></p>
 {% else %}
   <p>{{ _("The address to type on it, and its request to approve.") }}</p>
 {% endif %}
 {% endcall %}
-{% call step(5, _("Keep a backup")) %}
-{% if now == 5 %}
+{% call step(6, _("Keep a backup")) %}
+{% if now == 6 %}
   {% if wrong %}<p class="note" role="alert">{{ icon("wait") }}<span>{{ wrong }}</span></p>{% endif %}
   {% if backup_on and backup_error %}
   <p class="note" role="alert">{{ icon("wait") }}<span>{{ _("The last attempt failed:") }} {{ backup_error }}</span></p>
@@ -140,7 +163,7 @@
     <a class="button ghost" href="/admin/config/backup">{{ _("All backup settings") }}</a>
     {% else %}<span>{{ _("The owner of the bridge turns it on, in the backup settings.") }}</span>{% endif %}
   </div>
-{% elif now > 5 %}
+{% elif now > 6 %}
   <p>{{ _("Backups are on.") }}{% if can("/admin/config/backup") %} <a href="/admin/config/backup">{{ _("All backup settings") }}</a>{% endif %}</p>
 {% else %}
   <p>{{ _("So that a broken disk does not take your settings with it.") }}</p>
@@ -148,6 +171,13 @@
 {% endcall %}
 </ol>
 {# not a step: the bridge is ready without it #}
+{% if not guide.games and guide.step != 1 and (picked | selectattr("key", "equalto", "homebrew") | list) and can("/admin/homebrew") %}
+<section class="aside-step">
+  <h2>{{ _("Homebrew") }}</h2>
+  <p>{{ _("Nothing is offered to the consoles until you pick the apps.") }}</p>
+  <p><a class="button ghost" href="/admin/homebrew">{{ _("Choose your homebrew") }}</a></p>
+</section>
+{% endif %}
 {% if arrival and can("/admin/config/inbox") %}
 <section class="aside-step">
   <h2>{{ _("Arrival folder") }} <span class="badge">{{ _("Optional") }}</span></h2>

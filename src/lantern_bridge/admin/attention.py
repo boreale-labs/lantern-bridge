@@ -500,7 +500,7 @@ def _unread(runtime: Runtime) -> list[Item]:
 
 def collect(runtime: Runtime, pairings: Sequence[Pending], restart: bool, paired: int | None = None) -> list[Item]:
     items: list[Item] = []
-    if not runtime.config.sources:
+    if runtime.games_on and not runtime.config.sources:
         text = "No source configured yet."
         items.append(Item(WAIT, text, href="/admin/start", link="Start the setup", icon="sources"))
     elif paired == 0 and not runtime.config.public and not pairings:
@@ -541,13 +541,23 @@ READING: dict[str, tuple[str, str]] = {
 }
 
 
+#: The steps of the guide, in their order. Those of the games are left out of a bridge without them.
+CHOOSE, SOURCE, READ, ADDRESS, CONSOLE, BACKUP = 1, 2, 3, 4, 5, 6
+
+
 @dataclass(frozen=True, slots=True)
 class Guide:
-    """Where a new bridge stands, from nothing to a console that reads its games and a copy of its settings."""
+    """Where a new bridge stands, from nothing to a console that uses it and a copy of its settings."""
 
-    step: int  # 1 choose the games, 2 read them, 3 an https address, 4 connect a console, 5 backups, 0 all is done
+    step: int  # one of `CHOOSE` … `BACKUP`, 0 when all is done
     reading: str  # a key of `READING`
     trouble: str = ""  # the words of an error, shown as they are
+    games: bool = True  # whether the bridge has games: without them it has no source to choose nor read
+
+    @property
+    def steps(self) -> tuple[int, ...]:
+        """The steps this bridge goes through: the number a person reads is the place here."""
+        return (CHOOSE, SOURCE, READ, ADDRESS, CONSOLE, BACKUP) if self.games else (CHOOSE, ADDRESS, CONSOLE, BACKUP)
 
 
 def guide(
@@ -560,11 +570,14 @@ def guide(
     ignored: int,
     https: bool,
     backed: bool,
+    chosen: bool = True,
+    games: bool = True,
 ) -> Guide:
     """`saved`: the settings file has a source; `held`: it is not in use. The first game is enough to go on: a large
     library is read for hours, and a console can be connected in the meantime. `https`: the page was opened at an
     address a console takes; a console already paired (or a public bridge) says the same, and a bridge in service is
-    not asked again. `backed`: a scheduled backup is on and has written one."""
+    not asked again. `backed`: a scheduled backup is on and has written one. `chosen`: what the bridge is for was
+    said, or need not be: a bridge that has a source or a console is not asked. `games`: the service Games is on."""
     sources = state["sources"]
     # a source that failed before it was ever read is down here, whatever patience a shop is given elsewhere
     down = [s for s in sources if s["reachable"] is False or (s["error"] and s["scanned"] is None)]
@@ -582,12 +595,14 @@ def guide(
         reading = "unknown" if ignored or state["total"] else "empty"
     trouble = next((str(s["error"]) for s in down if s["error"]), "") if reading == "down" else ""
     connected = bool(paired) or public
-    if not saved:
-        step = 1
-    elif reading != "ok":
-        step = 2
+    if not chosen:
+        step = CHOOSE
+    elif games and not saved:
+        step = SOURCE
+    elif games and reading != "ok":
+        step = READ
     elif not connected:
-        step = 4 if https else 3
+        step = CONSOLE if https else ADDRESS
     else:
-        step = 0 if backed else 5
-    return Guide(step, reading, trouble)
+        step = 0 if backed else BACKUP
+    return Guide(step, reading, trouble, games)

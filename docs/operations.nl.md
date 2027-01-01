@@ -543,7 +543,7 @@ docker exec bridge lantern-bridge maintenance off
 Bij de eerste start wordt een eenmalige **installatiecode** naar het log
 geschreven (zoek naar `setup code`). Voer die in met de naam en een sterk
 wachtwoord voor de eigenaar. `/admin/start` leidt een lege bridge door zijn
-eerste bron, eerste inlezing en eerste koppeling. Daarna:
+eerste bron, eerste inlezing en eerste koppeling. Eerst vraagt die waarvoor de bridge dient, en een bridge zonder games wordt niet om een bron gevraagd. Daarna:
 
 - **Rollen.** Alleen-lezen ziet *Start*, de bibliotheek en de activiteit;
   manager voegt het logboek, de apparaten en de accounts toe; beheerder voegt de

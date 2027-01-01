@@ -2727,5 +2727,13 @@
  "Consoles are no longer offered any game, and no source is read. Game requests, games sent to consoles, wishes, cheats, arrivals, linked bridges and mirrors stop with it. Your game files are not touched, and your choices are kept.": "Os consoles não recebem mais jogos e nenhuma fonte é lida. Os pedidos de jogos, os jogos enviados para consoles, os desejos, as trapaças, as chegadas, as bridges vinculadas e os espelhos param junto. Seus arquivos de jogos não são tocados e suas escolhas são mantidas.",
  "With Games and Homebrew both off, Downloads goes off too: {count} game kept here is deleted. The shops still have it.": "Com Jogos e Homebrew desativados, Downloads também é desativado: {count} jogo mantido aqui é excluído. As lojas continuam com ele.",
  "With Games and Homebrew both off, Downloads goes off too: {count} games kept here are deleted. The shops still have them.": "Com Jogos e Homebrew desativados, Downloads também é desativado: {count} jogos mantidos aqui são excluídos. As lojas continuam com eles.",
- "With Games and Homebrew both off, Downloads goes off too.": "Com Jogos e Homebrew desativados, Downloads também é desativado."
+ "With Games and Homebrew both off, Downloads goes off too.": "Com Jogos e Homebrew desativados, Downloads também é desativado.",
+ "Your library, read from folders or a server you have": "Sua biblioteca, lida de pastas ou de um servidor que você tem",
+ "The consoles of one account share the time they played": "Os consoles de uma conta compartilham o tempo jogado",
+ "What should this bridge do?": "O que este bridge deve fazer?",
+ "Tick what you need. Everything can be turned on or off later, on the Services page.": "Marque o que você precisa. Tudo pode ser ligado ou desligado depois, na página Serviços.",
+ "The owner or an administrator of the bridge chooses it.": "Quem escolhe é o proprietário ou um administrador do bridge.",
+ "Your bridge is ready for your consoles.": "Seu bridge está pronto para os seus consoles.",
+ "A few steps to get your bridge ready. You can leave this page and come back.": "Alguns passos para preparar o seu bridge. Você pode sair desta página e voltar.",
+ "Nothing is offered to the consoles until you pick the apps.": "Nada é oferecido aos consoles até você escolher os aplicativos."
 }

@@ -5936,5 +5936,17 @@
   "With Games and Homebrew both off, Downloads goes off too: {count} games kept here are deleted. The shops still have them.": "ゲームと Homebrew の両方がオフになると、ダウンロードもオフになります。ここに保存した {count} 本のゲームが削除されます。ショップには残ります。",
   "not read while Games is off": "ゲームがオフの間は読み込みません",
   "Games are off: no source is read.": "ゲームはオフです。ソースは読み込まれません。",
-  "With Games and Homebrew both off, Downloads goes off too.": "ゲームと Homebrew の両方がオフになると、ダウンロードもオフになります。"
+  "With Games and Homebrew both off, Downloads goes off too.": "ゲームと Homebrew の両方がオフになると、ダウンロードもオフになります。",
+  "Your library, read from folders or a server you have": "フォルダーや手持ちのサーバーから読み込むライブラリ",
+  "The consoles of one account share the time they played": "同じアカウントの本体でプレイ時間を共有します",
+  "What should this bridge do?": "このブリッジに何をさせますか？",
+  "Tick what you need. Everything can be turned on or off later, on the Services page.": "必要なものにチェックを入れてください。あとで「サービス」ページですべてオン・オフできます。",
+  "Tick at least one.": "少なくとも1つ選んでください。",
+  "The owner or an administrator of the bridge chooses it.": "ブリッジの所有者または管理者が選びます。",
+  "Change the choice": "選択を変更",
+  "Your bridge is ready for your consoles.": "ブリッジは本体を迎える準備ができました。",
+  "A few steps to get your bridge ready. You can leave this page and come back.": "ブリッジの準備まで、あと少しの手順です。このページを離れて、あとで戻れます。",
+  "Tell it what to do.": "何をするかを指定してください。",
+  "Nothing is offered to the consoles until you pick the apps.": "アプリを選ぶまで、本体には何も提供されません。",
+  "Choose your homebrew": "homebrew を選ぶ"
 }

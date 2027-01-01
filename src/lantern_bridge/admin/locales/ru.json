@@ -6060,5 +6060,17 @@
   "not read while Games is off": "не читаются, пока «Игры» выключены",
   "Games are off: no source is read.": "«Игры» выключены: ни один источник не читается.",
   "With Games and Homebrew both off, Downloads goes off too: {count} games kept here are deleted. The shops still have them.|few": "Если выключены и «Игры», и Homebrew, выключаются и «Загрузки»: удаляются {count} сохранённые здесь игры. В магазинах они остаются.",
-  "With Games and Homebrew both off, Downloads goes off too.": "Если выключены и «Игры», и Homebrew, выключаются и «Загрузки»."
+  "With Games and Homebrew both off, Downloads goes off too.": "Если выключены и «Игры», и Homebrew, выключаются и «Загрузки».",
+  "Your library, read from folders or a server you have": "Ваша библиотека из папок или с вашего сервера",
+  "The consoles of one account share the time they played": "Консоли одной учётной записи делят игровое время",
+  "What should this bridge do?": "Что должен делать этот мост?",
+  "Tick what you need. Everything can be turned on or off later, on the Services page.": "Отметьте нужное. Всё можно включить или выключить позже на странице «Службы».",
+  "Tick at least one.": "Отметьте хотя бы один пункт.",
+  "The owner or an administrator of the bridge chooses it.": "Это выбирает владелец или администратор моста.",
+  "Change the choice": "Изменить выбор",
+  "Your bridge is ready for your consoles.": "Мост готов для ваших консолей.",
+  "A few steps to get your bridge ready. You can leave this page and come back.": "Несколько шагов, чтобы подготовить мост. Можно уйти с этой страницы и вернуться.",
+  "Tell it what to do.": "Скажите ему, что делать.",
+  "Nothing is offered to the consoles until you pick the apps.": "Консолям ничего не предлагается, пока вы не выберете приложения.",
+  "Choose your homebrew": "Выбрать homebrew"
 }

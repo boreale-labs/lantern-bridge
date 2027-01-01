@@ -133,6 +133,7 @@ from lantern_bridge.admin import (
     outgoing,
     passing,
     presets,
+    purposes,
     queue_page,
     recipes,
     role_pages,
@@ -2558,7 +2559,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         sources = [s.id for s in admin.config.sources]
         mine = [s for s in sources if s not in runtime.friends]  # a friend's bridge may be off: it is no trouble here
         down = [s for s in mine if (seen := runtime.stats.sources.get(s)) is not None and seen.reachable is False]
-        mood, cause = opening.mood(items, sources, down)
+        mood, cause = opening.mood(items, sources, down, games=runtime.games_on)
         crossings = traffic.crossings()
         devices = [d for d in admin.consoles() if not d.frozen]
         names = {f"device:{d.id}": d.device for d in devices}
@@ -2571,7 +2572,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         return {
             "top": opening.Opening(
                 mood,
-                dark=bool(down) or not sources,
+                dark=bool(down) or (runtime.games_on and not sources),
                 source=down[0] if mood == "down" and len(down) == 1 else "",
                 cause=cause,
                 since=opening.down_since(runtime.history, down[0]) if mood == "down" and len(down) == 1 else None,
@@ -2625,6 +2626,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if part != "_state.html":
             shown["todo"] = waiting_for(role)
             shown |= opening_of(shown["todo"], named=may(role, "GET", "/admin/devices"))
+            file = written()[0]
+            shown["chosen"] = file.chosen or bool(file.sources)
             if shown["top"].mood == "new":  # the title says it, with the same button
                 shown["todo"] = [i for i in shown["todo"] if i.href != "/admin/start"]
         if part != "_todo.html":
@@ -5372,9 +5375,14 @@ def mount(app: FastAPI, admin: Admin) -> None:
         address = admin.address(request)
         archiver = runtime.archiver
         last_copy = archiver.last() if file.backup.enabled else None
+        paired = len(admin.consoles())
+        # only a bridge that has nothing yet is asked what it is for; one in service keeps what it does
+        fresh = not paired and not admin.config.public
+        asking = fresh and not file.sources and not file.chosen
+        reopened = fresh and bool(request.query_params.get("choose"))
         found = attention.guide(
             state,
-            paired=len(admin.consoles()),
+            paired=paired,
             saved=bool(file.sources),
             held=admin.restart_needed(),
             public=admin.config.public,
@@ -5382,10 +5390,12 @@ def mount(app: FastAPI, admin: Admin) -> None:
             # a console that asks to connect came over https, whatever address this page was opened at
             https=address.startswith("https://") or bool(desk is not None and desk.waiting()),
             backed=last_copy is not None,
+            chosen=not (asking or reopened),
+            games=registry.on(file, "games"),
         )
         # A source that gives nothing can be told again: the first step opens on it, and the answer takes its place.
-        if found.step == 2 and file.sources and (draft or request.query_params.get("change")):
-            found = dataclasses.replace(found, step=1)
+        if found.step == attention.READ and file.sources and (draft or request.query_params.get("change")):
+            found = dataclasses.replace(found, step=attention.SOURCE)
             draft = draft or told_again(file.sources[-1])
         fragment = bool(request.query_params.get("fragment"))
         secure = admin.secure(request)
@@ -5399,13 +5409,18 @@ def mount(app: FastAPI, admin: Admin) -> None:
             active="overview",
             guide=found,
             said=attention.READING[found.reading],
-            arrival=found.step != 1 and file.inbox is None,
+            arrival=found.games and found.step not in (attention.CHOOSE, attention.SOURCE) and file.inbox is None,
+            purposes=purposes.PURPOSES,
+            picked=purposes.chosen(file),
+            fresh=fresh,
             state=state,
             saved=[x.id for x in file.sources],
-            offered=admin.folders() if found.step == 1 else [],
+            offered=admin.folders() if found.step == attention.SOURCE else [],
             container=folders.in_container(),
             uid=os.getuid() if hasattr(os, "getuid") else None,
-            waiting=(waiting := pairing_state.listed(desk) if found.step in (0, 4, 5) else []),
+            waiting=(
+                waiting := pairing_state.listed(desk) if found.step in (0, attention.CONSOLE, attention.BACKUP) else []
+            ),
             **suspension_notes(waiting),
             users=[u.name for u in accounts.users() if u.scopes] if accounts is not None else [],
             address=address,
@@ -5434,6 +5449,29 @@ def mount(app: FastAPI, admin: Admin) -> None:
             unsigned = refused.status_code == 303 and admin.store.configured  # a role too low gets its own page
             return redirect("/login?to=start", request) if unsigned else refused
         return await asyncio.to_thread(start_view, request, session)
+
+    @router.post("/start/services")
+    async def start_services(request: Request) -> Response:
+        """What the bridge is for, as the first step of the guide asks it: only of one that has no console yet."""
+        session, fields, refused = await authed(request)
+        if refused is not None:
+            return refused
+        if admin.consoles() or admin.config.public:
+            return redirect("/config/services", request)  # in service: each switch says there what it stops
+        picked = {one.key for one in purposes.PURPOSES if f"on_{one.key}" in fields}
+
+        def edit(config: Config) -> str | None:
+            if not picked:
+                return str(admin.tr(request)("Tick at least one."))
+            purposes.apply(config, picked)
+            return None
+
+        try:
+            await admin.change(edit, session, "services chosen")
+        except (settings.Refused, ConfigError, OSError) as error:
+            wrong = said(error, admin.tr(request))
+            return await asyncio.to_thread(start_view, request, session, 400, error=wrong)
+        return redirect("/start", request)
 
     @router.post("/start/address")
     async def start_address(request: Request) -> Response:

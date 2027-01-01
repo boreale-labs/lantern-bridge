@@ -5936,5 +5936,17 @@
   "With Games and Homebrew both off, Downloads goes off too: {count} games kept here are deleted. The shops still have them.": "Staan Games en Homebrew allebei uit, dan gaat Downloads ook uit: {count} hier bewaarde games worden verwijderd. De winkels hebben ze nog.",
   "not read while Games is off": "niet gelezen zolang Games uit staat",
   "Games are off: no source is read.": "Games staat uit: er wordt geen bron gelezen.",
-  "With Games and Homebrew both off, Downloads goes off too.": "Staan Games en Homebrew allebei uit, dan gaat Downloads ook uit."
+  "With Games and Homebrew both off, Downloads goes off too.": "Staan Games en Homebrew allebei uit, dan gaat Downloads ook uit.",
+  "Your library, read from folders or a server you have": "Je bibliotheek, gelezen uit mappen of van een server die je hebt",
+  "The consoles of one account share the time they played": "De consoles van één account delen de gespeelde tijd",
+  "What should this bridge do?": "Wat moet deze bridge doen?",
+  "Tick what you need. Everything can be turned on or off later, on the Services page.": "Vink aan wat je nodig hebt. Alles kun je later aan- of uitzetten, op de pagina Diensten.",
+  "Tick at least one.": "Vink er minstens één aan.",
+  "The owner or an administrator of the bridge chooses it.": "De eigenaar of een beheerder van de bridge kiest dit.",
+  "Change the choice": "Keuze wijzigen",
+  "Your bridge is ready for your consoles.": "Je bridge is klaar voor je consoles.",
+  "A few steps to get your bridge ready. You can leave this page and come back.": "Een paar stappen om je bridge klaar te maken. Je kunt deze pagina verlaten en terugkomen.",
+  "Tell it what to do.": "Zeg hem wat hij moet doen.",
+  "Nothing is offered to the consoles until you pick the apps.": "De consoles krijgen niets aangeboden tot je de apps kiest.",
+  "Choose your homebrew": "Homebrew kiezen"
 }

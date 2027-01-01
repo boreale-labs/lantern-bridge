@@ -536,7 +536,7 @@ docker exec bridge lantern-bridge maintenance off
 Le premier démarrage écrit un **code de configuration** à usage unique dans le journal
 (cherchez `setup code`). Entrez-le avec le nom et un mot de passe fort du propriétaire.
 `/admin/start` guide un pont vide à travers sa première source, sa première lecture et
-son premier appairage. Ensuite :
+son premier appairage. Il demande d'abord à quoi sert le pont, et un pont sans jeux n'a aucune source à donner. Ensuite :
 
 - **Rôles.** Lecture seule voit *Accueil*, la bibliothèque et l'activité ;
   gestionnaire ajoute le journal, les appareils et les comptes ; administrateur

@@ -523,7 +523,7 @@ docker exec bridge lantern-bridge maintenance off
 A primeira inicialização grava no log um **código de configuração** de uso único
 (procure `setup code`). Informe-o junto com o nome e uma senha forte para o
 proprietário. `/admin/start` guia uma ponte vazia pela primeira fonte, pela
-primeira leitura e pelo primeiro pareamento. Depois:
+primeira leitura e pelo primeiro pareamento. Primeiro ele pergunta para que serve a ponte, e uma ponte sem jogos não precisa de fonte. Depois:
 
 - **Funções.** Somente leitura vê *Início*, a biblioteca e a atividade; gestor
   adiciona o diário, os dispositivos e as contas; administrador adiciona as

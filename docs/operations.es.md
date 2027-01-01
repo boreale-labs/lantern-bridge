@@ -540,7 +540,7 @@ docker exec bridge lantern-bridge maintenance off
 El primer arranque escribe en el registro un **código de configuración** de un
 solo uso (busque `setup code`). Introdúzcalo junto con el nombre y una
 contraseña robusta para el propietario. `/admin/start` guía un puente vacío por
-su primera fuente, su primera lectura y su primera vinculación. Después:
+su primera fuente, su primera lectura y su primera vinculación. Primero pregunta para qué sirve el puente, y a un puente sin juegos no se le pide ninguna fuente. Después:
 
 - **Roles.** Solo lectura ve *Inicio*, la biblioteca y la actividad; gestor
   añade el historial, los dispositivos y las cuentas; administrador añade las

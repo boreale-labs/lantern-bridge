@@ -5936,5 +5936,17 @@
   "With Games and Homebrew both off, Downloads goes off too: {count} games kept here are deleted. The shops still have them.": "Com Jogos e Homebrew desativados, Transferências também é desativado: {count} jogos guardados aqui são eliminados. As lojas continuam a tê-los.",
   "not read while Games is off": "não são lidas enquanto Jogos estiver desativado",
   "Games are off: no source is read.": "Jogos está desativado: nenhuma fonte é lida.",
-  "With Games and Homebrew both off, Downloads goes off too.": "Com Jogos e Homebrew desativados, Transferências também é desativado."
+  "With Games and Homebrew both off, Downloads goes off too.": "Com Jogos e Homebrew desativados, Transferências também é desativado.",
+  "Your library, read from folders or a server you have": "A sua biblioteca, lida de pastas ou de um servidor que tem",
+  "The consoles of one account share the time they played": "As consolas de uma conta partilham o tempo jogado",
+  "What should this bridge do?": "O que deve fazer este bridge?",
+  "Tick what you need. Everything can be turned on or off later, on the Services page.": "Marque o que precisa. Tudo se pode ligar ou desligar depois, na página Serviços.",
+  "Tick at least one.": "Marque pelo menos uma opção.",
+  "The owner or an administrator of the bridge chooses it.": "É o proprietário ou um administrador do bridge que escolhe.",
+  "Change the choice": "Alterar a escolha",
+  "Your bridge is ready for your consoles.": "O seu bridge está pronto para as suas consolas.",
+  "A few steps to get your bridge ready. You can leave this page and come back.": "Alguns passos para preparar o seu bridge. Pode sair desta página e voltar.",
+  "Tell it what to do.": "Diga-lhe o que fazer.",
+  "Nothing is offered to the consoles until you pick the apps.": "Nada é oferecido às consolas até escolher as aplicações.",
+  "Choose your homebrew": "Escolher o homebrew"
 }
