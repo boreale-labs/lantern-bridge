@@ -216,6 +216,13 @@ class Keeper:
                 updates.append(Order(remote, worth, title_id))
         return orders + sorted(updates, key=lambda order: -order.worth)
 
+    def mirrored_here(self) -> int:
+        """The files held here for another bridge, as its mirror: turning off what keeps games deletes them too."""
+        cache, mirroring = self.runtime.cache, self.mirroring
+        if cache is None or mirroring is None:
+            return 0
+        return sum(mirroring.name(kept.sha256) is not None for kept in cache.kept())
+
     def rows(self) -> list[Row]:
         """What is kept, and what is to be."""
         cache, projection = self.runtime.cache, self.runtime.projection

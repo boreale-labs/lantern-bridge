@@ -1,6 +1,7 @@
 {% extends "settings_base.html" %}
 {# The page Services: a card a service, its parts inside (services.py). What has a plain switch or a level is changed
    here; the rest is said, with the way to where it is set. #}
+{% import "_settings.html" as ui with context %}
 {% macro level(row, count, loses="") %}{% set name = row.service.key %}{% set field = fields["service_" ~ name] %}<div class="askline" role="radiogroup" aria-labelledby="a-{{ name }}">
   <p class="what"><strong id="a-{{ name }}">{{ _(row.service.label) }}</strong><span class="badge">{{ _("on the console") }}</span><small>{{ _(row.service.about) }}</small><small>{{ count }}{% if row.service.set_at %} <a href="/admin/{{ row.service.set_at }}">{{ _("Limits and settings") }}</a>{% endif %}</small>{% if row.needs %}<small class="waits">{{ _("Needs: {service}", service=_(row.needs)) }}</small>{% endif %}</p>
   <p class="three" id="f-{{ field.name }}">{% for value, label in (("off", _("Off")), ("optional", _("Optional")), ("proposed", _("Proposed")), ("required", _("Required"))) if value != "required" or row.service.required %}<label class="{{ 'refused' if value == 'off' else value }}"><input type="radio" name="{{ field.name }}" value="{{ value }}"{% if said[name] == value %} checked{% endif %}{% if locked or row.needs %} disabled{% endif %}{% if loses and value == "off" %} data-loses="{{ loses }}"{% endif %}><span>{{ label }}</span></label>{% endfor %}</p>
@@ -29,7 +30,7 @@
         {% if row.kind == "level" and key == "play_time" %}{{ level(row, _n("{count} console shares its play time here.", "{count} consoles share their play time here.", counts.play_time), _("What the consoles shared is erased. They send it again if you turn it back on.") if counts.play_time else "") }}
         {% elif row.kind == "level" %}{{ level(row, _n("{count} console has a backup here.", "{count} consoles have a backup here.", counts.app_backups) if key == "app_backups" else _n("{count} console has sent a save here.", "{count} consoles have sent a save here.", counts.saves)) }}
         {% elif row.kind == "switch" %}<div class="setting toggle">
-          <input type="checkbox" role="switch" id="f-on_{{ key }}" name="on_{{ key }}"{% if ((("on_" ~ key) in typed) if typed is not none else row.own) %} checked{% endif %}{% if locked or row.needs %} disabled{% endif %}{% if row.loses %} data-loses="{{ _(row.loses) }}"{% endif %}>
+          <input type="checkbox" role="switch" id="f-on_{{ key }}" name="on_{{ key }}"{% if ((("on_" ~ key) in typed) if typed is not none else row.own) %} checked{% endif %}{% if locked or row.needs %} disabled{% endif %}{% if row.loses %} data-loses="{{ _(row.loses) }}{% if row.copies %} {{ ui.mirrored(row.copies) }}{% endif %}"{% endif %}>
           <label for="f-on_{{ key }}">{{ _(row.service.label) }}{% if row.service.console == "consent" %} <span class="badge">{{ _("on the console") }}</span>{% endif %}</label>
           {% if not (locked or row.needs) %}<input type="hidden" name="has_{{ key }}" value="1">{% endif %}
           <p class="hint">{{ _(row.service.about) }} {{ link(row) }}{{ note(row) }}</p>
@@ -42,7 +43,7 @@
       {% endfor %}
     </details>
     {% if head %}{% set key = top.key %}<div class="svchead">
-      <input type="checkbox" role="switch" id="f-on_{{ key }}" name="on_{{ key }}" aria-label="{{ _(top.label) }}"{% if ((("on_" ~ key) in typed) if typed is not none else head.own) %} checked{% endif %}{% if locked %} disabled{% endif %}{% if head.loses %} data-loses="{{ _(head.loses) }}"{% endif %}>
+      <input type="checkbox" role="switch" id="f-on_{{ key }}" name="on_{{ key }}" aria-label="{{ _(top.label) }}"{% if ((("on_" ~ key) in typed) if typed is not none else head.own) %} checked{% endif %}{% if locked %} disabled{% endif %}{% if head.loses %} data-loses="{{ _(head.loses) }}{% if head.copies %} {{ ui.mirrored(head.copies) }}{% endif %}"{% endif %}>
       {% if not locked %}<input type="hidden" name="has_{{ key }}" value="1">{% endif %}
     </div>{% endif %}
     </div>

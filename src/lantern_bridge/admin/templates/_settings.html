@@ -6,6 +6,8 @@
 {% if text %}<p class="hint" id="h-{{ name }}">{{ text }}</p>{% endif %}
 {% if wrong and wrong[0] == name %}<p class="error small" id="e-{{ name }}">{{ wrong[1] }}</p>{% endif %}{% endmacro %}
 {% macro attrs(name, hint="") %}id="f-{{ name }}"{% set bad = wrong and wrong[0] == name %}{% if bad or hint or fields[name].hint %} aria-describedby="{{ "e-" ~ name if bad }}{{ " " if bad and (hint or fields[name].hint) }}{{ "h-" ~ name if hint or fields[name].hint }}"{% endif %}{% if bad %} aria-invalid="true" autofocus{% endif %}{% if locked %} disabled{% endif %} name="{{ name }}"{% endmacro %}
+{# What is added to what a switch loses when this bridge holds files for another one, as its mirror. #}
+{% macro mirrored(count) %}{{ _n("{count} file kept here as a mirror of another bridge is deleted too, and has to be copied again.", "{count} files kept here as a mirror of another bridge are deleted too, and have to be copied again.", count) }}{% endmacro %}
 {# `loses`: what turning it off, or a smaller number, erases at once; `opens`: what turning it on does. Asked before it is saved. #}
 {% macro toggle(name, now, loses="", opens="") %}<div class="setting toggle">
   <input type="checkbox" role="switch" {{ attrs(name) }}{% if ((name in typed) if typed is not none else now) %} checked{% endif %}{% if loses %} data-loses="{{ loses }}"{% endif %}{% if opens %} data-opens="{{ opens }}"{% endif %}>

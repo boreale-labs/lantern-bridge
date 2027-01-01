@@ -4731,6 +4731,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             extra = {
                 "erases": settings,
                 "kept": cache.standing() if cache is not None else None,
+                "copies": admin.runtime.keeper.mirrored_here(),
             }
         elif key == "offline":
             mirrors = admin.runtime.mirrors
@@ -4803,7 +4804,12 @@ def mount(app: FastAPI, admin: Admin) -> None:
             "said": said,
             # Who does not have the right to share play time, offered once the service is on
             "without": without("groups", session) if shared and session is not None else [],
-            "cards": settings.service_cards(file, far=bool(admin.runtime.far), histories=len(kept_histories)),
+            "cards": settings.service_cards(
+                file,
+                far=bool(admin.runtime.far),
+                histories=len(kept_histories),
+                copies=admin.runtime.keeper.mirrored_here(),
+            ),
             "open_requests": sum(r.status == "open" for r in asked.requests()) if asked is not None else 0,
             "erases": settings,
             "counts": {
@@ -5186,6 +5192,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 "storage": storage_standing(x),
                 "link": neighbour.standing(admin.runtime, x),
                 "serving": mirrors.serving(admin.runtime, x),
+                "muted": x.id in admin.runtime.muted,  # a bridge that is not read while the links are off
             }
             for x in file.sources
         ]
