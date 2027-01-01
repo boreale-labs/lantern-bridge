@@ -190,14 +190,17 @@ jobs:
           subject-name: ${{ env.IMAGE }}
           subject-digest: ${{ steps.index.outputs.digest }}
           push-to-registry: true
+          # GitHub's storage record of an artifact asks for one more permission, and warns without it
+          create-storage-record: false
       #   the same with --predicate-type https://cyclonedx.org/bom
       - name: SBOM
-        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        uses: actions/attest@508db95dd578ae2727ebd6217d5ba78e4fbda05d # v4.2.1
         with:
           subject-name: ${{ env.IMAGE }}
           subject-digest: ${{ steps.index.outputs.digest }}
           sbom-path: sbom/image.cdx.json
           push-to-registry: true
+          create-storage-record: false
       # Last: the names that move, onto an image already attested
       - name: The names people follow
         env:
