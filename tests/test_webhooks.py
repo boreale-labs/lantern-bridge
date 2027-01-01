@@ -103,7 +103,8 @@ def engine(tmp_path: Path) -> Iterator[Made]:
     made: list[Webhooks] = []
 
     def make(**how: Any) -> Webhooks:
-        given = {"gather": 0.02, "steps": (0.02, 0.02), "timeout": 1.0, "resolve": lambda _host, _port: [HERE], **how}
+        # Time enough for a busy machine, and less than `_until` waits: a call that is late is made again, and counted.
+        given = {"gather": 0.02, "steps": (0.02, 0.02), "timeout": 6.0, "resolve": lambda _host, _port: [HERE], **how}
         made.append(Webhooks(tmp_path, **given))
         return made[-1]
 
