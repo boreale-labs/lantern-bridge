@@ -12215,6 +12215,41 @@
         "title": "Plan",
         "description": "A maintenance to plan, whole: what is left out takes its usual value, not the one of before."
       },
+      "PlayTimeSettings": {
+        "properties": {
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled",
+            "description": "Whether the consoles of one account share the time played."
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "optional",
+                  "proposed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level",
+            "description": "Whether the apps are proposed to share it, before a console pairs. It is never required."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PlayTimeSettings"
+      },
       "PlayerCount": {
         "properties": {
           "min": {
@@ -13484,6 +13519,9 @@
           "saves": {
             "$ref": "#/components/schemas/SavesSettings"
           },
+          "play_time": {
+            "$ref": "#/components/schemas/PlayTimeSettings"
+          },
           "telemetry": {
             "$ref": "#/components/schemas/TelemetrySettings"
           },
@@ -13512,6 +13550,7 @@
           "offline",
           "app_backups",
           "saves",
+          "play_time",
           "telemetry",
           "rankings",
           "backup"
@@ -13675,6 +13714,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/SavesSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "play_time": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlayTimeSettings"
               },
               {
                 "type": "null"

@@ -199,6 +199,8 @@ class Copied:
         self._document: dict[str, Any] = {}
         #: Why the file cannot be used (then nothing is copied), or None.
         self.locked: str | None = None
+        #: Set by the application with the companions: accounts copied here are then changed here again.
+        self.off = False
         self.runtime: Runtime | None = None
         self.lantern: Any = None
         self.accounts: BridgeAccounts | None = None
@@ -288,6 +290,8 @@ class Copied:
             return list(self._found)
 
     def waiting(self) -> list[Main]:
+        if self.off:
+            return []
         with self._lock:
             for one in [m for m in self._found.values() if m.state == "waiting"]:
                 if time.monotonic() - one.heard > FORGOTTEN:
@@ -300,7 +304,7 @@ class Copied:
 
     def holds(self, name: str) -> str | None:
         """The name of the main bridge when this account is kept in step with it, and changes there alone."""
-        main = self.main
+        main = None if self.off else self.main
         return (main.name or main.account) if main is not None and main.accounts.get(name) == HERE else None
 
     def there(self, device: Device | None) -> Main | None:

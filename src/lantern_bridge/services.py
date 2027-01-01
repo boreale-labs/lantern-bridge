@@ -149,7 +149,14 @@ SERVICES: tuple[Service, ...] = (
         switched=lambda c: c.offers("github"),
         plain=True,
     ),
-    Service("downloads", "Downloads", needs=("games", "homebrew"), about="How the games reach the consoles"),
+    Service(
+        "downloads",
+        "Downloads",
+        needs=("games", "homebrew"),
+        about="How the games reach the consoles",
+        switched=lambda c: c.offers("downloads"),
+        plain=True,
+    ),
     Service(
         "cache",
         "Kept games",
@@ -178,6 +185,8 @@ SERVICES: tuple[Service, ...] = (
         pages=("mirrors",),
         about="Other machines give copies of the games",
         set_at="mirrors",
+        switched=lambda c: c.offers("mirrors"),
+        plain=True,
     ),
     Service(
         "offline",
@@ -311,7 +320,13 @@ SERVICES: tuple[Service, ...] = (
         set_at="config/rankings",
         plain=True,
     ),
-    Service("between", "Between bridges", about="Bridges that work together"),
+    Service(
+        "between",
+        "Between bridges",
+        about="Bridges that work together",
+        switched=lambda c: c.offers("between"),
+        plain=True,
+    ),
     Service(
         "bridges",
         "Linked bridges",
@@ -319,14 +334,19 @@ SERVICES: tuple[Service, ...] = (
         pages=("bridges",),
         about="Another bridge gets your games, or gives you its own",
         set_at="bridges",
+        switched=lambda c: c.offers("bridges"),
+        plain=True,
     ),
     Service(
         "companions",
         "Companion consoles",
         "between",
         console="switch",
+        pages=("bridges",),
         about="Your consoles go on with another bridge of yours",
         set_at="bridges",
+        switched=lambda c: c.offers("companions"),
+        plain=True,
     ),
     Service(
         "standby",
@@ -335,6 +355,8 @@ SERVICES: tuple[Service, ...] = (
         pages=("standby",),
         about="Another bridge can take over from this one",
         set_at="standby",
+        switched=lambda c: c.offers("standby"),
+        plain=True,
     ),
     Service("connections", "Connections", about="Other programs that talk with the bridge", set_at="connections"),
     Service(
@@ -398,5 +420,7 @@ def levels(config: Config) -> dict[str, str]:
 
 
 def hidden_pages(config: Config) -> frozenset[str]:
-    """The keys of the pages of the services that are off: they leave the menus. Their addresses still answer."""
-    return frozenset(page for service in SERVICES if not on(config, service.key) for page in service.pages)
+    """The keys of the pages of the services that are off: they leave the menus. Their addresses still answer. A page
+    that two services share stays while one of them is on."""
+    kept = {page for service in SERVICES if on(config, service.key) for page in service.pages}
+    return frozenset(page for service in SERVICES for page in service.pages) - kept

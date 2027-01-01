@@ -135,6 +135,8 @@ class StandIns:
         port: int | None = None,
         json_logs: bool = False,
     ) -> None:
+        #: Set by the application while the standby is off: none runs, and each is as it was once it is on again.
+        self.off = False
         self.folder, self.path = state_dir / FOLDER, state_dir / FOLDER / FILE
         self.deposits, self.host, self.port, self.json_logs = deposits, host, port, json_logs
         #: The settings of this bridge; the application gives them.
@@ -347,7 +349,7 @@ class StandIns:
                     log.error("the bridge that stands in for %s stopped (%s)", one.name, code)
                     one.process, one.ready, one.failures = None, False, one.failures + 1
                     one.due = time.monotonic() + min(AGAIN[0] * 2 ** (one.failures - 1), AGAIN[1])
-                if one.state != "on":
+                if self.off or one.state != "on":
                     over.append(one)
                 elif one.process is None and time.monotonic() >= one.due and not self._stop.is_set():
                     try:

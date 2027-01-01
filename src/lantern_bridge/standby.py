@@ -48,6 +48,7 @@ from lantern.models import AppBackup
 from lantern.server.http import ProblemError
 
 from lantern_bridge import __version__, age, complete, nearby, twins
+from lantern_bridge import services as registry
 from lantern_bridge.backup import BackupError
 from lantern_bridge.config import LanternSource
 from lantern_bridge.copies import Record, when
@@ -228,7 +229,8 @@ class Standby:
                 one = self.places.get(source.id) or Place(source.id, shop)
                 one.shop, one.whole, one.due = shop, source.copies == "whole", -inf
                 found[source.id] = one
-        self.places = found
+        # Off, no copy is left. It still looks whether another took its place: two bridges must not run as one.
+        self.places = found if registry.on(runtime.config, "standby") else {}
         self._wake.set()
 
     # -- by itself -----------------------------------------------------------------------------------------------

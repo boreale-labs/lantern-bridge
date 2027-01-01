@@ -306,6 +306,10 @@ class Runtime:
         self.friends = frozenset(s.id for s in config.sources if isinstance(s, LanternSource) and s.friend)
         #: What is shared with other bridges, and who sees what they share; the application's own, likewise.
         self.shares = shares or Shares(state_dir)
+        #: Whether linked bridges are a service of this server: off, no game goes to them or comes from them. The
+        #: access they gave stays, for the mirrors, the standby and the companions that go by it.
+        self.bridges_on = registry.on(config, "bridges")
+        self.muted = frozenset(s.id for s in config.sources if isinstance(s, LanternSource) and not self.bridges_on)
         #: Who looks after whose account; the application's own, likewise.
         self.family = family or Family(state_dir)
         self.projection = Projection(
@@ -323,6 +327,9 @@ class Runtime:
         self.sheet_images = sheet_images.Folder(state_dir / sheet_images.FOLDER)
         self.projection.own_images = self.sheet_images
         self.projection.shop_images = ShopImages(state_dir / "shop-images")
+        for source in self.muted:  # their games leave the library at once; they come back with the next reading
+            if self.index.rows(source):
+                self.index.sync(source, ())
         self.browser = Browser(self.index, self.projection)
         self.atlas = Atlas(state_dir / "atlas.json") if config.atlas else None
         self.projection.atlas = self.atlas
@@ -1182,6 +1189,8 @@ class Runtime:
         """Start reading the shops that are due, wait a little for them, and apply the reads that have ended."""
         started: list[threading.Thread] = []
         for source, shop in self.shops.items():
+            if source in self.muted:
+                continue
             if source in self._reading:  # still waiting on this shop: it is not asked again
                 continue
             failing = self.stats.sources.get(source, SourceState()).failures > 0

@@ -189,6 +189,8 @@ class Mirroring:
         self._document: dict[str, Any] = {}
         #: Why the file cannot be used (then nothing is mirrored), or None.
         self.locked: str | None = None
+        #: Set by the application while the mirrors are off: what is held is kept, and nothing is exchanged or given.
+        self.off = False
         self.active = 0  # answers going on
         self.served = 0  # files given whole, or their end, since the start
         self._refused = Limiter(*REFUSALS)
@@ -358,6 +360,8 @@ class Mirroring:
         return response
 
     def _answer(self, request: ServerRequest) -> ServerResponse:
+        if self.off:
+            raise ProblemError(503, "unavailable", "This mirror gives nothing now.")
         if request.method not in ("GET", "HEAD"):
             raise ProblemError(405, "bad_request", "A mirror serves GET and HEAD.", headers={"Allow": "GET, HEAD"})
         index = request.path.startswith(CHUNKS)
@@ -411,6 +415,7 @@ class Mirroring:
         """Whose mirror this machine is from now on. `run`: speak with them, each in a thread of its own."""
         if self.locked is not None:
             return
+        run = run and not self.off
         wanted = {role.source: role for role in roles}
         with self._lock:
             self._settled, self._run = True, run

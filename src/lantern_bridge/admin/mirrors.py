@@ -20,6 +20,7 @@ from urllib.parse import urlsplit
 from fastapi import APIRouter, Request
 from fastapi.responses import Response
 
+from lantern_bridge import services as registry
 from lantern_bridge.config import LINE_MBPS, Config, ConfigError, LanternSource, Source, mirror_address
 from lantern_bridge.mirroring import BASE
 from lantern_bridge.mirrors import Coverage
@@ -113,7 +114,8 @@ def passes(runtime: Runtime) -> Passes | None:
     accepted = runtime.mirrors.accepted() if runtime.mirrors is not None else []
     if runtime.mirrors is None or not accepted:
         return None
-    days = 0 if "offline" in runtime.unusable else runtime.config.offline.days
+    off = "offline" in runtime.unusable or not registry.on(runtime.config, "offline")
+    days = 0 if off else runtime.config.offline.days
     taken = sum(m.takes_passes and m.standing == "on" for m in accepted)
     return Passes(days, taken, len(accepted), runtime.mirrors.coverage())
 

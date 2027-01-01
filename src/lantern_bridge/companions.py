@@ -89,6 +89,8 @@ class Companions:
         self.accounts: BridgeAccounts | None = None
         self._main = ("", -inf)  # the address of the main bridge that was looked at, and when
         self._main_url = ""  # where it answered as itself
+        #: Set by the application while the service is off: nothing is told, to the other bridge or to the consoles.
+        self.off = False
 
     def configure(self, runtime: Runtime, accounts: BridgeAccounts) -> None:
         """Takes the settings and the shops of a runtime that is about to run."""
@@ -101,7 +103,7 @@ class Companions:
                     one = Place(source, shop)
                 one.source, one.shop, one.due = source, shop, -inf
                 found[source.id] = one
-        self.runtime, self.accounts, self.places = runtime, accounts, found
+        self.runtime, self.accounts, self.places = runtime, accounts, {} if self.off else found
 
     def run(self, stop: threading.Event) -> None:
         while not stop.wait(LOOK):
@@ -111,6 +113,8 @@ class Companions:
                 log.exception("the accounts could not be copied")
 
     def turn(self) -> None:
+        if self.off:
+            return
         with self._lock:
             for one in list(self.places.values()):
                 self._tell(one)
@@ -252,6 +256,8 @@ class Companions:
     # -- what the consoles are told ------------------------------------------------------------------------------
 
     def companions(self, user: str, device: str) -> Sequence[Companion]:
+        if self.off:
+            return []
         found = [
             Companion(uid=one.uid, name=one.name, urls=[*one.urls], spki=one.spki)
             for one in list(self.places.values())
