@@ -5794,7 +5794,7 @@
   "Erase all my game saves": "清除我的全部遊戲存檔",
   "Nothing yet. A save starts from the app, on the console.": "尚無內容。存檔由主機上的應用程式傳送。",
   "Each person sees, downloads and erases their own on their page. When two consoles went separate ways, both saves are kept: this server never picks one.": "每個人在自己的頁面檢視、下載和清除自己的存檔。兩台主機各自前進時，兩個存檔都會保留：本伺服器從不替你選擇。",
-  "This is what the pages show. The person who runs the server also holds the machine, and could open the files kept there: only the app backups, and the game saves a console sends encrypted, are closed to them.": "頁面顯示的就是這些。伺服器管理者同時掌握機器，可以開啟上面的檔案：只有應用程式備份，以及主機加密後傳送的遊戲存檔，對其保密。",
+  "This is what the pages show. The person who runs the server also holds the machine, and could open the files kept there: only the app backups, the game saves a console sends encrypted, and the play time the consoles share are closed to them.": "頁面顯示的就是這些內容。伺服器的營運者也掌握這台機器，可以開啟其中保存的檔案：只有應用程式備份、主機加密傳送的遊戲存檔以及主機之間共享的遊戲時間對其不可讀。",
   "What your consoles saved here": "你的主機保存在這裡的內容",
   "The save was erased.": "存檔已清除。",
   "Your game saves were erased.": "你的遊戲存檔已清除。",
@@ -5920,5 +5920,15 @@
   "No copy is left elsewhere or taken here any more, and the bridges that run here in the place of another stop. The copies already kept stay.": "不再把複本存放到別處，也不再在這裡接收複本，在這裡代替其他橋接器執行的橋接器會停止。已保存的複本會保留。",
   "{count} file kept here as a mirror of another bridge is deleted too, and has to be copied again.": "作為另一個橋接器的鏡像保存在此的 {count} 個檔案也會被刪除，需要重新複製。",
   "{count} files kept here as a mirror of another bridge are deleted too, and have to be copied again.": "作為另一個橋接器的鏡像保存在此的 {count} 個檔案也會被刪除，需要重新複製。",
-  "Not read while Linked bridges is off: its games are out of your library until it is on again.": "「已連線的橋接器」關閉期間不讀取：重新開啟之前，它的遊戲不會出現在你的遊戲庫中。"
+  "Not read while Linked bridges is off: its games are out of your library until it is on again.": "「已連線的橋接器」關閉期間不讀取：重新開啟之前，它的遊戲不會出現在你的遊戲庫中。",
+  "Shared play time": "共享遊戲時間",
+  "Shared play time on": "共享遊戲時間已開啟",
+  "The consoles of one account share the time played, sealed: this bridge cannot read it": "同一帳戶的主機以密封方式共享已玩時間：此橋接器無法讀取",
+  "{count} console shares its play time here.": "{count} 台主機在此共享遊戲時間。",
+  "{count} consoles share their play time here.": "{count} 台主機在此共享遊戲時間。",
+  "What the consoles shared is erased. They send it again if you turn it back on.": "主機共享的內容會被刪除。重新開啟後，主機會再次傳送。",
+  "Accounts without shared play time": "沒有共享遊戲時間的帳戶",
+  "These accounts do not have the right to share their play time here. Tick those you want to give it to. A device already paired never gains a right by itself, so it has to pair again.": "這些帳戶無權在此共享遊戲時間。請勾選要授予權限的帳戶。已配對的裝置不會自行取得權限，因此需要重新配對。",
+  "Share the time played between your consoles": "在你的主機之間共享已玩時間",
+  "Family pages leave the accounts. Age limits and pauses already set stay: only you can lift a pause then. The play time the consoles share is erased.": "家庭頁面將從帳戶中移除。已設定的年齡限制和暫停保持不變：屆時只有你能解除暫停。主機共享的遊戲時間會被刪除。"
 }

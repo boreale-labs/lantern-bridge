@@ -5794,7 +5794,7 @@
   "Erase all my game saves": "Al mijn savegames wissen",
   "Nothing yet. A save starts from the app, on the console.": "Nog niets. Een save wordt vanuit de app op de console gestuurd.",
   "Each person sees, downloads and erases their own on their page. When two consoles went separate ways, both saves are kept: this server never picks one.": "Iedereen ziet, downloadt en wist zijn eigen saves op zijn pagina. Als twee consoles elk een andere kant op gingen, blijven beide saves bewaard: deze server kiest er nooit een.",
-  "This is what the pages show. The person who runs the server also holds the machine, and could open the files kept there: only the app backups, and the game saves a console sends encrypted, are closed to them.": "Dit is wat de pagina's tonen. Wie de server beheert, heeft ook de machine en kan de bestanden erop openen: alleen de app-back-ups, en de savegames die een console versleuteld stuurt, blijven gesloten.",
+  "This is what the pages show. The person who runs the server also holds the machine, and could open the files kept there: only the app backups, the game saves a console sends encrypted, and the play time the consoles share are closed to them.": "Dit is wat de pagina’s tonen. Wie de server beheert, heeft ook de machine en zou de bestanden daarop kunnen openen: alleen de app-back-ups, de versleuteld verzonden savegames en de speeltijd die de consoles delen blijven gesloten.",
   "What your consoles saved here": "Wat je consoles hier hebben opgeslagen",
   "The save was erased.": "De save is gewist.",
   "Your game saves were erased.": "Je savegames zijn gewist.",
@@ -5920,5 +5920,15 @@
   "No copy is left elsewhere or taken here any more, and the bridges that run here in the place of another stop. The copies already kept stay.": "Er wordt geen kopie meer elders achtergelaten of hier aangenomen, en de bridges die hier in plaats van een andere draaien, stoppen. De al bewaarde kopieën blijven.",
   "{count} file kept here as a mirror of another bridge is deleted too, and has to be copied again.": "Ook {count} bestand dat hier als mirror van een andere bridge staat, wordt gewist en moet opnieuw worden gekopieerd.",
   "{count} files kept here as a mirror of another bridge are deleted too, and have to be copied again.": "Ook {count} bestanden die hier als mirror van een andere bridge staan, worden gewist en moeten opnieuw worden gekopieerd.",
-  "Not read while Linked bridges is off: its games are out of your library until it is on again.": "Wordt niet gelezen zolang Gekoppelde bridges uit staat: de games ervan ontbreken in je bibliotheek tot het weer aan staat."
+  "Not read while Linked bridges is off: its games are out of your library until it is on again.": "Wordt niet gelezen zolang Gekoppelde bridges uit staat: de games ervan ontbreken in je bibliotheek tot het weer aan staat.",
+  "Shared play time": "Gedeelde speeltijd",
+  "Shared play time on": "Gedeelde speeltijd aan",
+  "The consoles of one account share the time played, sealed: this bridge cannot read it": "De consoles van één account delen de gespeelde tijd, verzegeld: deze bridge kan die niet lezen",
+  "{count} console shares its play time here.": "{count} console deelt hier haar speeltijd.",
+  "{count} consoles share their play time here.": "{count} consoles delen hier hun speeltijd.",
+  "What the consoles shared is erased. They send it again if you turn it back on.": "Wat de consoles deelden wordt gewist. Ze sturen het opnieuw als je de dienst weer aanzet.",
+  "Accounts without shared play time": "Accounts zonder gedeelde speeltijd",
+  "These accounts do not have the right to share their play time here. Tick those you want to give it to. A device already paired never gains a right by itself, so it has to pair again.": "Deze accounts mogen hier hun speeltijd niet delen. Vink aan wie je het recht wilt geven. Een al gekoppeld apparaat krijgt nooit vanzelf een recht, dus het moet opnieuw worden gekoppeld.",
+  "Share the time played between your consoles": "De gespeelde tijd tussen je consoles delen",
+  "Family pages leave the accounts. Age limits and pauses already set stay: only you can lift a pause then. The play time the consoles share is erased.": "De gezinspagina’s verdwijnen uit de accounts. Ingestelde leeftijdsgrenzen en pauzes blijven: alleen jij kunt een pauze dan opheffen. De speeltijd die de consoles delen wordt gewist."
 }

@@ -490,6 +490,26 @@ class GameSaves:
 #: What a server says of a service its apps may use (spec § 5.12): a proposed one is shown as made, a required one is
 #: agreed to before a console pairs.
 SERVICE_LEVELS = ("optional", "proposed", "required")
+#: Shared play time is never required: a console refused over it would have no sense (spec § 28).
+PLAY_TIME_LEVELS = SERVICE_LEVELS[:2]
+
+
+@dataclass(frozen=True, slots=True)
+class PlayTime:
+    """The time played, shared by the consoles of one account (see shared_time.py): off until the owner turns it on."""
+
+    enabled: bool = False
+    level: str = "optional"  # one of PLAY_TIME_LEVELS
+    extra: dict[str, Any] = field(default_factory=dict)
+
+    def table(self) -> dict[str, Any]:
+        switches: dict[str, Any] = {}
+        if self.enabled:
+            switches["enabled"] = True
+        if self.level != "optional":
+            switches["level"] = self.level
+        return {**self.extra, **switches}
+
 
 #: The most each limit may be; the least is 1.
 GAME_SAVE_LIMITS = {"size_mib": 16_384, "kept": 100, "account_mib": 1_048_576}
@@ -850,6 +870,21 @@ def parse_saves(raw: object) -> GameSaves:
         raise ConfigError(f"`saves.level` must be one of {', '.join(SERVICE_LEVELS)}")
     extra = {k: v for k, v in raw.items() if k not in ("enabled", "level") and k not in GAME_SAVE_LIMITS}
     return GameSaves(**limits, enabled=enabled, level=level, extra=extra)
+
+
+def parse_play_time(raw: object) -> PlayTime:
+    if raw is None:
+        return PlayTime()
+    if not isinstance(raw, dict):
+        raise ConfigError("`play_time` must be a table")
+    enabled = raw.get("enabled", False)
+    if not isinstance(enabled, bool):
+        raise ConfigError("`play_time.enabled` must be true or false")
+    level = raw.get("level", "optional")
+    if level not in PLAY_TIME_LEVELS:
+        raise ConfigError(f"`play_time.level` must be one of {', '.join(PLAY_TIME_LEVELS)}")
+    extra = {k: v for k, v in raw.items() if k not in ("enabled", "level")}
+    return PlayTime(enabled, level, extra)
 
 
 def parse_app_backups(raw: object) -> AppBackups:
@@ -1539,6 +1574,7 @@ class Config:
     messages: Messages = field(default_factory=Messages)
     saves: GameSaves = field(default_factory=GameSaves)
     app_backups: AppBackups = field(default_factory=AppBackups)
+    play_time: PlayTime = field(default_factory=PlayTime)
     # What people may ask for.
     requests: GameRequestsPlan = field(default_factory=GameRequestsPlan)
     # What people may send to their own consoles.
@@ -1672,6 +1708,8 @@ class Config:
         if self.saves != GameSaves():
             data["saves"] = self.saves.table()
         data["app_backups"] = self.app_backups.table()
+        if play_time := self.play_time.table():
+            data["play_time"] = play_time
         data["requests"] = self.requests.table()
         data["pickups"] = self.pickups.table()
         data["offline"] = self.offline.table()
@@ -2129,6 +2167,7 @@ def _parse(data: dict[str, Any]) -> Config:
         "messages",
         "saves",
         "app_backups",
+        "play_time",
         "requests",
         "pickups",
         "offline",
@@ -2227,6 +2266,7 @@ def _parse(data: dict[str, Any]) -> Config:
     messages = parse_messages(data.get("messages"))
     saves = parse_saves(data.get("saves"))
     app_backups = parse_app_backups(data.get("app_backups"))
+    play_time = parse_play_time(data.get("play_time"))
     requests = parse_requests(data.get("requests"))
     pickups = parse_pickups(data.get("pickups"))
     offline = parse_offline(data.get("offline"))
@@ -2396,6 +2436,7 @@ def _parse(data: dict[str, Any]) -> Config:
         messages=messages,
         saves=saves,
         app_backups=app_backups,
+        play_time=play_time,
         requests=requests,
         pickups=pickups,
         offline=offline,

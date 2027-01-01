@@ -2712,5 +2712,16 @@
   "No copy is left elsewhere or taken here any more, and the bridges that run here in the place of another stop. The copies already kept stay.": "Nenhuma cópia volta a ser deixada em outro lugar nem recebida aqui, e as pontes que rodam aqui no lugar de outra param. As cópias já guardadas continuam.",
   "{count} file kept here as a mirror of another bridge is deleted too, and has to be copied again.": "{count} arquivo guardado aqui como espelho de outra ponte também é apagado e terá de ser copiado de novo.",
   "{count} files kept here as a mirror of another bridge are deleted too, and have to be copied again.": "{count} arquivos guardados aqui como espelho de outra ponte também são apagados e terão de ser copiados de novo.",
-  "Not read while Linked bridges is off: its games are out of your library until it is on again.": "Não é lida enquanto Pontes conectadas estiver desligado: os jogos dela ficam fora da biblioteca até ligar de novo."
+  "Not read while Linked bridges is off: its games are out of your library until it is on again.": "Não é lida enquanto Pontes conectadas estiver desligado: os jogos dela ficam fora da biblioteca até ligar de novo.",
+  "Shared play time": "Tempo de jogo compartilhado",
+  "Shared play time on": "Tempo de jogo compartilhado ativado",
+  "The consoles of one account share the time played, sealed: this bridge cannot read it": "Os consoles de uma mesma conta compartilham o tempo jogado, selado: esta bridge não consegue ler",
+  "{count} console shares its play time here.": "{count} console compartilha aqui o tempo de jogo.",
+  "{count} consoles share their play time here.": "{count} consoles compartilham aqui o tempo de jogo.",
+  "What the consoles shared is erased. They send it again if you turn it back on.": "O que os consoles compartilharam é apagado. Eles enviam de novo se você reativar o serviço.",
+  "Accounts without shared play time": "Contas sem tempo de jogo compartilhado",
+  "These accounts do not have the right to share their play time here. Tick those you want to give it to. A device already paired never gains a right by itself, so it has to pair again.": "Estas contas não têm o direito de compartilhar aqui o tempo de jogo. Marque aquelas às quais deseja dar o direito. Um dispositivo já pareado nunca ganha um direito sozinho, por isso precisa ser pareado de novo.",
+  "Share the time played between your consoles": "Compartilhar o tempo jogado entre os seus consoles",
+  "Family pages leave the accounts. Age limits and pauses already set stay: only you can lift a pause then. The play time the consoles share is erased.": "As páginas de família saem das contas. Os limites de idade e as pausas já definidos continuam: só você pode então suspender uma pausa. O tempo de jogo compartilhado pelos consoles é apagado.",
+  "This is what the pages show. The person who runs the server also holds the machine, and could open the files kept there: only the app backups, the game saves a console sends encrypted, and the play time the consoles share are closed to them.": "É isso que as páginas mostram. Quem administra o servidor também tem a máquina e poderia abrir os arquivos guardados nela: só os backups dos aplicativos, os saves que um console envia criptografados e o tempo de jogo compartilhado pelos consoles ficam fechados para essa pessoa."
 }

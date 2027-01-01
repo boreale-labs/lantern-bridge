@@ -5912,7 +5912,7 @@
   "Erase all my game saves": "Стереть все мои сохранения",
   "Nothing yet. A save starts from the app, on the console.": "Пока ничего. Сохранение отправляется из приложения на консоли.",
   "Each person sees, downloads and erases their own on their page. When two consoles went separate ways, both saves are kept: this server never picks one.": "Каждый видит, скачивает и стирает свои на своей странице. Если две консоли разошлись, сохраняются оба сохранения: сервер никогда не выбирает одно.",
-  "This is what the pages show. The person who runs the server also holds the machine, and could open the files kept there: only the app backups, and the game saves a console sends encrypted, are closed to them.": "Это то, что показывают страницы. У того, кто управляет сервером, есть и сама машина, и он мог бы открыть файлы на ней: закрыты для него только копии приложений и сохранения игр, которые консоль отправляет зашифрованными.",
+  "This is what the pages show. The person who runs the server also holds the machine, and could open the files kept there: only the app backups, the game saves a console sends encrypted, and the play time the consoles share are closed to them.": "Это то, что показывают страницы. У того, кто управляет сервером, есть и сама машина, и он мог бы открыть хранящиеся на ней файлы: закрыты для него только резервные копии приложений, сохранения игр, отправленные консолью в зашифрованном виде, и игровое время, которым делятся консоли.",
   "What your consoles saved here": "Что ваши консоли сохранили здесь",
   "The save was erased.": "Сохранение стёрто.",
   "Your game saves were erased.": "Ваши сохранения игр стёрты.",
@@ -6042,5 +6042,16 @@
   "No copy is left elsewhere or taken here any more, and the bridges that run here in the place of another stop. The copies already kept stay.": "Копии больше не оставляются в других местах и не принимаются здесь, а шлюзы, работающие здесь вместо других, останавливаются. Уже сохранённые копии остаются.",
   "{count} file kept here as a mirror of another bridge is deleted too, and has to be copied again.": "{count} файл, хранящийся здесь как зеркало другого шлюза, тоже будет удалён, и его придётся скопировать заново.",
   "{count} files kept here as a mirror of another bridge are deleted too, and have to be copied again.": "Файлы, хранящиеся здесь как зеркало другого шлюза ({count}), тоже будут удалены, и их придётся скопировать заново.",
-  "Not read while Linked bridges is off: its games are out of your library until it is on again.": "Не читается, пока «Связанные шлюзы» выключены: его игр нет в вашей библиотеке, пока их снова не включить."
+  "Not read while Linked bridges is off: its games are out of your library until it is on again.": "Не читается, пока «Связанные шлюзы» выключены: его игр нет в вашей библиотеке, пока их снова не включить.",
+  "Shared play time": "Общее игровое время",
+  "Shared play time on": "Общее игровое время включено",
+  "The consoles of one account share the time played, sealed: this bridge cannot read it": "Консоли одной учётной записи делятся сыгранным временем в запечатанном виде: этот мост не может его прочитать",
+  "{count} console shares its play time here.": "{count} консоль делится здесь игровым временем.",
+  "{count} consoles share their play time here.": "{count} консолей делятся здесь игровым временем.",
+  "{count} consoles share their play time here.|few": "{count} консоли делятся здесь игровым временем.",
+  "What the consoles shared is erased. They send it again if you turn it back on.": "То, чем поделились консоли, стирается. Они отправят это снова, если включить службу обратно.",
+  "Accounts without shared play time": "Учётные записи без общего игрового времени",
+  "These accounts do not have the right to share their play time here. Tick those you want to give it to. A device already paired never gains a right by itself, so it has to pair again.": "У этих учётных записей нет права делиться здесь игровым временем. Отметьте те, которым его дать. Уже сопряжённое устройство не получает права само, поэтому его нужно сопрячь заново.",
+  "Share the time played between your consoles": "Делиться сыгранным временем между своими консолями",
+  "Family pages leave the accounts. Age limits and pauses already set stay: only you can lift a pause then. The play time the consoles share is erased.": "Семейные страницы исчезают из учётных записей. Уже заданные возрастные ограничения и паузы остаются: снять паузу тогда можете только вы. Общее игровое время консолей стирается."
 }

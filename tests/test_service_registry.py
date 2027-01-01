@@ -51,10 +51,11 @@ def test_every_page_of_the_menus_is_one_services_or_the_cores() -> None:
 
 def test_a_new_bridge_keeps_what_it_had() -> None:
     config = _config()
-    assert [s.key for s in registry.LEVELLED] == ["app_backups", "saves"]
-    assert [s.key for s in registry.CONSENTED] == ["app_backups", "saves", "messages", "telemetry"]
-    assert all(registry.on(config, s.key) for s in registry.CONSENTED)
-    assert registry.levels(config) == {"saves": "optional", "app_backups": "optional"}
+    assert [s.key for s in registry.LEVELLED] == ["app_backups", "saves", "play_time"]
+    assert [s.key for s in registry.CONSENTED] == ["app_backups", "saves", "play_time", "messages", "telemetry"]
+    assert all(registry.on(config, s.key) for s in registry.CONSENTED if s.key != "play_time")
+    assert not registry.on(config, "play_time")  # new: the owner turns it on
+    assert registry.levels(config) == {"saves": "optional", "app_backups": "optional", "play_time": "optional"}
 
 
 def test_a_switch_of_the_settings_turns_its_service_and_what_needs_it_off() -> None:

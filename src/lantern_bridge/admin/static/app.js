@@ -719,6 +719,7 @@
       const { loses, opens, moves, name } = one.dataset;
       let text = "";
       if (one.type === "checkbox") text = one.defaultChecked === one.checked ? "" : one.checked ? opens : loses;
+      else if (one.type === "radio") text = one.checked && !one.defaultChecked ? loses : "";
       else if (moves) text = one.value.trim() === one.defaultValue ? "" : moves;
       else if (one.type === "text") text = one.defaultValue && !one.value.trim() ? loses : "";
       else {

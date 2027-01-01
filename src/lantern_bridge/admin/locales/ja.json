@@ -5794,7 +5794,7 @@
   "Erase all my game saves": "自分のセーブデータをすべて消去",
   "Nothing yet. A save starts from the app, on the console.": "まだありません。セーブは本体のアプリから送ります。",
   "Each person sees, downloads and erases their own on their page. When two consoles went separate ways, both saves are kept: this server never picks one.": "各自が自分のページで自分のセーブを確認、ダウンロード、消去できます。2台の本体が別々に進んだ場合は両方のセーブを保管し、このサーバーがどちらかを選ぶことはありません。",
-  "This is what the pages show. The person who runs the server also holds the machine, and could open the files kept there: only the app backups, and the game saves a console sends encrypted, are closed to them.": "ページに表示されるのはここまでです。サーバーの管理者はマシン自体も持っているため、保存されたファイルを開ける可能性があります。開けないのは、アプリのバックアップと、本体が暗号化して送ったセーブデータだけです。",
+  "This is what the pages show. The person who runs the server also holds the machine, and could open the files kept there: only the app backups, the game saves a console sends encrypted, and the play time the consoles share are closed to them.": "これがページに表示される内容です。サーバーの管理者はマシンも持っているため、そこに保存されたファイルを開ける可能性があります。管理者に読めないのは、アプリのバックアップ、本体が暗号化して送ったセーブデータ、本体どうしが共有するプレイ時間だけです。",
   "What your consoles saved here": "本体がここに保存したもの",
   "The save was erased.": "セーブを消去しました。",
   "Your game saves were erased.": "セーブデータを消去しました。",
@@ -5920,5 +5920,15 @@
   "No copy is left elsewhere or taken here any more, and the bridges that run here in the place of another stop. The copies already kept stay.": "コピーをほかの場所に預けることも、ここで受け取ることもなくなり、ほかのブリッジの代わりにここで動いているブリッジは停止します。保管済みのコピーは残ります。",
   "{count} file kept here as a mirror of another bridge is deleted too, and has to be copied again.": "別のブリッジのミラーとしてここに保管している{count}件のファイルも削除され、コピーし直す必要があります。",
   "{count} files kept here as a mirror of another bridge are deleted too, and have to be copied again.": "別のブリッジのミラーとしてここに保管している{count}件のファイルも削除され、コピーし直す必要があります。",
-  "Not read while Linked bridges is off: its games are out of your library until it is on again.": "「つながっているブリッジ」がオフの間は読み込みません。再びオンにするまで、そのゲームはライブラリに表示されません。"
+  "Not read while Linked bridges is off: its games are out of your library until it is on again.": "「つながっているブリッジ」がオフの間は読み込みません。再びオンにするまで、そのゲームはライブラリに表示されません。",
+  "Shared play time": "プレイ時間の共有",
+  "Shared play time on": "プレイ時間の共有が有効",
+  "The consoles of one account share the time played, sealed: this bridge cannot read it": "同じアカウントの本体どうしがプレイ時間を封印して共有します。このブリッジは読めません",
+  "{count} console shares its play time here.": "{count}台の本体がここでプレイ時間を共有しています。",
+  "{count} consoles share their play time here.": "{count}台の本体がここでプレイ時間を共有しています。",
+  "What the consoles shared is erased. They send it again if you turn it back on.": "本体が共有した内容は消去されます。もう一度オンにすると、本体が再送します。",
+  "Accounts without shared play time": "プレイ時間を共有できないアカウント",
+  "These accounts do not have the right to share their play time here. Tick those you want to give it to. A device already paired never gains a right by itself, so it has to pair again.": "これらのアカウントには、ここでプレイ時間を共有する権限がありません。権限を与えるものにチェックを入れてください。ペアリング済みの機器に権限が自動で加わることはないため、ペアリングし直す必要があります。",
+  "Share the time played between your consoles": "自分の本体どうしでプレイ時間を共有する",
+  "Family pages leave the accounts. Age limits and pauses already set stay: only you can lift a pause then. The play time the consoles share is erased.": "ファミリーのページがアカウントから消えます。設定済みの年齢制限と一時停止は残り、一時停止を解除できるのはあなただけになります。本体が共有しているプレイ時間は消去されます。"
 }

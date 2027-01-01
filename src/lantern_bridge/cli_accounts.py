@@ -351,6 +351,7 @@ def _delete(args: argparse.Namespace, state: Path) -> None:
     from lantern_bridge.push import DeviceStore
     from lantern_bridge.runtime import Runtime
     from lantern_bridge.sealing import Sealer
+    from lantern_bridge.shared_time import open_groups
     from lantern_bridge.telemetry import open_telemetry
     from lantern_bridge.upstream import BridgeLibrary
     from lantern_bridge.webhooks import Webhooks
@@ -393,6 +394,7 @@ def _delete(args: argparse.Namespace, state: Path) -> None:
                 public=config.public,
                 saves=runtime.saves,
                 encrypted_saves=True,
+                groups=open_groups(state, create=False),
             )
             lantern.delete_account(args.name)
             runtime.traffic.forget(args.name)

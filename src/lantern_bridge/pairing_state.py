@@ -147,4 +147,4 @@ def names(choices: tuple[str, ...]) -> list[str]:
 
 def service_names(names: tuple[str, ...]) -> list[str]:
     """The required services a console's user agreed to, in the words of the pages (translated there)."""
-    return [registry.BY_KEY[s].label if s in registry.BY_KEY else s for s in names]
+    return [registry.BY_WIRE[s].label if s in registry.BY_WIRE else s for s in names]

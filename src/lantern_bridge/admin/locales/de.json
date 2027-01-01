@@ -5794,7 +5794,7 @@
   "Erase all my game saves": "Alle meine Spielstände löschen",
   "Nothing yet. A save starts from the app, on the console.": "Noch nichts. Ein Spielstand wird von der App auf der Konsole gesendet.",
   "Each person sees, downloads and erases their own on their page. When two consoles went separate ways, both saves are kept: this server never picks one.": "Jede Person sieht, lädt und löscht ihre eigenen auf ihrer Seite. Wenn zwei Konsolen auseinandergelaufen sind, bleiben beide Spielstände erhalten: Dieser Server wählt nie einen aus.",
-  "This is what the pages show. The person who runs the server also holds the machine, and could open the files kept there: only the app backups, and the game saves a console sends encrypted, are closed to them.": "Das zeigen die Seiten. Wer den Server betreibt, hat auch den Rechner und könnte die dort liegenden Dateien öffnen: Nur die App-Sicherungen und die verschlüsselt gesendeten Spielstände bleiben ihm verschlossen.",
+  "This is what the pages show. The person who runs the server also holds the machine, and could open the files kept there: only the app backups, the game saves a console sends encrypted, and the play time the consoles share are closed to them.": "Das zeigen die Seiten. Wer den Server betreibt, hat auch den Rechner und könnte die dort gespeicherten Dateien öffnen: Verschlossen bleiben ihm nur die App-Sicherungen, die verschlüsselt gesendeten Spielstände und die Spielzeit, die die Konsolen teilen.",
   "What your consoles saved here": "Was deine Konsolen hier gesichert haben",
   "The save was erased.": "Der Spielstand wurde gelöscht.",
   "Your game saves were erased.": "Deine Spielstände wurden gelöscht.",
@@ -5920,5 +5920,15 @@
   "No copy is left elsewhere or taken here any more, and the bridges that run here in the place of another stop. The copies already kept stay.": "Es wird keine Kopie mehr anderswo abgelegt oder hier angenommen, und die Bridges, die hier anstelle einer anderen laufen, halten an. Bereits aufbewahrte Kopien bleiben.",
   "{count} file kept here as a mirror of another bridge is deleted too, and has to be copied again.": "{count} Datei, die hier als Mirror einer anderen Bridge liegt, wird ebenfalls gelöscht und muss neu kopiert werden.",
   "{count} files kept here as a mirror of another bridge are deleted too, and have to be copied again.": "{count} Dateien, die hier als Mirror einer anderen Bridge liegen, werden ebenfalls gelöscht und müssen neu kopiert werden.",
-  "Not read while Linked bridges is off: its games are out of your library until it is on again.": "Wird nicht gelesen, solange Verknüpfte Bridges aus ist: Ihre Spiele fehlen in deiner Bibliothek, bis es wieder an ist."
+  "Not read while Linked bridges is off: its games are out of your library until it is on again.": "Wird nicht gelesen, solange Verknüpfte Bridges aus ist: Ihre Spiele fehlen in deiner Bibliothek, bis es wieder an ist.",
+  "Shared play time": "Geteilte Spielzeit",
+  "Shared play time on": "Geteilte Spielzeit aktiv",
+  "The consoles of one account share the time played, sealed: this bridge cannot read it": "Die Konsolen eines Kontos teilen die gespielte Zeit versiegelt: Diese Bridge kann sie nicht lesen",
+  "{count} console shares its play time here.": "{count} Konsole teilt hier ihre Spielzeit.",
+  "{count} consoles share their play time here.": "{count} Konsolen teilen hier ihre Spielzeit.",
+  "What the consoles shared is erased. They send it again if you turn it back on.": "Was die Konsolen geteilt haben, wird gelöscht. Sie senden es erneut, wenn du den Dienst wieder einschaltest.",
+  "Accounts without shared play time": "Konten ohne geteilte Spielzeit",
+  "These accounts do not have the right to share their play time here. Tick those you want to give it to. A device already paired never gains a right by itself, so it has to pair again.": "Diese Konten dürfen ihre Spielzeit hier nicht teilen. Hake die an, denen du das Recht geben willst. Ein bereits gekoppeltes Gerät erhält nie von selbst ein Recht, es muss also neu gekoppelt werden.",
+  "Share the time played between your consoles": "Gespielte Zeit zwischen deinen Konsolen teilen",
+  "Family pages leave the accounts. Age limits and pauses already set stay: only you can lift a pause then. The play time the consoles share is erased.": "Die Familienseiten verschwinden aus den Konten. Bereits gesetzte Altersgrenzen und Pausen bleiben: Nur du kannst dann eine Pause aufheben. Die von den Konsolen geteilte Spielzeit wird gelöscht."
 }

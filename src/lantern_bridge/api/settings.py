@@ -321,6 +321,13 @@ class SavesSettings(Topic):
     )
 
 
+class PlayTimeSettings(Topic):
+    enabled: bool | None = Field(None, description="Whether the consoles of one account share the time played.")
+    level: Literal["optional", "proposed"] | None = Field(
+        None, description="Whether the apps are proposed to share it, before a console pairs. It is never required."
+    )
+
+
 class Settings(Document):
     """The settings a token may read: what the file of the bridge holds."""
 
@@ -340,6 +347,7 @@ class Settings(Document):
     offline: OfflineSettings
     app_backups: AppBackupsSettings
     saves: SavesSettings
+    play_time: PlayTimeSettings
     telemetry: TelemetrySettings
     rankings: RankingsSettings
     backup: BackupSettings
@@ -364,6 +372,7 @@ class SettingsChange(Asked):
     offline: OfflineSettings | None = None
     app_backups: AppBackupsSettings | None = None
     saves: SavesSettings | None = None
+    play_time: PlayTimeSettings | None = None
     telemetry: TelemetrySettings | None = None
     rankings: RankingsSettings | None = None
     backup: BackupSettings | None = None
@@ -460,6 +469,8 @@ KEYS = {
     "app_backups.level": "app_backups.level",
     "saves.enabled": "saves.enabled",
     "saves.level": "saves.level",
+    "play_time.enabled": "play_time.enabled",
+    "play_time.level": "play_time.level",
     "telemetry.enabled": "telemetry.enabled",
     "telemetry.sections": "telemetry.sections",
     "telemetry.days": "telemetry.days",

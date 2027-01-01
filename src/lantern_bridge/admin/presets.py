@@ -29,6 +29,7 @@ PRESETS: dict[str, tuple[str, ...]] = {
         "messages",
         "app_backups",
         "pickups",
+        "groups",
     ),
     "child": (
         "library",
@@ -40,6 +41,7 @@ PRESETS: dict[str, tuple[str, ...]] = {
         "messages",
         "app_backups",
         "pickups",
+        "groups",
     ),
     "guest": ("library",),
 }
@@ -57,6 +59,7 @@ BASIC_SCOPES = (
     "messages",
     "app_backups",
     "pickups",
+    "groups",
 )
 #: Scopes that reach further than playing: writing cheats through to a shop, and the administration API.
 ADVANCED_SCOPES = ("cheats.write", "admin")

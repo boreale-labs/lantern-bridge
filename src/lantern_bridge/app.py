@@ -123,6 +123,8 @@ from lantern_bridge.runtime import Runtime
 from lantern_bridge.sealing import Sealer
 from lantern_bridge.sending import FILLING, Sender, include_files, include_mirror
 from lantern_bridge.sendings import Follower, stop_all
+from lantern_bridge.shared_time import FILE as GROUPS_FILE
+from lantern_bridge.shared_time import open_groups
 from lantern_bridge.shares import Shares
 from lantern_bridge.sight import Sight, Sights
 from lantern_bridge.sources.certificates import Guard
@@ -734,6 +736,7 @@ def _build(
     )
     neighbours.told = runtime.read_now
     backups = open_app_backups(state_dir, config.app_backups)
+    groups = open_groups(state_dir, create=registry.on(config, "play_time"))
     telemetry = open_telemetry(state_dir)
     runtime.people = people
     accounts = BridgeAccounts(
@@ -785,6 +788,7 @@ def _build(
             ("offline", offline.days > 0 and seed is not None, accounts.offline, passes.FILE),
             ("app-backups", config.app_backups.enabled, backups, BACKUPS_FOLDER),
             ("saves", True, runtime.saves, SAVES_FOLDER),
+            ("play_time", registry.on(config, "play_time"), groups, GROUPS_FILE),
         )
         if on and store is None
     }
@@ -826,10 +830,13 @@ def _build(
         saves_new=config.saves.enabled,
         # What the owner proposes or requires of a service (page Services); only of one that has somewhere to keep it
         services={
-            name: level
+            registry.BY_KEY[name].wire or name: level
             for name, level in registry.levels(config).items()
-            if {"saves": runtime.saves, "app_backups": backups}[name] is not None
+            if {"saves": runtime.saves, "app_backups": backups, "play_time": groups}[name] is not None
         },
+        groups=groups,
+        groups_on=registry.on(config, "play_time"),
+        groups_new=registry.on(config, "play_time"),
         requests=runtime.asks,
         messages=messages,
         sync=accounts.sync if registry.on(config, "wishes") else None,
