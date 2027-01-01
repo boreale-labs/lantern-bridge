@@ -59,7 +59,7 @@ jobs:
           package-manager-cache: false
       - name: Home Assistant's add-on linter
         if: matrix.target == 'home-assistant'
-        uses: frenck/action-addon-linter@479f4f053b96ed00a83ce2c7d8f858e22475aa98 # v2.21.3
+        uses: frenck/action-app-linter@95b30c46a7dce97b6fcf8ac4b0eee296b95fedec # v3.0.0
         with:
           path: packaging/home-assistant/lantern_bridge
       - name: Build
