@@ -1313,6 +1313,7 @@ class ServiceRow:
     own: bool  # its own switch
     loses: str = ""  # what turning it off erases at once
     needs: str = ""  # the label of what it waits for, while that is off
+    copies: int = 0  # the files held for another bridge that turning it off deletes too
 
 
 @dataclass(frozen=True, slots=True)
@@ -1326,9 +1327,9 @@ class ServiceCard:
         return sum(row.on for row in self.rows)
 
 
-def service_cards(config: Config, *, far: bool, histories: int) -> list[ServiceCard]:
+def service_cards(config: Config, *, far: bool, histories: int, copies: int = 0) -> list[ServiceCard]:
     """The services with their parts, as the page Services draws them. `far`: a source is a shop or a slow folder;
-    `histories`: how many histories of consoles are kept."""
+    `histories`: how many histories of consoles are kept; `copies`: the files held for another bridge."""
 
     def row(one: registry.Service) -> ServiceRow:
         own = one.switched is None or one.switched(config)
@@ -1347,7 +1348,8 @@ def service_cards(config: Config, *, far: bool, histories: int) -> list[ServiceC
             **STOPS,
         }.get(one.key, "")
         needs = registry.BY_KEY[waits].label if waits else ""
-        return ServiceRow(one, kind, registry.on(config, one.key), own, loses, needs)
+        gone = copies if one.key in ("cache", "downloads") else 0
+        return ServiceRow(one, kind, registry.on(config, one.key), own, loses, needs, gone)
 
     return [
         ServiceCard(

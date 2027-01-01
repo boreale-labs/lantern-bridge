@@ -5917,5 +5917,8 @@
   "Linked bridges, companion consoles and standby stop: no games go or come, what is revoked here is no longer revoked on your other bridge, and no copy is left or taken. Nothing is erased.": "已连接的桥接器、伴随主机和备援全部停止：游戏不再送出或传入，在这里撤销的内容不会再在你的另一台桥接器上撤销，也不再存放或接收副本。不会删除任何内容。",
   "The other bridges no longer get your games, and theirs leave your library. The links and your choices are kept.": "其他桥接器不再获得你的游戏，它们的游戏也会从你的游戏库中移除。连接和你的选择会保留。",
   "Your other bridge is no longer told of your accounts: what you revoke here is no longer revoked there, and the other way round. Consoles that already know it keep using it. Nothing is erased.": "你的另一台桥接器不再获知你的账户：在这里撤销的内容在那边不再撤销，反之亦然。已经知道它的主机会继续使用它。不会删除任何内容。",
-  "No copy is left elsewhere or taken here any more, and the bridges that run here in the place of another stop. The copies already kept stay.": "不再把副本存放到别处，也不再在这里接收副本，在这里代替其他桥接器运行的桥接器会停止。已保存的副本会保留。"
+  "No copy is left elsewhere or taken here any more, and the bridges that run here in the place of another stop. The copies already kept stay.": "不再把副本存放到别处，也不再在这里接收副本，在这里代替其他桥接器运行的桥接器会停止。已保存的副本会保留。",
+  "{count} file kept here as a mirror of another bridge is deleted too, and has to be copied again.": "作为另一个桥接器的镜像保存在此的 {count} 个文件也会被删除，需要重新复制。",
+  "{count} files kept here as a mirror of another bridge are deleted too, and have to be copied again.": "作为另一个桥接器的镜像保存在此的 {count} 个文件也会被删除，需要重新复制。",
+  "Not read while Linked bridges is off: its games are out of your library until it is on again.": "“已连接的桥接器”关闭期间不读取：在重新开启之前，它的游戏不会出现在你的游戏库中。"
 }
