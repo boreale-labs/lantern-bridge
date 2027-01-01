@@ -23,6 +23,7 @@ eight requests at once, and `api_page_ms` the slowest page of the titles and of 
 from __future__ import annotations
 
 import argparse
+import gc
 import json
 import resource
 import shutil
@@ -180,6 +181,9 @@ def main() -> int:
         catalog = runtime.browser.catalog()
         figures["catalog_s"] = time.perf_counter() - began
         print(f"catalog built: {figures['catalog_s']:.2f}s, {len(catalog.titles)} titles")
+        # Each timed section starts with a clean collector: a full collection owed by
+        # the scan or the catalog (~0.5 s on this heap) would otherwise land in it
+        gc.collect()
         for label, kw in (
             ("first page", {}),
             ("search 'harbor'", {"q": "harbor"}),
@@ -204,6 +208,7 @@ def main() -> int:
         )
         cache = work / "atlas.json"
         make_atlas(cache, ATLAS_GAMES)
+        gc.collect()
         began = time.perf_counter()
         read_atlas(cache, ATLAS_GAMES)
         figures["atlas_s"] = time.perf_counter() - began
