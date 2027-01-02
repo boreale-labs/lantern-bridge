@@ -597,6 +597,8 @@ def page_html(template: str, language: str, catalog: dict, path: str | None, gui
                 "lost": f' data-lost="{root}"' if language == ENGLISH else "",
             }
         )
+    if path:
+        values["structured"] = page_data(language, path, values["title"], html.unescape(values["description"]))
     return BRIDGE.links_out(fill(template, values))
 
 
@@ -629,11 +631,15 @@ def structured_data(language: str, catalog: dict) -> str:
             for key in HOME_QUESTIONS
         ],
     }
+    return data_blocks(data, questions)
+
+
+def data_blocks(*blocks: dict) -> str:
     return "".join(
         '<script type="application/ld+json">'
         + json.dumps(block, ensure_ascii=False).replace("<", "\\u003c")
         + "</script>"
-        for block in (data, questions)
+        for block in blocks
     )
 
 
@@ -649,6 +655,31 @@ def sitemap(paths: tuple) -> str:
     }
     lastmod["api/"] = boreale.changed(ROOT, "docs/api.md", "site", "tools/build_site.py")
     return BRIDGE.sitemap(paths, languages=WRITTEN, lastmod=lastmod)
+
+
+def page_data(language: str, path: str, title: str, description: str) -> str:
+    """Structured data of a page below the home page: a web page of the Bridge's site, and the way to it. The API's
+    reference is in English in every language."""
+    home = SITE_URL + folder(language)
+    name = title.removesuffix(" · Lantern Bridge")
+    page = {
+        "@context": "https://schema.org",
+        "@type": "TechArticle" if path in ("operations/", "api/") else "WebPage",
+        "headline" if path in ("operations/", "api/") else "name": name,
+        "description": description,
+        "url": home + path,
+        "inLanguage": boreale.html_lang(ENGLISH if path == "api/" else language),
+        "isPartOf": {"@type": "WebSite", "name": "Lantern Bridge", "url": SITE_URL},
+    }
+    trail = {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+            {"@type": "ListItem", "position": 1, "name": "Lantern Bridge", "item": home},
+            {"@type": "ListItem", "position": 2, "name": name, "item": home + path},
+        ],
+    }
+    return data_blocks(page, trail)
 
 
 def main() -> None:
