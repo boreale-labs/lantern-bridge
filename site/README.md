@@ -15,6 +15,10 @@ its folder), on GitHub Pages (Settings › Pages › Source: GitHub Actions, cus
 It says what the bridge does today, plainly that nothing is released yet, and names no draft of the specification: the
 text changes with the bridge.
 
+For search engines and assistants, the home page carries its structured data (the software and its questions), every
+other page a web page (a technical article for the guide and the reference) with its breadcrumb (`page_data()`), and
+`llms.txt` says where things are.
+
 | Path | What it is |
 | --- | --- |
 | `site/template.html` | What is around every page, in boreale-site's landscape (`library/boreale-site/docs/design.md`). `{{key}}` is the key's text in the language's catalog. |
