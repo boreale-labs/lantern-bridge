@@ -28,7 +28,7 @@ jobs:
     permissions:
       contents: read
       pages: read   # asked by the reusable workflow (the site's address)
-    uses: boreale-labs/boreale-site/.github/workflows/site.yml@820bee78d47ca4838e0889d300f6a771f08168f3  # main after #80
+    uses: boreale-labs/boreale-site/.github/workflows/site.yml@c59f100da4942ca2b1748bd0e44c6a898990db7c  # main after #91
     with:
       fetch_depth: 0   # the history dates the sitemap
       build: python3 tools/build_site.py build
@@ -58,3 +58,11 @@ jobs:
     steps:
       - id: deploy
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  indexnow:
+    needs: deploy
+    permissions:
+      contents: read
+    uses: boreale-labs/boreale-site/.github/workflows/indexnow.yml@c59f100da4942ca2b1748bd0e44c6a898990db7c # main after #91
+    with:
+      url: https://bridge.lantern.boreale.dev/

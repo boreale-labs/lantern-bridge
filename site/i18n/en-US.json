@@ -8,7 +8,7 @@
   "ui_copied": "Copied",
   "ui_copy_failed": "Could not copy: select the text and copy it.",
   "title_bridge": "Lantern Bridge — Present your game libraries to Lantern",
-  "description_bridge": "Lantern Bridge gathers the games of your folders, Ownfoil, AeroFoil or RomM into one library that your consoles can read. Free and open source, on your own server.",
+  "description_bridge": "Lantern Bridge gathers the games of your folders, Ownfoil, AeroFoil or RomM into one library your consoles can read. Free and open source, on your server.",
   "bridge_src_folders_t": "Plain folders",
   "bridge_src_tinfoil_t": "Tinfoil shops",
   "bridge_src_ownfoil_t": "Ownfoil",
