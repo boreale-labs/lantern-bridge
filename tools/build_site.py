@@ -642,7 +642,9 @@ def sitemap(paths: tuple) -> str:
     site = boreale.changed(ROOT, "site", "tools/build_site.py")
     lastmod = dict.fromkeys(paths, site)
     lastmod["operations/"] = {
-        language: boreale.changed(ROOT, "docs/operations.md" if language == ENGLISH else f"docs/operations.{language}.md")
+        language: boreale.changed(
+            ROOT, "docs/operations.md" if language == ENGLISH else f"docs/operations.{language}.md"
+        )
         for language, _, _, _ in LANGUAGES
     }
     lastmod["api/"] = boreale.changed(ROOT, "docs/api.md", "site", "tools/build_site.py")
