@@ -532,6 +532,10 @@ def copy_script(catalog: dict, root: str) -> str:
     return f'<script src="{root}assets/code.js" defer {texts}></script>'
 
 
+# The pages some languages show in English (boreale-site's Site.indexing()): the API's reference is docs/api.md.
+WRITTEN = {"api/": [ENGLISH]}
+
+
 def page_html(template: str, language: str, catalog: dict, path: str | None, guide: str = "") -> str:
     """A page: `path` in its language's folder, "" the home page, "start/", "send/", "several/", "operations/"
     or "api/" (`guide`, their Markdown), or None, the page not found."""
@@ -552,7 +556,7 @@ def page_html(template: str, language: str, catalog: dict, path: str | None, gui
             "og_locale": OG_LOCALES[language],
             "share_image": BRIDGE.share_image(language, catalog["title_bridge"]),
             "theme": landscape.theme(),
-            "indexing": BRIDGE.indexing(language, path or "", path is None),
+            "indexing": BRIDGE.indexing(language, path or "", path is None, languages=WRITTEN.get(path)),
             "structured": "",
             "lost": "",
             "skip": BRIDGE.skip(catalog),
@@ -633,6 +637,18 @@ def structured_data(language: str, catalog: dict) -> str:
     )
 
 
+def sitemap(paths: tuple) -> str:
+    """sitemap.xml, each page dated by the last commit that touched its sources (a shallow clone dates none)."""
+    site = boreale.changed(ROOT, "site", "tools/build_site.py")
+    lastmod = dict.fromkeys(paths, site)
+    lastmod["operations/"] = {
+        language: boreale.changed(ROOT, "docs/operations.md" if language == ENGLISH else f"docs/operations.{language}.md")
+        for language, _, _, _ in LANGUAGES
+    }
+    lastmod["api/"] = boreale.changed(ROOT, "docs/api.md", "site", "tools/build_site.py")
+    return BRIDGE.sitemap(paths, languages=WRITTEN, lastmod=lastmod)
+
+
 def main() -> None:
     global VERSIONS
     if len(sys.argv) != 2:
@@ -646,24 +662,17 @@ def main() -> None:
     catalogs = boreale.catalogs(SITE / "i18n")
     template = (SITE / "template.html").read_text(encoding="utf-8")
     VERSIONS = boreale.latest_versions()
-    urls = []
+    paths = ("", "start/", "send/", "several/", "operations/", "api/")
     for language, _, _, _ in LANGUAGES:
         guide = "operations.md" if language == ENGLISH else f"operations.{language}.md"
         guide = (ROOT / "docs" / guide).read_text(encoding="utf-8")
         reference = (ROOT / "docs" / "api.md").read_text(encoding="utf-8")
-        for path in ("", "start/", "send/", "several/", "operations/", "api/", None):
+        for path in (*paths, None):
             target = out / folder(language) / ("404.html" if path is None else f"{path}index.html")
             target.parent.mkdir(parents=True, exist_ok=True)
             text = reference if path == "api/" else guide
             target.write_text(page_html(template, language, catalogs[language], path, text), encoding="utf-8")
-            if path is not None:
-                urls.append(SITE_URL + folder(language) + path)
-    (out / "sitemap.xml").write_text(
-        '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-        + "".join(f"  <url><loc>{html.escape(u)}</loc></url>\n" for u in urls)
-        + "</urlset>\n",
-        encoding="utf-8",
-    )
+    (out / "sitemap.xml").write_text(sitemap(paths), encoding="utf-8")
     (out / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {SITE_URL}sitemap.xml\n", encoding="utf-8")
     if os.environ.get("SITE_NOINDEX") != "1":
         (out / "llms.txt").write_text(
@@ -687,7 +696,7 @@ def main() -> None:
     if host and host != "github.io" and not host.endswith(".github.io"):
         (out / "CNAME").write_text(host + "\n", encoding="utf-8")
     (out / ".nojekyll").write_text("", encoding="utf-8")
-    print(f"build_site: {len(urls)} pages in {out}")
+    print(f"build_site: {len(paths)} pages in each language in {out}")
 
 
 if __name__ == "__main__":
